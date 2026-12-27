@@ -19,6 +19,25 @@ struct PlacementPolicyTests {
     }
 }
 
+struct CoveredDisplaysTests {
+    private let display = CGRect(x: -557, y: -1440, width: 2560, height: 1440)
+
+    @Test func aFullScreenAppHidesTheCapsuleButNotTheNotch() {
+        var (inner, outer) = (macBook, external)
+        inner.isCovered = true
+        outer.isCovered = true
+        #expect(PlacementPolicy.place(on: [inner, outer], state: .waiting) == [1: .notch(notch)])
+    }
+
+    @Test func onlyAWindowAtTheVeryTopCovers() {
+        #expect(CoveredDisplays.isCovered(display, by: [display]))
+        #expect(CoveredDisplays.isCovered(display, by: [CGRect(x: -557, y: -1440, width: 2560, height: 68)])) // a toolbar in its own window
+        #expect(!CoveredDisplays.isCovered(display, by: [CGRect(x: -557, y: -1410, width: 2560, height: 1410)])) // as large as the menu bar lets it
+        #expect(!CoveredDisplays.isCovered(display, by: [CGRect(x: 0, y: 0, width: 1512, height: 982)])) // on the other display
+        #expect(!CoveredDisplays.isCovered(display, by: []))
+    }
+}
+
 struct NotchModeReducerTests {
     @Test(arguments: [
         (NotchMode.collapsed, NotchEvent.pointerRested, NotchMode.peeking), (.collapsed, .pointerLeft, .collapsed),
@@ -48,10 +67,10 @@ struct SurfaceLayoutTests {
 
     @Test func theCapsuleStandsBelowTheTopOfItsDisplay() {
         let layout = SurfaceLayout(surface: .capsule, isQuiet: false)
-        #expect(layout.windowFrame(on: external.frame, isOpen: false) == CGRect(x: 695, y: 2390, width: 56, height: 28))
-        #expect(layout.windowFrame(on: external.frame, isOpen: true).maxY == 2418)
+        #expect(layout.windowFrame(on: external.frame, isOpen: false) == CGRect(x: 695, y: 2394, width: 56, height: 26))
+        #expect(layout.windowFrame(on: external.frame, isOpen: true).maxY == 2420)
         #expect(layout.flare(isOpen: true) == 0)
-        #expect(layout.bottomRadius(isOpen: false) == 14)
+        #expect(layout.bottomRadius(isOpen: false) == 13)
         #expect(layout.rowHeight(isOpen: true) > layout.rowHeight(isOpen: false))
     }
 

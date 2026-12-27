@@ -9,7 +9,7 @@ public final class NotchShell<Content: View> {
     private let content: (_ dismiss: @escaping () -> Void) -> Content
     private var signal: HubSignal
     private var surfaces: [Screen.ID: SurfaceController] = [:]
-    private var screenObserver: (any NSObjectProtocol)?
+    private var observers: [any NSObjectProtocol] = []
     private var clickMonitors: [Any] = []
 
     public init(
@@ -23,10 +23,15 @@ public final class NotchShell<Content: View> {
     }
 
     public func start() {
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.arrange() }
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers = [
+            (NotificationCenter.default, NSApplication.didChangeScreenParametersNotification),
+            (workspace, NSWorkspace.activeSpaceDidChangeNotification), // full screen has a space of its own
+            (workspace, NSWorkspace.didActivateApplicationNotification),
+        ].map { center, name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.arrange() }
+            }
         }
         watchClicks()
         arrange()
@@ -44,7 +49,8 @@ public final class NotchShell<Content: View> {
     }
 
     private func arrange() {
-        let screens = NSScreen.screens.compactMap(Screen.init)
+        let windows = CoveredDisplays.ordinaryWindows()
+        let screens = NSScreen.screens.compactMap { Screen($0, windows: windows) }
         let placement = PlacementPolicy.place(on: screens, state: signal.state)
         for (id, surface) in surfaces where placement[id] == nil {
             // Never taken away from someone reading it; closing it brings us back here.
@@ -85,12 +91,13 @@ public final class NotchShell<Content: View> {
 
 extension Screen {
     @MainActor
-    init?(_ screen: NSScreen) {
+    init?(_ screen: NSScreen, windows: [CGRect]) {
         guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
         var notch: CGSize?
         if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea, screen.safeAreaInsets.top > 0 {
             notch = CGSize(width: right.minX - left.maxX, height: screen.safeAreaInsets.top)
         }
-        self.init(id: number.uint32Value, frame: screen.frame, notch: notch)
+        let id = number.uint32Value
+        self.init(id: id, frame: screen.frame, notch: notch, isCovered: CoveredDisplays.isCovered(CGDisplayBounds(id), by: windows))
     }
 }

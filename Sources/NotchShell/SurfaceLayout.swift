@@ -6,8 +6,8 @@ struct SurfaceLayout: Equatable {
     static let openHeightLimit: CGFloat = 480
     /// The width Live Activities ask a compact view to fit in.
     static let sideWidth: CGFloat = 28
-    private static let capsuleHeight: CGFloat = 28
-    private static let capsuleGap: CGFloat = 4
+    private static let capsuleHeight: CGFloat = 26 // with the gap it stays inside the 30 pt menu bar
+    private static let capsuleGap: CGFloat = 2
 
     let surface: Surface
     let isQuiet: Bool

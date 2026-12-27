@@ -27,10 +27,10 @@ struct AgentsStoreTests {
         let store = AgentsStore { _ in }
         await store.follow(ListSource(lists: [
             [session("done", .working)],
-            [session("odd", .unknown), session("old", .idle, since: 1), session("new", .idle, since: 2), session("done", .idle),
+            [session("odd", .unknown), session("old", .idle, since: 1), session("recent", .idle, since: 2), session("done", .idle),
              session("b", .working, since: 5), session("a", .working, since: 5), session("ask", .waiting)],
         ]))
-        #expect(store.rows.map(\.id) == ["ask", "a", "b", "done", "new", "old", "odd"])
+        #expect(store.rows.map(\.id) == ["ask", "a", "b", "done", "recent", "old", "odd"])
         #expect(store.rows.map(\.status) == [.waiting, .working, .working, .finished, .idle, .idle, .unknown])
     }
 

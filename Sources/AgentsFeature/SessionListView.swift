@@ -86,7 +86,7 @@ extension SessionRow {
                 .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 1, fractionalPart: .hide(rounded: .down)).locale(locale)
             )
         case .finished, .idle, .unknown:
-            return Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(now.addingTimeInterval(-elapsed))
+            return Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(session.since)
         }
     }
 }

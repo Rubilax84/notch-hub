@@ -5,6 +5,8 @@ struct Screen: Equatable, Identifiable {
     let frame: CGRect
     /// The size of the camera housing, on a display that has one.
     let notch: CGSize?
+    /// A full screen app has the whole display.
+    var isCovered = false
 }
 
 /// What the hub looks like on one display.
@@ -19,7 +21,7 @@ enum PlacementPolicy {
         screens.reduce(into: [:]) { result, screen in
             if let notch = screen.notch {
                 result[screen.id] = .notch(notch)
-            } else if state != .quiet {
+            } else if state != .quiet, !screen.isCovered {
                 result[screen.id] = .capsule
             }
         }

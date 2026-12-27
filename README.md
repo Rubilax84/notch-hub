@@ -2,7 +2,17 @@
 
 A macOS app that turns the MacBook notch into an interactive hub for what is running on your Mac. It starts with coding agents: live Claude Code sessions, and permission requests you can answer without looking for the window.
 
-**Status:** design. There is no app yet, only a clickable prototype with made-up data: open `prototype/index.html` in a browser.
+**Status:** early. Live sessions are shown; requests cannot be answered from the notch yet.
+
+## Run it
+
+Needs macOS 26 and Xcode 26 or later.
+
+```bash
+./scripts/build-app.sh && open dist/NotchHub.app
+```
+
+Rest the pointer on the notch to open it, click to keep it open, right-click to quit. Tests: `swift test`.
 
 ## Planned for the first version
 

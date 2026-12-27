@@ -1,6 +1,6 @@
 # Notch Hub: architecture of version 1
 
-Status: agreed design, no code yet. Step 1 below can still change it.
+Status: the notch, the pill and the session list work (steps 3 and 4). Answering requests, with `Transport` and `notch-hook`, is not built yet, so what is said about requests below is design.
 
 ## Product
 
@@ -25,7 +25,7 @@ There is one hub and one state. Each display only shows a part of it.
 | A request arrives | The card opens on the display with the pointer; the others show a dot |
 | Lid closed | Everything is in the pill |
 | A display goes away with an open card | The card moves to a remaining display and its click guard restarts |
-| Full screen app on a display | The card goes to another display; with no other, only a dot |
+| Full screen app on an external display | No pill there; a card goes to another display. The notch stays: the strip beside the camera is black and empty then |
 
 The card does not follow the pointer once it is shown. Exactly one display has working buttons.
 
@@ -128,6 +128,17 @@ Left out on purpose (YAGNI): a plugin system, a registry of agents or features, 
 - Animations run only while something moves; a quiet notch draws nothing.
 - To measure before release: CPU at rest close to 0%, start of the hook to acknowledgement, memory after a day.
 
+## How sessions are read
+
+- `ClaudeConfigFolders` finds `.claude` and `.claude-<profile>` in the home folder at launch; a profile made later appears after a restart of the app.
+- `ClaudeSessionSource` reads `sessions/<pid>.json` in each: name, folder, status, times. Transcripts and the keys beside these files are never opened.
+- A session counts as live when its process runs and started at the recorded time, since process ids are reused. The end of a process is watched too: a killed session leaves its file behind.
+- A file caught half-written keeps its last state. A status word we do not know is shown as "Unknown".
+- "Finished" is ours, not Claude's: work was seen to end, and the list has not been opened and closed since. A failed turn cannot be told from a finished one in these files.
+- A click on a session brings forward the app it runs in. Claude offers no link to one session. Inside `tmux` no app is found, and the Mac beeps.
+
+macOS has no public way to ask whether a display is in full screen. `CoveredDisplays` takes an ordinary window at the very top of a display as the sign, so with a menu bar that hides itself a maximised window hides the pill too.
+
 ## Security
 
 - **Reading a request:** the socket is in a checked folder with mode 0700, and the hook verifies the app's identifier and signing certificate through its audit token. No ad-hoc signature is accepted.
@@ -137,14 +148,14 @@ Left out on purpose (YAGNI): a plugin system, a registry of agents or features, 
 - **Limits:** frame size (1 MiB to start) and number of connections. A second copy of the app exits on a lock taken before it touches the socket.
 - **Not offered:** "always allow" and global hotkeys. A hotkey can hit a card nobody has read.
 
-Accepted risks: a process of the same user can forge a card or edit Claude's settings, since it already has those rights. The files in `sessions/` are undocumented and may change; then the list falls back to `claude agents --json`, refreshed on request and shown with its age.
+Accepted risks: a process of the same user can forge a card or edit Claude's settings, since it already has those rights. The files in `sessions/` are undocumented and may change; then the list is to fall back to `claude agents --json`, refreshed on request and shown with its age (not built).
 
 ## Order of work
 
 1. **Prove the hook with a throwaway script.** In the desktop app and in a terminal: is the dialog usable while the hook waits; is a late "allow" ignored after a "deny" in Claude; is the hook stopped; can two identical requests be mixed up; what do subagents, a resumed session and two config folders do. A client gets buttons only if it passes; the others get notices. If none passes, stop and decide again.
 2. Signed hook, broker and a plain window. Tests: kill, freeze, second copy, wrong signature.
-3. The notch on the MacBook and the pill on other displays.
-4. The session list.
+3. The notch on the MacBook and the pill on other displays. Done, before step 2.
+4. The session list. Done.
 5. The plugin, turned on for one config folder at a time.
 
 ## Step 1: what the hook test showed

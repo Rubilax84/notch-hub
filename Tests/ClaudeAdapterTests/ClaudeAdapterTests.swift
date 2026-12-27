@@ -115,6 +115,10 @@ struct ClaudeSessionSourceTests {
         try second.write("\(mine).json", json(pid: mine, id: "b", status: "waiting", procStart: nil))
         #expect(await updates.next()?.last?.activity == .waiting)
 
+        // The same state written again is no news: the next element is already the end of the process.
+        try second.write("\(mine).json", json(pid: mine, id: "b", status: "waiting", procStart: nil))
+        try await Task.sleep(for: .milliseconds(600))
+
         process.terminate() // its file stays
         #expect(await updates.next()?.map(\.id) == ["b"])
     }
