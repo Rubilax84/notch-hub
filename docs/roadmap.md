@@ -21,7 +21,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 ## Version 1.1: everyday use
 
-12. [Limits of the agents](limits.md): how much of its allowance each agent has used and when it starts anew. Claude, Codex and Antigravity, every profile.
+12. [Limits of the agents](limits.md) (built): how much of its allowance each agent has used and when it starts anew. Claude, Codex and Antigravity, every profile.
 13. [Mac load](mac-load.md): power, processor, temperature, memory, and which job is choking the machine.
 14. Launch at login.
 15. Settings: which config folders to show, when external displays get the capsule.
