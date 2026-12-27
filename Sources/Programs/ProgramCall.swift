@@ -29,8 +29,18 @@ public struct ProgramCall: Sendable {
         self.isAnswered = isAnswered
     }
 
+    /// What a program has printed by its end.
+    public struct Outcome: Equatable, Sendable {
+        public let printed: Data
+        /// 0 when all was well, `nil` when it was killed.
+        public let code: Int32?
+    }
+
     /// What it printed, or `nil` when it could not be started, failed, was too slow or said too much.
-    public func answer() async -> Data? {
+    public func answer() async -> Data? { await outcome().flatMap { $0.code == 0 ? $0.printed : nil } }
+
+    /// The same for a program that prints what matters also when it fails.
+    public func outcome() async -> Outcome? {
         guard let events = ProgramEvents() else { return nil }
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -44,7 +54,7 @@ public struct ProgramCall: Sendable {
     /// A program is waited for on a thread of its own, not on one of those that all tasks share.
     private static let waiting = DispatchQueue(label: "NotchHub.ProgramCall", qos: .utility, attributes: .concurrent)
 
-    private func talk(_ events: ProgramEvents) -> Data? {
+    private func talk(_ events: ProgramEvents) -> Outcome? {
         let folder = FileManager.default.temporaryDirectory.appending(path: "notch-hub-\(UUID().uuidString)", directoryHint: .isDirectory)
         guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])) != nil
         else { return nil }
@@ -59,8 +69,13 @@ public struct ProgramCall: Sendable {
             guard event == .printed || event == .ended else { return nil }
             child.read(atMost: Self.mostPrinted + 1)
             if child.printed.count > Self.mostPrinted { return nil }
-            if isAnswered?(child.printed) == true { return child.printed }
-            if event == .ended { return isAnswered == nil && child.end() == 0 ? child.printed : nil }
+            if isAnswered?(child.printed) == true { return Outcome(printed: child.printed, code: 0) }
+            if event == .ended { return isAnswered == nil ? Outcome(printed: child.printed, status: child.end()) : nil }
         }
     }
+}
+
+private extension ProgramCall.Outcome {
+    /// `status` as `waitpid` gives it: a signal in the lower bits, or what the program ended with above them.
+    init(printed: Data, status: Int32) { self.init(printed: printed, code: status & 0x7f == 0 ? (status >> 8) & 0xff : nil) }
 }

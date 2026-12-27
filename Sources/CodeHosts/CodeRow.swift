@@ -1,0 +1,120 @@
+import Foundation
+
+/// The one thing that is said of an item, what needs the user first.
+public enum CodeState: CaseIterable, Sendable {
+    case failed, changesRequested, conflict
+    case reviewAsked
+    case ready
+    case running
+    case passed, open, draft, stopped, unknown
+
+    /// Where it stands in the list.
+    public var kind: CodeGroup.Kind {
+        switch self {
+        case .failed, .changesRequested, .conflict: .broken
+        case .reviewAsked: .asked
+        case .ready: .ready
+        case .running: .running
+        case .passed, .open, .draft, .stopped, .unknown: .rest
+        }
+    }
+
+    init(_ item: CodeItem, at now: Date) {
+        let build = item.build?.state(at: now)
+        guard let request = item.request else {
+            self = build.map(Self.init) ?? .unknown
+            return
+        }
+        if request.role == .reviewer {
+            self = .reviewAsked
+        } else if build == .failed {
+            self = .failed
+        } else if request.standing == .conflict {
+            self = .conflict
+        } else if request.standing == .changesRequested {
+            self = .changesRequested
+        } else if build == .running {
+            self = .running
+        } else if request.isDraft {
+            self = .draft
+        } else if let build, build != .passed {
+            self = Self(build)
+        } else {
+            self = request.standing == .ready ? .ready : request.standing == .open ? .open : .unknown
+        }
+    }
+
+    private init(_ build: CodeBuild.State) {
+        self = switch build {
+        case .passed: .passed
+        case .failed: .failed
+        case .running: .running
+        case .stopped: .stopped
+        case .unknown: .unknown
+        }
+    }
+}
+
+public struct CodeRow: Identifiable, Equatable, Sendable {
+    public let item: CodeItem
+    public let state: CodeState
+    /// When that began.
+    public let since: Date
+    public var id: CodeItem.ID { item.id }
+
+    init(_ item: CodeItem, at now: Date) {
+        self.item = item
+        state = CodeState(item, at: now)
+        since = switch state {
+        case .failed, .running, .passed, .stopped: item.build?.since ?? item.changed
+        default: item.changed
+        }
+    }
+}
+
+/// Rows that ask the same of the user.
+public struct CodeGroup: Identifiable, Equatable, Sendable {
+    /// What needs the user most comes first.
+    public enum Kind: Int, CaseIterable, Sendable {
+        /// The user's own, and something is wrong with it.
+        case broken
+        /// Somebody waits for the user's review.
+        case asked
+        case ready, running
+        /// There is nothing to be done, or nobody knows.
+        case rest
+    }
+
+    public let kind: Kind
+    public let rows: [CodeRow]
+    public var id: Kind { kind }
+}
+
+/// All that is known, in its order, for whoever shows it.
+public struct CodeList: Equatable, Sendable {
+    static let most = 8
+
+    /// `rows` as the book orders them.
+    public let rows: [CodeRow]
+
+    public init(_ rows: [CodeRow] = []) { self.rows = rows }
+
+    public var isEmpty: Bool { rows.isEmpty }
+    /// The most urgent. Its kind tells whether anything is to be done at all.
+    public var first: CodeRow? { rows.first }
+
+    /// Those that have rows, in the order of their kinds.
+    public var groups: [CodeGroup] {
+        CodeGroup.Kind.allCases.compactMap { kind in
+            let rows = rows.filter { $0.state.kind == kind }
+            return rows.isEmpty ? nil : CodeGroup(kind: kind, rows: rows)
+        }
+    }
+
+    public func count(of kind: CodeGroup.Kind) -> Int { rows.count { $0.state.kind == kind } }
+
+    /// A few that matter.
+    public var front: [CodeRow] { Array(rows.prefix { $0.state.kind != .rest }.prefix(Self.most)) }
+    /// The others, to stand behind a number.
+    public var rest: [CodeRow] { Array(rows.dropFirst(front.count)) }
+}

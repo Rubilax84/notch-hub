@@ -1,0 +1,219 @@
+@testable import CodeFeature
+@testable import CodeHosts
+import Foundation
+import Testing
+import TestSupport
+
+@MainActor @Suite(.timeLimit(.minutes(1)))
+struct CodeStoreTests {
+    private let host = FakeHost(), lab = FakeHost("GitLab")
+
+    /// For what must not happen.
+    private func pause() async { try? await Task.sleep(for: .milliseconds(60)) }
+
+    /// A desk that has asked once.
+    private func start(_ hosts: FakeHost...) async -> CodeDesk {
+        let desk = CodeDesk(host)
+        if hosts.count == 2 { desk.setHosts(hosts[0], hosts[1]) }
+        desk.run()
+        #expect(await eventually { desk.waited.count == 1 && desk.news.isHeard })
+        return desk
+    }
+
+    /// Lets time go by, and has all that are due asked.
+    private func pass(_ seconds: TimeInterval, _ desk: CodeDesk) async {
+        let before = desk.waited.count
+        desk.pass(seconds)
+        #expect(await eventually { desk.waited.count > before })
+    }
+
+    @Test func asksAtTheStartAndThenEveryFiveMinutes() async {
+        host.say(mine: [CodeDesk.item(1)])
+        let desk = await start()
+        #expect(host.asked == 1 && desk.store.list.rest.count == 1 && desk.waited == [300])
+        await pass(300, desk)
+        #expect(host.asked == 2)
+        await pass(299, desk)
+        #expect(host.asked == 2 && desk.waited.last == 1, "one that ended early is only followed by the rest of it")
+        await desk.stop()
+    }
+
+    @Test func everyMinuteWhileABuildRuns() async {
+        host.say(mine: [CodeDesk.item(1, "x", .running)])
+        let desk = await start()
+        #expect(desk.waited == [60])
+        host.say(asked: [CodeDesk.item(1, "x", .running, role: .reviewer)])
+        await pass(60, desk)
+        #expect(host.asked == 2 && desk.waited.last == 300)
+        await desk.stop()
+    }
+
+    @Test func whileSomebodyLooksItIsKeptFresh() async {
+        let desk = await start()
+        desk.now += 30
+        let views = [Task { await desk.store.watch() }, Task { await desk.store.watch() }] // on two displays
+        #expect(await eventually { desk.waited.last == 30 })
+        await pause()
+        #expect(host.asked == 1, "it is not a minute old")
+        await pass(30, desk)
+        #expect(host.asked == 2 && desk.waited.last == 60)
+        views[0].cancel()
+        await views[0].value
+        await pause()
+        #expect(desk.waited.last == 60, "the other is open still")
+        views[1].cancel()
+        await views[1].value
+        #expect(await eventually { desk.waited.last == 300 })
+        desk.now += 100
+        let late = Task { await desk.store.watch() }
+        #expect(await eventually { host.asked == 3 }, "older than a minute, it is asked at once")
+        late.cancel()
+        await late.value
+        await desk.stop()
+    }
+
+    @Test func whileItIsHeldNobodyIsAskedAndThenAtOnce() async {
+        let desk = await start()
+        desk.news.say(.hold)
+        await pause()
+        let waits = desk.waited.count
+        desk.pass(3600)
+        let view = Task { await desk.store.watch() }
+        await pause()
+        #expect(host.asked == 1 && desk.waited.count == waits, "and nothing is waited for")
+        view.cancel()
+        await view.value
+        desk.news.say(.askNow)
+        #expect(await eventually { host.asked == 2 && desk.waited.last == 300 })
+        desk.now += 10
+        desk.news.say(.hold)
+        desk.news.say(.askNow)
+        #expect(await eventually { desk.waited.last == 50 }, "a minute after the last asking")
+        #expect(host.asked == 2)
+        await pass(50, desk)
+        #expect(host.asked == 3)
+        await desk.stop()
+    }
+
+    @Test func onlyOneAskingAtATime() async {
+        let desk = await start()
+        host.hold(true)
+        desk.pass(300)
+        #expect(await eventually { host.asked == 2 })
+        for _ in 0..<3 { desk.news.say(.askNow) }
+        await pause()
+        #expect(host.asked == 2)
+        host.hold(false)
+        #expect(await eventually { host.ended == 2 && desk.waited.last == 60 })
+        #expect(host.asked == 2)
+        await desk.stop()
+    }
+
+    @Test func aRefusalHoldsOnlyTheOneThatRefuses() async {
+        lab.say(.refused(until: CodeDesk.start + 1000))
+        let desk = await start(host, lab)
+        #expect(desk.waited == [300])
+        await pass(300, desk)
+        await pass(300, desk)
+        await pass(300, desk)
+        #expect(host.asked == 4 && lab.asked == 1 && desk.waited.last == 100)
+        await pass(100, desk)
+        #expect(host.asked == 4 && lab.asked == 2)
+        await desk.stop()
+    }
+
+    @Test func aFailureIsAQuietLineAndTakesNothingAway() async {
+        host.say(.silent)
+        lab.say(mine: [CodeDesk.item(2, host: "GitLab")])
+        let desk = await start(host, lab)
+        #expect(desk.store.troubles.isEmpty, "one that never told anything may not be in use")
+        host.say(mine: [CodeDesk.item(1)])
+        await pass(300, desk)
+        for (answer, trouble) in [(CodeAnswer.silent, CodeTrouble.silent), (.refused(until: nil), .refused)] {
+            host.say(answer)
+            await pass(300, desk)
+            #expect(desk.store.troubles == [host.login: trouble] && desk.store.list.rest.count == 2)
+        }
+        host.say(mine: nil)
+        await pass(900, desk)
+        #expect(desk.store.troubles == [host.login: .partial] && desk.store.list.rest.count == 2)
+        host.say(mine: [])
+        await pass(300, desk)
+        #expect(desk.store.troubles.isEmpty && desk.store.list.rest.count == 1)
+        await desk.stop()
+    }
+
+    @Test func whoeverSignsOutIsGoneAndAskedAgainInAnHour() async {
+        host.say(mine: [CodeDesk.item(1)])
+        let desk = await start()
+        host.say(.silent)
+        await pass(300, desk)
+        #expect(desk.store.troubles.count == 1)
+        host.say(.signedOut)
+        await pass(300, desk)
+        #expect(desk.store.list.isEmpty && desk.store.troubles.isEmpty && desk.waited.last == 3600)
+        await desk.stop()
+    }
+
+    @Test func hostsComeAndGo() async {
+        host.say(mine: [CodeDesk.item(1, "x", .running)])
+        let desk = CodeDesk()
+        desk.run()
+        #expect(await eventually { desk.waited == [3600] })
+        desk.setHosts(host)
+        await pass(3600, desk)
+        #expect(host.asked == 1 && desk.store.list.front.count == 1 && !desk.store.hasSeveralHosts)
+        lab.say(mine: [CodeDesk.item(1, host: "GitLab")])
+        desk.setHosts(host, lab)
+        await pass(60, desk)
+        #expect(desk.store.hasSeveralHosts)
+        desk.setHosts(lab)
+        await pass(60, desk)
+        #expect(desk.store.list.front.isEmpty && desk.store.list.rest.count == 1 && !desk.store.hasSeveralHosts)
+        await desk.stop()
+    }
+
+    @Test func whatHappenedIsNewUntilTheHubWasOpen() async {
+        host.say(mine: [CodeDesk.item(1, "x", .failed)])
+        let desk = await start()
+        #expect(desk.store.tidings.failures.isEmpty)
+        host.say(mine: [CodeDesk.item(1, "x", .failed), CodeDesk.item(2, "x", .failed)], asked: [CodeDesk.item(3, role: .reviewer)])
+        await pass(300, desk)
+        #expect(desk.store.tidings.failures.count == 1 && desk.store.tidings.reviews.count == 1)
+        let told = desk.told
+        desk.store.markSeen()
+        #expect(desk.store.tidings.failures.isEmpty && desk.store.tidings.reviews.isEmpty && desk.told == told + 1)
+        await pass(300, desk)
+        #expect(desk.store.tidings.failures.isEmpty)
+        await desk.stop()
+    }
+
+    @Test func aBuildThatNeverEndsIsNotAskedAboutForEver() async {
+        host.say(mine: [CodeDesk.item(1, "x", .running, ago: 119)])
+        let desk = await start()
+        #expect(desk.waited == [60])
+        await pass(60, desk)
+        #expect(desk.waited.last == 300 && desk.store.list.rest.map(\.state) == [.unknown])
+        await desk.stop()
+    }
+
+    @Test func itsEndEndsTheAskingAndItCanBeginAgain() async {
+        let desk = await start()
+        host.hold(true)
+        host.say(mine: [CodeDesk.item(1)])
+        desk.pass(300)
+        #expect(await eventually { host.asked == 2 })
+        await desk.stop()
+        #expect(host.ended == 2 && desk.store.list.isEmpty, "what was broken off is not taken for an answer")
+        host.hold(false)
+        desk.news.say(.askNow)
+        desk.pass(600)
+        await pause()
+        #expect(host.asked == 2, "nobody is there")
+        desk.now -= 600
+        desk.run()
+        #expect(await eventually { host.asked == 3 && desk.store.list.rest.count == 1 && desk.isWaiting })
+        await desk.stop()
+        #expect(await eventually { !desk.isWaiting }, "and nothing waits any more")
+    }
+}

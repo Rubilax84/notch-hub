@@ -82,6 +82,17 @@ flowchart TD
   LimitsF --> Shell
   Sources --> Limits
   Sources --> Programs
+  App --> CodeF[CodeFeature]
+  App --> Hosts[GitHubCode, GitLabCode]
+  App --> MacNews
+  CodeF --> CodeHosts
+  CodeF --> Kit
+  CodeF --> Shell
+  Hosts --> CodeHosts
+  Hosts --> HostPrograms
+  Hosts --> Programs
+  HostPrograms --> Programs
+  MacNews --> CodeHosts
   Adapter --> Core
   Adapter --> Transport
   Hook[notch-hook] --> Transport
@@ -100,6 +111,11 @@ flowchart TD
 | `Programs` | Find a program, ask it something and end it | starting programs changes | any agent, what the answer means |
 | `ClaudeLimits`, `CodexLimits`, `AntigravityLimits` | Ask one program and translate its answer | that program changes | each other, views |
 | `LimitsFeature` | When to ask, and the lines and the gauge | the limits screen changes | programs, formats |
+| `CodeHosts` | What a request or a build says, what is new, when to ask, and the ports ([code-hosts.md](code-hosts.md)) | the rules of requests and builds change | any host, programs, views |
+| `HostPrograms` | Ask an API through a program that signs in by itself | such programs print answers in another way | any host, what the answer means |
+| `GitHubCode`, `GitLabCode` | Ask one host and translate its answer | that host changes | each other, views |
+| `MacNews` | Tell when asking is of use: display and network | the Mac tells it in another way | hosts, views |
+| `CodeFeature` | Asking in time, the list and its glance | the code screen changes | programs, formats |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
 
 The Claude plugin that registers the hook is packaging, not a module.

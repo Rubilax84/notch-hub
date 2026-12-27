@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The order here is the order in the open hub. A new module is one more line.
         let hub = ModuleHub([
             .claude(answeredBy: engine, isAnsweringOff: start == .off),
+            .code(),
             .limits(),
         ])
         let shell = NotchShell(signal: hub.signal, onClose: { hub.seen() }) { page, dismiss in

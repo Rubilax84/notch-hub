@@ -1,0 +1,161 @@
+@testable import CodeHosts
+import Foundation
+import Testing
+
+struct CodeRowTests {
+    private func state(_ item: CodeItem, after minutes: Double = 0) -> CodeState { CodeState(item, at: start + minutes * 60) }
+
+    @Test func aRequestOfMineSaysWhatNeedsMeFirst() {
+        #expect(state(request(1, build(.failed), .conflict)) == .failed)
+        #expect(state(request(1, build(.running), .conflict)) == .conflict)
+        #expect(state(request(1, build(.running), .changesRequested)) == .changesRequested)
+        #expect(state(request(1, build(.failed), isDraft: true)) == .failed)
+        #expect(state(request(1, build(.running), .ready, isDraft: true)) == .running)
+        #expect(state(request(1, build(.passed), .ready, isDraft: true)) == .draft)
+    }
+
+    @Test func isReadyOnlyWhenTheHostSaysSoAndTheBuildPassedOrThereIsNone() {
+        #expect(state(request(1, build(.passed), .ready)) == .ready && state(request(1, nil, .ready)) == .ready)
+        #expect(state(request(1, build(.running), .ready)) == .running)
+        #expect(state(request(1, build(.stopped), .ready)) == .stopped)
+        #expect(state(request(1, build(.unknown), .ready)) == .unknown)
+        #expect(state(request(1, build(.passed), .open)) == .open && state(request(1, build(.passed), .unknown)) == .unknown)
+    }
+
+    @Test func aReviewIsAskedWhateverTheBuildIs() {
+        for state in [CodeBuild.State.failed, .running, .passed, .stopped, .unknown] {
+            #expect(self.state(request(1, build(state), .conflict, role: .reviewer)) == .reviewAsked)
+        }
+    }
+
+    @Test func aBranchIsWhatItsBuildIs() {
+        let states: [(CodeBuild.State, CodeState)] = [(.passed, .passed), (.failed, .failed), (.running, .running), (.stopped, .stopped), (.unknown, .unknown)]
+        for (told, shown) in states { #expect(state(branch(build(told))) == shown) }
+        #expect(state(branch(nil)) == .unknown)
+    }
+
+    @Test func oneThatRunsForTwoHoursIsNotBelieved() {
+        #expect(state(request(1, build(.running, 119))) == .running && state(request(1, build(.running, 120))) == .unknown)
+        #expect(state(branch(build(.running, 121))) == .unknown)
+        #expect(state(branch(build(.failed, 500))) == .failed)
+    }
+
+    @Test func tellsSinceWhen() {
+        func since(_ item: CodeItem) -> Double { start.timeIntervalSince(CodeRow(item, at: start).since) / 60 }
+        #expect(since(request(1, build(.failed, 5), ago: 30)) == 5 && since(request(1, build(.passed, 5), .open, ago: 30)) == 30)
+        #expect(since(request(1, build(.failed, 5), role: .reviewer, ago: 30)) == 30)
+        #expect(since(branch(build(.passed, 7))) == 7)
+    }
+
+    @Test func aTitleIsShownWithoutWhatIsNotToBeSeen() {
+        func title(_ text: String) -> String {
+            CodeItem(id: .init(host: "", project: "", name: ""), title: text, link: nil, commit: "", changed: start, build: nil, request: nil).title
+        }
+        #expect(title("Fix \u{202E}txt\u{2066}.exe\u{0}\n\u{1B}[0m") == "Fix txt.exe[0m")
+        #expect(title("Привіт 👩‍🚀 é") == "Привіт 👩‍🚀 é")
+    }
+
+    @Test func onlyAPageOfTheHostItselfIsALink() {
+        #expect(CodeLink("https://github.com/acme/rocket/pull/1", on: "github.com")?.url.absoluteString == "https://github.com/acme/rocket/pull/1")
+        #expect(CodeLink("HTTPS://GitHub.com/a", on: "github.com") != nil)
+        for text in [
+            "http://github.com/a", "https://github.com.example.org/a", "https://example.org/github.com", "https://github.com@example.org/a",
+            "https://me@github.com/a", "https://:x@github.com/a", "https://github.com:8443/a", "file:///etc/hosts", "javascript:alert(1)", "/a", "", "https://gist.github.com/a",
+        ] { #expect(CodeLink(text, on: "github.com") == nil, "\(text)") }
+        #expect(CodeLink(nil, on: "github.com") == nil)
+    }
+}
+
+struct CodeListTests {
+    private func names(_ rows: [CodeRow]) -> [String] { rows.map(\.item.id.name) }
+    private func rows(_ report: CodeReport) -> [CodeRow] {
+        var book = CodeBook()
+        book.hear(report, from: hub)
+        return book.rows(at: start)
+    }
+
+    @Test func whatNeedsTheUserComesFirstAndTheNewestOfIt() {
+        let rows = rows(report(
+            mine: [request(1, nil, .open), request(2, build(.running)), request(3, nil, .ready), request(4, build(.failed, 50)), request(5, nil, .conflict, ago: 10), request(6, nil, .changesRequested, ago: 20)],
+            asked: [request(7, role: .reviewer)], builds: [branch(build(.failed, 15), "main"), branch(build(.running, 1), "next")]
+        ))
+        #expect(names(rows) == ["#5", "main", "#6", "#4", "#7", "#3", "next", "#2", "#1"])
+        #expect(names(CodeList(rows).rest) == ["#1"] && CodeList(rows).front.count == 8)
+    }
+
+    @Test func atMostEightAreShownAndTheOthersAreCounted() {
+        let many = rows(report(mine: (1...9).map { request($0, build(.failed), ago: Double($0)) } + [request(10)]))
+        #expect(CodeList(many).front.count == 8 && names(CodeList(many).rest) == ["#9", "#10"], "the ninth is not lost")
+        let calm = CodeList(rows(report(mine: [request(1), request(2, isDraft: true)])))
+        #expect(calm.front.isEmpty && calm.rest.count == 2 && !calm.isEmpty)
+        #expect(CodeList().isEmpty && CodeList([]).isEmpty)
+    }
+
+    @Test func tellsItsGroupsTheMostUrgentAndHowManyThereAre() {
+        let list = CodeList(rows(report(
+            mine: [request(1), request(2, nil, .ready), request(3, build(.failed)), request(4, nil, .ready, ago: 40)], asked: [request(5, role: .reviewer)]
+        )))
+        #expect(list.groups.map(\.kind) == [.broken, .asked, .ready, .rest], "one with nothing in it is left out")
+        #expect(list.groups.map { names($0.rows) } == [["#3"], ["#5"], ["#2", "#4"], ["#1"]])
+        #expect(list.first?.id.name == "#3" && list.count(of: .ready) == 2 && list.count(of: .asked) == 1 && list.count(of: .running) == 0)
+        #expect(CodeList().groups.isEmpty && CodeList().first == nil)
+    }
+
+    @Test func everyStateBelongsToOneGroup() {
+        let kinds = Dictionary(grouping: CodeState.allCases, by: \.kind)
+        #expect(kinds == [
+            .broken: [.failed, .changesRequested, .conflict], .asked: [.reviewAsked], .ready: [.ready], .running: [.running], .rest: [.passed, .open, .draft, .stopped, .unknown],
+        ])
+    }
+
+    @Test func equalOnesKeepTheirPlaces() {
+        #expect(names(rows(report(mine: [request(2), request(1), request(3)]))) == ["#1", "#2", "#3"])
+    }
+}
+
+struct CodeBookTests {
+    @Test func whatTwoLoginsSeeIsThereOnce() {
+        var book = CodeBook()
+        book.hear(report(mine: [request(1, build(.passed), .open)]), from: hub)
+        book.hear(report(asked: [request(1, role: .reviewer), request(2, role: .reviewer)]), from: work)
+        #expect(book.rows(at: start).map(\.state) == [.reviewAsked, .reviewAsked], "and as the one that needs the user more")
+        #expect(book.items(of: hub, at: start).count == 1 && book.logins == [hub, work])
+        book.forget(work)
+        #expect(book.rows(at: start).map(\.state) == [.open])
+    }
+
+    @Test func aPartThatWasNotToldStaysAsItWas() {
+        var book = CodeBook()
+        book.hear(report(mine: [request(1)], asked: nil), from: hub)
+        #expect(!book.knowsAll(of: hub) && !book.knowsAll(of: lab))
+        book.hear(report(mine: nil, asked: [request(2, role: .reviewer)], builds: nil), from: hub)
+        #expect(book.rows(at: start).count == 2 && book.knowsAll(of: hub))
+        book.hear(report(), from: hub)
+        #expect(book.rows(at: start).isEmpty && book.logins == [hub])
+    }
+
+    @Test func aReportWithoutAPartIsPartial() {
+        #expect(!report().isPartial && report(mine: nil).isPartial && report(asked: nil).isPartial && report(builds: nil).isPartial)
+        #expect(CodeReport(mine: [], asked: [], builds: [], isPartial: true).isPartial)
+    }
+
+    @Test func aBuildOfABranchIsForgottenAfterAWeek() {
+        var book = CodeBook()
+        let day = 24 * 60.0
+        book.hear(report(mine: [request(1, build(.failed, 30 * day))], builds: [branch(build(.failed, 7 * day - 1), "a"), branch(build(.failed, 7 * day), "b"), branch(nil, "c")]), from: hub)
+        #expect(Set(book.rows(at: start).map(\.item.id.name)) == ["a", "#1"], "a request stays as long as it is open")
+    }
+
+    @Test func knowsWhetherTheUserWaitsForABuild() {
+        func isBuilding(_ report: CodeReport, of login: CodeLogin = hub, after minutes: Double = 0) -> Bool {
+            var book = CodeBook()
+            book.hear(report, from: hub)
+            return book.isBuilding(for: login, at: start + minutes * 60)
+        }
+        #expect(isBuilding(report(mine: [request(1, build(.running))])) && isBuilding(report(builds: [branch(build(.running))])))
+        #expect(isBuilding(report(mine: [request(1, build(.running), .conflict)])), "whatever its row says")
+        #expect(!isBuilding(report(asked: [request(1, build(.running), role: .reviewer)])), "one to review is not waited for")
+        #expect(!isBuilding(report(mine: [request(1, build(.running))]), of: work) && !isBuilding(report(mine: [request(1, build(.running))]), after: 120))
+        #expect(!isBuilding(report(mine: [request(1, build(.failed)), request(2)])))
+    }
+}

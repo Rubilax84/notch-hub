@@ -1,6 +1,6 @@
 # Code: pull requests, merge requests and builds
 
-Status: design, a module by [modules.md](modules.md). Next after the limits and the Mac load.
+Status: the rules, both hosts and the closed notch are built and wired in, a module by [modules.md](modules.md). The open hub shows a plain list for now; its coloured tile and page come with the new design.
 
 ## What it is for
 
@@ -8,21 +8,29 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 
 ## What it shows
 
-**Open hub:** one list for all hosts and logins, what needs the user first.
+**Open hub:** one list for all hosts and logins, in groups, what needs the user first.
 
-1. Mine and broken: a failed check, asked for changes, a conflict.
+1. Mine and broken: a failed check, a conflict, asked for changes.
 2. A review asked of me.
 3. Mine and ready to merge.
 4. Running now.
-5. Everything else is one line with a number, which unfolds.
+5. Everything else is one line with a number, which unfolds: open, drafts, builds that passed or were stopped, and what is unknown.
 
-A row: a symbol for the state, the title, the project with the number, how long ago. The mark of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. At most eight rows. A click opens the page in the browser.
+The newest comes first in each group. A row: a symbol for the state, the title, the project with the number, how long ago. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. At most eight rows; the others are counted in the last line. A click opens the page in the browser.
 
-**Closed notch:** `news` for a build of mine that failed and for a review newly asked, until the hub has been open. Nothing for a build that runs or succeeds. It never opens by itself.
+**Closed notch:** `news` with the number of my builds that failed and of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
 
-**Empty:** no section without a host the user is signed in to, and none when there is nothing to show.
+**Empty:** no section without a host the user is signed in to, and none when there is nothing to show. A host that does not answer, asks to wait or tells only a part is a quiet line, and only if it has told something before; its rows stay.
 
 **Left out of the first version:** merging, approving, starting a build again. They change something for other people and need a design of their own.
+
+## What counts as what
+
+- **Ready to merge** only when the host itself says so (`mergeStateStatus` is `CLEAN` or `HAS_HOOKS`, `detailedMergeStatus` is `MERGEABLE`), it is no draft, and its build passed or there is none.
+- **A word we do not know is "Unknown"**, never good. So is a build that has been "running" for two hours or more: they often never end.
+- **A build of a main branch** is shown when the last commit there is the user's: what others have broken is theirs to mend. It is dropped after a week. A push to another branch without a request is not shown.
+- **News:** a failure is told once for its commit, also when the build is started again; a new push starts anew. What was there when a login was first asked is no news, so nothing is told right after the start of the hub.
+- What two logins see is one row, the one that needs the user more.
 
 ## Where it comes from
 
@@ -30,19 +38,52 @@ One port, `CodeHost`: says which login it is for, and gives its requests and bui
 
 | | GitHub | GitLab |
 | --- | --- | --- |
-| Program | `gh` | `glab` |
-| Requests | One GraphQL question: two searches, mine and asked of me | One GraphQL question: `authoredMergeRequests`, `reviewRequestedMergeRequests` |
-| Builds | State of the last commit in the projects pushed to last, in the same question | `events?action=pushed`, then the last pipelines of those projects, at most five side by side |
-| Measured | 1.2 s, 1 point of 5000 an hour | 0.8 s, and about 2 s for the builds |
+| Program | `gh` 2.108.0 | `glab` 1.141.0 |
+| Requests | One GraphQL question: two searches, mine and asked of me, 20 each | One GraphQL question: `authoredMergeRequests`, `reviewRequestedMergeRequests`, 20 each |
+| Builds | In the same question: the main branches of the ten projects pushed to last, of those the user commits to (`repositoriesContributedTo`) | `events?action=pushed`, the main branches of those projects (GraphQL), then the last pipeline of each, at most five side by side |
+| Ready or not | A second question, only for requests with no other hindrance. Asked of all, `mergeStateStatus` took GitHub 2 to 6 s more | In the first answer |
 
-- **The programs hold the login, the hub never sees it.** No token is asked for, read or kept; `hosts.yml` and the like are not opened. A program that is missing or signed out is a host less, not an error.
-- **Several logins:** `gh` keeps them in folders, `~/.config/gh` and `~/.config/gh-*`, passed as `GH_CONFIG_DIR`. `glab` knows one login for each host and may know several hosts.
+- **The programs hold the login, the hub never sees it.** No token is asked for, read or kept. That there is a login is seen from the name of a file, `hosts.yml` or `config.yml`, which is never opened. A program that is missing or signed out is a host less, not an error.
+- **Several logins:** `gh` keeps them in folders, `~/.config/gh` and `~/.config/gh-*`, passed as `GH_CONFIG_DIR`. `glab` knows one login for each host.
+- Only `github.com` and `gitlab.com` are asked, by name. Which other hosts a program knows stands only in its own files, so a company's own GitLab or GitHub needs a setting (not built).
+- A reviewer in GitLab stays one after the review, so only reviews in the states `UNREVIEWED` and `REVIEW_STARTED` are asked for.
+- `glab` without a login still asks and leaves its folder behind, so whoever has never used it is not asked.
+- Both programs print the head of the answer with `--include`, also when they fail. `HostPrograms` reads it: 401 is signed out, 429 and GitHub's 403 or `RATE_LIMITED` are refusals, with the time in `Retry-After` or `RateLimit-Reset`.
 - One GraphQL question to GitLab for projects with their pipelines took longer than 12 seconds and was given up. Hence the way through the pushes.
-- A program found in the user's own folder may be a wrapper that chooses the login by folder. The adapter calls it from an empty folder and names the login itself.
+- A program found in the user's own folder may be a wrapper that chooses the login by folder. It is called from an empty folder, with the login named.
+
+## How it is built
+
+```mermaid
+flowchart TD
+  App --> Feature[CodeFeature] --> CodeHosts
+  App --> Hosts[GitHubCode, GitLabCode] --> CodeHosts
+  App --> MacNews --> CodeHosts
+  Hosts --> HostPrograms --> Programs
+  Hosts --> Programs
+```
+
+- `CodeHosts` has the rules and both ports. `CodeBook` keeps what each login told last, `CodeList` gives it out in groups with the most urgent and the counts, `CodeTidings` knows what is new, `CodePace` when each login is due.
+- `HostPrograms` asks an API through a program that signs in by itself. It knows no host by name.
+- `CodeAsker` asks in time, `CodeStore` keeps what the screen shows. Both know the ports only.
 
 ## What it costs
 
-While the hub is open: asked when the figures are older than a minute. While closed, unlike other modules, it has to ask, or it could not tell of a failure: every 5 minutes, and every minute while a build of mine from the last two hours runs. Not while the display sleeps or there is no network. After a refusal for asking too often it waits as long as the host says. One asking at a time; each program has 15 seconds.
+- **While the section is on the screen:** asked once the figures are a minute old, and every minute as long as it is open.
+- **While closed**, unlike other modules, it has to ask, or it could not tell of a failure: every 5 minutes, and every minute while a build of mine from the last two hours runs. Between askings there is one wait and no timer.
+- **Not while the display sleeps or there is no network.** On waking it asks at once, but never twice within a minute.
+- After a refusal that login waits as long as the host says, 15 minutes if it does not say, whoever looks. The others go on. Where nobody is signed in, it asks once an hour.
+- One asking at a time, the logins side by side; each program has 15 seconds.
+
+Measured on 2026-12-27, from an ordinary network:
+
+| | One asking takes | Of the allowance | Of the processor |
+| --- | --- | --- | --- |
+| GitHub, 1 request | 1.4 s | 1 point of 5000 an hour | 0.04 s |
+| GitHub, 10 requests, 5 projects | 2.5 s | 1 point | 0.04 s |
+| GitLab, 3 projects | 1.9 s | about 5 calls, of 100 in a burst | 0.2 s for each call, about 1 s |
+
+A second question to GitHub is one program and about 1.2 s more. To look which logins are there takes 7 ms, off the main thread.
 
 ## Why it asks, and is not told
 
@@ -52,17 +93,28 @@ Both hosts have webhooks, but a webhook is a request from their servers to an ad
 - A webhook is set up in each project, and [GitLab wants a maintainer for it](https://docs.gitlab.com/user/project/integrations/webhooks/). In a team's project that is not the user's own business.
 - A relay of our own on the internet would work, and would see the names of private projects. It would also have to be kept running.
 
-So the first version asks. What tells it that something has changed is a port of its own, `CodeNews`: a stream of "ask now". Today it speaks on opening, on waking and when the network is back. A relay, or a push noticed on this Mac, is one more adapter, and the module does not change.
+So the first version asks. What tells it that asking is worth it is a port of its own, `CodeNews`: `askNow`, and `hold` while it is of no use. Today `MacNews` speaks for the display and the network; opening the hub comes from the view. A relay, or a push noticed on this Mac, is one more adapter, and the module does not change.
 
-GitHub's [notifications](https://docs.github.com/en/rest/activity/notifications) name finished builds and asked reviews, and an unchanged answer costs nothing of the allowance. They may replace the question every 5 minutes for GitHub; to be tried while building, since our first try got no mark of the last change to send back.
+**GitHub's [notifications](https://docs.github.com/en/rest/activity/notifications) were tried and left out.** With the `ETag` of the last answer an unchanged one really costs nothing of the allowance (304, the count stays); with `Last-Modified` alone it was a whole answer and cost a point. But they cannot take the place of the question: they tell of GitHub's own Actions and not of other checks, nothing of conflicts or of what is ready, and one of our two logins had none at all. Beside it they would mean one more program every minute, to save 12 points of 5000 an hour.
 
-## What can go wrong
+## Security
 
-- **Old "running" builds** that never end: only those of the last two hours count as running.
-- **A failure told twice:** each is told once for its commit; a new push starts anew.
-- **Titles are private:** shown on the screen only, never logged, stored or spoken aloud by themselves.
-- **A link comes from outside:** only `https` and only the host it was asked from is opened.
+- **It only asks.** No call changes anything at a host, and nothing is marked as read.
+- **Titles are private:** shown on the screen only, never logged, stored or spoken aloud by themselves. The glance says how many, not what.
+- **A title comes from anyone:** control characters and those that turn text around are left out.
+- **A link comes from outside:** only `https`, without a user or a port, and only the host it was asked from can become one (`CodeLink`).
+- A program gets little of the hub's environment and none of its keys, such as `GH_TOKEN`; what it complains of is not read.
+- All is kept in memory and gone with the hub.
+
+## Open
+
+- The tile and the page of the new design.
+- A company's own GitLab or GitHub, as said above.
+- No real review asked of us, no open merge request and no failed build was there while building: these are tested with invented answers in the form of the hosts' schema.
+- More than 20 requests of a kind: the oldest are not seen.
 
 ## Tests
 
-Each state of a request and a build from both hosts, with invented answers; an unknown state is shown as unknown, never as good. Missing, signed out, slow, refused, half an answer. Two logins with the same project give one row. News once for each commit. Pace: closed, running, asleep, refused. `ModuleContract` in each state.
+`swift test --filter 'CodeHostsTests|CodeSourcesTests|CodeFeatureTests'`: scripts stand in for `gh` and `glab`, all names are invented. Each state of a request and a build from both hosts; missing, signed out, slow, refused, half an answer; two logins with the same project; news once for each commit; the pace closed, open, running, asleep and refused; `ModuleContract` in each state.
+
+By hand: `NOTCH_LIVE=1 swift test --filter LiveCode` asks the real hosts and prints numbers only, `NOTCH_PICTURES=<folder> swift test --filter CodePictures` draws the section.

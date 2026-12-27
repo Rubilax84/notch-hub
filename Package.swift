@@ -21,11 +21,18 @@ let package = Package(
         .target(name: "CodexLimits", dependencies: ["Limits", "Programs"]),
         .target(name: "AntigravityLimits", dependencies: ["Limits", "Programs"]),
         .target(name: "LimitsFeature", dependencies: ["Limits", "HubKit", "NotchShell"]),
+        .target(name: "CodeHosts"),
+        .target(name: "HostPrograms", dependencies: ["Programs"]),
+        .target(name: "GitHubCode", dependencies: ["CodeHosts", "HostPrograms", "Programs"]),
+        .target(name: "GitLabCode", dependencies: ["CodeHosts", "HostPrograms", "Programs"]),
+        .target(name: "MacNews", dependencies: ["CodeHosts"]),
+        .target(name: "CodeFeature", dependencies: ["CodeHosts", "HubKit", "NotchShell"]),
         .executableTarget(
             name: "NotchHub",
             dependencies: [
                 "Core", "ClaudeAdapter", "Transport", "NotchShell", "HubKit", "AgentsFeature",
                 "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature",
+                "CodeHosts", "GitHubCode", "GitLabCode", "MacNews", "CodeFeature",
             ],
             path: "Sources/App"
         ),
@@ -43,6 +50,11 @@ let package = Package(
         .testTarget(name: "LimitSourcesTests", dependencies: [
             "Limits", "Programs", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "TestSupport",
         ]),
+        .testTarget(name: "CodeHostsTests", dependencies: ["CodeHosts"]),
+        .testTarget(name: "CodeSourcesTests", dependencies: [
+            "CodeHosts", "HostPrograms", "Programs", "GitHubCode", "GitLabCode", "MacNews", "TestSupport",
+        ]),
+        .testTarget(name: "CodeFeatureTests", dependencies: ["CodeFeature", "CodeHosts", "HubKit", "NotchShell", "TestSupport"]),
         .testTarget(name: "LimitsFeatureTests", dependencies: ["LimitsFeature", "Limits", "HubKit", "NotchShell", "TestSupport"]),
     ]
 )

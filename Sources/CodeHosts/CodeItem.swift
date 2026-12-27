@@ -1,0 +1,95 @@
+import Foundation
+
+/// A request to take changes in, or a branch that is built without one.
+public struct CodeItem: Identifiable, Equatable, Sendable {
+    /// The same from every login that sees it.
+    public struct ID: Hashable, Sendable {
+        /// As people call it.
+        public let host: String
+        public let project: String
+        /// "#12" or "!12" for a request, the name of a branch.
+        public let name: String
+
+        public init(host: String, project: String, name: String) {
+            self.host = host
+            self.project = project
+            self.name = name
+        }
+    }
+
+    public let id: ID
+    /// A request's title, the name of a branch.
+    public let title: String
+    public let link: CodeLink?
+    /// The last one. What is told of a build is told once for each.
+    public let commit: String
+    public let changed: Date
+    public let build: CodeBuild?
+    /// `nil` for a branch.
+    public let request: CodeRequest?
+
+    /// `title` may come from anyone: what is not to be seen in it, or turns the text around, is left out.
+    public init(id: ID, title: String, link: CodeLink?, commit: String, changed: Date, build: CodeBuild?, request: CodeRequest?) {
+        self.id = id
+        self.title = Self.plain(title)
+        self.link = link
+        self.commit = commit
+        self.changed = changed
+        self.build = build
+        self.request = request
+    }
+
+    private static func plain(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { scalar in
+            scalar.properties.generalCategory != .control && !scalar.properties.isBidiControl
+        }))
+    }
+}
+
+public struct CodeRequest: Equatable, Sendable {
+    public enum Role: Sendable { case author, reviewer }
+
+    /// What the host says of taking it in.
+    public enum Standing: Sendable {
+        case conflict, changesRequested
+        /// Nothing is in its way.
+        case ready
+        /// Something else is still to be done.
+        case open
+        /// The host does not know yet, or says what we do not understand.
+        case unknown
+    }
+
+    public let role: Role
+    public let isDraft: Bool
+    public let standing: Standing
+
+    public init(role: Role, isDraft: Bool, standing: Standing) {
+        self.role = role
+        self.isDraft = isDraft
+        self.standing = standing
+    }
+}
+
+public struct CodeBuild: Equatable, Sendable {
+    public enum State: Sendable {
+        case passed, failed, running
+        /// It ended without a result, or waits for somebody to go on.
+        case stopped
+        case unknown
+    }
+
+    /// One that has not ended by then never will.
+    static let longest: TimeInterval = 2 * 60 * 60
+
+    private let told: State
+    /// When it last moved.
+    public let since: Date
+
+    public init(_ state: State, since: Date) {
+        told = state
+        self.since = since
+    }
+
+    public func state(at now: Date) -> State { told == .running && now.timeIntervalSince(since) >= Self.longest ? .unknown : told }
+}
