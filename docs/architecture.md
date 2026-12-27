@@ -1,0 +1,152 @@
+# Notch Hub: architecture of version 1
+
+Status: agreed design, no code yet. Step 1 below can still change it.
+
+## Product
+
+The MacBook notch becomes a hub for what is running on the Mac. Version 1 has one feature, coding agents:
+
+- live Claude Code sessions, from every config folder the user has turned on;
+- a permission request is shown in the notch and can be allowed or denied there;
+- when nothing is going on, the notch looks like an ordinary notch.
+
+Later features (print farm, Mac load, file shelf) are not built and have no code prepared for them. The only thing done for them now is a border: the notch shell knows nothing about agents.
+
+### Several displays
+
+There is one hub and one state. Each display only shows a part of it.
+
+| Situation | What is shown |
+| --- | --- |
+| Quiet | An ordinary notch on the MacBook, nothing elsewhere |
+| Sessions running | Eyes and a count on the MacBook, a small pill on external displays |
+| A request arrives | The card opens on the display with the pointer; the others show a dot |
+| Lid closed | Everything is in the pill |
+| A display goes away with an open card | The card moves to a remaining display and its click guard restarts |
+| Full screen app on a display | The card goes to another display; with no other, only a dot |
+
+The card does not follow the pointer once it is shown. Exactly one display has working buttons.
+
+## Rule that everything else serves
+
+**The app may fail to answer, but it must never answer wrongly.** A missing app, an error, a timeout or a doubt all end the same way: the hook prints nothing and Claude's own dialog decides.
+
+## Modules
+
+One Swift package. Arrows are compile-time dependencies.
+
+```mermaid
+flowchart TD
+  App[App: composition root] --> Shell[NotchShell]
+  App --> Agents[AgentsFeature]
+  App --> Adapter[ClaudeAdapter]
+  App --> Transport
+  Agents --> Core
+  Agents --> Shell
+  Adapter --> Core
+  Adapter --> Transport
+  Hook[notch-hook] --> Transport
+```
+
+| Target | Its one job | It changes when | Must not know |
+| --- | --- | --- | --- |
+| `Core` | Sessions, requests and the rule "one decision per request" | the rules of answering change | AppKit, files, sockets, Claude |
+| `ClaudeAdapter` | Translate Claude's hook JSON and session files | Claude changes a format | windows, views |
+| `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
+| `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
+| `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | agents, requests |
+| `AgentsFeature` | Session list and request card | the agents screen changes | sockets, files, Claude's formats |
+| `App` | Create the objects and connect them | a part is added | any rule of its own |
+
+The Claude plugin that registers the hook is packaging, not a module.
+
+## Contracts
+
+Names may change in code; the split may not.
+
+```swift
+// Core
+protocol SessionSource: Sendable { func snapshots() -> AsyncStream<[Session]> }
+protocol RequestSource: Sendable { func requests() -> AsyncStream<IncomingRequest> }
+/// One per connection. Used at most once.
+protocol ReplyChannel: Sendable { func send(_ decision: Decision) async -> Delivery }
+
+enum Decision { case allow, deny }
+enum Delivery { case sent, gone, uncertain }   // never "allowed": a write does not prove Claude applied it
+
+enum CardKind {
+  case answerable(deadline: ContinuousClock.Instant)
+  case notice(reason: NoticeReason)            // no buttons, the hook is already released
+}
+
+/// The only owner of open requests.
+actor RequestBroker {
+  func admit(_ request: IncomingRequest)
+  func decide(_ id: RequestID, _ decision: Decision) async -> Delivery
+  func release(_ id: RequestID, because reason: ReleaseReason)
+  func snapshots() -> AsyncStream<[RequestCard]>
+}
+
+// NotchShell
+/// All that a feature tells the shell.
+struct HubSignal: Equatable { var mood: Mood; var count: Int; var attention: AttentionID? }
+
+/// Pure functions: every row of the display table is a test without a display.
+enum PlacementPolicy { static func place(_ screens: [Screen], pointer: Point, signal: HubSignal, current: Placement?) -> Placement }
+enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEvent) -> NotchMode }
+```
+
+`IncomingRequest` carries its own `ReplyChannel`, so an answer cannot travel down another request's connection. Sessions and requests are separate ports: a request may arrive before its session is known.
+
+## A request, step by step
+
+1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, the config folder and the source.
+2. The app acknowledges (target 300 ms). No acknowledgement: the hook exits with 0 and no output.
+3. `ClaudeAdapter` decodes the request. Anything unknown, too large to show in full, or in need of more than yes or no (`AskUserQuestion`, `ExitPlanMode`) becomes a notice.
+4. `RequestBroker` admits it under the id of its connection. Claude gives no `tool_use_id`, so session and command are never used to match an answer.
+5. On a click the broker checks the deadline and consumes the id, both before its first `await`, then writes once. No retry.
+6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice.
+
+The deadline starts at 60 s and never exceeds the hook's timeout. It is tuned per kind of client after step 1.
+
+## SOLID
+
+- **S** Each target has one reason to change (the table above). Requests have one owner, the broker; the UI store mirrors its snapshots and forwards clicks.
+- **O** Another agent is a new adapter behind `SessionSource` and `RequestSource`. Another feature is a new target that sends a `HubSignal`. Neither edits `Core` or `NotchShell`, apart from choosing which feature's signal wins, which is written when a second feature exists.
+- **L** A `ReplyChannel` that cannot deliver returns `gone` or `uncertain`, it does not throw or pretend. A source that cannot tell something leaves it out, it does not guess. One contract test suite runs against the real and the fake implementation.
+- **I** The list needs only sessions, the card only requests, the shell only the signal.
+- **D** `Core` declares the ports, outer targets implement them, `App` alone names concrete types.
+
+Left out on purpose (YAGNI): a plugin system, a registry of agents or features, settings for things nobody has asked to change.
+
+## Performance
+
+- No polling. Session files are watched with file events; the displays and sleep report changes themselves.
+- One short process per permission request, none per tool call.
+- Animations run only while something moves; a quiet notch draws nothing.
+- To measure before release: CPU at rest close to 0%, start of the hook to acknowledgement, memory after a day.
+
+## Security
+
+- **Reading a request:** the socket is in a checked folder with mode 0700, and the hook verifies the app's identifier and signing certificate through its audit token. No ad-hoc signature is accepted.
+- **Answering:** the press and the release of the mouse must hit the same request. Buttons are dead for 0.4 s after the front card, its layout or its display changes. A new request never replaces the card in front.
+- **What is shown is what will run:** control and bidirectional characters are made visible, and nothing is cut silently. What cannot be shown in full cannot be allowed.
+- **Traces:** commands and file contents stay out of logs, errors and the disk.
+- **Limits:** frame size (1 MiB to start) and number of connections. A second copy of the app exits on a lock taken before it touches the socket.
+- **Not offered:** "always allow" and global hotkeys. A hotkey can hit a card nobody has read.
+
+Accepted risks: a process of the same user can forge a card or edit Claude's settings, since it already has those rights. The files in `sessions/` are undocumented and may change; then the list falls back to `claude agents --json`, refreshed on request and shown with its age.
+
+## Order of work
+
+1. **Prove the hook with a throwaway script.** In the desktop app and in a terminal: is the dialog usable while the hook waits; is a late "allow" ignored after a "deny" in Claude; is the hook stopped; can two identical requests be mixed up; what do subagents, a resumed session and two config folders do. A client gets buttons only if it passes; the others get notices. If none passes, stop and decide again.
+2. Signed hook, broker and a plain window. Tests: kill, freeze, second copy, wrong signature.
+3. The notch on the MacBook and the pill on other displays.
+4. The session list.
+5. The plugin, turned on for one config folder at a time.
+
+## Open
+
+- Everything in step 1, the terminal above all: Claude's documentation does not say what it does.
+- Which stable signing certificate is used, and how long the first signature check takes.
+- The final values of 60 s, 300 ms, 0.4 s and 1 MiB.

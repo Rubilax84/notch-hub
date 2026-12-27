@@ -10,3 +10,5 @@ A macOS app that turns the MacBook notch into an interactive hub for what is run
 - Allow or deny a permission request from the notch.
 - With nothing going on, the notch looks like an ordinary notch.
 - On an external display, a floating pill in place of the notch.
+
+How it will be built: [docs/architecture.md](docs/architecture.md).
