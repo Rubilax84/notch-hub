@@ -41,6 +41,15 @@ From macOS 27.3, Live Activities of Mac apps also show in the menu bar of Macs w
 - **Island** (a gap under 120 pt): the system's island is never covered. The hub's capsule stands below it and opens from there.
 - **Neither, or a scale "below the notch":** the capsule, as on an external display.
 
+## A swipe between Spaces
+
+The notch is part of the glass, so the hub must not travel with a desktop. No public setting of a window prevents it: `canJoinAllSpaces` with `stationary` still travels. `ScreenLayer` therefore holds the window in a layer of its own above the Spaces.
+
+- **It is a private interface of macOS** (SkyLight), so the app cannot go to the App Store. Tried on macOS 27.3.
+- The functions are looked up at run time. If they are gone after an update, the window behaves as before, and nothing else depends on them.
+- The layer is below the login window and the lock screen.
+- It costs nothing while nothing changes: one call when the window is shown.
+
 ## To do in version 1
 
 Fixtures of every row above in the tests; corners by height; real edges in place of the centre; the island. The island can only be tried on such a Mac: until then it is marked as not tried.
