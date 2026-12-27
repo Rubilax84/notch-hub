@@ -28,7 +28,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 14. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. First, since some of the items below become its clients.
 15. Mac load: which build is choking the machine.
-16. Built-in integrations for Codex and Antigravity, in the same list. To check first: whether they report their state.
+16. Built-in integrations for Codex (sessions and answers) and Antigravity (sessions only), in the same list.
 17. A file shelf with previews of `.3mf` and `.stl`.
 18. Print farm: print progress and new orders from LayerFlow3D.
 19. Quick input: a task for an agent or a note, by a hotkey.

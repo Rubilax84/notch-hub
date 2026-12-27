@@ -53,3 +53,23 @@ enum SourceReport: Sendable { case nothing, sessions([Session]), failing(Failure
 ## Tests
 
 No integrations at all; Claude absent, then installed, then removed while the hub runs; a new profile; an unreadable folder; one failing beside one working; a removal with a request open; an app that keeps crashing does not raise the load.
+
+## Codex and Antigravity: what they allow
+
+Read in their documentation on 2026-12-27, for Codex 0.180.0 and Antigravity CLI 1.6.4. Nothing was run yet.
+
+| | Claude | Codex | Antigravity |
+| --- | --- | --- | --- |
+| Live sessions | Session files | Hooks: `SessionStart`, `UserPromptSubmit`, `Stop`, `Interrupt`, `SessionEnd` | Hooks: `SessionStart`, `PreInvocation`, `Stop` |
+| "Waiting for you" | Session files | `PermissionRequest` | No event for it |
+| Answering | `PermissionRequest`, beside the dialog | `PermissionRequest`, the same answer format | No event for a request |
+| While the hook waits | The dialog is usable | By the wording of the docs the dialog comes only **after** the hook. To test | - |
+| Turning on | By the user, for each profile | By the user, who also has to trust the hook in Codex | By the user |
+
+**Codex** can be integrated as deeply as Claude. If the test shows that its dialog waits for the hook, the card gets a short time (about 15 s) and then hands over to Codex, or Codex gets notices only.
+
+**Antigravity** gets sessions, without answering. Its only gate, `PreToolUse`, runs before every tool call and cannot tell whether a prompt would follow, so answering there would mean a card for each step. It also fails open: a hook that crashes or times out lets the call go on to the normal checks. Its hooks are never used to approve (`auto_approve`) until it has an event for requests.
+
+A hook reports only what happens after it is turned on: sessions already open appear at their next event.
+
+Sources: [Codex hooks](https://developers.openai.com/codex/hooks), [Antigravity hooks](https://antigravity.google/docs/hooks).
