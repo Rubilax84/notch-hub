@@ -24,20 +24,20 @@ In the order of development. Work after version 1 is a proposal: its order can c
 12. [Limits of the agents](limits.md) (built): how much of its allowance each agent has used and when it starts anew. Claude, Codex and Antigravity, every profile.
 13. [Mac load](mac-load.md) (built): power, processor, temperature, memory, and which job is choking the machine.
 14. Launch at login.
-15. Settings: which config folders to show, when external displays get the capsule.
-16. A fallback for reading sessions, in case Claude changes its file format.
+15. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. Some of the later items become its clients.
+16. Built-in integrations for Codex (sessions and answers) and Antigravity (sessions only), in the same list.
+17. Settings: which config folders to show, when external displays get the capsule.
+18. A fallback for reading sessions, in case Claude changes its file format.
 
 ## Version 1.2: tools for developers
 
-17. [Code](code-hosts.md) (built): pull requests, merge requests and builds from GitHub and GitLab.
-18. Long commands: a build or a test run in the terminal is over, or has failed. The first client of the layer for outside programs.
-19. Local servers: what listens on which port, for which project, and stopping it.
-20. Containers: what runs, what fell over.
+19. [Code](code-hosts.md) (built): pull requests, merge requests and builds from GitHub and GitLab.
+20. Long commands: a build or a test run in the terminal is over, or has failed. A client of the layer for outside programs.
+21. Local servers: what listens on which port, for which project, and stopping it.
+22. Containers: what runs, what fell over.
 
 ## Later: a hub
 
-21. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. First, since some of the items below become its clients.
-22. Built-in integrations for Codex (sessions and answers) and Antigravity (sessions only), in the same list.
 23. A file shelf with previews of `.3mf` and `.stl`.
 24. Print farm: print progress and new orders from LayerFlow3D.
 25. Quick input: a task for an agent or a note, by a hotkey.
