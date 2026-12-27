@@ -186,7 +186,7 @@ struct HubViewTests {
 
     /// Also when a tile comes while the hub is still opening.
     @Test func aTallOverviewBeginsAtItsTop() async throws {
-        let shell = shell((0..<9).map { tile("\($0)", .full, height: 80) }, late: tile("late", .full, height: 200))
+        let shell = shell((0..<14).map { tile("\($0)", .full, height: 80) }, late: tile("late", .full, height: 200))
         defer { end(shell) }
         shell.surfaces[9]?.handle(.clicked)
         try await Task.sleep(for: .milliseconds(60))
@@ -196,8 +196,12 @@ struct HubViewTests {
         let scroll = try #require(try panel(shell).contentView.flatMap(scroller))
         try await Task.sleep(for: .milliseconds(1200))
         #expect(scroll.contentView.bounds.minY == 0)
-        #expect((scroll.documentView?.frame.height ?? 0) > 900)
-        #expect(shell.surfaces[9]?.model.drawnSize.height == SurfaceLayout.openHeightLimit)
+        #expect((scroll.documentView?.frame.height ?? 0) > 1300)
+        #expect(shell.surfaces[9]?.model.drawnSize.height == SurfaceLayout.tallest)
+    }
+
+    @Test func theCornersOfTheHubAndItsTilesHaveOneCentre() {
+        #expect(SurfaceLayout.openRadius == TileSurface.cornerRadius + HubLayout.margin)
     }
 
     @Test func halvesStandBesideEachOtherAsTallAsTheTallerOne() async throws {

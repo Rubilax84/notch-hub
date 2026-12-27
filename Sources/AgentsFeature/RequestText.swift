@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Everything that will run, word for word. What does not fit scrolls, and says so.
 struct RequestText: View {
-    static let heightLimit: CGFloat = 216
+    static let heightLimit: CGFloat = 360
     let parts: [PermissionRequest.Part]
     /// The last line has been on the screen.
     let onEnd: () -> Void

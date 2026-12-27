@@ -67,7 +67,7 @@ private struct RestTile: View {
                 HStack(spacing: 8) {
                     TileHead(CodeGroup.Kind.rest.symbol, CodeGroup.Kind.rest.title, CodeGroup.Kind.rest.color)
                     Spacer(minLength: 0)
-                    Text(rows.count.formatted()).font(.system(size: 12, weight: .semibold, design: .rounded)).rolls(with: rows.count)
+                    Text(rows.count.formatted()).font(.system(size: 12, weight: .semibold, design: .rounded)).figure()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.quiet)

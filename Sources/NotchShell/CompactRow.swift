@@ -27,7 +27,7 @@ struct CompactRow: View {
                     .fontDesign(.rounded)
                     .monospacedDigit()
                     .foregroundStyle(glance.color)
-                    .contentTransition(.numericText())
+                    .contentTransition(.identity)
                     .frame(width: SurfaceLayout.sideWidth)
             }
             .font(.system(.callout, weight: .bold))

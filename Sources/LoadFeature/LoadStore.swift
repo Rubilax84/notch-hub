@@ -6,8 +6,6 @@ import Observation
 final class LoadStore {
     private(set) var sample: LoadSample?
     private(set) var lastMinute = LastMinute()
-    /// How many points the last minute was given so far.
-    private(set) var turn = 0
     @ObservationIgnored private let source: any LoadSource
     @ObservationIgnored private let now: () -> LastMinute.Instant
     /// The hub can be open on several displays at once.
@@ -36,6 +34,5 @@ final class LoadStore {
         self.sample = sample
         guard let use = sample.processor.value else { return }
         lastMinute.add(use, at: now())
-        turn += 1
     }
 }

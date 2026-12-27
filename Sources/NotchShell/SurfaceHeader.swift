@@ -26,7 +26,7 @@ struct SurfaceHeader<Commands: View>: View {
                         .font(.subheadline)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
+                        .contentTransition(.identity)
                 }
                 Menu { commands } label: {
                     Image(systemName: "ellipsis")

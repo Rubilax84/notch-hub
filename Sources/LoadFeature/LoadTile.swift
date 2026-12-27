@@ -11,7 +11,7 @@ struct LoadTile: View {
         // Until the first sample is there, in a few hundredths of a second, the places are kept as on most Macs.
         let sample = store.sample ?? .expected, dials = sample.dials(), colors = strain.shown?.colors ?? Dial.Kind.processor.colors
         ZStack(alignment: .bottom) {
-            Wave(store.lastMinute.wave, turn: store.turn, colors: colors)
+            Wave(store.lastMinute.wave, colors: colors)
                 .frame(height: 50)
                 .padding(.bottom, 31)
             VStack(alignment: .leading, spacing: 5) {
@@ -41,7 +41,7 @@ private struct PercentText: View {
         HStack(alignment: .firstTextBaseline, spacing: 1) {
             Text(share.map { ($0 * 100).formatted(.number.precision(.fractionLength(0))) } ?? Line.awaited)
                 .font(.system(size: 36, weight: .bold, design: .rounded))
-                .rolls(with: share)
+                .figure()
             if share != nil { Text("%").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(.quiet) }
         }
         .frame(height: 40)
@@ -56,7 +56,7 @@ private struct Culprit: View {
         HStack(spacing: 6) {
             Text(job.name).font(.system(size: 11.5, weight: .semibold)).truncationMode(.middle)
             Spacer(minLength: 0)
-            Text(job.coresText()).font(.system(size: 11)).rolls(with: job.share).foregroundStyle(.quiet).fixedSize()
+            Text(job.coresText()).font(.system(size: 11)).figure().foregroundStyle(.quiet).fixedSize()
         }
         .lineLimit(1)
         .shadow(color: .black.opacity(0.6), radius: 3)

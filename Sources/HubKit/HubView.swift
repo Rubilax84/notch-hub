@@ -47,6 +47,11 @@ private struct PageTitle: ViewModifier {
     }
 }
 
+enum HubLayout {
+    /// Between the edge of the hub and its tiles.
+    static let margin: CGFloat = 14
+}
+
 /// As tall as what is in it, up to what the display has room for.
 private struct Scrolling<Content: View>: View {
     @ViewBuilder let content: Content
@@ -56,9 +61,9 @@ private struct Scrolling<Content: View>: View {
     var body: some View {
         ScrollView {
             content
-                .padding(.horizontal, 14)
+                .padding(.horizontal, HubLayout.margin)
                 .padding(.top, 6)
-                .padding(.bottom, 14)
+                .padding(.bottom, HubLayout.margin)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($position)

@@ -43,7 +43,7 @@ final class SurfaceController {
 
     func update(screen: Screen, surface: Surface, signal: HubSignal) {
         let place = DisplayPlace(screen)
-        let frame = SurfaceLayout(surface: surface, signal: signal).windowFrame(isOpen: model.mode.isOpen)
+        let frame = SurfaceLayout(surface: surface, signal: signal, floor: screen.frame.minY).windowFrame(isOpen: model.mode.isOpen)
         window?.fit(to: frame, atOnce: place != model.place || surface != model.surface)
         if model.place != place { model.place = place }
         if model.surface != surface { model.surface = surface }

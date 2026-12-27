@@ -87,7 +87,7 @@ struct LoadStoreTests {
         #expect(await eventually { bench.load.told.listening == 1 })
         bench.load.told.say(.working)
         #expect(await eventually { store.sample == .working })
-        #expect(store.lastMinute.lines == [[.init(place: 1, use: 0.38)]] && store.turn == 1)
+        #expect(store.lastMinute.lines == [[.init(place: 1, use: 0.38)]])
         look.cancel()
         await look.value
         #expect(await eventually { bench.load.told.listening == 0 })
@@ -120,7 +120,7 @@ struct LoadStoreTests {
         #expect(await eventually { bench.load.told.listening == 1 })
         bench.load.told.say(.expected)
         #expect(await eventually { bench.loadStore.sample == .expected })
-        #expect(bench.loadStore.lastMinute.lines.isEmpty && bench.loadStore.turn == 0)
+        #expect(bench.loadStore.lastMinute.lines.isEmpty)
         look.cancel()
         await look.value
         #expect(bench.loadStore.sample != nil)

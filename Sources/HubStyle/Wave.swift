@@ -1,9 +1,6 @@
 import SwiftUI
 
 /// What a figure did in the last while, as a soft line over its own light. The newest is at the right edge.
-///
-/// With each new point the drawn line is pushed to the left as one piece: a point costs one new path and a short slide,
-/// not a path for every frame.
 public struct Wave: View {
     public struct Point: Equatable, Sendable {
         /// 0 at the left edge, 1 at the right.
@@ -18,53 +15,24 @@ public struct Wave: View {
     }
 
     private let lines: [[Point]]
-    private let turn: Int
     private let colors: [Color]
 
-    /// Between two `lines` nothing is known. `turn` is another one with each new point. The colours go from the top down.
-    public init(_ lines: [[Point]], turn: Int, colors: [Color]) {
+    /// Between two `lines` nothing is known. The colours go from the top down.
+    public init(_ lines: [[Point]], colors: [Color]) {
         self.lines = lines
-        self.turn = turn
         self.colors = colors
     }
 
     public var body: some View {
-        GeometryReader { area in
-            let gradient = LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
-            ZStack {
-                WaveShape(lines: lines, isFilled: true)
-                    .fill(gradient.opacity(0.42))
-                    .mask { LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom) }
-                WaveShape(lines: lines, isFilled: false)
-                    .stroke(gradient, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-            }
-            .modifier(Slide(turn: turn, step: area.size.width * Self.step(of: lines)))
+        let gradient = LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+        ZStack {
+            WaveShape(lines: lines, isFilled: true)
+                .fill(gradient.opacity(0.42))
+                .mask { LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom) }
+            WaveShape(lines: lines, isFilled: false)
+                .stroke(gradient, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
         }
         .accessibilityHidden(true)
-    }
-
-    /// How far the newest point has pushed the line: nothing when it begins a line of its own.
-    nonisolated static func step(of lines: [[Point]]) -> Double {
-        guard let line = lines.last, line.count > 1 else { return 0 }
-        return line[line.count - 1].place - line[line.count - 2].place
-    }
-}
-
-/// Begins where the line stood before its newest point, and slides from there.
-private struct Slide: ViewModifier {
-    let turn: Int
-    let step: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        if reduceMotion {
-            content
-        } else {
-            content.keyframeAnimator(initialValue: CGFloat.zero, trigger: turn) { $0.offset(x: $1) } keyframes: { _ in
-                MoveKeyframe(step)
-                CubicKeyframe(0, duration: 0.5)
-            }
-        }
     }
 }
 

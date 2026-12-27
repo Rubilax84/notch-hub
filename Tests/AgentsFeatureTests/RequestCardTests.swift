@@ -168,7 +168,7 @@ struct RequestCardTests {
         desk.pass()
         let panel = try panel(shell)
         let open = try #require(SurfaceFrame(of: panel))
-        #expect(open.height < SurfaceLayout.openHeightLimit)
+        #expect(open.height < SurfaceLayout.tallest)
         #expect(!desk.store.isRead)
         #expect(isOn("Allow", in: panel) == false)
         try await click("Allow", in: panel)

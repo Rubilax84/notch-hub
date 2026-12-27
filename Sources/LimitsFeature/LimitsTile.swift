@@ -90,7 +90,7 @@ struct PercentText: View {
     var body: some View {
         Text("\(window.percent)%")
             .font(.system(size: size, weight: .bold, design: .rounded))
-            .rolls(with: window.percent)
+            .figure()
             .foregroundStyle(window.color)
             .fixedSize()
     }

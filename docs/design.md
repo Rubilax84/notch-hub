@@ -8,7 +8,7 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 
 - **Quiet:** exactly the hardware notch, nothing drawn outside it.
 - **Compact:** one symbol on the left, one number on the right, read as a single piece of information and snug around the camera. Each side is 28 pt wide, the limited width Live Activities ask for.
-- **Expanded:** 460 pt wide and only as tall as its content, up to 480 pt; then it scrolls. Margins of 14 pt, 8 pt between tiles, corners of 32 pt outside and 20 pt on a tile.
+- **Expanded:** 460 pt wide and only as tall as its content, as tall as the display has room for, 900 pt at most; only then it scrolls. A page is made to be seen whole. Margins of 14 pt, 8 pt between tiles, corners of 34 pt outside and 20 pt on a tile: the outer one is the inner one and the margin, so both have one centre, as Apple asks; the curve is the system's continuous one.
 - **Overview:** tiles in the order of the modules. A tile is as wide as the hub or half of it; two halves stand beside each other and are equally tall. A tile names itself, so there are no headings.
 - **Page:** what lies behind a tile, one level deep and no deeper. The top row has a chevron and the module's name, as a navigation title has. The chevron leads back, and Escape does when the hub has the keyboard, which it never takes by itself. Whoever opens the hub again begins with the overview.
 - **External display:** the same content in a capsule.
@@ -28,7 +28,7 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 ## Type, symbols, controls
 
 - The system font. On tiles its sizes are fixed, as the picture has them: 13 to 14 pt semibold for a name, 11 to 11.5 for the line under it, 12 bold for the name of a tile. macOS does not scale text styles, so nothing is lost by it. A command is in the monospaced system font.
-- Figures are rounded, with digits of one width, and only the digits that change roll over (`rolls`). Small figures that change each second and stand many together do not roll.
+- Figures are rounded, with digits of one width, and change at once, without any movement (`figure`): the hub is no clock, and a figure that moves draws the eye each second. Rings, bars and the wave stand still between two figures too.
 - SF Symbols only, no drawn icons or emoji.
 - Standard SwiftUI buttons. Titles are verbs and short: "Allow", "Deny", "Leave to Claude". All of a card's buttons look alike: a prominent one would seem to be what Return presses. They are drawn as in an active window, since this one never becomes active and its buttons would look switched off. The button that lets a command run is not the default one: Return must not run it.
 - The title says what is asked, the command stands under it in full.

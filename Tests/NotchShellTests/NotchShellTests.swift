@@ -160,6 +160,12 @@ struct SurfaceLayoutTests {
         #expect(layout.rowHeight(isOpen: true) > layout.rowHeight(isOpen: false))
     }
 
+    @Test func openIsAsTallAsTheDisplayLetsIt() {
+        #expect(SurfaceLayout(surface: .notch(notch), compact: .nothing, floor: 0).openHeightLimit == 900)
+        let low = SurfaceLayout(surface: .notch(notch), compact: .nothing, floor: 382) // 600 high
+        #expect(low.openHeightLimit == 540 && low.windowFrame(isOpen: true).minY == 390)
+    }
+
     @Test(arguments: [SurfaceLayout.Compact.nothing, .dot, .glance])
     func openIsWideEnoughWhateverTheState(compact: SurfaceLayout.Compact) {
         let frame = SurfaceLayout(surface: .notch(notch), compact: compact).windowFrame(isOpen: true)
@@ -172,7 +178,7 @@ struct SurfaceLayoutTests {
         }
         #expect(layout(32).bottomRadius(isOpen: false) == 9 && layout(32).flare(isOpen: false) == 6)
         #expect(layout(16).bottomRadius(isOpen: false) == 4.5 && layout(16).flare(isOpen: false) == 3)
-        #expect(layout(16).bottomRadius(isOpen: true) == 32 && layout(16).flare(isOpen: true) == 10) // the open surface keeps its own
+        #expect(layout(16).bottomRadius(isOpen: true) == 34 && layout(16).flare(isOpen: true) == 10) // the open surface keeps its own
     }
 
     @Test func theOpenRowHasRoomForItsButtonBesideALowNotch() {
@@ -208,6 +214,25 @@ struct NotchShapeTests {
         #expect(path.contains(CGPoint(x: 50, y: 1)) && path.contains(CGPoint(x: 7, y: 20)))
         #expect(!path.contains(CGPoint(x: 3, y: 20)) && !path.contains(CGPoint(x: 6.5, y: 39.5)))
         #expect(path.boundingRect.width == 100)
+    }
+
+    /// The corner a window of the system would have.
+    @Test func theOpenCornerIsTheSystemsOwn() {
+        let rect = CGRect(x: 0, y: 0, width: 480, height: 400), body = rect.insetBy(dx: 10, dy: 0)
+        let path = NotchShape(flare: 10, bottomRadius: 34, roundsTop: false).path(in: rect)
+        let system = Path(roundedRect: body, cornerRadii: RectangleCornerRadii(bottomLeading: 34, bottomTrailing: 34), style: .continuous)
+        for y in stride(from: 340.5, to: 400, by: 1) {
+            for x in stride(from: 10.5, to: 60, by: 1) {
+                #expect(path.contains(CGPoint(x: x, y: y)) == system.contains(CGPoint(x: x, y: y)))
+                #expect(path.contains(CGPoint(x: 480 - x, y: y)) == path.contains(CGPoint(x: x, y: y)))
+            }
+        }
+    }
+
+    /// Lower than its corners while it closes.
+    @Test func aLowOneStaysInItsPlace() {
+        let low = CGRect(x: 0, y: 0, width: 100, height: 12)
+        #expect(low.insetBy(dx: -0.01, dy: -0.01).contains(NotchShape(flare: 6, bottomRadius: 34, roundsTop: false).path(in: low).boundingRect))
     }
 
     @Test func theCapsuleRoundsAllCorners() {

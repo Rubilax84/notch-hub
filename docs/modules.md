@@ -37,7 +37,7 @@ extension ModuleTile {
         ) { dismiss in
             HStack(spacing: 10) {
                 Ring(store.share, [Palette.green, Palette.mint]).frame(width: 42, height: 42)
-                Text("\(store.percent)%").font(.system(size: 14, weight: .bold, design: .rounded)).rolls(with: store.percent)
+                Text("\(store.percent)%").font(.system(size: 14, weight: .bold, design: .rounded)).figure()
             }
             .padding(12)
             .frame(minHeight: 150, maxHeight: .infinity, alignment: .top)     // as tall as the half beside it

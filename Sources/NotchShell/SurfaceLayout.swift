@@ -3,7 +3,12 @@ import CoreGraphics
 /// Sizes of the hub on one display, in points.
 struct SurfaceLayout: Equatable {
     static let openWidth: CGFloat = 460
-    static let openHeightLimit: CGFloat = 480
+    /// More would be a window and no notch any more.
+    static let tallest: CGFloat = 900
+    /// What is left free below the open surface and its shadow.
+    private static let bottomGap: CGFloat = 8
+    /// The corner of a tile and the margin beside it together, so that both corners have one centre.
+    static let openRadius: CGFloat = 34
     /// The width Live Activities ask a compact view to fit in.
     static let sideWidth: CGFloat = 28
     /// Room for the shadow of the open surface.
@@ -24,15 +29,21 @@ struct SurfaceLayout: Equatable {
 
     let surface: Surface
     let compact: Compact
+    /// The lower edge of the display.
+    private let floor: CGFloat
 
-    init(surface: Surface, compact: Compact) {
+    init(surface: Surface, compact: Compact, floor: CGFloat = -.infinity) {
         self.surface = surface
         self.compact = compact
+        self.floor = floor
     }
 
-    init(surface: Surface, signal: HubSignal) {
-        self.init(surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance)
+    init(surface: Surface, signal: HubSignal, floor: CGFloat = -.infinity) {
+        self.init(surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance, floor: floor)
     }
+
+    /// How tall the open surface may be: as tall as the display lets it, so that little has to be scrolled.
+    var openHeightLimit: CGFloat { min(top.y - floor - Self.shadowMargin.height - Self.bottomGap, Self.tallest) }
 
     /// The height of the top row, which stands beside the camera where there is one.
     func rowHeight(isOpen: Bool) -> CGFloat {
@@ -60,7 +71,7 @@ struct SurfaceLayout: Equatable {
     }
 
     func bottomRadius(isOpen: Bool) -> CGFloat {
-        if isOpen { return 32 }
+        if isOpen { return Self.openRadius }
         return surface.housing.map { $0.height * 9 / 32 } ?? Self.capsuleHeight / 2
     }
 
@@ -77,7 +88,7 @@ struct SurfaceLayout: Equatable {
         let width = isOpen
             ? Self.openWidth + 2 * flare(isOpen: true) + 2 * Self.shadowMargin.width
             : compactWidth + 2 * flare(isOpen: false)
-        let height = isOpen ? Self.openHeightLimit + Self.shadowMargin.height : rowHeight(isOpen: false)
+        let height = isOpen ? openHeightLimit + Self.shadowMargin.height : rowHeight(isOpen: false)
         let half = (width / 2 + topInWindow.width).rounded(.up)
         let bottom = (top.y - height).rounded(.down)
         return CGRect(x: top.x.rounded(.down) - half, y: bottom, width: 2 * half, height: top.y.rounded(.up) - bottom)

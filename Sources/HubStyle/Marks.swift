@@ -61,7 +61,7 @@ public struct Pill: View {
     public var body: some View {
         HStack(spacing: 4) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
-            Text(text).rolls(with: text)
+            Text(text).figure()
         }
         .font(.system(size: 11, weight: .semibold, design: .rounded))
         .padding(.horizontal, 7)

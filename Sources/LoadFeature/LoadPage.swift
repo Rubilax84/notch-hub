@@ -13,7 +13,7 @@ struct LoadPage: View {
         VStack(spacing: 8) {
             if let strain = strain.shown { StrainNote(strain: strain).transition(.opacity) }
             if !dials.isEmpty { DialRow(dials: dials) }
-            if sample.processor != .missing { MinuteGraph(lastMinute: store.lastMinute, turn: store.turn) }
+            if sample.processor != .missing { MinuteGraph(lastMinute: store.lastMinute) }
             if sample.jobs != .missing { JobList(jobs: sample.jobs.value ?? []) }
             if !details.isEmpty { DetailGrid(lines: details) }
         }
@@ -59,7 +59,7 @@ private struct DialRow: View {
                             Image(systemName: dial.kind.symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(dial.kind.colors[0])
                             Text(dial.line.text)
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
-                                .rolls(with: dial.line.text)
+                                .figure()
                                 .minimumScaleFactor(0.7)
                                 .frame(maxWidth: 52)
                         }
@@ -82,7 +82,6 @@ private struct DialRow: View {
 
 private struct MinuteGraph: View {
     let lastMinute: LastMinute
-    let turn: Int
 
     var body: some View {
         let peak = lastMinute.peak()
@@ -91,11 +90,11 @@ private struct MinuteGraph: View {
                 TileHead("waveform.path.ecg", "Last minute", Palette.cyan)
                 Spacer()
                 if let peak {
-                    Text("peak \(peak)").font(.system(size: 11, weight: .medium)).rolls(with: peak).foregroundStyle(.quiet)
+                    Text("peak \(peak)").font(.system(size: 11, weight: .medium)).figure().foregroundStyle(.quiet)
                 }
             }
             .padding(.horizontal, 12)
-            Wave(lastMinute.wave, turn: turn, colors: [Palette.red, Palette.yellow, Palette.green, Palette.cyan])
+            Wave(lastMinute.wave, colors: [Palette.red, Palette.yellow, Palette.green, Palette.cyan])
         }
         .padding(.vertical, 12)
         .frame(height: 112)
@@ -139,7 +138,7 @@ private struct JobRow: View {
                     NameLine(job.name, in: job.project, size: 12.5).frame(maxWidth: .infinity, alignment: .leading)
                     Text(job.coresText(withUnit: isFirst))
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .rolls(with: job.share)
+                        .figure()
                         .foregroundStyle(job.kind.colors[0])
                         .fixedSize()
                 }

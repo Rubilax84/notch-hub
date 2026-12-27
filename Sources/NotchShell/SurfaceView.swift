@@ -11,7 +11,7 @@ public struct DisplayPlace: Equatable, Sendable {
 extension EnvironmentValues {
     @Entry public var displayPlace: DisplayPlace?
     /// How tall the content of an open surface may be.
-    @Entry public var contentHeightLimit = SurfaceLayout.openHeightLimit
+    @Entry public var contentHeightLimit = SurfaceLayout.tallest
     @Entry public var hubVisit = HubVisit()
 }
 
@@ -34,7 +34,7 @@ final class SurfaceModel {
         visit = HubVisit(on: place.display)
     }
 
-    var layout: SurfaceLayout { SurfaceLayout(surface: surface, signal: signal) }
+    var layout: SurfaceLayout { SurfaceLayout(surface: surface, signal: signal, floor: place.frame.minY) }
 }
 
 /// The black surface around the camera: a compact row, and the content under it when open.
@@ -96,7 +96,7 @@ struct SurfaceView<Content: View>: View {
         .overlayPreferenceValue(HubTitle.Key.self, alignment: .top) { title in
             header(page, named: title).frame(height: model.layout.rowHeight(isOpen: true))
         }
-        .environment(\.contentHeightLimit, SurfaceLayout.openHeightLimit - model.layout.rowHeight(isOpen: true))
+        .environment(\.contentHeightLimit, model.layout.openHeightLimit - model.layout.rowHeight(isOpen: true))
         .environment(\.hubVisit, model.visit)
         .environment(\.appearsActive, true) // the window never takes the keyboard, and buttons in such a window look switched off
     }

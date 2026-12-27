@@ -52,14 +52,12 @@ Measured in the real shell on the display, release build, in percent of one core
 | | Processor | Memory |
 | --- | --- | --- |
 | Closed | 0.00 to 0.01%, as without the module | about 10 MB more than an empty hub |
-| Open, nothing moving | about 1.4% | another 12 MB, on the page 27 MB |
+| Open | about 1.4% | another 12 MB, on the page 27 MB |
 | of that, sampling | 0.3 to 1.0% | |
-| Each frame of what moves | 0.15 to 0.4 ms on the tile, 0.5 ms on the page | |
 | Open, the displays asleep | 0.01%, no sampling | |
 
-- **What moves** is the wave, the dials and the digits, about half of each second. The app draws it itself, frame by frame. At 120 frames a second that would make 1 to 3% more for the tile and about 3% for the page. This is worked out from the frames, not measured: the display was asleep, and then nothing holds the frames back. `Cost` has to be run once on a display that is awake.
-- So an open hub leaves its overview out while the displays sleep, or it would take a whole core until morning. And the ten small figures of the page do not roll: they cost as much as all the rest of it.
-
+- **Nothing moves between two samples.** The wave, the dials and the digits did at first, for half of each second, and the app had to draw each frame itself. On an awake display the open hub was seen at about half a core that way.
+- So an open hub leaves its overview out while the displays sleep, so that nothing is drawn for nobody.
 - The sampling runs at a low priority, so on the slow cores: a sample takes 6 to 7 ms there, two thirds of it for the processes. The spread comes from their clock.
 - **Open:** one sample a second from the `.task` of the tile or the page, whichever is seen, shared by all displays; going from one to the other does not interrupt it. The second one comes after 0.3 s. When the last viewer is gone, or the displays sleep, all is let go.
 - **Closed:** the notices of the system are awaited: heat, memory, waking, an app that starts or comes to the front. At each the signs are looked at once, and again by itself: every 10 seconds while something suggests work (heat above nominal, short memory, or a load from half of the cores up), else every 30, since macOS sends no notice when a load grows and agents building in the background are just that case. A look is three system calls, not a sample. The load is an average of the last minute, so the symbol follows a jump by about a minute.

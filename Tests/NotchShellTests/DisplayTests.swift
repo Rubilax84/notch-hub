@@ -19,7 +19,7 @@ struct DisplayTests {
         #expect(surface(report) == .notch(report.hole))
         #expect(surface(report, HubSignal.quiet) == .notch(report.hole))
         for compact in [SurfaceLayout.Compact.nothing, .dot, .glance] {
-            let layout = SurfaceLayout(surface: .notch(report.hole), compact: compact)
+            let layout = SurfaceLayout(surface: .notch(report.hole), compact: compact, floor: report.frame.minY)
             let closed = layout.windowFrame(isOpen: false), open = layout.windowFrame(isOpen: true)
             #expect(layout.cameraWidth == report.gap.width && layout.rowHeight(isOpen: false) == report.gap.height)
             #expect(isInWholePoints(closed) && isInWholePoints(open))
@@ -39,7 +39,7 @@ struct DisplayTests {
         let surface = try #require(surface(report))
         #expect(surface == .capsule(below: CGPoint(x: report.hole.midX, y: report.frame.maxY - 45)))
         for isOpen in [false, true] {
-            let window = SurfaceLayout(surface: surface, compact: .glance).windowFrame(isOpen: isOpen)
+            let window = SurfaceLayout(surface: surface, compact: .glance, floor: report.frame.minY).windowFrame(isOpen: isOpen)
             #expect(window.maxY <= report.frame.maxY - 45 && !window.intersects(report.hole))
             #expect(isInWholePoints(window) && report.frame.contains(window))
         }
@@ -52,7 +52,7 @@ struct DisplayTests {
         #expect(report.camera == nil)
         let surface = try #require(surface(report))
         #expect(surface == .capsule(below: CGPoint(x: report.frame.midX, y: report.frame.maxY)))
-        #expect(report.frame.contains(SurfaceLayout(surface: surface, compact: .glance).windowFrame(isOpen: true)))
+        #expect(report.frame.contains(SurfaceLayout(surface: surface, compact: .glance, floor: report.frame.minY).windowFrame(isOpen: true)))
         #expect(self.surface(report, HubSignal.quiet) == nil)
     }
 

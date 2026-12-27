@@ -16,25 +16,22 @@ struct NotchShape: Shape {
             return Path(roundedRect: rect, cornerRadius: min(bottomRadius, rect.height / 2), style: .continuous)
         }
         let body = rect.insetBy(dx: flare, dy: 0)
-        // A continuous corner starts further out than a circle of the same radius and bends into it gradually.
-        let reach = max(0, min(bottomRadius * 1.28, body.width / 2, body.height - flare))
-        let pull = reach * 0.29
+        let radius = min(bottomRadius, body.width / 2, body.height)
+        // The system's own corner, so that it runs alongside those of the tiles in it.
+        let path = Path(roundedRect: body, cornerRadii: RectangleCornerRadii(bottomLeading: radius, bottomTrailing: radius), style: .continuous)
+        return flare > 0 ? path.union(flares(beside: body)) : path
+    }
+
+    /// The outward curves at the top. They reach a little into the body, or a seam would be left between them.
+    private func flares(beside body: CGRect) -> Path {
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: body.minX, y: rect.minY + flare), control: CGPoint(x: body.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: body.minX, y: rect.maxY - reach))
-        path.addCurve(
-            to: CGPoint(x: body.minX + reach, y: rect.maxY),
-            control1: CGPoint(x: body.minX, y: rect.maxY - pull), control2: CGPoint(x: body.minX + pull, y: rect.maxY)
-        )
-        path.addLine(to: CGPoint(x: body.maxX - reach, y: rect.maxY))
-        path.addCurve(
-            to: CGPoint(x: body.maxX, y: rect.maxY - reach),
-            control1: CGPoint(x: body.maxX - pull, y: rect.maxY), control2: CGPoint(x: body.maxX, y: rect.maxY - pull)
-        )
-        path.addLine(to: CGPoint(x: body.maxX, y: rect.minY + flare))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: body.maxX, y: rect.minY))
-        path.closeSubpath()
+        for (edge, out) in [(body.minX, -flare), (body.maxX, flare)] {
+            path.move(to: CGPoint(x: edge + out, y: body.minY))
+            path.addQuadCurve(to: CGPoint(x: edge, y: body.minY + flare), control: CGPoint(x: edge, y: body.minY))
+            path.addLine(to: CGPoint(x: edge - out / 2, y: body.minY + flare))
+            path.addLine(to: CGPoint(x: edge - out / 2, y: body.minY))
+            path.closeSubpath()
+        }
         return path
     }
 }

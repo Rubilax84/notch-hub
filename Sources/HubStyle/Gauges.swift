@@ -24,7 +24,6 @@ public struct Ring: View {
                         style: StrokeStyle(lineWidth: width, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
-                    .glides(with: share)
             }
         }
         .padding(width / 2)
@@ -57,7 +56,6 @@ public struct Bar: View {
                 }
             }
             .frame(height: 5)
-            .glides(with: share)
             .accessibilityHidden(true)
     }
 

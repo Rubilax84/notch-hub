@@ -79,11 +79,6 @@ struct WaveTests {
         let dot = WaveShape(lines: [line((0.5, 0.5))], isFilled: false).path(in: rect)
         #expect(!dot.isEmpty && dot.currentPoint == CGPoint(x: 60, y: 10))
     }
-
-    @Test func slidesByWhatTheNewestPointHasAdded() {
-        #expect(Wave.step(of: []) == 0 && Wave.step(of: [line((0, 1), (0.3, 1)), line((1, 1))]) == 0)
-        #expect(Wave.step(of: [line((0.5, 1), (0.75, 1), (1, 1))]) == 0.25)
-    }
 }
 
 @MainActor
