@@ -1,0 +1,63 @@
+@testable import AgentsFeature
+import AppKit
+import Core
+@testable import NotchShell
+import SwiftUI
+import Testing
+import TestSupport
+
+/// The tiles and the page of the sessions in the real shell, on a display that is not there.
+@MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
+struct SessionHubTests {
+    private let desk = Desk()
+    private let began = Date.now - 310
+    private let screen = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), camera: .notch(CGRect(x: -19336.5, y: -19050, width: 185, height: 32)))
+    private final class Log { var opened: [String] = []; var works = true }
+    private let log = Log()
+
+    private func session(_ name: String, _ activity: Session.Activity) -> Session {
+        Session(id: SessionID(source: .test, value: name), name: name, folder: URL(filePath: "/work/shop"), activity: activity, since: began, processID: 1)
+    }
+
+    private func open(_ sessions: [Session]) async throws -> (shell: NotchShell<AnyView>, panel: NotchPanel) {
+        await desk.sessions.follow(ListSource(lists: [sessions]))
+        let shell = desk.shell(Surroundings(screens: { [screen] in [screen] }, pointer: { .zero }, announce: { _ in })) { [log] in
+            log.opened.append($0.name)
+            return log.works
+        }
+        shell.arrange()
+        shell.surfaces[9]?.handle(.clicked)
+        return (shell, try #require(shell.surfaces[9]?.panel))
+    }
+
+    private func press(_ title: String, _ panel: NSPanel) async {
+        #expect(await eventually { AccessibleTree(panel).button(title) != nil }, "no button \(title)")
+        AccessibleTree(panel).button(title)?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+    }
+
+    private func words(_ panel: NSPanel, _ part: String) -> Bool { AccessibleTree(panel).words.contains { $0.contains(part) } }
+
+    @Test func openShowsTheSessionAndClosesTheHubOnlyIfThatWorked() async throws {
+        let (shell, panel) = try await open([session("Checkout", .waiting), session("Landing", .working)])
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        log.works = false
+        await press("Open Checkout", panel)
+        #expect(await eventually { log.opened == ["Checkout"] })
+        #expect(shell.surfaces[9]?.model.mode == .pinned)
+        log.works = true
+        await press("Landing, shop, Working, 5 min", panel)
+        #expect(await eventually { log.opened == ["Checkout", "Landing"] && shell.surfaces[9]?.model.mode == .collapsed })
+    }
+
+    @Test func thePageHasEverySession() async throws {
+        let names = (1...6).map { "Session \($0)" }
+        let (shell, panel) = try await open(names.map { session($0, .working) } + [session("Asks", .waiting)])
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        #expect(await eventually { words(panel, "Session 4") && words(panel, "Sessions, 2 more") })
+        #expect(!words(panel, "Session 5"))
+        await press("Sessions, 2 more", panel)
+        #expect(await eventually { words(panel, "Back") && (names + ["Asks"]).allSatisfy { words(panel, $0) } })
+        await press("Session 6, shop, Working, 5 min", panel)
+        #expect(await eventually { log.opened == ["Session 6"] && shell.surfaces[9]?.model.mode == .collapsed })
+    }
+}

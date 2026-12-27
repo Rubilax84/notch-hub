@@ -1,11 +1,13 @@
+import HubStyle
 import NotchShell
 import SwiftUI
 
-/// What the open hub shows: the page that wants attention, or the modules one below the other.
+/// What the open hub shows: the page that wants attention, the page of a module, or the tiles of all.
 public struct HubView: View {
     private let hub: ModuleHub
     private let page: HubPage
     private let dismiss: () -> Void
+    @Environment(\.hubVisit) private var visit
 
     public init(hub: ModuleHub, page: HubPage, dismiss: @escaping () -> Void) {
         self.hub = hub
@@ -15,7 +17,16 @@ public struct HubView: View {
 
     public var body: some View {
         switch page {
-        case .overview: Overview(sections: hub.sections, dismiss: dismiss)
+        case .overview:
+            let open = hub.page(in: visit)
+            ZStack(alignment: .top) {
+                if let open, let content = open.section?.page {
+                    Scrolling { content(dismiss) }.id(open.id).transition(Motion.swap)
+                } else {
+                    Overview(tiles: hub.tiles, open: { hub.open($0, in: visit) }, dismiss: dismiss).transition(Motion.swap)
+                }
+            }
+            .modifier(PageTitle(module: open, back: { hub.goBack(in: visit) }))
         case .attention:
             if let module = hub.attending, let attention = module.attention {
                 attention.content(dismiss).id(module.id)
@@ -24,41 +35,64 @@ public struct HubView: View {
     }
 }
 
-private struct Overview: View {
-    let sections: [HubModule]
-    let dismiss: () -> Void
+/// The overview has the title of the hub.
+private struct PageTitle: ViewModifier {
+    let module: HubModule?
+    let back: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .hubTitle(module?.name, back: back)
+            .accessibilityAction(.escape) { if module != nil { back() } }
+    }
+}
+
+/// As tall as what is in it, up to what the display has room for.
+private struct Scrolling<Content: View>: View {
+    @ViewBuilder let content: Content
     @Environment(\.contentHeightLimit) private var heightLimit
+    @State private var position = ScrollPosition(edge: .top)
 
     var body: some View {
-        if sections.isEmpty {
+        ScrollView {
+            content
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .padding(.bottom, 14)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollPosition($position)
+        .scrollEdgeEffectStyle(.soft, for: .vertical)
+        .frame(maxHeight: heightLimit)
+        .fixedSize(horizontal: false, vertical: true)
+        .task { // the spring of the opening goes beyond its end for a moment, and leaves a long list two points below its beginning
+            try? await Task.sleep(for: Motion.settled)
+            if !position.isPositionedByUser { position.scrollTo(edge: .top) }
+        }
+    }
+}
+
+private struct Overview: View {
+    let tiles: [HubTile]
+    let open: (HubModule) -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        if tiles.isEmpty {
             Text("Nothing is going on")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
         } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(sections) { module in
-                        // A single one is named in the top row already.
-                        if sections.count > 1 { heading(module.name) }
-                        module.section?.content(dismiss)
+            Scrolling {
+                TileGrid {
+                    ForEach(tiles) { tile in
+                        TileView(tile: tile.tile, open: tile.opensPage ? { open(tile.module) } : nil, dismiss: dismiss)
+                            .layoutValue(key: TileWidth.self, value: tile.tile.width)
+                            .transition(.opacity)
                     }
                 }
-                .animation(Motion.change, value: sections.map(\.id))
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollEdgeEffectStyle(.soft, for: .vertical)
-            .frame(maxHeight: heightLimit)
-            .fixedSize(horizontal: false, vertical: true) // as tall as the modules, up to the limit
         }
-    }
-
-    private func heading(_ name: String) -> some View {
-        Text(name)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, 20)
-            .padding(.top, 6)
     }
 }

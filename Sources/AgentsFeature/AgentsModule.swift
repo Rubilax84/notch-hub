@@ -18,8 +18,15 @@ extension HubModule {
         return HubModule(
             id: ID("agents"), name: "Sessions", changes: changes, run: run,
             glance: { Glance(sessions.rows.map(\.status)) },
-            section: ModuleSection(isEmpty: { sessions.rows.isEmpty && sessions.failures.isEmpty }, seen: { sessions.markSeen() }) { dismiss in
-                SessionListView(store: sessions, isAnsweringOff: isAnsweringOff) { _ = show($0, dismiss) }
+            section: ModuleSection(
+                tiles: {
+                    // Answering that is off is worth a line, not a tile of its own.
+                    guard !sessions.rows.isEmpty || !sessions.failures.isEmpty else { return [] }
+                    return SessionTiles(sessions.rows).tiles(notes: sessions.notes(isAnsweringOff: isAnsweringOff)) { _ = show($0, $1) }
+                },
+                seen: { sessions.markSeen() }
+            ) { dismiss in
+                SessionPage(store: sessions, isAnsweringOff: isAnsweringOff) { _ = show($0, dismiss) }
             },
             attention: ModuleAttention(current: { Attention(requests) }) { dismiss in
                 RequestCardView(store: requests, sessions: sessions) { show($0, dismiss) }

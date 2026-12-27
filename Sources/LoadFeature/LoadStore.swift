@@ -1,11 +1,13 @@
 import LoadCore
 import Observation
 
-/// What the section shows. The Mac is measured only while somebody looks.
+/// What the tile and the page show. The Mac is measured only while somebody looks.
 @MainActor @Observable
 final class LoadStore {
     private(set) var sample: LoadSample?
     private(set) var lastMinute = LastMinute()
+    /// How many points the last minute was given so far.
+    private(set) var turn = 0
     @ObservationIgnored private let source: any LoadSource
     @ObservationIgnored private let now: () -> LastMinute.Instant
     /// The hub can be open on several displays at once.
@@ -32,6 +34,8 @@ final class LoadStore {
     private func take(_ sample: LoadSample) {
         guard viewers > 0 else { return }
         self.sample = sample
-        if let use = sample.processor.value { lastMinute.add(use, at: now()) }
+        guard let use = sample.processor.value else { return }
+        lastMinute.add(use, at: now())
+        turn += 1
     }
 }

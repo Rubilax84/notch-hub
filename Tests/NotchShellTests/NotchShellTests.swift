@@ -172,7 +172,7 @@ struct SurfaceLayoutTests {
         }
         #expect(layout(32).bottomRadius(isOpen: false) == 9 && layout(32).flare(isOpen: false) == 6)
         #expect(layout(16).bottomRadius(isOpen: false) == 4.5 && layout(16).flare(isOpen: false) == 3)
-        #expect(layout(16).bottomRadius(isOpen: true) == 24 && layout(16).flare(isOpen: true) == 10) // the open surface keeps its own
+        #expect(layout(16).bottomRadius(isOpen: true) == 32 && layout(16).flare(isOpen: true) == 10) // the open surface keeps its own
     }
 
     @Test func theOpenRowHasRoomForItsButtonBesideALowNotch() {
@@ -275,6 +275,39 @@ struct SurfaceControllerTests {
         surface.remove()
     }
 
+    /// A page that was asked for must not go away with the pointer.
+    @Test func aClickInsideKeepsWhatThePointerHasOpened() {
+        let surface = make()
+        surface.handle(.pointerRested)
+        surface.model.drawnSize = CGSize(width: 440, height: 200)
+        surface.clicked(at: CGPoint(x: away.frame.midX, y: away.frame.maxY - 100))
+        #expect(surface.model.mode == .pinned)
+        surface.handle(.dismissed)
+        surface.handle(.called)
+        surface.clicked(at: CGPoint(x: away.frame.midX, y: away.frame.maxY - 100))
+        #expect(surface.model.mode == NotchMode(overview: .closed, isAttending: true), "what wants attention is not the overview")
+        surface.remove()
+    }
+
+    @Test func aVisitLastsFromTheOpeningToTheClosingAlsoUnderAttention() {
+        let surface = make(), before = surface.model.visit
+        surface.handle(.pointerRested)
+        let first = surface.model.visit
+        #expect(first != before && first.display == away.id)
+        surface.handle(.clicked)
+        surface.handle(.called)
+        surface.handle(.released)
+        #expect(surface.model.visit == first)
+        surface.handle(.dismissed)
+        #expect(surface.model.visit == first, "what it was is still seen while it closes")
+        surface.handle(.called)
+        surface.handle(.released)
+        #expect(surface.model.visit == first, "nobody has opened the overview")
+        surface.handle(.clicked)
+        #expect(surface.model.visit != first)
+        surface.remove()
+    }
+
     @Test func aRemovedSurfaceIgnoresItsTimers() async throws {
         let surface = make()
         surface.pointer(isInside: true)
@@ -355,6 +388,42 @@ struct NotchShellTests {
         shell.show(quiet)
         #expect(modes(shell) == [1: .collapsed])
         #expect(world.closes == 0) // nobody has looked at the overview
+    }
+
+    /// Nobody sees it then, and what moves in it would take a whole core. A request is another matter.
+    @Test func leavesOutTheOverviewWhileTheDisplaysSleep() async throws {
+        let world = World([inner], pointer: onInner), shell = shell(world), workspace = NSWorkspace.shared.notificationCenter
+        defer { end(shell) }
+        shell.start()
+        let surface = try #require(shell.surfaces[1]), panel = try #require(surface.panel)
+        func shows(_ text: String) -> Bool { AccessibleTree(panel).words.contains(text) }
+        surface.handle(.clicked)
+        #expect(await eventually { shows("overview") })
+        let visit = surface.model.visit
+
+        workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+        #expect(await eventually { !shows("overview") })
+        #expect(surface.model.mode == .pinned && world.closes == 0, "it is not closed, and what it tells is not seen")
+        shell.show(asking)
+        #expect(await eventually { shows("attention") })
+        shell.show(quiet)
+        #expect(await eventually { !shows("attention") && !shows("overview") })
+
+        workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        #expect(await eventually { shows("overview") })
+        #expect(surface.model.visit == visit)
+    }
+
+    /// The notice of the waking may not come. An open hub must never be empty before the eyes of the user.
+    @Test(arguments: [NotchEvent.clicked, .pointerRested]) func isAwakeWhenSomebodyOpensIt(event: NotchEvent) throws {
+        let shell = shell(World([inner], pointer: onInner))
+        defer { end(shell) }
+        let model = try #require(shell.surfaces[1]).model
+        shell.displaysChanged(areAwake: false)
+        shell.surfaces[1]?.handle(.pointerLeft)
+        #expect(!model.isAwake)
+        shell.surfaces[1]?.handle(event)
+        #expect(model.isAwake && model.mode.isOpen)
     }
 
     @Test func theNextAttentionGoesWhereThePointerIsThen() {

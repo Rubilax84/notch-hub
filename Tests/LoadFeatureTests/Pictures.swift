@@ -20,15 +20,16 @@ struct LoadPictures {
         return isOnDisplay ? NSScreen.screens.compactMap { Screen($0, windows: []) }.first { $0.camera != nil } ?? outside : outside
     }()
 
-    @Test(arguments: ["calm", "awaited", "choking", "choking-closed", "unfolded", "hottest-unfolded", "public-only", "public-only-unfolded"])
+    @Test(arguments: ["calm", "awaited", "choking", "hot", "choking-closed", "page", "awaited-page", "choking-page", "hottest-page", "public-only", "public-only-page", "nothing", "nothing-page"])
     func section(kind: String) async throws {
         let bench = Bench(), middle = CGPoint(x: inner.frame.midX, y: inner.frame.midY), inner = inner
         let shell = bench.shell(Surroundings(screens: { [inner] }, pointer: { middle }, announce: { _ in }))
         shell.arrange()
         defer { shell.surfaces.values.forEach { $0.remove() } }
         while bench.strain.told.listening == 0 { try await Task.sleep(for: .milliseconds(5)) }
-        if kind.hasPrefix("choking") {
-            bench.strain.told.say(StrainSigns(load: 4))
+        let isChoking = kind.hasPrefix("choking") || kind == "hot"
+        if isChoking {
+            bench.strain.told.say(kind == "hot" ? StrainSigns(heat: .serious) : StrainSigns(load: 4))
             while bench.waits.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
             bench.pass(20)
             bench.wake()
@@ -36,13 +37,13 @@ struct LoadPictures {
         if kind != "choking-closed" {
             shell.surfaces[inner.id]?.handle(.clicked)
             while bench.load.told.listening == 0 { try await Task.sleep(for: .milliseconds(5)) }
-            var sample: LoadSample = kind.hasPrefix("public") ? .publicOnly : kind == "choking" ? .choking : .working
+            var sample: LoadSample = kind.hasPrefix("public") ? .publicOnly : kind.hasPrefix("nothing") ? LoadSample() : isChoking ? .choking : .working
             if kind.hasPrefix("hottest") {
                 sample.temperature = .known(Temperature(celsius: 82, place: .hottestSensor))
                 sample.fans = .known([2501, 2480])
             }
-            for second in 0..<(kind == "awaited" ? 0 : 55) {
-                sample.processor = .known(kind == "choking" ? min(Double(second) / 20, 1) : 0.35 + 0.2 * sin(Double(second) / 3) + (second == 30 ? 0.4 : 0))
+            for second in 0..<(kind.hasPrefix("awaited") ? 0 : 55) {
+                if !kind.hasPrefix("nothing") { sample.processor = .known(isChoking ? min(Double(second) / 20, 1) : 0.35 + 0.2 * sin(Double(second) / 3) + (second == 30 ? 0.4 : 0)) }
                 bench.load.told.say(sample)
                 try await Task.sleep(for: .milliseconds(8))
                 bench.pass(second == 14 ? 5 : 1)
@@ -50,8 +51,9 @@ struct LoadPictures {
         }
         try await Task.sleep(for: .milliseconds(900))
         let panel = try #require(shell.surfaces[inner.id]?.panel)
-        if kind.hasSuffix("unfolded") {
-            press("Mac load", in: panel)
+        if kind.hasSuffix("page") {
+            AccessibleTree(panel).elements.first { ($0.value(forKey: "accessibilityRole") as? String) == "AXButton" && ($0.value(forKey: "accessibilityLabel") as? String)?.contains("Mac") == true }?
+                .perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
             try await Task.sleep(for: .milliseconds(700))
         }
         try await take(panel, to: "\(try #require(pictureFolder))/\(kind).png")
@@ -70,9 +72,5 @@ struct LoadPictures {
         try camera.run()
         while camera.isRunning { try await Task.sleep(for: .milliseconds(10)) }
         #expect(camera.terminationStatus == 0)
-    }
-
-    private func press(_ title: String, in panel: NSPanel) {
-        AccessibleTree(panel).button(title)?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
     }
 }

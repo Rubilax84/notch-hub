@@ -1,25 +1,38 @@
 import Foundation
+import HubStyle
 import Limits
 import SwiftUI
 
 extension LimitWindow {
-    var symbol: String {
-        switch percent {
-        case ..<25: "gauge.with.dots.needle.0percent"
-        case ..<50: "gauge.with.dots.needle.33percent"
-        case ..<75: "gauge.with.dots.needle.67percent"
-        default: "gauge.with.dots.needle.100percent"
-        }
-    }
+    /// Of the figure that tells it: white while there is enough.
+    var color: Color { percent == 100 ? Palette.rose : isNear ? Palette.yellow : .white }
 
-    /// Quiet until it is near.
-    var color: Color { percent == 100 ? .red : isNear ? .yellow : .secondary }
+    /// The same for its ring, `nil` while the ring has the colours of its agent.
+    var warning: [Color]? { percent == 100 ? [Palette.red] : isNear ? [Palette.yellow] : nil }
 
-    /// How long it holds: "5h", "7d" or, for the one everybody calls so, "Week".
-    func name(_ width: Duration.UnitsFormatStyle.UnitWidth, locale: Locale = .current) -> String {
-        if minutes == Self.week { return "Week" }
+    var share: Double { Double(percent) / 100 }
+
+    /// How long it holds, "5 hours" or, for the one everybody calls so, "Week", and which models share it where not all do.
+    func name(locale: Locale = .current) -> String {
         let units: Set<Duration.UnitsFormatStyle.Unit> = isLong ? [.days] : [.hours, .minutes]
-        return Duration.seconds(minutes * 60).formatted(.units(allowed: units, width: width, maximumUnitCount: 1).locale(locale))
+        let length = minutes == Self.week ? "Week"
+            : Duration.seconds(minutes * 60).formatted(.units(allowed: units, width: .wide, maximumUnitCount: 1).locale(locale))
+        return length + (models.map { " of \($0)" } ?? "")
+    }
+}
+
+extension LimitOwner {
+    /// Where there is room for one word: the login, for that is what tells two of one agent apart.
+    var shortName: String { profile ?? agent }
+}
+
+extension LimitsStore {
+    /// What stands in place of figures that are not there.
+    var silence: String { phase == .answered ? "The agents gave no figures" : "Asking the agents…" }
+
+    /// The tile in words, for VoiceOver.
+    var spoken: String {
+        (["Limits"] + (lines.isEmpty ? [silence] : lines.prefix(LimitsTile.room).map { LimitWords(line: $0, now: .now).spoken })).joined(separator: ". ")
     }
 }
 
@@ -42,7 +55,8 @@ struct LimitWords {
     }
 
     /// When the window in front starts anew.
-    var reset: String? { line.front.resets.map { "Resets \($0.formatted(style(for: $0.timeIntervalSince(now))))" } }
+    var reset: String? { reset(of: line.front) }
+    func reset(of window: LimitWindow) -> String? { window.resets.map { "Resets \($0.formatted(style(for: $0.timeIntervalSince(now))))" } }
 
     /// The time for today and the night, the day of the week as well for the days after, and later only the date.
     private func style(for ahead: TimeInterval) -> Date.FormatStyle {
@@ -51,11 +65,15 @@ struct LimitWords {
         return ahead >= Self.day ? style.weekday(.abbreviated).hour().minute() : style.hour().minute()
     }
 
-    /// All of it, for VoiceOver.
-    var spoken: String {
-        let windows = [line.short, line.long].compactMap(\.self).map { window in
-            "\(window.name(.wide, locale: locale))\(window.models.map { " of \($0)" } ?? ""): \(window.percent) percent used"
-        }
-        return ([line.owner.agent] + [line.owner.profile].compactMap(\.self) + windows + [reset, age].compactMap(\.self)).joined(separator: ", ")
+    /// The rings, for VoiceOver.
+    var spoken: String { joined([line.short, line.long].compactMap(\.self).map(said) + [reset].compactMap(\.self)) }
+    /// Every window with its own reset.
+    func spoken(_ windows: [LimitWindow]) -> String {
+        joined(windows.map { [said($0), reset(of: $0)].compactMap(\.self).joined(separator: ", ") })
+    }
+
+    private func said(_ window: LimitWindow) -> String { "\(window.name(locale: locale)): \(window.percent) percent used" }
+    private func joined(_ parts: [String]) -> String {
+        ([line.owner.agent] + [line.owner.profile].compactMap(\.self) + parts + [age].compactMap(\.self)).joined(separator: ", ")
     }
 }

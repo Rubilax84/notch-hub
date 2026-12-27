@@ -11,19 +11,39 @@ struct Line: Equatable, Identifiable {
     static let awaited = "–"
 }
 
+/// A figure that has a full measure, as a ring shows it.
+struct Dial: Equatable, Identifiable {
+    enum Kind { case processor, heat, memory, power }
+
+    var kind: Kind
+    var line: Line
+    /// `nil` while it is awaited.
+    var share: Double?
+    var id: Kind { kind }
+}
+
 extension LoadSample {
-    /// The four of the row. One that this Mac does not tell is left out.
-    func headlines(locale: Locale = .current) -> [Line] {
-        let words = Words(locale: locale)
+    /// About what a chip draws for each of its cores when all of it works. There is no figure for the most it can: this one was
+    /// measured on an M5 with ten cores, and beyond it the ring is full.
+    private static let wattsForEachCore = 2.5
+    private static let usualCores = 10
+
+    /// The four of the page, and the first two of them on the tile. One that this Mac does not tell is left out.
+    func dials(locale: Locale = .current) -> [Dial] {
+        let words = Words(locale: locale), count = cores.reduce(0) { $0 + $1.count }
+        let most = Double(count > 0 ? count : Self.usualCores) * Self.wattsForEachCore
+        func dial<Value>(_ kind: Dial.Kind, _ title: String, _ figure: Figure<Value>, _ text: (Value) -> String?, _ share: (Value) -> Double?) -> Dial? {
+            line(title, figure, text).map { Dial(kind: kind, line: $0, share: figure.value.flatMap(share)) }
+        }
         return [
-            line("Power", power, words.watts(\.total)),
-            line("Processor", processor, words.percent),
-            line(temperature.value?.place == .hottestSensor ? "Hottest sensor" : "Temperature", temperature) { words.degrees($0.celsius) },
-            line("Memory", memory) { words.gigabytes($0.used, digits: 0) },
+            dial(.processor, "Processor", processor, words.percent) { $0 },
+            dial(.heat, temperature.value?.place == .hottestSensor ? "Hottest sensor" : "Heat", temperature, { words.degrees($0.celsius) }) { $0.celsius / 100 },
+            dial(.memory, "Memory", memory, { words.gigabytes($0.used, digits: 0) }) { $0.total > 0 ? Double($0.used) / Double($0.total) : nil },
+            dial(.power, "Power", power, words.watts(\.total)) { $0.total.map { $0 / most } },
         ].compactMap { $0 }
     }
 
-    /// What the row has no room for.
+    /// What the rings have no room for.
     func details(locale: Locale = .current) -> [Line] {
         let words = Words(locale: locale)
         let cores = cores.map { kind in
@@ -40,6 +60,12 @@ extension LoadSample {
         return cores + parts.compactMap { $0 }
     }
 
+    /// The tile in words, for VoiceOver.
+    func spoken(strain: Strain?, locale: Locale = .current) -> String {
+        let figures = dials(locale: locale).filter { $0.line.text != Line.awaited }.map { "\($0.line.title) \($0.line.text)" }
+        return ([strain?.title ?? "Mac"] + figures + [jobs.value?.first?.spoken(locale: locale)].compactMap { $0 }).joined(separator: ", ")
+    }
+
     private func line<Value>(_ title: String, _ figure: Figure<Value>, _ words: (Value) -> String?) -> Line? {
         figure.text(words).map { Line(title: title, text: $0) }
     }
@@ -51,14 +77,19 @@ extension LoadSample {
     }
 }
 
+extension LastMinute {
+    /// The most there was, `nil` when nobody has looked yet.
+    func peak(locale: Locale = .current) -> String? { lines.joined().map(\.use).max().map(Words(locale: locale).percent) }
+}
+
 extension Job {
-    /// Counted as Activity Monitor does: 100% is one core.
-    func shareText(locale: Locale = .current) -> String { Words(locale: locale).percent(share) }
+    /// In cores: 1 is one in full use.
+    func coresText(locale: Locale = .current, withUnit: Bool = true) -> String {
+        share.formatted(.number.precision(.fractionLength(1)).locale(locale)) + (withUnit ? " cores" : "")
+    }
 
     /// For VoiceOver.
-    func spoken(locale: Locale = .current) -> String {
-        [name, project, "\(shareText(locale: locale)) of a core"].compactMap { $0 }.joined(separator: ", ")
-    }
+    func spoken(locale: Locale = .current) -> String { [name, project, coresText(locale: locale)].compactMap { $0 }.joined(separator: ", ") }
 }
 
 private extension Figure {
@@ -83,9 +114,10 @@ private struct Words {
 
     func watts(_ part: KeyPath<ChipPower, Double?>) -> (ChipPower) -> String? { { $0[keyPath: part].map(watts) } }
 
+    /// Without the letter of the scale: it is the one the user knows.
     func degrees(_ celsius: Double) -> String {
         Measurement(value: celsius, unit: UnitTemperature.celsius)
-            .formatted(.measurement(width: .abbreviated, usage: .general, numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale))
+            .formatted(.measurement(width: .narrow, usage: .general, hidesScaleName: true, numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale))
     }
 
     func gigahertz(_ hertz: Double) -> String { measured(hertz / 1e9, UnitFrequency.gigahertz, digits: 1) }

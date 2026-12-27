@@ -1,4 +1,5 @@
 import AppKit
+import HubStyle
 @testable import HubKit
 @testable import LoadCore
 @testable import LoadFeature
@@ -86,7 +87,7 @@ struct LoadStoreTests {
         #expect(await eventually { bench.load.told.listening == 1 })
         bench.load.told.say(.working)
         #expect(await eventually { store.sample == .working })
-        #expect(store.lastMinute.lines == [[.init(place: 1, use: 0.38)]])
+        #expect(store.lastMinute.lines == [[.init(place: 1, use: 0.38)]] && store.turn == 1)
         look.cancel()
         await look.value
         #expect(await eventually { bench.load.told.listening == 0 })
@@ -119,7 +120,7 @@ struct LoadStoreTests {
         #expect(await eventually { bench.load.told.listening == 1 })
         bench.load.told.say(.expected)
         #expect(await eventually { bench.loadStore.sample == .expected })
-        #expect(bench.loadStore.lastMinute.lines.isEmpty)
+        #expect(bench.loadStore.lastMinute.lines.isEmpty && bench.loadStore.turn == 0)
         look.cancel()
         await look.value
         #expect(bench.loadStore.sample != nil)
@@ -178,27 +179,58 @@ struct LoadWordsTests {
     private let locale = Locale(identifier: "en_GB")
     private func texts(_ lines: [Line]) -> [String] { lines.map { "\($0.title) \($0.text)" } }
 
-    @Test func theRowHasFourFigures() {
-        #expect(texts(LoadSample.working.headlines(locale: locale)) == ["Power 8.6 W", "Processor 38%", "Temperature 74°C", "Memory 21 GB"])
-        #expect(texts(LoadSample.expected.headlines(locale: locale)) == ["Power –", "Processor –", "Temperature –", "Memory –"])
-        #expect(texts(LoadSample.publicOnly.headlines(locale: locale)) == ["Processor 38%", "Memory 21 GB"])
-        #expect(LoadSample().headlines(locale: locale).isEmpty)
+    private func dials(_ sample: LoadSample, _ locale: Locale? = nil) -> [String] { texts(sample.dials(locale: locale ?? self.locale).map(\.line)) }
+
+    @Test func thePageHasFourDials() {
+        #expect(dials(.working) == ["Processor 38%", "Heat 74°", "Memory 21 GB", "Power 8.6 W"])
+        #expect(dials(.expected) == ["Processor –", "Heat –", "Memory –", "Power –"])
+        #expect(dials(.publicOnly) == ["Processor 38%", "Memory 21 GB"])
+        #expect(dials(LoadSample()).isEmpty)
+        #expect(Set(LoadSample.working.dials().map(\.kind.symbol)).count == 4)
+        for dial in LoadSample.working.dials() { #expect(NSImage(systemSymbolName: dial.kind.symbol, accessibilityDescription: nil) != nil) }
+    }
+
+    @Test func aDialIsAsFullAsItsFigure() {
+        func shares(_ sample: LoadSample) -> [Double?] { sample.dials().map { $0.share.map { ($0 * 100).rounded() / 100 } } }
+        #expect(shares(.working) == [0.38, 0.74, 0.67, 0.34], "ten cores draw about 25 W")
+        #expect(shares(.expected) == [nil, nil, nil, nil])
+        var sample = LoadSample()
+        (sample.power, sample.memory) = (.known(ChipPower(processor: 25)), .known(Memory(used: 1, total: 0)))
+        #expect(shares(sample) == [nil, 1], "as many cores as usual where they are not told, and no share of nothing")
+        sample.cores = [CoreKind(name: "Super", count: 20)]
+        #expect(shares(sample) == [nil, 0.5])
     }
 
     @Test func aSensorThatIsNotTheProcessorsIsCalledWhatItIs() {
         var sample = LoadSample()
         sample.temperature = .known(Temperature(celsius: 82, place: .hottestSensor))
-        #expect(texts(sample.headlines(locale: locale)) == ["Hottest sensor 82°C"])
-        #expect(texts(sample.headlines(locale: Locale(identifier: "en_US"))) == ["Hottest sensor 180°F"])
+        #expect(dials(sample) == ["Hottest sensor 82°"])
+        #expect(dials(sample, Locale(identifier: "en_US")) == ["Hottest sensor 180°"])
     }
 
     @Test func powerWithoutAProcessorIsNotTheChips() {
         var sample = LoadSample()
         sample.power = .known(ChipPower(graphics: 3))
-        #expect(sample.headlines(locale: locale).isEmpty)
+        #expect(dials(sample).isEmpty)
         #expect(texts(sample.details(locale: locale)) == ["Graphics 3.0 W"])
         sample.power = .known(ChipPower(processor: 9.96))
-        #expect(texts(sample.headlines(locale: locale)) == ["Power 10 W"])
+        #expect(dials(sample) == ["Power 10 W"])
+    }
+
+    @Test func theTileIsSaidInWords() {
+        #expect(LoadSample.working.spoken(strain: nil, locale: locale)
+            == "Mac, Processor 38%, Heat 74°, Memory 21 GB, Power 8.6 W, swift-test, notch-hub, 2.4 cores")
+        #expect(LoadSample.expected.spoken(strain: .heat, locale: locale) == Strain.heat.title)
+        #expect(LoadSample().spoken(strain: nil, locale: locale) == "Mac")
+    }
+
+    @Test func thePeakOfTheLastMinute() {
+        var minute = LastMinute()
+        #expect(minute.peak(locale: locale) == nil)
+        let start = SuspendingClock.now
+        for (second, use) in [(0.0, 0.2), (1, 0.71), (9, 0.4)] { minute.add(use, at: start + .seconds(second)) }
+        #expect(minute.peak(locale: locale) == "71%", "on either side of a gap")
+        #expect(minute.wave.map(\.count) == [2, 1] && minute.wave[1] == [Wave.Point(place: 1, value: 0.4)])
     }
 
     @Test func theDetails() {
@@ -229,16 +261,35 @@ struct LoadWordsTests {
 
     @Test func aJobIsSaidInWords() {
         let job = Job(id: .init(process: 1, start: 1), name: "swift-test", project: "shop", share: 2.404)
-        #expect(job.shareText(locale: locale) == "240%" && job.spoken(locale: locale) == "swift-test, shop, 240% of a core")
-        #expect(Job(id: job.id, name: "make", share: 0.1).spoken(locale: locale) == "make, 10% of a core")
+        #expect(job.coresText(locale: locale) == "2.4 cores" && job.coresText(locale: locale, withUnit: false) == "2.4")
+        #expect(job.coresText(locale: Locale(identifier: "uk_UA"), withUnit: false) == "2,4")
+        #expect(job.spoken(locale: locale) == "swift-test, shop, 2.4 cores")
+        #expect(Job(id: job.id, name: "make", share: 0.1).spoken(locale: locale) == "make, 0.1 cores")
     }
 
-    @Test func theGraphStaysInItsFrame() {
-        let line: [LastMinute.Point] = [.init(place: 0, use: 0), .init(place: 0.5, use: 1.4), .init(place: 1, use: 0.5)]
-        let rect = CGRect(x: 10, y: 0, width: 100, height: 20)
-        #expect(MinuteShape(lines: [line], isFilled: false).path(in: rect).boundingRect == CGRect(x: 10, y: 0, width: 100, height: 20))
-        #expect(MinuteShape(lines: [line], isFilled: true).path(in: rect).contains(CGPoint(x: 60, y: 19)))
-        #expect(MinuteShape(lines: [], isFilled: true).path(in: rect).isEmpty && MinuteShape(lines: [[]], isFilled: false).path(in: rect).isEmpty)
+    @Test func eachKindOfJobHasItsSymbol() {
+        let jobs = [Job(id: .init(process: 1, start: 1), name: "a", project: "p", share: 1), Job(id: .init(process: 2, start: 1), name: "b", share: 1),
+                    Job(id: .init(process: 0, start: 0), name: "c", share: 1)]
+        #expect(jobs.map(\.kind) == [.command, .app, .rest] && Set(jobs.map(\.kind.symbol)).count == 3)
+        for job in jobs { #expect(NSImage(systemSymbolName: job.kind.symbol, accessibilityDescription: nil) != nil) }
+    }
+}
+
+@MainActor
+struct LoadLookTests {
+    @Test func theTileTurnsYellowAndRedWithTheReason() {
+        #expect(Strain.allCases.map(\.tint) == [.failure, .warning, .warning])
+        #expect(Glance(.heat).color == Palette.rose && Glance(.memory).color == Palette.yellow)
+        #expect(Set(Strain.allCases.map(\.name)).count == 3 && Strain.allCases.allSatisfy { $0.name.contains("Mac") }, "the tile still names itself")
+    }
+
+    @Test func wordsCanBeReadOnItsTiles() {
+        let bench = Bench(), tile = ModuleTile.load(bench.loadStore, bench.strainStore).tint
+        #expect(tile == Tint(Palette.cyan, Palette.blue))
+        for color in [Palette.cyan, .white] { #expect(Contrast.least(color, on: tile) >= Contrast.enough) }
+        #expect(Contrast.leastQuiet(on: tile) >= Contrast.enough)
+        for kind in [Job.Kind.command, .app, .rest] { #expect(Contrast.least(kind.colors[0], on: JobList.tint) >= Contrast.enough, "\(kind)") }
+        #expect(Contrast.leastQuiet(on: JobList.tint) >= Contrast.enough)
     }
 }
 
@@ -247,7 +298,7 @@ struct LoadWordsTests {
 struct LoadViewTests {
     private let screen = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), camera: .notch(CGRect(x: -19336.5, y: -19050, width: 185, height: 32)))
 
-    @Test func measuresWhileOpenAndUnfoldsOnAClick() async throws {
+    @Test func measuresWhileTheTileOrThePageIsSeen() async throws {
         let bench = Bench()
         let shell = bench.shell(Surroundings(screens: { [screen] }, pointer: { .zero }, announce: { _ in }))
         shell.arrange()
@@ -259,14 +310,20 @@ struct LoadViewTests {
         surface.handle(.clicked)
         #expect(await eventually { bench.load.told.listening == 1 })
         bench.load.told.say(.working)
-        #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasPrefix("swift-test, notch-hub, 240") } })
-        let button = try #require(AccessibleTree(panel).button("Mac load"))
-        #expect((button.value(forKey: "accessibilityValue") as? String)?.contains("Processor 38") == true)
-        #expect(!AccessibleTree(panel).words.contains { $0.hasPrefix("Whole Mac") })
-        button.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        func tile() -> NSObject? { AccessibleTree(panel).elements.first { ($0.value(forKey: "accessibilityLabel") as? String)?.hasPrefix("Mac, Processor 38%") == true } }
+        #expect(await eventually { tile() != nil }, "the words of the tile follow the figures")
+        #expect(!AccessibleTree(panel).words.contains("swift-test"), "nothing is read twice")
+
+        tile()?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
         #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasPrefix("Whole Mac") } })
-        AccessibleTree(panel).button("Mac load")?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
-        #expect(await eventually { !AccessibleTree(panel).words.contains { $0.hasPrefix("Whole Mac") } })
+        #expect(AccessibleTree(panel).words.contains { $0.hasPrefix("swift-test, notch-hub, 2") })
+        try await Task.sleep(for: .milliseconds(600)) // the overview is gone
+        #expect(bench.load.told.starts == 1 && bench.load.told.listening == 1, "one measurement goes on from the tile to the page")
+
+        shell.displaysChanged(areAwake: false)
+        #expect(await eventually { bench.load.told.listening == 0 }, "nobody looks at a display that sleeps")
+        shell.displaysChanged(areAwake: true)
+        #expect(await eventually { bench.load.told.listening == 1 && AccessibleTree(panel).button("Back") != nil }, "and the page is there again")
 
         surface.handle(.dismissed)
         #expect(await eventually { bench.load.told.listening == 0 })
@@ -282,19 +339,22 @@ struct LoadViewTests {
         #expect(await eventually { bench.strain.told.listening == 1 })
         surface.handle(.clicked)
         #expect(await eventually { bench.load.told.listening == 1 })
-        #expect(!AccessibleTree(panel).words.contains(Strain.memory.title))
+        #expect(await eventually { AccessibleTree(panel).button("Mac") != nil })
         bench.strain.told.say(StrainSigns(isMemoryShort: true))
         #expect(await eventually { bench.waits.count == 1 })
         bench.pass(20)
         bench.wake()
-        #expect(await eventually { AccessibleTree(panel).words.contains(Strain.memory.title) })
+        #expect(await eventually { AccessibleTree(panel).button(Strain.memory.title) != nil })
+        AccessibleTree(panel).button(Strain.memory.title)?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        #expect(await eventually { AccessibleTree(panel).button("Back") != nil && AccessibleTree(panel).words.contains(Strain.memory.title) })
 
         func height() -> CGFloat { surface.model.drawnSize.height }
-        bench.load.told.say(.working)
-        #expect(await eventually { bench.loadStore.sample == .working })
+        var sample = LoadSample.publicOnly
+        sample.cores = [] // or all of it would be taller than the hub may be
+        bench.load.told.say(sample)
+        #expect(await eventually { bench.loadStore.sample == sample })
         try await Task.sleep(for: .milliseconds(600))
         let full = height()
-        var sample = LoadSample.working
         sample.jobs = .known([])
         bench.load.told.say(sample)
         try await Task.sleep(for: .milliseconds(400))

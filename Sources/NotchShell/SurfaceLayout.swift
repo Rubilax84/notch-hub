@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Sizes of the hub on one display, in points.
 struct SurfaceLayout: Equatable {
-    static let openWidth: CGFloat = 420
+    static let openWidth: CGFloat = 460
     static let openHeightLimit: CGFloat = 480
     /// The width Live Activities ask a compact view to fit in.
     static let sideWidth: CGFloat = 28
@@ -60,7 +60,7 @@ struct SurfaceLayout: Equatable {
     }
 
     func bottomRadius(isOpen: Bool) -> CGFloat {
-        if isOpen { return 24 }
+        if isOpen { return 32 }
         return surface.housing.map { $0.height * 9 / 32 } ?? Self.capsuleHeight / 2
     }
 

@@ -1,28 +1,34 @@
 # Notch Hub: design rules
 
-The app should feel like a part of macOS: solid, quiet and native. The base is Apple's Human Interface Guidelines, above all Live Activities, since a hub around the camera is the same idea. HIG has no page for a third-party panel in the notch of a Mac, so where it is silent, the nearest rule is named here.
+The app should feel like a part of macOS: solid and native. It is black at the camera and coloured below it. The base is Apple's Human Interface Guidelines, above all Live Activities, since a hub around the camera is the same idea. HIG has no page for a third-party panel in the notch of a Mac, so where it is silent, the nearest rule is named here.
 
-The clickable prototype shows behaviour, not the look. Its eyes, orange glow, limit line and bouncing do not go into the app.
+The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured tiles, chosen by the owner on 2026-12-27. The older clickable prototype shows behaviour only. Its eyes, orange glow, limit line and bouncing do not go into the app.
 
 ## Shape and layout
 
 - **Quiet:** exactly the hardware notch, nothing drawn outside it.
 - **Compact:** one symbol on the left, one number on the right, read as a single piece of information and snug around the camera. Each side is 28 pt wide, the limited width Live Activities ask for.
-- **Expanded:** only as tall as its content. Corners and margins are concentric with the outer edge.
+- **Expanded:** 460 pt wide and only as tall as its content, up to 480 pt; then it scrolls. Margins of 14 pt, 8 pt between tiles, corners of 32 pt outside and 20 pt on a tile.
+- **Overview:** tiles in the order of the modules. A tile is as wide as the hub or half of it; two halves stand beside each other and are equally tall. A tile names itself, so there are no headings.
+- **Page:** what lies behind a tile, one level deep and no deeper. The top row has a chevron and the module's name, as a navigation title has. The chevron leads back, and Escape does when the hub has the keyboard, which it never takes by itself. Whoever opens the hub again begins with the overview.
 - **External display:** the same content in a capsule.
-- **Card of a request:** who asks and for what, then everything that will run in a box of its own, then the buttons. The box is as tall as its text, up to 216 pt; what goes on below fades out under a "More Below" button.
+- **Card of a request:** who asks and for what on an orange tile, as a waiting session has, then everything that will run in a box of its own, then the buttons. The box is as tall as its text, up to 216 pt; what goes on below fades out under a "More Below" button.
 - **Something asked on another display:** a single dot.
 
 ## Material and colour
 
-- The row beside the camera is black, so that it and the housing are one object. Below it the open surface turns into dark Liquid Glass, with light on the lower edge and a shadow. The capsule, which touches no housing, is glass throughout.
-- The glass is one layer, the floating surface itself, as in Control Center. A black layer over it keeps text legible. No glass on rows or as decoration; controls get theirs from the system.
-- System colours with their meaning: orange for waiting, red for failed, green for finished. Colour is never the only sign: a symbol or a word goes with it.
-- Small amounts of colour on the dark surface.
+- The row beside the camera is black, so that it and the housing are one object. Below it the open surface goes over into a very dark blue that covers 94% of the glass behind it: enough for words on a tile to be read over a white wallpaper. Light on the lower edge and a shadow set it off. The closed capsule, which touches no housing, is glass throughout. With Reduce Transparency nothing shines through.
+- **A tile is lit in the colour of what it is about**, from its upper left to its lower right (`Tint`), with a thin light edge. Never stronger than 42%.
+- **Colour has a meaning first.** Orange waits for you, yellow is about to go wrong, red went wrong or is too late, green is done. A module's own colour (Mac blue, limits violet, sessions blue) is what is left when none of these is true. So a tile that turns yellow is seen.
+- **Colour is never the only sign:** a badge with a symbol, a word or a figure says the same.
+- **Words on a tile have a contrast of at least 4.5 to 1**, measured in the tests at the worst place of the tile over a white wallpaper (`Contrast`). Quiet words are `.quiet`, not `.secondary`, which is too faint there. Increase Contrast makes them louder and gives tiles and tracks a clear edge.
+- One glass layer, the floating surface itself. No glass on tiles or as decoration; the buttons of a card get theirs from the system.
+- All colours are in `Palette`. The colours of an agent, a job or a state are chosen in the module that knows it.
 
 ## Type, symbols, controls
 
-- The system font through text styles, medium weight or heavier in the compact view. A command is in the monospaced system font.
+- The system font. On tiles its sizes are fixed, as the picture has them: 13 to 14 pt semibold for a name, 11 to 11.5 for the line under it, 12 bold for the name of a tile. macOS does not scale text styles, so nothing is lost by it. A command is in the monospaced system font.
+- Figures are rounded, with digits of one width, and only the digits that change roll over (`rolls`). Small figures that change each second and stand many together do not roll.
 - SF Symbols only, no drawn icons or emoji.
 - Standard SwiftUI buttons. Titles are verbs and short: "Allow", "Deny", "Leave to Claude". All of a card's buttons look alike: a prominent one would seem to be what Return presses. They are drawn as in an active window, since this one never becomes active and its buttons would look switched off. The button that lets a command run is not the default one: Return must not run it.
 - The title says what is asked, the command stands under it in full.
@@ -32,19 +38,24 @@ The clickable prototype shows behaviour, not the look. Its eyes, orange glow, li
 - Motion explains a change: the surface grows out of the notch and returns into it, its top never leaving the edge of the display.
 - One spring drives width, height, corners and the scale of the content, so all of it moves as one body. It can be turned back at any moment and keeps its speed. All curves are in `Motion`.
 - The old view dissolves first, the new one appears when there is room for it. Nothing is cut by a moving edge. One card in place of another, or of the list, dissolves in the same way while the surface takes its new height.
+- A page takes the place of the overview as one card does of another, and leads back in the same way.
+- Rings and bars glide to their next value in 0.4 s. A wave is pushed to the left by each new point, once a second for half a second.
 - Symbols and numbers change in place, with the system's own symbol and number transitions. Rows light up under the pointer and give way under a press.
 - The window is given its open size, and laid out, before the animation starts. Otherwise the move inside the larger window joins the animation, and the surface flies to the notch from below.
 - Nothing moves for long at the edge of the view: no blinking, bouncing or endless pulse. A waiting request is a still symbol, and the time left is a number that changes once a second.
-- With Reduce Motion the panel fades. Reduce Transparency and Increase Contrast are respected too.
+- With Reduce Motion the panel fades, and figures, rings and waves simply change. Reduce Transparency and Increase Contrast are respected too.
 
 ## Attention
 
 - The panel opens by itself only for a request that needs an answer, here or, when it is a notice, in Claude. "Finished" and "failed" change the compact view and do not open anything.
+- It goes before an open page, and leads back to it.
 - It never takes the keyboard focus from the app in use.
 - Everything can be reached with VoiceOver and Full Keyboard Access.
 - Settings are an ordinary macOS settings window. An optional menu bar item opens a menu, not a popover.
 
 ## Check before a screen is accepted
+
+`swift test --filter HubPictures` draws all modules together with invented figures, in each state: with `NOTCH_PICTURES=<folder>` offscreen, with `NOTCH_DEMO=<folder>` on the real display over a dark and a light sheet.
 
 Record the real displays while `NOTCH_DEMO=1 swift test --filter Demo` runs, and go through the frames (`NOTCH_DEMO=<folder>` also keeps a still of each state, of the hub's own window only): glass cannot be seen in offscreen pictures (`NOTCH_PICTURES=<folder> swift test --filter Pictures`), and animated scrolling does not run in them.
 

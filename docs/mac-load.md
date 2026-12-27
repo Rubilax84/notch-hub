@@ -6,10 +6,13 @@ A small gauge of the Mac in the notch: how hard it works, how hot it is, and **w
 
 ## What is shown
 
-- **Open notch:** one row of four figures with the use of the processor in the last minute: power of the chip (W), processor (%), temperature, memory. Under it the three heaviest jobs by name: "swift-test, notch-hub, 240%", where 100% is one core, as in Activity Monitor.
-- A click on the row unfolds the details: use and frequency of each kind of core, power of processor, graphics and neural engine, use of graphics, memory of how much, the whole Mac, the fan.
-- **Closed notch:** nothing while the Mac is fine. A yellow symbol when it has been choking for 20 seconds, gone after 20 calm ones. The symbol tells the reason, and the section says it in words: heat (macOS reports `serious` or `critical`), memory (it reports pressure), work (2.5 or more jobs for each core, by the load average). It never opens the notch, and stands below a waiting session.
-- **"–"** stands for a figure that is a change between two samples, until there are two. A figure this Mac does not tell is left out, and nothing else changes.
+- **Tile, half as wide as the hub:** the use of the processor, large, with its last minute as a wave, the temperature, and the heaviest job: "swift-test, 2.4 cores". While the Mac chokes the tile is yellow, or red when it is hot, and says why in place of its name: "Mac is overloaded", "Mac lacks memory", "Mac is too hot".
+- **Page:** four dials (processor, heat, memory, power), the last minute with its peak, the three heaviest jobs with a bar each, and the figures behind the dials: use and frequency of each kind of core, power of processor, graphics and neural engine, use of graphics, memory of how much, the whole Mac, the fan.
+- **What a full ring is:** all cores, 100 °C, all memory. For power there is no figure for the most a chip can draw: the ring is full at 2.5 W for each core, as measured on an M5, and stays full beyond.
+- **A job is counted in cores**, 1.0 is one in full use. Its bar is compared with the heaviest one. A hammer marks a job in a project, a window an app, the apple what remains.
+- **The wave begins empty** when the hub was closed for a minute, since nothing is measured then. Where nobody looked there is a gap.
+- **Closed notch:** nothing while the Mac is fine. A yellow symbol, red for heat, when it has been choking for 20 seconds, gone after 20 calm ones. The symbol tells the reason, and the tile and the page say it in words: heat (macOS reports `serious` or `critical`), memory (it reports pressure), work (2.5 or more jobs for each core, by the load average). It never opens the notch, and stands below a waiting session.
+- **"–"** stands for a figure that is a change between two samples, until there are two. A figure this Mac does not tell is left out: its dial is not there and the others share the room.
 - Nothing is stopped from here, only shown.
 
 ### What a job is
@@ -49,11 +52,16 @@ Measured in the real shell on the display, release build, in percent of one core
 | | Processor | Memory |
 | --- | --- | --- |
 | Closed | 0.00 to 0.01%, as without the module | about 10 MB more than an empty hub |
-| Open | 0.6 and 1.1%, two runs | another 10 MB |
-| of that, sampling | 0.3 to 0.5% | |
+| Open, nothing moving | about 1.4% | another 12 MB, on the page 27 MB |
+| of that, sampling | 0.3 to 1.0% | |
+| Each frame of what moves | 0.15 to 0.4 ms on the tile, 0.5 ms on the page | |
+| Open, the displays asleep | 0.01%, no sampling | |
+
+- **What moves** is the wave, the dials and the digits, about half of each second. The app draws it itself, frame by frame. At 120 frames a second that would make 1 to 3% more for the tile and about 3% for the page. This is worked out from the frames, not measured: the display was asleep, and then nothing holds the frames back. `Cost` has to be run once on a display that is awake.
+- So an open hub leaves its overview out while the displays sleep, or it would take a whole core until morning. And the ten small figures of the page do not roll: they cost as much as all the rest of it.
 
 - The sampling runs at a low priority, so on the slow cores: a sample takes 6 to 7 ms there, two thirds of it for the processes. The spread comes from their clock.
-- **Open:** one sample a second from the `.task` of the section, shared by all displays. The second one comes after 0.3 s. When the last viewer is gone all is let go.
+- **Open:** one sample a second from the `.task` of the tile or the page, whichever is seen, shared by all displays; going from one to the other does not interrupt it. The second one comes after 0.3 s. When the last viewer is gone, or the displays sleep, all is let go.
 - **Closed:** the notices of the system are awaited: heat, memory, waking, an app that starts or comes to the front. At each the signs are looked at once, and again by itself: every 10 seconds while something suggests work (heat above nominal, short memory, or a load from half of the cores up), else every 30, since macOS sends no notice when a load grows and agents building in the background are just that case. A look is three system calls, not a sample. The load is an average of the last minute, so the symbol follows a jump by about a minute.
 
 ## Security
@@ -68,9 +76,9 @@ Measured in the real shell on the display, release build, in percent of one core
 | --- | --- | --- |
 | `LoadCore` | What can be told of a load, when a Mac chokes, the ports `LoadSource` and `StrainSource` | macOS, views |
 | `MacLoad` | Read this Mac. One `Instrument` for each source; a new figure is a new instrument | views, the hub |
-| `LoadFeature` | Store, view and `HubModule.load` | where figures come from |
+| `LoadFeature` | Store, tile, page and `HubModule.load` | where figures come from |
 
-`LoadCore` is a target of its own and not a part of `Core`: nobody else uses it, `Core` changes when the rules of answering change, and in the feature it would make the adapter depend on views. There are two ports since they have two users: the section wants figures each second, the closed notch wants to be left alone.
+`LoadCore` is a target of its own and not a part of `Core`: nobody else uses it, `Core` changes when the rules of answering change, and in the feature it would make the adapter depend on views. There are two ports since they have two users: the tile and the page want figures each second, the closed notch wants to be left alone.
 
 A job is not linked to a session of the agents: that would tie two modules together. The folder's name is enough.
 

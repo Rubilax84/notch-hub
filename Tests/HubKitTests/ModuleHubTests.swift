@@ -1,6 +1,7 @@
 @testable import HubKit
 import Foundation
-import NotchShell
+import HubStyle
+@testable import NotchShell
 import SwiftUI
 import Testing
 import TestSupport
@@ -10,13 +11,17 @@ import TestSupport
 private final class Fake {
     let changes = ModuleChanges()
     var glance: Glance?, attention: Attention?
-    var isEmpty = true
+    var tiles: [ModuleTile] = []
+    var isEmpty: Bool {
+        get { tiles.isEmpty }
+        set { tiles = newValue ? [] : [.plain("tile")] }
+    }
     private(set) var seen = 0, runs = 0
 
     func module(_ id: String) -> HubModule {
         HubModule(
             id: .init(id), name: id.capitalized, changes: changes, run: { self.runs += 1 }, glance: { self.glance },
-            section: ModuleSection(isEmpty: { self.isEmpty }, seen: { self.seen += 1 }) { _ in Text(id) },
+            section: ModuleSection(tiles: { self.tiles }, seen: { self.seen += 1 }) { _ in Text("Page of \(id)") },
             attention: ModuleAttention(current: { self.attention }) { _ in Text(id) }
         )
     }
@@ -27,11 +32,27 @@ private final class Fake {
     }
 }
 
+private extension ModuleTile {
+    static func plain(_ id: String, _ width: Width = .full, opensPage: Bool = true, label: String = "words") -> ModuleTile {
+        ModuleTile(id: id, width: width, tint: Tint(.blue, .purple), opensPage: opensPage, label: { label }) { _ in Text(id) }
+    }
+}
+
 private func glance(_ urgency: Glance.Urgency, _ symbol: String) -> Glance {
     Glance(urgency: urgency, symbol: symbol, color: .blue, label: symbol)
 }
 
 private func attention(_ title: String) -> Attention { Attention(id: UUID(), title: title, announcement: title) }
+
+struct TileGridTests {
+    @Test(arguments: [
+        ([], []), ([.full], [0..<1]), ([.half], [0..<1]), ([.half, .half], [0..<2]), ([.half, .full, .half], [0..<1, 1..<2, 2..<3]),
+        ([.full, .half, .half, .half, .full], [0..<1, 1..<3, 3..<4, 4..<5]), ([.half, .half, .half, .half], [0..<2, 2..<4]),
+    ] as [([ModuleTile.Width], [Range<Int>])])
+    func twoHalvesInARowShareIt(widths: [ModuleTile.Width], rows: [Range<Int>]) {
+        #expect(TileGrid.rows(of: widths) == rows)
+    }
+}
 
 struct ArbiterTests {
     @Test func theMostUrgentGlanceIsShownAndTheFirstAmongEquals() {
@@ -62,24 +83,60 @@ struct ModuleHubTests {
 
     @Test func withoutModulesItIsAQuietHub() {
         let hub = ModuleHub([])
-        #expect(hub.signal == HubSignal(title: "Notch Hub") && hub.sections.isEmpty && hub.attending == nil)
+        #expect(hub.signal == HubSignal(title: "Notch Hub") && hub.tiles.isEmpty && hub.attending == nil)
     }
 
     @Test func aModuleWithNothingButARunIsNotSeen() {
         let changes = ModuleChanges(), hub = ModuleHub([HubModule(id: .init("bare"), name: "Bare", changes: changes, run: {})])
         changes.tell()
         hub.seen()
-        #expect(hub.signal == HubSignal(title: "Notch Hub") && hub.sections.isEmpty)
+        #expect(hub.signal == HubSignal(title: "Notch Hub") && hub.tiles.isEmpty)
     }
 
-    @Test func onlyFilledSectionsAreShownInTheOrderOfTheModules() {
+    @Test func theTilesOfAllStandInTheOrderOfTheModules() {
         let hub = hub
-        second.set { $0.isEmpty = false }
-        #expect(hub.sections.map(\.name) == ["Music"] && hub.signal.title == "Music")
-        first.set { $0.isEmpty = false }
-        #expect(hub.sections.map(\.name) == ["Agents", "Music"] && hub.signal.title == "Notch Hub")
+        second.set { $0.tiles = [.plain("a"), .plain("b")] }
+        #expect(hub.tiles.map(\.module.name) == ["Music", "Music"])
+        first.set { $0.tiles = [.plain("a")] }
+        #expect(hub.tiles.map { "\($0.module.name) \($0.tile.id)" } == ["Agents a", "Music a", "Music b"])
+        #expect(Set(hub.tiles.map(\.id)).count == 3, "two modules may call their tiles alike")
         second.set { $0.isEmpty = true }
-        #expect(hub.sections.map(\.name) == ["Agents"] && hub.signal.title == "Agents")
+        #expect(hub.tiles.map(\.module.name) == ["Agents"] && hub.signal.title == "Notch Hub")
+    }
+
+    @Test func aPageIsOpenOnOneDisplayAndForOneVisit() {
+        let hub = hub, here = HubVisit(on: 1), there = HubVisit(on: 2)
+        first.set { $0.isEmpty = false }
+        second.set { $0.isEmpty = false }
+        #expect(hub.page(in: here) == nil)
+        hub.open(hub.tiles[1].module, in: here)
+        #expect(hub.page(in: here)?.name == "Music" && hub.page(in: there) == nil)
+        hub.open(hub.tiles[0].module, in: there)
+        #expect(hub.page(in: here)?.name == "Music" && hub.page(in: there)?.name == "Agents")
+        #expect(hub.page(in: here.next) == nil, "whoever opens the hub again begins with the overview")
+        hub.goBack(in: there)
+        #expect(hub.page(in: here)?.name == "Music" && hub.page(in: there) == nil)
+    }
+
+    @Test func aModuleThatVanishesTakesItsPageAlong() {
+        let hub = hub, visit = HubVisit(on: 1)
+        first.set { $0.isEmpty = false }
+        second.set { $0.isEmpty = false }
+        hub.open(hub.tiles[1].module, in: visit)
+        first.set { $0.isEmpty = true }
+        #expect(hub.page(in: visit)?.name == "Music", "another one leaves it alone")
+        second.set { $0.isEmpty = true }
+        #expect(hub.page(in: visit) == nil)
+        second.set { $0.isEmpty = false }
+        #expect(hub.page(in: visit) == nil, "and it does not come back by itself")
+    }
+
+    @Test func aTileLeadsOnlyWhereThereIsAPage() {
+        let module = { (section: ModuleSection) in HubModule(id: .init("m"), name: "M", changes: ModuleChanges(), run: {}, section: section) }
+        let bare = ModuleHub([module(ModuleSection(tiles: { [.plain("a")] }))])
+        #expect(bare.tiles.map(\.opensPage) == [false])
+        let full = ModuleHub([module(ModuleSection(tiles: { [.plain("a"), .plain("b", opensPage: false)] }) { _ in Text("") })])
+        #expect(full.tiles.map(\.opensPage) == [true, false])
     }
 
     @Test func theShellHearsOfEachChangeOnce() async throws {
@@ -133,6 +190,22 @@ struct ModuleContractTests {
         var asked = 0
         let restless = HubModule(id: .init("r"), name: "R", changes: ModuleChanges(), run: {}, glance: { asked += 1; return glance(.news, "\(asked)") })
         #expect(ModuleContract.breaches(of: restless).count == 1)
+    }
+
+    @Test func whatATileOwesTheHub() {
+        func breaches(_ tiles: [ModuleTile], hasPage: Bool = true) -> [String] {
+            let section = hasPage ? ModuleSection(tiles: { tiles }) { _ in Text("") } : ModuleSection(tiles: { tiles })
+            return ModuleContract.breaches(of: HubModule(id: .init("m"), name: "M", changes: ModuleChanges(), run: {}, section: section))
+        }
+        #expect(breaches([]).isEmpty && breaches([.plain("a"), .plain("b", opensPage: false, label: "")]).isEmpty)
+        #expect(breaches([.plain("a"), .plain("a")]) == ["two of its tiles have one id: [\"a\", \"a\"]"])
+        #expect(breaches([.plain("a")], hasPage: false) == ["“a” leads to a page that is not there"])
+        #expect(breaches([.plain("a", label: "")]) == ["“a” is a button without words for VoiceOver"])
+        #expect(breaches([.plain("a", opensPage: false)]) == ["nothing leads to its page"])
+        #expect(breaches([.plain("a", opensPage: false)], hasPage: false).isEmpty)
+        var asked = 0
+        let restless = ModuleSection(tiles: { asked += 1; return [.plain("\(asked)", opensPage: false)] })
+        #expect(ModuleContract.breaches(of: HubModule(id: .init("m"), name: "M", changes: ModuleChanges(), run: {}, section: restless)).count == 1)
     }
 
     @Test func aRunHasToEnd() async {

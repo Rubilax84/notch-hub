@@ -1,3 +1,4 @@
+import HubStyle
 import LoadCore
 import NotchShell
 import SwiftUI
@@ -5,7 +6,7 @@ import SwiftUI
 extension Glance {
     /// The symbol tells the reason. There is no number: one that changes all the time would draw the eye again and again.
     init(_ strain: Strain) {
-        self.init(urgency: .warning, symbol: strain.symbol, color: .yellow, label: strain.title)
+        self.init(urgency: .warning, symbol: strain.symbol, color: strain.colors[0], label: strain.title)
     }
 }
 
@@ -15,6 +16,19 @@ extension Strain {
         case .heat: "thermometer.high"
         case .memory: "memorychip.fill"
         case .work: "cpu.fill"
+        }
+    }
+
+    /// Hot is too late: macOS slows the Mac down already.
+    var tint: Tint { self == .heat ? .failure : .warning }
+    var colors: [Color] { self == .heat ? [Palette.rose, Palette.red] : [Palette.yellow, Palette.orange] }
+
+    /// In place of the tile's name.
+    var name: String {
+        switch self {
+        case .heat: "Mac is too hot"
+        case .memory: "Mac lacks memory"
+        case .work: "Mac is overloaded"
         }
     }
 

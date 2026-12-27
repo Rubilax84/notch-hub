@@ -10,8 +10,8 @@ public enum Motion {
     static let closing = Animation.spring(duration: 0.36, bounce: 0)
     /// A new state or count in the closed surface, and one content in place of another in the open one.
     public static let change = Animation.smooth(duration: 0.32)
-    /// When the closing spring has come to rest and the window may shrink.
-    static let settled = Duration.milliseconds(700)
+    /// When the springs have come to rest: a closed window may shrink, and what is in an open one keeps its place.
+    public static let settled = Duration.milliseconds(700)
 
     /// For the open content. `scale` is how narrow the closed surface is beside the open one.
     static func content(scale: CGFloat) -> AnyTransition {

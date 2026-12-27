@@ -41,6 +41,10 @@ public final class NotchShell<Content: View> {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.arrange() }
             }
+        } + [(NSWorkspace.screensDidSleepNotification, false), (NSWorkspace.screensDidWakeNotification, true)].map { name, areAwake in
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.displaysChanged(areAwake: areAwake) }
+            }
         }
         watchClicks()
         arrange()
@@ -53,6 +57,8 @@ public final class NotchShell<Content: View> {
         arrange()
         if isNew, let attention = signal.attention { surroundings.announce(attention.announcement) }
     }
+
+    func displaysChanged(areAwake: Bool) { surfaces.values.forEach { $0.model.isAwake = areAwake } }
 
     private func modeChanged(from old: NotchMode, to new: NotchMode) {
         if old.overview != .closed, new.overview == .closed { onClose() }
