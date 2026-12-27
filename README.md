@@ -23,4 +23,6 @@ Rest the pointer on the notch to open it, click to keep it open, right-click to 
 
 How it will be built: [docs/architecture.md](docs/architecture.md).
 
+The hub knows no app; an app shows itself through the hub: [docs/clients.md](docs/clients.md).
+
 What comes next: [docs/roadmap.md](docs/roadmap.md).

@@ -13,7 +13,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 4. The answering engine: a request reaches the app, the answer goes back.
 5. The request card: the whole command, Allow, Deny, Leave to Claude.
 6. A queue and several displays: the card opens where the pointer is, and requests never replace each other.
-7. [Integrations](integrations.md): works with or without any app, notices it coming and going. Claude only at first.
+7. [The Claude connector](integrations.md) works whether Claude is there or not, and notices it coming and going.
 8. Testing by an agent that did not write the code, and fixes.
 9. Pre-final version for the owner to try.
 
@@ -26,7 +26,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 ## Later: a hub
 
-14. [External data](external-data.md): any app or script can show a card in the notch. First, since the items below can use it.
+14. [Clients](clients.md): an app knows the hub, connects by itself and decides what to show and how. First, since the items below become clients.
 15. Mac load: which build is choking the machine.
 16. Codex and Antigravity in the same list. To check first: whether they report their state.
 17. A file shelf with previews of `.3mf` and `.stl`.
