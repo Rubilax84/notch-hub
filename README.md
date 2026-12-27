@@ -22,3 +22,7 @@ Rest the pointer on the notch to open it, click to keep it open, right-click to 
 - On an external display, a floating pill in place of the notch.
 
 How it will be built: [docs/architecture.md](docs/architecture.md).
+
+Two layers: deep [built-in integrations](docs/integrations.md), Claude first, and a layer through which [outside programs](docs/clients.md) show what they want.
+
+What comes next: [docs/roadmap.md](docs/roadmap.md).
