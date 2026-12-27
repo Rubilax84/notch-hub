@@ -2,7 +2,7 @@
 
 A macOS app that turns the MacBook notch into an interactive hub for what is running on your Mac. It starts with coding agents: live Claude Code sessions, and permission requests you can answer without looking for the window.
 
-**Status:** early. Live sessions are shown; requests cannot be answered from the notch yet.
+**Status:** early. Live sessions are shown, and requests can be answered from the notch once the plugin for Claude Code is installed. Being tested.
 
 ## Run it
 
