@@ -26,12 +26,13 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 ## Later: a hub
 
-14. Mac load: which build is choking the machine.
-15. Codex and Antigravity in the same list. To check first: whether they report their state.
-16. A file shelf with previews of `.3mf` and `.stl`.
-17. Print farm: print progress and new orders from LayerFlow3D.
-18. Quick input: a task for an agent or a note, by a hotkey.
+14. [External data](external-data.md): any app or script can show a card in the notch. First, since the items below can use it.
+15. Mac load: which build is choking the machine.
+16. Codex and Antigravity in the same list. To check first: whether they report their state.
+17. A file shelf with previews of `.3mf` and `.stl`.
+18. Print farm: print progress and new orders from LayerFlow3D.
+19. Quick input: a task for an agent or a note, by a hotkey.
 
 ## If it is given to others
 
-19. An Apple certificate, an installer, updates, a Russian interface.
+20. An Apple certificate, an installer, updates, a Russian interface.

@@ -88,4 +88,4 @@ No integrations at all; Claude absent, then installed, then removed while runnin
 
 ## Left out on purpose
 
-Plugins loaded at run time, a marketplace, integrations written by others.
+Plugins loaded at run time, a marketplace, foreign code inside the hub. An app the hub does not know sends its data instead: [external-data.md](external-data.md).
