@@ -8,7 +8,7 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 
 ## What it shows
 
-**Tile:** one line, 50 pt high, for all hosts and logins. It has the most urgent item: its state in words with the title beside it, the project without its groups, how long ago. On the right are the numbers of reviews asked and of what is ready to merge, each left out at zero. A click opens the page. Its colour is that of the group the item is in:
+**Tile:** one line, 50 pt high, for all hosts and logins. It has the most urgent item: its state in words with the title beside it, the project without its groups, the time. On the right are the numbers of reviews asked and of what is ready to merge, each left out at zero. A click opens the page. Its colour is that of the group the item is in:
 
 | Group | Colour |
 | --- | --- |
@@ -26,7 +26,16 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 4. Running now.
 5. Everything else is one line with a number, which unfolds, and is unfolded from the start when there is nothing above it: in review, open, drafts, builds that passed, were stopped or told nothing.
 
-The newest comes first in each group. A row: a badge for the state, the title, the project with the number, the state in words, how long ago. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. Every row is there; the page scrolls. A click opens it in the browser; a row without a usable link only shows.
+The newest comes first in each group, by the time that its row shows. A row: a badge for the state, the title, the project with the number, the state in words, the time. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. Every row is there; the page scrolls. A click opens it in the browser; a row without a usable link only shows.
+
+**The time beside a state is the time of that state**, "2 hr. ago", or it is called what it is, "Updated 2 hr. ago": the last change of any kind, a comment for instance.
+
+| State | Since when |
+| --- | --- |
+| Build failed, passed, stopped | The end of the build. Not told by GitHub for a build elsewhere that only reports its state |
+| Review requested | GitHub: when the user was last asked, or their team, if only one was. GitLab does not tell |
+| Changes requested | GitHub: the last review that did so and still stands. GitLab does not tell |
+| Building, conflict, ready to merge, in review, open, draft | No host tells: "Updated" |
 
 **Closed notch:** `news` with the number of my builds that failed and of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
 
@@ -50,7 +59,7 @@ One port, `CodeHost`: says which login it is for, and gives its requests and bui
 | | GitHub | GitLab |
 | --- | --- | --- |
 | Program | `gh` 2.108.0 | `glab` 1.141.0 |
-| Requests | One GraphQL question: two searches, mine and asked of me, 20 each | One GraphQL question: `authoredMergeRequests`, `reviewRequestedMergeRequests`, 20 each |
+| Requests | One GraphQL question: two searches, mine and asked of me, 20 each, with the reviews of mine and the times at which others' were asked | One GraphQL question: `authoredMergeRequests`, `reviewRequestedMergeRequests`, 20 each |
 | Builds | In the same question: the main branches of the ten projects pushed to last, of those the user commits to (`repositoriesContributedTo`) | `events?action=pushed`, the main branches of those projects (GraphQL), then the last pipeline of each, at most five side by side |
 | Ready or not | A second question, only for requests with no other hindrance. Asked of all, `mergeStateStatus` took GitHub 2 to 6 s more | In the first answer |
 
@@ -60,6 +69,8 @@ One port, `CodeHost`: says which login it is for, and gives its requests and bui
 - A reviewer in GitLab stays one after the review, so only reviews in the states `UNREVIEWED` and `REVIEW_STARTED` are asked for.
 - `glab` without a login still asks and leaves its folder behind, so whoever has never used it is not asked.
 - Both programs print the head of the answer with `--include`, also when they fail. `HostPrograms` reads it: 401 is signed out, 429 and GitHub's 403 or `RATE_LIMITED` are refusals, with the time in `Retry-After` or `RateLimit-Reset`.
+- **A refusal of a part takes nothing else away** (`CodeReport.refusal`): when only the builds are refused, or only the second question to GitHub, the requests are told all the same, and that login still waits as long as the host says.
+- Of a team that was asked only the kind is asked for, not its name: that needs a right (`read:org`) which not every login has.
 - One GraphQL question to GitLab for projects with their pipelines took longer than 12 seconds and was given up. Hence the way through the pushes.
 - A program found in the user's own folder may be a wrapper that chooses the login by folder. It is called from an empty folder, with the login named.
 
@@ -94,6 +105,8 @@ Measured on 2026-12-27, from an ordinary network:
 | GitHub, 1 request | 1.4 s | 1 point of 5000 an hour | 0.04 s |
 | GitHub, 10 requests, 5 projects | 2.5 s | 1 point | 0.04 s |
 | GitLab, 3 projects | 1.9 s | about 5 calls, of 100 in a burst | 0.2 s for each call, about 1 s |
+
+The times of reviews cost GitHub nothing that could be measured with 10 requests of the user (2.5 s before and after, 15 askings each), about 0.1 to 0.2 s with 20 in review, and no more of the allowance.
 
 A second question to GitHub is one program and about 1.2 s more. To look which logins are there takes 7 ms, off the main thread.
 

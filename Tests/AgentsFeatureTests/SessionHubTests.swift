@@ -60,4 +60,19 @@ struct SessionHubTests {
         await press("Session 6, shop, Working, 5 min", panel)
         #expect(await eventually { log.opened == ["Session 6"] && shell.surfaces[9]?.model.mode == .collapsed })
     }
+
+    /// Nobody has so many, but the time went up with their square: a hundred must not be felt.
+    @Test func aPageOfAThousandOpensAtOnce() async throws {
+        let (shell, panel) = try await open((1...1000).map { session("Session \($0)", .working) } + [session("Asks", .waiting)])
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        let began = ContinuousClock.now
+        await press("Sessions, 997 more", panel)
+        #expect(await eventually { AccessibleTree(panel).button("Back") != nil && words(panel, "Session 1,") && !words(panel, "Session 999,") })
+        #expect(began.duration(to: .now) < .seconds(3))
+        try await Task.sleep(for: .milliseconds(900))
+        let tallest = try #require(shell.surfaces[9]).model.layout.openHeightLimit
+        #expect(try #require(shell.surfaces[9]).model.drawnSize.height == tallest, "it scrolls")
+        panel.scrollToEnd()
+        #expect(await eventually { words(panel, "Session 999,") }, "down to the last by name")
+    }
 }

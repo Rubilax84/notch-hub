@@ -30,6 +30,12 @@ public enum CodeAnswer: Equatable, Sendable {
     case silent
 }
 
+/// The same for a part of what was asked.
+public struct CodeRefusal: Equatable, Sendable {
+    public let until: Date?
+    public init(until: Date?) { self.until = until }
+}
+
 /// What a host told. A part that it could not tell is `nil`, which is not the same as an empty one.
 public struct CodeReport: Equatable, Sendable {
     /// Requests of the user's own that are open.
@@ -40,11 +46,14 @@ public struct CodeReport: Equatable, Sendable {
     public var builds: [CodeItem]?
     /// Something is missing, be it only within a part.
     public var isPartial: Bool
+    /// The rest was not told, since it was asked too often.
+    public var refusal: CodeRefusal?
 
-    public init(mine: [CodeItem]?, asked: [CodeItem]?, builds: [CodeItem]?, isPartial: Bool = false) {
+    public init(mine: [CodeItem]?, asked: [CodeItem]?, builds: [CodeItem]?, isPartial: Bool = false, refusal: CodeRefusal? = nil) {
         self.mine = mine
         self.asked = asked
         self.builds = builds
-        self.isPartial = isPartial || mine == nil || asked == nil || builds == nil
+        self.refusal = refusal
+        self.isPartial = isPartial || mine == nil || asked == nil || builds == nil || refusal != nil
     }
 }

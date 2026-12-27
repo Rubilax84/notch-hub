@@ -12,7 +12,7 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 - **Overview:** tiles in the order of the modules. A tile is as wide as the hub or half of it; two halves stand beside each other and are equally tall. A tile names itself, so there are no headings.
 - **Page:** what lies behind a tile, one level deep and no deeper. The top row has a chevron and the module's name, as a navigation title has. The chevron leads back, and Escape does when the hub has the keyboard, which it never takes by itself. Whoever opens the hub again begins with the overview.
 - **External display:** the same content in a capsule.
-- **Card of a request:** who asks and for what on an orange tile, as a waiting session has, then everything that will run in a box of its own, then the buttons. The box is as tall as its text, up to 216 pt; what goes on below fades out under a "More Below" button.
+- **Card of a request:** who asks and for what on an orange tile, as a waiting session has, with the whole folder under the title, never shortened; then everything that will run in a box of its own, then the buttons. In a text of several lines each has its number; a row in which a line only goes on has an arrow, and a space at the end of a row is a dot. The box is as tall as its text, up to 360 pt; what goes on below fades out under a "More Below" button.
 - **Something asked on another display:** a single dot.
 
 ## Material and colour
@@ -28,6 +28,7 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 ## Type, symbols, controls
 
 - The system font. On tiles its sizes are fixed, as the picture has them: 13 to 14 pt semibold for a name, 11 to 11.5 for the line under it, 12 bold for the name of a tile. macOS does not scale text styles, so nothing is lost by it. A command is in the monospaced system font.
+- **One language:** the words are English, and so are those that macOS writes (days, "5 hours", "2 hr. ago"), on a Mac in any language. Digits, separators, 12 or 24 hours and units are those of the user's region and settings. `CFBundleDevelopmentRegion` in `build-app.sh` tells macOS so, and `Locale.current` is right everywhere; no view chooses a locale.
 - Figures are rounded, with digits of one width, and change at once, without any movement (`figure`): the hub is no clock, and a figure that moves draws the eye each second. Rings, bars and the wave stand still between two figures too.
 - SF Symbols only, no drawn icons or emoji.
 - Standard SwiftUI buttons. Titles are verbs and short: "Allow", "Deny", "Leave to Claude". All of a card's buttons look alike: a prominent one would seem to be what Return presses. They are drawn as in an active window, since this one never becomes active and its buttons would look switched off. The button that lets a command run is not the default one: Return must not run it.

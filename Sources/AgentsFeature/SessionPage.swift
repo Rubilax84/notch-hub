@@ -25,10 +25,12 @@ struct SessionPage: View {
         }
     }
 
+    /// Only the rows in sight are made. The height is told beforehand, since the hub is as tall as its page.
     private func list(_ rows: [SessionRow]) -> some View {
-        VStack(spacing: 0) {
+        LazyVStack(spacing: 0) {
             ForEach(rows) { row in SessionEntry(row: row) { open(row.session) }.transition(.opacity) }
         }
+        .frame(height: CGFloat(rows.count) * SessionEntry.height, alignment: .top)
         .padding(.vertical, rows.isEmpty ? 0 : 4)
     }
 }

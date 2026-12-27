@@ -68,6 +68,8 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 - **A glance that can grow old** takes itself back at the right moment; nobody else will.
 - **Is there anything to show?** A view that is not shown cannot find out. `tiles` answers from what the store knows; the store looks when `run` starts.
 - **Starting a program** of an agent makes a process that the list of sessions leaves out by itself, as long as the hub is its ancestor.
+- **A time beside a word** is the time of what the word says. Where the source does not tell it, name what it is ("Updated 5 min. ago") or leave it out.
+- **A page that can grow long** makes only the rows in sight (`LazyVStack`) and gives the list its height, as `SessionPage` does: a thousand rows made at once took 10 s, now 0.05 s.
 - **A failure** of the module itself is a quiet line on its tile, never a glance.
 
 ## The planned modules, held against the interface

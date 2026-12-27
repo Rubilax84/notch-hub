@@ -70,6 +70,52 @@ struct ProgramCallTests {
         #expect(await eventually { !isRunning(child) })
     }
 
+    /// Each has left the group in which it was started, so that a signal to the group does not reach it, and the folder as well.
+    @Test(arguments: ["setsid()", "setpgid(0, 0)"], ["hangs", "answers"])
+    func whatHasLeftItsGroupIsEndedToo(leave: String, head: String) async throws {
+        // The one that has left starts another by way of one that stays in the group and is ended first.
+        try home.write("tree.pl", """
+            use POSIX;
+            sub note { open(my $file, '>>', "$ENV{HOME}/left"); print $file "$$\\n"; close $file; }
+            unless (fork()) { chdir '/'; unless (fork()) { \(leave); note(); unless (fork()) { \(leave); note(); sleep 60; exit } sleep 60; exit } sleep 60; exit }
+            sleep 0.01 until -e "$ENV{HOME}/left" && `wc -l < "$ENV{HOME}/left"` >= 2;
+            sleep 60 if $ARGV[0] eq 'hangs';
+            """)
+        let answer = try await answer("exec 3>&1; /usr/bin/perl \"$HOME/tree.pl\" \(head) >/dev/null; echo said", within: .seconds(head == "hangs" ? 2 : 20))
+        #expect(answer == (head == "hangs" ? nil : "said\n"))
+        let left = try #require(home.read("left")).split(separator: "\n").compactMap { Int32($0) }
+        #expect(left.count == 2)
+        for process in left {
+            #expect(await eventually { !isRunning(process) })
+            kill(process, SIGKILL)
+        }
+    }
+
+    /// Its head has ended before anybody looked, and with `wrapped` the one in between that has started it is gone as well.
+    @Test(arguments: ["exec", "wrapped"])
+    func whatHasLeftOneThatIsOverIsFoundOnce(start: String) async throws {
+        try home.program("agent", (start == "exec" ? "exec " : "") + #"/usr/bin/perl -e 'use POSIX; unless (fork()) { setsid(); open(F, ">", "$ENV{HOME}/left"); print F "$$\n"; close F; sleep 60 }'"# + (start == "exec" ? "" : "\ntrue"))
+        let folder = try ScratchFolder()
+        let child = try #require(ChildGroup(home.folder.file("bin/agent"), [], environment: ["HOME": home.url.path], folder: folder.url, input: nil))
+        #expect(await eventually { home.read("left")?.hasSuffix("\n") == true })
+        try await Task.sleep(for: .milliseconds(200))
+        let left = try #require(home.read("left").flatMap { Int32($0.trimmingCharacters(in: .newlines)) })
+        defer { kill(left, SIGKILL) }
+        var descendants = Descendants(of: child.id, in: folder.url)
+        #expect(descendants.more().contains(left) && descendants.more() == [])
+        #expect(child.end() == 0, "as it ended itself")
+        #expect(await eventually { !isRunning(left) })
+    }
+
+    /// Only what it has started itself: another question goes on beside it.
+    @Test func anotherQuestionIsLeftAlone() async throws {
+        let slow = try home.sibling(#"/usr/bin/perl -e 'use POSIX; unless (fork()) { setsid(); sleep 1; open(F, ">", "$ENV{HOME}/done"); exit } wait' ; echo slow"#)
+        async let other = slow.answer()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await answer("echo quick") == "quick\n")
+        #expect(await other == Data("slow\n".utf8) && home.read("done") != nil)
+    }
+
     /// It is ended at the very moment at which it starts another: that one is not in the group's list yet when all in it are killed.
     @Test func whatItIsJustStartingIsEndedToo() async throws {
         try home.program("agent", "echo ready; sleep 60; true")
@@ -125,6 +171,36 @@ struct ProgramCallTests {
             return await group.reduce(into: []) { $0.append($1) }
         }
         #expect(answers.count == 12 && answers.allSatisfy(\.self))
+    }
+}
+
+/// Whom a program is ended with, tried with invented processes: a mistake here must not reach a real one.
+struct KinshipTests {
+    /// The head is 100, started by 90, which is the hub. The id of a process is a tenth of its number.
+    private func newcomers(_ all: [(own: UInt64, starter: UInt64)], bound: Set<pid_t> = [], _ kinship: inout Kinship) -> [pid_t] {
+        kinship.newcomers(among: all.map { ProcessOrigin(id: pid_t($0.own / 10), own: $0.own, starter: $0.starter) }) { bound.contains($0.id) }
+    }
+
+    @Test func whoeverWasStartedByItOrByThoseBelongsToIt() {
+        var kinship = Kinship(of: 100)
+        #expect(newcomers([(130, 120), (100, 90), (110, 100), (120, 110)], &kinship) == [11, 12, 13], "in whatever order they are told")
+        #expect(newcomers([(110, 100), (130, 120), (140, 120)], &kinship) == [14], "each once, also when the one in between is gone")
+    }
+
+    @Test func strangersDoNot() {
+        var kinship = Kinship(of: 100)
+        #expect(newcomers([(10, 1), (90, 10), (110, 90), (120, 1), (130, 110), (140, 0)], &kinship) == [])
+    }
+
+    @Test func whoeverIsInItsGroupOrFolderBelongsToIt() {
+        var kinship = Kinship(of: 100)
+        #expect(newcomers([(120, 1), (130, 120), (140, 1)], bound: [12], &kinship) == [12, 13])
+    }
+
+    /// Even if all processes of the Mac were said to be bound to it.
+    @Test func whoeverWasThereBeforeItIsNeverTold() {
+        var kinship = Kinship(of: 100)
+        #expect(newcomers([(10, 0), (90, 10), (95, 100), (100, 90), (110, 1)], bound: [1, 9, 10, 11], &kinship) == [11])
     }
 }
 

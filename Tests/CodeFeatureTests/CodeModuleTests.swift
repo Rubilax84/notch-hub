@@ -273,13 +273,25 @@ struct CodeWordsTests {
 
     @Test func saysAllOfARowAloud() {
         let locale = Locale(identifier: "en_GB")
-        #expect(row(CodeDesk.item(7, "Paint", .running)).spoken(withHost: true, at: now, locale: locale) == "Paint, Building, GitHub · acme/rocket #7, 5 min ago")
+        #expect(row(CodeDesk.item(7, "Paint", .running)).spoken(withHost: true, at: now, locale: locale) == "Paint, Building, GitHub · acme/rocket #7, Updated 5 min ago")
+        #expect(row(CodeDesk.item(7, "Paint", .failed)).spoken(withHost: false, at: now, locale: locale) == "Paint, Build failed, acme/rocket #7, 5 min ago")
     }
 
     @Test func tellsHowLongAgo() {
         let locale = Locale(identifier: "en_GB")
-        #expect(row(CodeDesk.item(1, ago: 0.9)).time(at: now, locale: locale) == "Just now" && row(CodeDesk.item(1, ago: -5)).time(at: now, locale: locale) == "Just now")
-        #expect(row(CodeDesk.item(1, ago: 20)).time(at: now, locale: locale) == "20 min ago")
+        func time(_ item: CodeItem) -> String { row(item).time(at: now, locale: locale) }
+        #expect(time(CodeDesk.item(1, "x", .failed, ago: 0.9)) == "Just now" && time(CodeDesk.item(1, "x", .failed, ago: -5)) == "Just now")
+        #expect(time(CodeDesk.item(1, "x", .failed, ago: 20)) == "20 min ago")
+        #expect(time(CodeDesk.item(1, role: .reviewer, ago: 1, since: 120)) == "2 hr ago", "the review was asked then, whatever was written since")
+    }
+
+    /// Beside a word such as "Conflict" a bare time would be taken for the time of that.
+    @Test func aTimeThatIsNotThatOfTheStateIsCalledWhatItIs() {
+        let locale = Locale(identifier: "en_GB")
+        for item in [CodeDesk.item(1, "x", .passed, .conflict, ago: 20), CodeDesk.item(1, "x", .passed, .ready, ago: 20), CodeDesk.item(1, role: .reviewer, ago: 20)] {
+            #expect(row(item).time(at: now, locale: locale) == "Updated 20 min ago")
+        }
+        #expect(row(CodeDesk.item(1, "x", .passed, .conflict, ago: 0.5)).time(at: now, locale: locale) == "Updated just now")
     }
 
     @Test func notesNameTheLogin() {

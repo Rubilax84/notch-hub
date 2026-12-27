@@ -16,6 +16,9 @@ struct LoadPage: View {
             if sample.processor != .missing { MinuteGraph(lastMinute: store.lastMinute) }
             if !innerDials.isEmpty { DialRow(dials: innerDials) }
             if sample.jobs != .missing { JobList(jobs: sample.jobs.value ?? []) }
+            if let silence = sample.silence {
+                Text(silence).font(.system(size: 12)).foregroundStyle(.quiet).padding(12).onTile(DialRow.tint)
+            }
         }
         .task { await store.look() }
     }
@@ -47,6 +50,7 @@ private struct StrainNote: View {
 }
 
 private struct DialRow: View {
+    static let tint = Tint(Palette.cyan, Palette.blue, strength: 0.2)
     let dials: [Dial]
 
     var body: some View {
@@ -77,7 +81,7 @@ private struct DialRow: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 6)
-        .onTile(Tint(Palette.cyan, Palette.blue, strength: 0.2))
+        .onTile(Self.tint)
     }
 }
 

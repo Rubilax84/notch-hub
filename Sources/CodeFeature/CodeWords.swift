@@ -45,9 +45,11 @@ extension CodeRow {
         return item.request == nil ? project : "\(project) \(id.name)"
     }
 
+    /// How long it has been so, and where nobody tells that, how long ago anything changed, named as such.
     func time(at now: Date, locale: Locale = .current) -> String {
-        if now.timeIntervalSince(since) < 60 { return "Just now" }
-        return Date.AnchoredRelativeFormatStyle(anchor: since, presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(now)
+        let isNow = now.timeIntervalSince(latest) < 60
+        let ago = Date.AnchoredRelativeFormatStyle(anchor: latest, presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(now)
+        return began == nil ? "Updated \(isNow ? "just now" : ago)" : isNow ? "Just now" : ago
     }
 
     /// All of it, for VoiceOver.

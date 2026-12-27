@@ -16,7 +16,7 @@ struct CodePictures {
         _ number: Int, _ title: String, _ state: CodeBuild.State?, _ standing: CodeRequest.Standing = .open, role: CodeRequest.Role = .author, isDraft: Bool = false,
         host: String = "GitHub", project: String = "acme/rocket", ago minutes: Double
     ) -> CodeItem {
-        CodeDesk.item(number, title, state, standing, role: role, isDraft: isDraft, host: host, project: project, ago: minutes, from: now)
+        CodeDesk.item(number, title, state, standing, role: role, isDraft: isDraft, host: host, project: project, ago: minutes, since: role == .reviewer && host == "GitHub" ? minutes * 3 : nil, from: now)
     }
 
     private static let calm = [item(41, "Paint the hull", .passed, ago: 50), item(39, "Quieter pumps", nil, isDraft: true, ago: 2000), item(12, "Try another fuel", .unknown, ago: 900)]

@@ -118,6 +118,8 @@ struct CodePaceTests {
         #expect(rest(.refused(until: nil), isWatched: true) == 900)
         #expect(rest(.refused(until: start - 5)) == 60, "its clock may be behind")
         #expect(rest(.told(report())) == 300, "and is over with the next answer")
+        #expect(rest(.told(CodeReport(mine: [], asked: [], builds: nil, refusal: CodeRefusal(until: start + 1000))), isRunning: true, isWatched: true) == 1000, "also of a part")
+        #expect(rest(.told(CodeReport(mine: [], asked: [], builds: nil, refusal: CodeRefusal(until: nil)))) == 900)
     }
 
     @Test mutating func aClockThatWasSetBackHoldsNothingUp() {

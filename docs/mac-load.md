@@ -12,13 +12,14 @@ A small gauge of the Mac in the notch: how hard it works, how hot it is, and **w
 - **A job is counted in cores**, 1.0 is one in full use. Its bar is compared with the heaviest one. A hammer marks a job in a project, a window an app, the apple what remains.
 - **The last minute is there when the hub opens.** How busy the processor is, and nothing else, is read every two seconds all the time (`UseSource`): 0.08 ms, 0.004% of a core. It does not run at the low priority of the other figures, or it would come too late when every core is busy. While somebody looks, the full sample gives the points, so that all on the page changes at one moment. Only the first minute after the start of the hub, and a sleep, leave a gap.
 - **Closed notch:** nothing while the Mac is fine. A yellow symbol, red for heat, when it has been choking for 20 seconds, gone after 20 calm ones. The symbol tells the reason, and the tile and the page say it in words: heat (macOS reports `serious` or `critical`), memory (it reports pressure), work (2.5 or more jobs for each core, by the load average). It never opens the notch, and stands below a waiting session.
-- **"–"** stands for a figure that is a change between two samples, until there are two. A figure this Mac does not tell is left out: its dial is not there and the others share the room.
+- **"–"** stands for a figure that is a change between two samples, until there are two. A figure this Mac does not tell is left out: its dial is not there and the others share the room. When it tells none at all, tile and page say so in one line.
 - Nothing is stopped from here, only shown.
 
 ### What a job is
 
 A process with all it started. An app is one job with its helpers, also those macOS runs for it, as for the pages of Safari. In a terminal, and for an agent, one command is one job: what stands first in its session and is neither a shell nor a mere starter of something else.
 
+- **It is called by the app only when it is the app** or lies where an app keeps its helpers (`Contents/MacOS`, `Frameworks`, `Helpers`, `XPCServices`, `PlugIns`, `Extensions`, `Library`). Everything else inside an app is a tool with a name of its own: `swift-build` and `git` in Xcode, `rg` in an editor, `docker` in Docker. They run also while the app does not. Simulator, which lies in Xcode, is an app itself.
 - **"macOS and others"** is what remains of the processor's time: the system, other users, and what was too short-lived to be seen. The kernel does not tell an ordinary app how busy those are, and to name the heaviest of the rest instead would blame the wrong one. On the Mac of 2026-12-27 it was half a core at rest: `mds`, `WindowServer`, `kernel_task`.
 - **The project** is the nearest folder upwards with a `.git`. Desktop, Documents, Downloads, the other folders macOS guards, and other disks are not looked into, since macOS would ask the user; a project there is not named.
 - The figures of two seconds are averaged, so that the list does not jump. So a job that has ended fades for some seconds, and the last second of its work is its parent's.

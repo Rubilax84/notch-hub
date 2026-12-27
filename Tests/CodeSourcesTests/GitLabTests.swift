@@ -117,7 +117,29 @@ struct GitLabTests {
             let report = try #require(try await builds(silent).report)
             #expect(report.isPartial && report.builds == nil && report.mine?.count == 1, "\(silent)")
         }
-        #expect(try await builds(reply("{}", status: 429, headers: ["RateLimit-Remaining: 0", "RateLimit-Reset: 1798391700"])) == .refused(until: Date(timeIntervalSince1970: 1_798_391_700)))
+    }
+
+    /// The requests are there already, and asking for them once more would not be allowed.
+    @Test func aRefusalToTellTheBuildsLeavesTheRequests() async throws {
+        let refused = reply("{}", status: 429, headers: ["RateLimit-Remaining: 0", "RateLimit-Reset: 1798391700"]), user = reply(Self.user(mine: [Self.request()], asked: [Self.request(13)]))
+        let events = reply("[\(Self.push(1))]"), projects = reply(Self.projects((1, "main")))
+        for answer in [
+            try await look(user, events: refused), try await look(user, events: events, projects: refused),
+            try await look(user, events: events, projects: projects, pipelines: [("projects/1/", refused)]),
+        ] {
+            let report = try #require(answer.report)
+            #expect(report.mine?.count == 1 && report.asked?.count == 1 && report.builds == nil && report.isPartial)
+            #expect(report.refusal == CodeRefusal(until: Date(timeIntervalSince1970: 1_798_391_700)))
+        }
+        #expect(try await look(user, events: reply("junk")).report?.refusal == nil)
+    }
+
+    @Test func aBranchIsAskedForByAnyName() async throws {
+        let report = try await look(
+            reply(Self.user()), events: reply("[\(Self.push(1, "гілка/я&b=1"))]"), projects: reply(Self.projects((1, "гілка/я&b=1"))),
+            pipelines: [("projects/1/pipelines?ref=%D0%B3%D1%96%D0%BB%D0%BA%D0%B0%2F%D1%8F%26b%3D1&per_page=1", reply(Self.pipeline()))]
+        ).report
+        #expect(report?.builds?.map(\.title) == ["гілка/я&b=1"])
     }
 
     @Test func halfAnAnswerIsTakenAndSaidToBeHalf() async throws {
