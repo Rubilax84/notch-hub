@@ -27,15 +27,22 @@ In the order of development. Work after version 1 is a proposal: its order can c
 15. Settings: which config folders to show, when external displays get the capsule.
 16. A fallback for reading sessions, in case Claude changes its file format.
 
+## Version 1.2: tools for developers
+
+17. [Code](code-hosts.md): pull requests, merge requests and builds from GitHub and GitLab.
+18. Long commands: a build or a test run in the terminal is over, or has failed. The first client of the layer for outside programs.
+19. Local servers: what listens on which port, for which project, and stopping it.
+20. Containers: what runs, what fell over.
+
 ## Later: a hub
 
-17. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. First, since some of the items below become its clients.
-18. Built-in integrations for Codex (sessions and answers) and Antigravity (sessions only), in the same list.
-19. A file shelf with previews of `.3mf` and `.stl`.
-20. Print farm: print progress and new orders from LayerFlow3D.
-21. Quick input: a task for an agent or a note, by a hotkey.
-22. Everyday modules: music and timer, the next meeting, mail. Each after a check of what macOS lets an app read.
+21. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. First, since some of the items below become its clients.
+22. Built-in integrations for Codex (sessions and answers) and Antigravity (sessions only), in the same list.
+23. A file shelf with previews of `.3mf` and `.stl`.
+24. Print farm: print progress and new orders from LayerFlow3D.
+25. Quick input: a task for an agent or a note, by a hotkey.
+26. Everyday modules: music and timer, the next meeting, mail. Each after a check of what macOS lets an app read.
 
 ## If it is given to others
 
-23. An Apple certificate, an installer, updates, a Russian interface.
+27. An Apple certificate, an installer, updates, a Russian interface.
