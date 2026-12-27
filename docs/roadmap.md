@@ -13,24 +13,25 @@ In the order of development. Work after version 1 is a proposal: its order can c
 4. The answering engine: a request reaches the app, the answer goes back.
 5. The request card: the whole command, Allow, Deny, Leave to Claude.
 6. A queue and several displays: the card opens where the pointer is, and requests never replace each other.
-7. Testing by an agent that did not write the code, and fixes.
-8. Pre-final version for the owner to try.
+7. [Integrations](integrations.md): works with or without any app, notices it coming and going. Claude only at first.
+8. Testing by an agent that did not write the code, and fixes.
+9. Pre-final version for the owner to try.
 
 ## Version 1.1: everyday use
 
-9. Launch at login.
-10. Settings: which config folders to show, when external displays get the capsule.
-11. A fallback for reading sessions, in case Claude changes its file format.
-12. Usage limits for each envai profile.
+10. Launch at login.
+11. Settings: which config folders to show, when external displays get the capsule.
+12. A fallback for reading sessions, in case Claude changes its file format.
+13. Usage limits for each envai profile.
 
 ## Later: a hub
 
-13. Mac load: which build is choking the machine.
-14. Codex and Antigravity in the same list. To check first: whether they report their state.
-15. A file shelf with previews of `.3mf` and `.stl`.
-16. Print farm: print progress and new orders from LayerFlow3D.
-17. Quick input: a task for an agent or a note, by a hotkey.
+14. Mac load: which build is choking the machine.
+15. Codex and Antigravity in the same list. To check first: whether they report their state.
+16. A file shelf with previews of `.3mf` and `.stl`.
+17. Print farm: print progress and new orders from LayerFlow3D.
+18. Quick input: a task for an agent or a note, by a hotkey.
 
 ## If it is given to others
 
-18. An Apple certificate, an installer, updates, a Russian interface.
+19. An Apple certificate, an installer, updates, a Russian interface.
