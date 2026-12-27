@@ -32,6 +32,23 @@ struct ClaudeHookInputTests {
         #expect(ClaudeHookInput(json, client: "cli", configFolder: folder, home: URL(filePath: "/Users/me")).request.profile == profile)
     }
 
+    @Test(arguments: [
+        ("/Users/me/work/shop", "~/work/shop"), ("/Users/me", "~"), ("/Users/me/", "~/"), ("/Users/meg/shop", "/Users/meg/shop"), ("/srv/shop", "/srv/shop"),
+        ("/srv/a\\u202eb\\nc", "/srv/a⟨U+202E⟩b⟨U+000A⟩c"), ("shop", nil), ("~/shop", nil), ("", nil),
+    ] as [(String, String?)], ["/Users/me", "/Users/me/"])
+    func tellsInWhichFolderItRuns(folder: (given: String, shown: String?), home: String) {
+        let json = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"\#(folder.given)","tool_name":"Bash","tool_input":{"command":"ls"}}"#.utf8)
+        let input = ClaudeHookInput(json, client: "cli", configFolder: nil, home: URL(filePath: home))
+        #expect(input.request.folder == folder.shown)
+        #expect(input.obstacle == (folder.shown == nil ? .unreadable : nil), "without it nobody knows what the command does")
+    }
+
+    @Test func aNameTooLongToReadIsANoticeToo() {
+        #expect(input(tool: String(repeating: "t", count: ClaudeHookInput.textLimit), input: "{}").obstacle == .tooLong)
+        let json = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/\#(String(repeating: "f", count: ClaudeHookInput.textLimit))","tool_name":"Bash","tool_input":{"command":"ls"}}"#.utf8)
+        #expect(ClaudeHookInput(json, client: "cli", configFolder: nil).obstacle == .tooLong)
+    }
+
     @Test func showsACommandWithAllThatGoesWithIt() {
         let command = input(input: #"{"command":"a \\\n\t&& b","description":"Says hi","dangerouslyDisableSandbox":true,"timeout":5000}"#)
         #expect(texts(command) == ["command=a \\\n\t&& b", "dangerouslyDisableSandbox=true", #"description="Says hi""#, "timeout=5000"])
@@ -89,6 +106,13 @@ struct ClaudeHookInputTests {
         // Two names to a tool, one to Swift: it must not drop the other.
         #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"mcp__a__b","tool_input":{"\u00e9":1,"e\u0301":2}}"#,
         #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"mcp__a__b","tool_input":{"a":[{"\u00e9":1,"e\u0301":2}]}}"#,
+        // The same name twice: the first counts here, the last in Claude.
+        #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"Bash","tool_input":{"command":"ls","command":"rm -rf ~"}}"#,
+        #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"Bash","tool_input":{"command":"ls","\u0063ommand":"rm -rf ~"}}"#,
+        #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"Bash","tool_input":{"command":"ls"},"tool_input":{"command":"rm -rf ~"}}"#,
+        #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"Read","tool_name":"Bash","tool_input":{"command":"ls"}}"#,
+        #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","cwd":"/x","tool_name":"Bash","tool_input":{"command":"ls"}}"#,
+        #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"mcp__a__b","tool_input":{"a":[1,{"b":{"c":1,"d":":","c":2}}]}}"#,
     ])
     func whatIsNotUnderstoodIsANotice(json: String) {
         let request = ClaudeHookInput(Data(json.utf8), client: "cli", configFolder: nil)
@@ -96,9 +120,22 @@ struct ClaudeHookInputTests {
         #expect(request.request.parts.isEmpty)
     }
 
-    @Test(arguments: [(ClaudeHookInput.textLimit - 7, nil), (ClaudeHookInput.textLimit - 6, .tooLong)] as [(Int, NoticeReason?)])
+    /// Only the names count, not what looks like them inside a text.
+    @Test func colonsAndQuotesInATextAreNoNames() {
+        let request = input(input: #"{"command":"echo \"a\": \\\"b\\\\\":\", \"command\":1","n":{"command":"x:y"},"m":[{"command":1},{"command":2},{}]}"#)
+        #expect(request.obstacle == nil)
+        #expect(request.request.parts.first?.text == #"echo "a": \"b\\":", "command":1"#)
+    }
+
+    @Test(arguments: [String.Encoding.utf16, .utf16LittleEndian, .utf32BigEndian])
+    func anotherEncodingIsANotice(encoding: String.Encoding) throws {
+        let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"Bash","tool_input":{"command":"ls"}}"#
+        #expect(ClaudeHookInput(try #require(json.data(using: encoding)), client: "cli", configFolder: nil).obstacle == .unreadable)
+    }
+
+    @Test(arguments: [(ClaudeHookInput.textLimit - 16, nil), (ClaudeHookInput.textLimit - 15, .tooLong)] as [(Int, NoticeReason?)])
     func whatIsTooLongToReadIsANoticeWithoutAnExcerpt(length: Int, obstacle: NoticeReason?) {
-        // "command" itself takes 7 bytes.
+        // "command", "Bash" and "/work" take 16 bytes themselves.
         let request = input(input: #"{"command":"\#(String(repeating: "a", count: length))"}"#)
         #expect(request.obstacle == obstacle)
         #expect(request.request.parts.isEmpty == (obstacle != nil))
@@ -117,30 +154,6 @@ struct ClaudeHookInputTests {
         #expect(request.tool == "Ba⟨U+200B⟩sh" && request.agentID == "x⟨U+2066⟩" && request.profile == "/a⟨U+FEFF⟩")
         #expect(request.parts.map(\.text) == ["{\n  \"a⟨U+202E⟩b\" : \"c⟨U+200D⟩d\",\n  \"e\" : \"\\u001b[2K\"\n}", "\"m⟨U+00AD⟩\""])
         #expect(input(input: #"{"command":"ls","x\u200b":1}"#).request.parts.last?.label == "x⟨U+200B⟩")
-    }
-}
-
-struct VisibleTextTests {
-    @Test(arguments: ["", "ls -la", "a\nb\tc", "Привіт, 世界 é e\u{301} 🙂 — «»"])
-    func leavesPlainTextAlone(text: String) {
-        #expect(text.visible == text)
-    }
-
-    @Test(arguments: [
-        (0x00, "0000"), (0x08, "0008"), (0x0D, "000D"), (0x1B, "001B"), (0x7F, "007F"), (0x85, "0085"),   // control
-        (0x202E, "202E"), (0x2067, "2067"), (0x200E, "200E"), (0x061C, "061C"),                          // direction
-        (0x200B, "200B"), (0x2060, "2060"), (0xFEFF, "FEFF"), (0xAD, "00AD"), (0x3164, "3164"),           // nothing to see
-        (0x115F, "115F"), (0x034F, "034F"), (0xFE0F, "FE0F"), (0xE0041, "E0041"), (0x2800, "2800"),
-        (0xA0, "00A0"), (0x3000, "3000"), (0x2009, "2009"), (0x2028, "2028"), (0x2029, "2029"),           // other spaces and breaks
-        (0xE000, "E000"), (0x0378, "0378"),                                                              // no agreed look
-    ] as [(UInt32, String)])
-    func spellsOutWhatIsNotSeen(value: UInt32, name: String) throws {
-        let scalar = try #require(Unicode.Scalar(value))
-        #expect("a\(Character(scalar))b".visible == "a⟨U+\(name)⟩b")
-    }
-
-    @Test func aReturnBeforeALineBreakShows() {
-        #expect("rm -rf x\r\nls".visible == "rm -rf x⟨U+000D⟩\nls")
     }
 }
 

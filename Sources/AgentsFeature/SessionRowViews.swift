@@ -65,6 +65,6 @@ private struct SessionButton<Content: View>: View {
             .accessibilityAction(.default, action)
         }
         .padding(.horizontal, 4)
-        .help(row.session.folder.path(percentEncoded: false))
+        .help(row.session.path)
     }
 }

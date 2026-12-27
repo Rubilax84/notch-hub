@@ -121,6 +121,16 @@ struct RequestCardTests {
         #expect(!words.contains("command"))
     }
 
+    /// Numbers, arrows and dots stand beside the command and are no part of it.
+    @Test func voiceOverReadsTheCommandAlone() async throws {
+        let shell = shell(), command = "echo " + String(repeating: "word ", count: 30) + "\ncat \u{5D0} > b "
+        defer { end(shell) }
+        #expect(await desk.isFront(await desk.ask(command)))
+        try await settle()
+        let panel = try panel(shell)
+        #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasSuffix(command) && $0.count <= command.count + 12 } }, "\(AccessibleTree(panel).words)")
+    }
+
     @Test func aButtonPressedTooEarlyAndHeldDoesNothing() async throws {
         let shell = shell(), reply = FakeReply()
         defer { end(shell) }
@@ -188,10 +198,64 @@ struct RequestCardTests {
         #expect(await eventually { reply.sent == [.allow] })
     }
 
+    /// One line that is not on the screen may be the one that matters.
+    @Test func almostTheEndIsNotTheEnd() async throws {
+        let shell = shell(), reply = FakeReply()
+        defer { end(shell) }
+        #expect(await desk.isFront(await desk.ask(long, reply: reply)))
+        try await settle()
+        desk.pass()
+        let panel = try panel(shell)
+        for rest in [59, 24, 13] as [CGFloat] { // the last line stands 12 above the edge
+            panel.scrollToEnd(leaving: rest)
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(!desk.store.isRead && isOn("Allow", in: panel) == false, "\(rest) points are left")
+        }
+        try await click("Allow", in: panel)
+        #expect(reply.sent.isEmpty)
+        panel.scrollToEnd()
+        #expect(await eventually { desk.store.isRead })
+    }
+
+    /// The session becomes known, its name takes a line, and the buttons move down under the pointer.
+    @Test func aCardThatGrowsHasDeadButtons() async throws {
+        let shell = shell(), reply = FakeReply()
+        defer { end(shell) }
+        #expect(await desk.isFront(await desk.ask(reply: reply)))
+        try await settle()
+        desk.pass()
+        let panel = try panel(shell), before = try middle(of: "Deny", in: panel)
+        await desk.know()
+        #expect(try await eventually { try middle(of: "Deny", in: panel).y < before.y - 10 })
+        try await settle()
+        try await click("Deny", in: panel)
+        #expect(reply.sent.isEmpty && desk.store.front != nil)
+        desk.pass()
+        try await click("Deny", in: panel)
+        #expect(await eventually { reply.sent == [.deny] })
+    }
+
+    /// The same command does something else in another folder of the same name.
+    @Test func tellsInWhichFolderItRuns() async throws {
+        let shell = shell()
+        defer { end(shell) }
+        #expect(await desk.isFront(await desk.ask("rm -rf build", folder: "~/work/production/shop")))
+        try await settle()
+        let panel = try panel(shell)
+        #expect(await eventually { AccessibleTree(panel).words.contains { $0.contains("~/work/production/shop") } })
+        await desk.ask("rm -rf build", folder: "/" + String(repeating: "far/", count: 60) + "shop")
+        desk.pass()
+        desk.press(.leave, try #require(desk.store.front?.id))
+        try await settle()
+        #expect(await eventually { AccessibleTree(panel).words.joined(separator: "|").contains(String(repeating: "far/", count: 60) + "shop") })
+    }
+
     @Test func theLongestRequestOpensWithoutADelay() async throws {
         let shell = shell()
         defer { end(shell) }
-        for text in [String(repeating: "a b", count: 65_000 / 3), String(repeating: "\n", count: 65_000)] {
+        // As many different signs as fit into a request are the most work of all.
+        let signs = String(String.UnicodeScalarView((0x4E00..<0x4E00 + 20_900).compactMap(Unicode.Scalar.init)))
+        for text in [String(repeating: "a b", count: 65_000 / 3), String(repeating: "\n", count: 65_000), signs] {
             let start = ContinuousClock.now
             let id = await desk.ask(text)
             #expect(await desk.isFront(id))

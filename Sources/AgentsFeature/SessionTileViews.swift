@@ -23,7 +23,7 @@ struct WaitingTile: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 56)
-        .help(row.session.folder.path(percentEncoded: false))
+        .help(row.session.path)
     }
 }
 

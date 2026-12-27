@@ -55,6 +55,16 @@ struct AgentsStoreTests {
         #expect(row.time(at: .now, locale: Locale(identifier: "en_US")) == expected)
     }
 
+    /// A folder's name comes from the disk, where any character may be in it.
+    @Test func aFoldersNameTurnsNothingAround() {
+        let session = Session(
+            id: SessionID(source: .test, value: "a"), name: "a", folder: URL(filePath: "/work/\u{2067}x/shop\u{202E}gnp\n.exe"), activity: .waiting, since: .now, processID: 1
+        )
+        let row = SessionRow(session: session, isFinished: false)
+        #expect(row.project == "shop⟨U+202E⟩gnp⟨U+000A⟩.exe")
+        #expect(SessionTiles([row]).tiles(notes: []) { _, _ in }[0].label() == "a, Claude is waiting for you, shop⟨U+202E⟩gnp⟨U+000A⟩.exe")
+    }
+
     @Test func putsTheSessionsOfAllSourcesTogether() async {
         let store = AgentsStore {}, other = AgentSource(name: "Another")
         let stranger = Session(id: SessionID(source: other, value: "a"), name: "stranger", folder: URL(filePath: "/x"), activity: .working, since: .distantPast, processID: 2)

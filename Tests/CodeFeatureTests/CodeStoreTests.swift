@@ -197,6 +197,18 @@ struct CodeStoreTests {
         await desk.stop()
     }
 
+    /// What held it was heard by the one before; whoever begins hears of the display and the network anew.
+    @Test func aNewBeginningIsNotHeldByWhatWasBefore() async {
+        let desk = await start()
+        desk.news.say(.hold)
+        await pause()
+        await desk.stop()
+        desk.now += 600
+        desk.run()
+        #expect(await eventually { host.asked == 2 })
+        await desk.stop()
+    }
+
     @Test func itsEndEndsTheAskingAndItCanBeginAgain() async {
         let desk = await start()
         host.hold(true)
