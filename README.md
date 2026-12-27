@@ -22,3 +22,5 @@ Rest the pointer on the notch to open it, click to keep it open, right-click to 
 - On an external display, a floating pill in place of the notch.
 
 How it will be built: [docs/architecture.md](docs/architecture.md).
+
+What comes next: [docs/roadmap.md](docs/roadmap.md).

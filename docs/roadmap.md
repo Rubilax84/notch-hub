@@ -1,0 +1,36 @@
+# Notch Hub: roadmap
+
+In the order of development. Work after version 1 is a proposal: its order can change, since the parts hardly depend on each other.
+
+## Done
+
+1. The notch on the MacBook and a glass capsule on external displays.
+2. A live list of Claude Code sessions from all config folders.
+3. A click on a session opens it in the Claude app.
+
+## Version 1: answering from the notch (in progress)
+
+4. The answering engine: a request reaches the app, the answer goes back.
+5. The request card: the whole command, Allow, Deny, Leave to Claude.
+6. A queue and several displays: the card opens where the pointer is, and requests never replace each other.
+7. Testing by an agent that did not write the code, and fixes.
+8. Pre-final version for the owner to try.
+
+## Version 1.1: everyday use
+
+9. Launch at login.
+10. Settings: which config folders to show, when external displays get the capsule.
+11. A fallback for reading sessions, in case Claude changes its file format.
+12. Usage limits for each envai profile.
+
+## Later: a hub
+
+13. Mac load: which build is choking the machine.
+14. Codex and Antigravity in the same list. To check first: whether they report their state.
+15. A file shelf with previews of `.3mf` and `.stl`.
+16. Print farm: print progress and new orders from LayerFlow3D.
+17. Quick input: a task for an agent or a note, by a hotkey.
+
+## If it is given to others
+
+18. An Apple certificate, an installer, updates, a Russian interface.
