@@ -47,7 +47,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 | --- | --- | --- | --- | --- | --- |
 | Sessions (built) | Waiting, working, finished | List | Permission request | Session files | - |
 | Limits | `warning` from 90% | A line for each agent | - | After a session ends | Asked if older than 5 min |
-| Mac load | `warning` when it chokes | Figures and culprits | - | The system's own notices | A sample each second |
+| Mac load (built) | `warning` when it chokes | Figures and culprits | - | The system's own notices | A sample each second |
 | Mail | `news`, with the number | The latest few | - | The source's notices | - |
 | Music, timer | `ongoing` | Buttons | - | The source's notices | - |
 | Shelf | - | Files | - | - | - |

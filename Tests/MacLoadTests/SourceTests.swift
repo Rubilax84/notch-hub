@@ -1,0 +1,222 @@
+import Foundation
+import LoadCore
+@testable import MacLoad
+import Testing
+import TestSupport
+
+private struct Stub: Instrument {
+    let write: (inout LoadSample) -> Void
+    func read(into sample: inout LoadSample, at time: Double) { write(&sample) }
+}
+
+/// Counts from any thread.
+final class Counter: @unchecked Sendable { // behind the lock
+    private let lock = NSLock()
+    private var number = 0
+    var value: Int { lock.withLock { number } }
+    func add(_ step: Int = 1) { lock.withLock { number += step } }
+}
+
+private final class Held: Sendable {
+    let onEnd: @Sendable () -> Void
+    init(onEnd: @escaping @Sendable () -> Void) { self.onEnd = onEnd }
+    deinit { onEnd() }
+}
+
+struct MacLoadSourceTests {
+    @Test func oneMissingInstrumentTakesOnlyItsOwnFigure() {
+        var all: [any Instrument] = [Stub { $0.processor = .known(0.5) }, Stub { $0.fans = .known([1]) }]
+        #expect(all.sample(at: 0).processor == .known(0.5) && all.sample(at: 0).fans == .known([1]))
+        all.removeLast()
+        #expect(all.sample(at: 0).processor == .known(0.5) && all.sample(at: 0).fans == .missing)
+    }
+
+    @Test func samplesUntilNobodyListensAndLetsGo() async {
+        let reads = Counter(), ends = Counter()
+        let source = MacLoadSource(pause: .milliseconds(5)) {
+            let held = Held { ends.add() }
+            return [Stub { _ in withExtendedLifetime(held) { reads.add() } }]
+        }
+        #expect(reads.value == 0, "nothing is measured before somebody listens")
+        var seen = 0
+        for await _ in source.samples() {
+            seen += 1
+            if seen == 3 { break }
+        }
+        #expect(await eventually { ends.value == 1 })
+        let count = reads.value
+        try? await Task.sleep(for: .milliseconds(40))
+        #expect(count >= 3 && reads.value == count)
+    }
+
+    @Test func theSecondSampleComesSoonAndTheRestEachSecond() async {
+        let clock = ContinuousClock(), start = clock.now
+        var times: [Duration] = []
+        for await _ in MacLoadSource(instruments: { [] }).samples() {
+            times.append(clock.now - start)
+            if times.count == 3 { break }
+        }
+        #expect(times[1] - times[0] < .milliseconds(900) && times[2] - times[1] > .milliseconds(900), "\(times)")
+    }
+
+    /// The real Mac under the tests, whatever it is: public figures are there and all others make sense or are missing.
+    @Test func thisMacIsReadWithoutNonsense() async throws {
+        var samples: [LoadSample] = []
+        for await sample in MacLoadSource(pause: .milliseconds(250), instruments: MacLoadSource.ofThisMac).samples() {
+            samples.append(sample)
+            if samples.count == 8 { break }
+        }
+        let last = try #require(samples.last)
+        #expect(try (0...1).contains(#require(last.processor.value)))
+        let memory = try #require(last.memory.value)
+        #expect(memory.used > 1 << 28 && memory.used < memory.total && memory.total == ProcessInfo.processInfo.physicalMemory)
+        let jobs = try #require(last.jobs.value)
+        #expect(jobs.count <= Job.limit && jobs.allSatisfy { !$0.name.isEmpty && !$0.name.contains("/") && $0.share > 0 })
+        #expect(last.cores.allSatisfy { ($0.frequency.value ?? 1e9) > 1e8 && ($0.frequency.value ?? 1e9) < 1e10 })
+        #expect((0...300).contains(last.power.value?.total ?? 0) && (0...1).contains(last.graphics.value ?? 0))
+        #expect((5...130).contains(last.temperature.value?.celsius ?? 50))
+    }
+}
+
+/// Each private library as it would be after an update of macOS: gone, or without its functions.
+struct WithoutPrivateSourcesTests {
+    private static let gone = "/usr/lib/none.dylib", another = "/usr/lib/libz.dylib"
+
+    @Test(arguments: [gone, another]) func nothingIsThereAndNothingBreaks(library: String) {
+        #expect(ChipReporter(library: library) { _ in true } == nil)
+        #expect(HeatSensors(library: library) == nil)
+    }
+
+    @Test func aChipWithNothingWeKnowHasNoReport() { #expect(ChipReporter { _ in false } == nil) }
+
+    @Test func processesAreToldWithoutTheirApps() throws {
+        let facts = try #require(ProcessList(library: Self.gone).read())
+        #expect(!facts.isEmpty && facts.allSatisfy { $0.owner == nil })
+    }
+
+    @Test func aMacWithoutTheControllerHasNone() {
+        #expect(SMC(service: "NoSuchService") == nil)
+        #expect(HeatMeter(smc: nil) == nil || HeatSensors() != nil)
+        if let meter = HeatMeter(smc: nil) {
+            var meter = meter
+            #expect(meter.samples(at: [0])[0].temperature.value.map { $0.place == .hottestSensor } ?? true)
+        }
+        if let smc = SMC() { #expect(smc.number("zzzz") == nil && smc.number("zzzz") == nil) }
+    }
+}
+
+struct ProcessListTests {
+    @Test func findsThisProcessWithItsTimeAndItsFolder() throws {
+        let me = getpid()
+        let facts = try #require(ProcessList().read()?.first { $0.id == me })
+        #expect(facts.parent == getppid() && facts.session == max(getsid(me), 1) && facts.time > 0)
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        let seconds = Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+        #expect(abs(facts.time - seconds) < 0.5, "the unit of the kernel's times")
+        #expect(ProcessList.folder(of: me) == FileManager.default.currentDirectoryPath && ProcessList.path(of: me)?.hasPrefix("/") == true)
+        #expect(ProcessList.folder(of: -1) == nil && ProcessList.path(of: -1) == nil)
+    }
+
+    @Test func seesAChildThatIsOverUntilItsParentTakesNotice() throws {
+        var child: pid_t = 0
+        var arguments: [UnsafeMutablePointer<CChar>?] = [strdup("/usr/bin/true"), nil]
+        defer { free(arguments[0]) }
+        try #require(posix_spawn(&child, "/usr/bin/true", nil, nil, &arguments, nil) == 0)
+        let list = ProcessList()
+        var state = siginfo_t()
+        waitid(P_PID, id_t(child), &state, WEXITED | WNOWAIT) // it is over, and may still be asked about
+        #expect(list.read()?.first { $0.id == child }?.parent == getpid())
+        waitpid(child, nil, 0)
+        #expect(list.read()?.contains { $0.id == child } == false)
+    }
+}
+
+struct MacStrainSourceTests {
+    /// A system whose signs and notices are the test's.
+    private final class System: @unchecked Sendable { // behind the lock
+        private let lock = NSLock()
+        private var signs = StrainSigns(), notice: (@Sendable () -> Void)?
+        let looks = Counter(), releases = Counter()
+
+        func set(_ signs: StrainSigns) { lock.withLock { self.signs = signs } }
+        func tell() { lock.withLock { notice }?() }
+        var isWatched: Bool { lock.withLock { notice != nil } }
+        var system: MacStrainSource.System {
+            .init(
+                signs: { self.looks.add(); return self.lock.withLock { self.signs } },
+                notices: { notice in self.lock.withLock { self.notice = notice }; return Held { self.releases.add() } }
+            )
+        }
+    }
+
+    @Test func aCalmMacIsLookedAtSeldomUnlessThereIsANotice() async throws {
+        let mac = System(), source = MacStrainSource(system: mac.system, pause: .milliseconds(10))
+        var told = source.signs().makeAsyncIterator()
+        #expect(await told.next() == StrainSigns())
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(mac.looks.value == 1, "a calm Mac is left alone")
+        mac.set(StrainSigns(heat: .serious))
+        mac.tell()
+        #expect(await told.next() == StrainSigns(heat: .serious))
+    }
+
+    @Test func aLoadThatGrowsUnnoticedIsFound() async {
+        let mac = System(), source = MacStrainSource(system: mac.system, pause: .seconds(60), calmPause: .milliseconds(10))
+        var told = source.signs().makeAsyncIterator()
+        #expect(await told.next() == StrainSigns())
+        mac.set(StrainSigns(load: 3)) // no notice tells of it
+        #expect(await told.next()?.load == 3)
+    }
+
+    @Test func looksAgainWhileSomethingSuggestsWork() async throws {
+        let mac = System(), source = MacStrainSource(system: mac.system, pause: .milliseconds(10))
+        mac.set(StrainSigns(load: 1))
+        var told = source.signs().makeAsyncIterator()
+        #expect(await told.next()?.load == 1)
+        #expect(await eventually { mac.looks.value > 3 })
+        mac.set(StrainSigns(load: 3)) // no notice tells of it
+        #expect(await told.next()?.load == 3, "and what was the same was not told again")
+        mac.set(StrainSigns(load: 0.1))
+        #expect(await told.next()?.load == 0.1)
+        try await Task.sleep(for: .milliseconds(30))
+        let looks = mac.looks.value
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(mac.looks.value == looks)
+    }
+
+    @Test func aNoticeDoesNotAddASecondRound() async throws {
+        let mac = System(), source = MacStrainSource(system: mac.system, pause: .milliseconds(200))
+        mac.set(StrainSigns(load: 1))
+        let listening = Task { for await _ in source.signs() {} }
+        #expect(await eventually { mac.looks.value == 1 })
+        for count in 2...6 {
+            try await Task.sleep(for: .milliseconds(20))
+            mac.tell()
+            #expect(await eventually { mac.looks.value == count })
+        }
+        try await Task.sleep(for: .milliseconds(320))
+        #expect(mac.looks.value <= 8, "one round goes on, not six: \(mac.looks.value)")
+        listening.cancel()
+    }
+
+    @Test func letsGoOfTheNoticesWhenNobodyListens() async {
+        let mac = System(), source = MacStrainSource(system: mac.system, pause: .milliseconds(5))
+        mac.set(StrainSigns(load: 1))
+        let listening = Task { for await _ in source.signs() {} }
+        #expect(await eventually { mac.looks.value > 2 })
+        listening.cancel()
+        #expect(await eventually { mac.releases.value == 1 })
+        let looks = mac.looks.value
+        try? await Task.sleep(for: .milliseconds(40))
+        #expect(mac.looks.value <= looks + 1)
+    }
+
+    @Test func theSystemsWordsAreUnderstood() {
+        #expect([ProcessInfo.ThermalState.nominal, .fair, .serious, .critical].map(StrainSigns.Heat.init) == [.nominal, .fair, .serious, .serious])
+        #expect([nil, 1, 2, 4].map(MacStrainSource.System.isMemoryShort) == [false, false, true, true])
+        let signs = MacStrainSource.System.ofThisMac.signs()
+        #expect(signs.load > 0 && signs.load < 100)
+        withExtendedLifetime(MacStrainSource.System.ofThisMac.notices {}) {}
+    }
+}

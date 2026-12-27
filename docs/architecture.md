@@ -10,7 +10,7 @@ The MacBook notch becomes a hub for what is running on the Mac. Version 1 has on
 - a permission request is shown in the notch and can be allowed or denied there;
 - when nothing is going on, the notch looks like an ordinary notch.
 
-Later features (print farm, Mac load, file shelf) are not built and have no code prepared for them. The only thing done for them now is a border: the notch shell knows nothing about agents.
+Later features (print farm, file shelf) are not built and have no code prepared for them. The only thing done for them now is a border: the notch shell knows nothing about agents.
 
 The look follows [design.md](design.md).
 
@@ -71,6 +71,12 @@ flowchart TD
   App --> Agents[AgentsFeature]
   App --> Adapter[ClaudeAdapter]
   App --> Transport
+  App --> Load[LoadFeature]
+  App --> MacLoad
+  Load --> LoadCore
+  Load --> Kit
+  Load --> Shell
+  MacLoad --> LoadCore
   Agents --> Core
   Agents --> Kit
   Kit --> Shell
@@ -89,6 +95,7 @@ flowchart TD
 | `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | modules, agents |
 | `HubKit` | The interface of a module, and one hub made of many | a module needs another way to speak | any module by name, displays |
 | `AgentsFeature` | Session list and request card | the agents screen changes | sockets, files, Claude's formats |
+| `LoadCore`, `MacLoad`, `LoadFeature` | The load of the Mac: rules, reading, view ([mac-load.md](mac-load.md)) | its figures change | each other's part, agents |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
 
 The Claude plugin that registers the hook is packaging, not a module.

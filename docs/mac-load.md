@@ -1,42 +1,87 @@
 # Mac load
 
-Status: design, a module by [modules.md](modules.md), after version 1.
+Status: built, a module by [modules.md](modules.md).
 
-A small gauge of the Mac in the notch: how hard it works, how hot it is, and **who is to blame**. Tools with graphs exist; the culprit by name, beside the agents that started it, is what they do not have.
+A small gauge of the Mac in the notch: how hard it works, how hot it is, and **who is to blame**. Tools with graphs exist; the culprit by name is what they do not have.
 
 ## What is shown
 
-- **Open notch:** one row of four figures with a short graph of the last minute: power (W), processor (%), temperature (°C), memory. Under it the heaviest jobs by name: "swift test, notch-hub, 240%". A job is a process with all it started, and belongs to a session when that session started it.
-- **Closed notch:** nothing while the Mac is fine. A small gauge when it is choking for longer than 20 seconds: the system reports heat, memory pressure, or the load is far above the number of cores. It never opens the notch, and stands below a request and a waiting session.
-- A click on the row opens the details: each kind of core, graphics, neural engine, frequency, fan.
-- Nothing is stopped from here in the first version: only shown.
+- **Open notch:** one row of four figures with the use of the processor in the last minute: power of the chip (W), processor (%), temperature, memory. Under it the three heaviest jobs by name: "swift-test, notch-hub, 240%", where 100% is one core, as in Activity Monitor.
+- A click on the row unfolds the details: use and frequency of each kind of core, power of processor, graphics and neural engine, use of graphics, memory of how much, the whole Mac, the fan.
+- **Closed notch:** nothing while the Mac is fine. A yellow symbol when it has been choking for 20 seconds, gone after 20 calm ones. The symbol tells the reason, and the section says it in words: heat (macOS reports `serious` or `critical`), memory (it reports pressure), work (2.5 or more jobs for each core, by the load average). It never opens the notch, and stands below a waiting session.
+- **"–"** stands for a figure that is a change between two samples, until there are two. A figure this Mac does not tell is left out, and nothing else changes.
+- Nothing is stopped from here, only shown.
+
+### What a job is
+
+A process with all it started. An app is one job with its helpers, also those macOS runs for it, as for the pages of Safari. In a terminal, and for an agent, one command is one job: what stands first in its session and is neither a shell nor a mere starter of something else.
+
+- **"macOS and others"** is what remains of the processor's time: the system, other users, and what was too short-lived to be seen. The kernel does not tell an ordinary app how busy those are, and to name the heaviest of the rest instead would blame the wrong one. On the Mac of 2026-12-27 it was half a core at rest: `mds`, `WindowServer`, `kernel_task`.
+- **The project** is the nearest folder upwards with a `.git`. Desktop, Documents, Downloads, the other folders macOS guards, and other disks are not looked into, since macOS would ask the user; a project there is not named.
+- The figures of two seconds are averaged, so that the list does not jump. So a job that has ended fades for some seconds, and the last second of its work is its parent's.
 
 ## Where the figures come from
 
-Tried on 2026-12-27 on a MacBook Pro 14" with M5 and macOS 27.3, by an ordinary program without administrator rights:
+Tried on a MacBook Pro 14" with M5 and macOS 27.3, without administrator rights:
 
 | Figure | Source | Public |
 | --- | --- | --- |
-| Use of the processor, load, processes | `host_processor_info`, `getloadavg`, `libproc` | Yes |
-| Memory pressure, heat state | `DispatchSource` memory pressure, `ProcessInfo.thermalState`: both report changes themselves | Yes |
-| Power of processor, graphics, neural engine, memory; use of each core and of graphics | `libIOReport`: one sample cost about 2 ms | **No** |
-| Temperature | IOKit's HID sensors: 46 answered; which is which differs from chip to chip | **No** |
-| Fan, power of the whole Mac | `AppleSMC` | **No** |
+| Use of the processor, load, memory | `host_processor_info`, `getloadavg`, `host_statistics64` | Yes |
+| Processes | `sysctl`, `proc_pid_rusage`, `proc_pidpath` | Yes |
+| Whose helper a process is | `responsibility_get_pid_responsible_for_pid` | **No** |
+| Memory pressure, heat state | `DispatchSource`, `ProcessInfo.thermalState`: both report changes themselves | Yes |
+| Power of the chip's parts, use of graphics, states of the cores | `libIOReport` | **No** |
+| Frequencies of these states | The registry (`pmgr`); the list with as many entries as there are states | Not documented |
+| Temperature, fan, power of the whole Mac | `AppleSMC` | **No** |
+| Temperature, where the controller has no sensors we know | IOKit's HID sensors | **No** |
 
-- The private ones are looked up at run time. One that is missing after an update of macOS or on another chip takes its figure away, never the row.
-- Units differ between channels (mJ for the processor, nJ for graphics here), so they are read, not assumed.
-- Processor figures agree with another tool on the same Mac to within what changes between two moments. Temperatures do not yet: the sensors read 82 °C at the hottest where that tool showed 98, at another moment and by another choice of sensors. To settle before a temperature is shown as "the" temperature.
+The private functions are looked up at run time. One that is missing takes its figure away and nothing else.
 
-## Performance and security
+- **Temperature** is that of the hottest core: of the sensors `Tp..` (fast cores) and `Te..` (efficient ones) of the controller. It was compared with Mx Power Gadget at 11 moments, at rest and under load, from 60 to 102 °C: the two agree to within 1.5 °C. The 82 against 98 °C of the first try came from the HID sensors, which lie elsewhere on the chip and are cooler. On a chip without `Tp..` (an M3 is said to have other names) their hottest is shown, and is called "Hottest sensor".
+- **Power is that of processor, graphics and neural engine**, as `powermetrics` and other tools add it up. Under load it agrees with Mx Power Gadget to within 1 W. At rest it shows 2 W where that tool shows about 1; why is not known.
+- **Counters of energy stand still while nobody reads them.** The first value can be hours old, and the change to the second is then hundreds of watts. Each value carries the time at which the chip wrote it, and the power goes by those times. Units differ between channels (mJ for the processor, nJ for graphics) and are read, not assumed.
+- **A child that ends passes all its time on to its parent**, also what was counted already, so that is taken off again.
 
-- **A gauge of load must not be a load.** Sampled once a second while the row is on the screen. While it is closed only the public signals are awaited, and the load is looked at every 10 seconds while a session works, not at all otherwise.
-- Processes are listed only while the row is open. Their names are shown, never their arguments, which may hold secrets.
-- Nothing is written to disk and nothing leaves the Mac.
+## Performance
+
+Measured in the real shell on the display, release build, in percent of one core:
+
+| | Processor | Memory |
+| --- | --- | --- |
+| Closed | 0.00 to 0.01%, as without the module | about 10 MB more than an empty hub |
+| Open | 0.6 and 1.1%, two runs | another 10 MB |
+| of that, sampling | 0.3 to 0.5% | |
+
+- The sampling runs at a low priority, so on the slow cores: a sample takes 6 to 7 ms there, two thirds of it for the processes. The spread comes from their clock.
+- **Open:** one sample a second from the `.task` of the section, shared by all displays. The second one comes after 0.3 s. When the last viewer is gone all is let go.
+- **Closed:** the notices of the system are awaited: heat, memory, waking, an app that starts or comes to the front. At each the signs are looked at once, and again by itself: every 10 seconds while something suggests work (heat above nominal, short memory, or a load from half of the cores up), else every 30, since macOS sends no notice when a load grows and agents building in the background are just that case. A look is three system calls, not a sample. The load is an average of the last minute, so the symbol follows a jump by about a minute.
+
+## Security
+
+- Names of processes are shown, never their arguments, which may hold secrets. They are not even read.
+- Nothing is written to disk or to a log, nothing leaves the Mac. Beside the camera and to VoiceOver by itself only the reason is told, never a name.
+- Only reading: no command goes to the controller but those that ask for a value.
 
 ## Its place
 
-`Core` gets a port `LoadSource`; `MacLoad`, a new target, reads the system; `LoadFeature` draws. Nothing in the agents' part changes; the link from a job to a session goes through the process ids the sessions already have.
+| Target | Its one job | Must not know |
+| --- | --- | --- |
+| `LoadCore` | What can be told of a load, when a Mac chokes, the ports `LoadSource` and `StrainSource` | macOS, views |
+| `MacLoad` | Read this Mac. One `Instrument` for each source; a new figure is a new instrument | views, the hub |
+| `LoadFeature` | Store, view and `HubModule.load` | where figures come from |
+
+`LoadCore` is a target of its own and not a part of `Core`: nobody else uses it, `Core` changes when the rules of answering change, and in the feature it would make the adapter depend on views. There are two ports since they have two users: the section wants figures each second, the closed notch wants to be left alone.
+
+A job is not linked to a session of the agents: that would tie two modules together. The folder's name is enough.
 
 ## Tests
 
-Each source missing; units; a sensor that gives nonsense; a counter that starts anew after sleep; a job with children that end; a Mac without a fan; the gauge appears after 20 seconds and goes without flicker; the hub's own use while open below 1% of a core.
+`swift test --filter "LoadCoreTests|MacLoadTests|LoadFeatureTests"`. Not checks, but tools:
+
+- `NOTCH_PICTURES=<folder>` or, on the real display with glass, `NOTCH_DEMO=<folder>`, with `--filter LoadPictures`: a still of each state.
+- `LOAD_LIVE=<seconds> swift test --filter Live`: this Mac's figures, and what each instrument costs.
+- `LOAD_COST=<seconds> swift test -c release -Xswiftc -enable-testing --filter Cost`: the table above.
+
+## Not tried
+
+Any chip but the M5: names of cores on Pro and Max, two dies, a Mac without a fan (tested with made-up readings only). A Mac that really runs out of memory or gets too hot. A real sleep.

@@ -1,0 +1,130 @@
+/// The Mac at one moment. What nobody has filled in is missing, and nothing else suffers from it.
+public struct LoadSample: Equatable, Sendable {
+    /// Of the chip.
+    public var power = Figure<ChipPower>.missing
+    /// Of the whole Mac with its display, in watts.
+    public var macPower = Figure<Double>.missing
+    /// How much of all cores is in use, 0 to 1.
+    public var processor = Figure<Double>.missing
+    /// The kinds of cores, the fastest first. Empty when they cannot be told apart.
+    public var cores: [CoreKind] = []
+    /// How much of the time graphics work, 0 to 1.
+    public var graphics = Figure<Double>.missing
+    public var temperature = Figure<Temperature>.missing
+    public var memory = Figure<Memory>.missing
+    /// Turns a minute of each fan. Missing on a Mac without one.
+    public var fans = Figure<[Double]>.missing
+    /// What keeps the processor busy, the heaviest first, `Job.limit` at most.
+    public var jobs = Figure<[Job]>.missing
+
+    public init() {}
+
+    /// What is left of this sample when its moment is over: which figures there are, not what they were.
+    public var awaited: LoadSample {
+        var next = LoadSample()
+        next.power = power.awaited
+        next.macPower = macPower.awaited
+        next.processor = processor.awaited
+        next.cores = cores.map { CoreKind(name: $0.name, count: $0.count) }
+        next.graphics = graphics.awaited
+        next.temperature = temperature.awaited
+        next.memory = memory.awaited
+        next.fans = fans.awaited
+        next.jobs = jobs.awaited
+        return next
+    }
+}
+
+/// In watts. A part the chip does not tell is `nil`.
+public struct ChipPower: Equatable, Sendable {
+    public var processor: Double?
+    public var graphics: Double?
+    public var neuralEngine: Double?
+    public var memory: Double?
+
+    public init(processor: Double? = nil, graphics: Double? = nil, neuralEngine: Double? = nil, memory: Double? = nil) {
+        self.processor = processor
+        self.graphics = graphics
+        self.neuralEngine = neuralEngine
+        self.memory = memory
+    }
+
+    /// Processor, graphics and neural engine, as `powermetrics` and other tools add it up.
+    /// Without the processor it would be a small number that looks like a quiet Mac, so there is none.
+    public var total: Double? { processor.map { $0 + (graphics ?? 0) + (neuralEngine ?? 0) } }
+}
+
+public struct CoreKind: Equatable, Sendable, Identifiable {
+    /// As macOS calls it, "Super" or "Efficiency".
+    public var name: String
+    public var count: Int
+    /// 0 to 1.
+    public var use = Figure<Double>.pending
+    /// In hertz, over the time the cores were working.
+    public var frequency = Figure<Double>.missing
+    public var id: String { name }
+
+    public init(name: String, count: Int) {
+        self.name = name
+        self.count = count
+    }
+}
+
+public struct Temperature: Equatable, Sendable {
+    public enum Place: Sendable {
+        /// The hottest core.
+        case processor
+        /// The hottest sensor on the chip: which one stands for the cores is not known there.
+        case hottestSensor
+    }
+
+    public var celsius: Double
+    public var place: Place
+
+    public init(celsius: Double, place: Place) {
+        self.celsius = celsius
+        self.place = place
+    }
+}
+
+/// In bytes.
+public struct Memory: Equatable, Sendable {
+    public var used: UInt64
+    public var total: UInt64
+
+    public init(used: UInt64, total: UInt64) {
+        self.used = used
+        self.total = total
+    }
+}
+
+/// A process with all it started.
+public struct Job: Equatable, Sendable, Identifiable {
+    /// More would be a list to read, not a culprit.
+    public static let limit = 3
+
+    public struct ID: Hashable, Sendable {
+        public let process: Int32
+        public let start: UInt64
+
+        /// Process ids are used again, so the start belongs to it.
+        public init(process: Int32, start: UInt64) {
+            self.process = process
+            self.start = start
+        }
+    }
+
+    public var id: ID
+    public var name: String
+    /// The folder of the project it works in.
+    public var project: String?
+    /// 1 is one core in full use.
+    public var share: Double
+
+    public init(id: ID, name: String, project: String? = nil, share: Double) {
+        self.id = id
+        self.name = name
+        self.project = project
+        self.share = share
+    }
+}
