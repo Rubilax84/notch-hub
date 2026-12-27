@@ -301,7 +301,7 @@ struct SurfaceControllerTests {
     @Test func takesANewSignalAndSurface() {
         let surface = make()
         surface.update(screen: external, surface: capsule, signal: HubSignal.busy(.waiting, "2"))
-        #expect(surface.model.surface == capsule && surface.model.signal.count == 2 && surface.model.place == DisplayPlace(external))
+        #expect(surface.model.surface == capsule && surface.model.signal.glance?.text == "2" && surface.model.place == DisplayPlace(external))
         surface.remove()
     }
 
