@@ -20,7 +20,7 @@ final class Desk {
     private(set) var waits: [Duration] = []
     private var wakers: [CheckedContinuation<Void, Never>] = []
     let changes = ModuleChanges()
-    /// Set it before the list is opened.
+    /// Set it before the hub is made.
     var isAnsweringOff = false
     private var following: Task<Void, Never>?
 
