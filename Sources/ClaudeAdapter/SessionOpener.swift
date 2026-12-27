@@ -1,20 +1,25 @@
 import AppKit
 import Core
 
-/// Brings forward the app that a session runs in: the Claude app, a terminal or an editor.
-/// Claude has no link to one open session, so this is as near as the user can be taken.
+/// Takes the user to a session: to the session itself where its app has a link for that,
+/// otherwise to the app it runs in, such as a terminal or an editor.
 @MainActor
-public struct OwningAppActivator {
+public struct SessionOpener {
     private let processes = SystemProcessInspector()
 
     public init() {}
 
     /// `false` when no app owns the session, as inside `tmux`.
     public func open(_ session: Session) -> Bool {
-        guard let app = owner(of: session.processID), let url = app.bundleURL else { return false }
+        guard let app = owner(of: session.processID)?.bundleURL else { return false }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+        if let link = session.link {
+            // Handed to the owner by name: another app could have claimed the scheme.
+            NSWorkspace.shared.open([link], withApplicationAt: app, configuration: configuration)
+        } else {
+            NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+        }
         return true
     }
 

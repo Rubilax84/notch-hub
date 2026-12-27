@@ -1,6 +1,7 @@
 import Core
 import NotchShell
 import Observation
+import SwiftUI
 
 /// Sessions as the screen shows them.
 @MainActor @Observable
@@ -23,7 +24,7 @@ public final class AgentsStore {
     /// Runs for as long as the source has something to say.
     public func follow(_ source: some SessionSource) async {
         for await sessions in source.snapshots() {
-            tracker.update(sessions)
+            withAnimation(.smooth(duration: 0.32)) { tracker.update(sessions) }
             onSignal(signal)
         }
     }

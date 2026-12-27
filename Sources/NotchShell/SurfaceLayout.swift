@@ -6,6 +6,8 @@ struct SurfaceLayout: Equatable {
     static let openHeightLimit: CGFloat = 480
     /// The width Live Activities ask a compact view to fit in.
     static let sideWidth: CGFloat = 28
+    /// Room for the shadow of the open surface.
+    static let shadowMargin = CGSize(width: 44, height: 52)
     private static let capsuleHeight: CGFloat = 26 // with the gap it stays inside the 30 pt menu bar
     private static let capsuleGap: CGFloat = 2
 
@@ -45,8 +47,10 @@ struct SurfaceLayout: Equatable {
 
     /// The window: top centre of the display, no larger than what is drawn in it at the time.
     func windowFrame(on screen: CGRect, isOpen: Bool) -> CGRect {
-        let width = (isOpen ? Self.openWidth : compactWidth) + 2 * flare(isOpen: isOpen)
-        let height = isOpen ? Self.openHeightLimit : rowHeight(isOpen: false)
+        let width = isOpen
+            ? Self.openWidth + 2 * flare(isOpen: true) + 2 * Self.shadowMargin.width
+            : compactWidth + 2 * flare(isOpen: false)
+        let height = isOpen ? Self.openHeightLimit + Self.shadowMargin.height : rowHeight(isOpen: false)
         let gap = surface == .capsule ? Self.capsuleGap : 0
         return CGRect(x: screen.midX - width / 2, y: screen.maxY - gap - height, width: width, height: height)
     }

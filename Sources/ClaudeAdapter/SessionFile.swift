@@ -13,6 +13,8 @@ struct SessionFile: Decodable {
     let startedAt: Double?
     let updatedAt: Double?
     let statusUpdatedAt: Double?
+    /// The Claude app's own id of the session; absent in a terminal.
+    let hostSessionId: String?
 
     var session: Session {
         let folder = URL(filePath: cwd, directoryHint: .isDirectory)
@@ -24,8 +26,15 @@ struct SessionFile: Decodable {
             folder: folder,
             activity: activity,
             since: Date(timeIntervalSince1970: milliseconds / 1000),
-            processID: pid
+            processID: pid,
+            link: link
         )
+    }
+
+    /// The link behind the Claude app's Dock menu. Not documented: seen in version 20.3155 of the app.
+    private var link: URL? {
+        guard let hostSessionId, hostSessionId.wholeMatch(of: /local_[A-Za-z0-9-]{1,64}/) != nil else { return nil }
+        return URL(string: "claude://code/continue?session=\(hostSessionId)")
     }
 
     private var activity: Session.Activity {
@@ -45,10 +54,15 @@ struct SessionFile: Decodable {
 
     /// "Sun Dec 27 15:04:15 2026" in UTC. `ps` pads a one-digit day with a second space.
     private static func parseStart(_ text: String) -> Date? {
+        startFormatter.date(from: text.split(separator: " ").joined(separator: " "))
+    }
+
+    /// Kept, since making one costs more than the rest of a scan.
+    private static let startFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "EEE MMM d HH:mm:ss yyyy"
-        return formatter.date(from: text.split(separator: " ").joined(separator: " "))
-    }
+        return formatter
+    }()
 }

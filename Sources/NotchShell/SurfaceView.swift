@@ -35,49 +35,61 @@ struct SurfaceView<Content: View>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            row.frame(height: model.layout.rowHeight(isOpen: isOpen))
+        ZStack(alignment: .top) {
             if isOpen {
-                content().transition(.opacity)
+                VStack(spacing: 0) {
+                    header.frame(height: model.layout.rowHeight(isOpen: true))
+                    content()
+                }
+                .frame(width: SurfaceLayout.openWidth)
+                .transition(Motion.content(scale: model.layout.compactWidth / SurfaceLayout.openWidth))
+            } else {
+                compactRow
+                    .frame(width: model.layout.compactWidth, height: model.layout.rowHeight(isOpen: false))
+                    .transition(Motion.compact)
             }
         }
-        .frame(width: isOpen ? SurfaceLayout.openWidth : model.layout.compactWidth)
+        .frame(width: isOpen ? SurfaceLayout.openWidth : model.layout.compactWidth, alignment: .top)
         .padding(.horizontal, model.layout.flare(isOpen: isOpen))
-        .background(.black, in: shape)
         .clipShape(shape)
+        .background {
+            SurfaceBackground(shape: shape, isOpen: isOpen, housingHeight: model.layout.cameraWidth > 0 ? model.layout.rowHeight(isOpen: isOpen) : 0)
+        }
         .contentShape(shape)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { model.drawnSize = $0 }
         .onHover(perform: onHover)
         .onTapGesture(perform: onClick)
         .contextMenu { quitButton }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: model.mode)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: model.signal)
+        .animation(isOpen ? Motion.opening : Motion.closing, value: model.mode)
+        .animation(Motion.change, value: model.signal)
+        .transaction { if reduceMotion { $0.animation = nil } }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
     }
 
-    @ViewBuilder private var row: some View {
-        if isOpen {
-            HStack {
-                Text(title).font(.headline)
-                Spacer(minLength: model.layout.cameraWidth)
-                Menu { quitButton } label: { Image(systemName: "ellipsis") }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .accessibilityLabel("More")
-            }
-            .padding(.horizontal, 20)
-            .transition(.opacity)
-        } else {
-            CompactRow(signal: model.signal, cameraWidth: model.layout.cameraWidth)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(model.signal.label)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(.default, onClick)
-                .transition(.opacity)
+    private var header: some View {
+        HStack {
+            Text(title).font(.headline)
+            Spacer(minLength: model.layout.cameraWidth)
+            Menu { quitButton } label: { Image(systemName: "ellipsis") }
+                .menuStyle(.button)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.small)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("More")
         }
+        .padding(.leading, 20)
+        .padding(.trailing, 14)
+    }
+
+    private var compactRow: some View {
+        CompactRow(signal: model.signal, cameraWidth: model.layout.cameraWidth)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(model.signal.label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, onClick)
     }
 
     private var quitButton: some View {
@@ -95,6 +107,8 @@ private struct CompactRow: View {
             HStack(spacing: 0) {
                 Image(systemName: look.symbol)
                     .foregroundStyle(look.color)
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: signal.state == .waiting) // once, when a session starts to wait
                     .frame(width: SurfaceLayout.sideWidth)
                 Color.clear.frame(width: cameraWidth)
                 Text(signal.count, format: .number)
@@ -104,6 +118,7 @@ private struct CompactRow: View {
             }
             .font(.system(.callout, weight: .semibold))
             .lineLimit(1)
+            .transition(Motion.compact)
         } else {
             Color.clear
         }
@@ -115,7 +130,7 @@ extension HubSignal.State {
     public var look: (symbol: String, color: Color)? {
         switch self {
         case .quiet: nil
-        case .working: ("progress.indicator", .white)
+        case .working: ("ellipsis.circle.fill", .blue)
         case .finished: ("checkmark.circle.fill", .green)
         case .waiting: ("exclamationmark.circle.fill", .orange)
         }

@@ -18,14 +18,17 @@ public struct Session: Identifiable, Equatable, Sendable {
     /// When the session entered its present activity.
     public let since: Date
     public let processID: Int32
+    /// Opens this very session in the app it runs in, where that app has such a link.
+    public let link: URL?
 
-    public init(id: String, name: String, folder: URL, activity: Activity, since: Date, processID: Int32) {
+    public init(id: String, name: String, folder: URL, activity: Activity, since: Date, processID: Int32, link: URL? = nil) {
         self.id = id
         self.name = name
         self.folder = folder
         self.activity = activity
         self.since = since
         self.processID = processID
+        self.link = link
     }
 }
 

@@ -6,17 +6,17 @@ import SwiftUI
 final class SurfaceController {
     struct Delays {
         /// The pointer crosses the notch on its way to a display above; only a stop opens it.
-        var rest = Duration.milliseconds(200)
+        var rest = Duration.milliseconds(140)
         var leave = Duration.milliseconds(300)
         /// The window shrinks after the closing animation, so that nothing is cut off.
-        var shrink = Duration.milliseconds(400)
+        var shrink = Motion.settled
     }
 
     let model: SurfaceModel
     private(set) var screen: Screen
     private let delays: Delays
     private let onClose: () -> Void
-    private var panel: NotchPanel?
+    private(set) var panel: NotchPanel?
     private var pointerTimer: Task<Void, Never>?
     private var shrinkTimer: Task<Void, Never>?
 
@@ -35,7 +35,7 @@ final class SurfaceController {
             content: { [weak self] in content { self?.handle(.dismissed) } }
         ))
         self.panel = panel
-        panel.setFrame(frame, display: true)
+        panel.setFrame(model.layout.windowFrame(on: screen.frame, isOpen: false), display: true)
         panel.orderFrontRegardless()
     }
 
@@ -52,10 +52,10 @@ final class SurfaceController {
 
     func update(screen: Screen, surface: Surface, signal: HubSignal) {
         self.screen = screen
-        let grows = SurfaceLayout(surface: surface, isQuiet: signal.state == .quiet).compactWidth >= model.layout.compactWidth
+        let next = SurfaceLayout(surface: surface, isQuiet: signal.state == .quiet)
+        fitWindow(to: next, isOpen: model.mode.isOpen, now: next.compactWidth >= model.layout.compactWidth)
         if model.surface != surface { model.surface = surface }
         if model.signal != signal { model.signal = signal }
-        fitWindow(now: grows)
     }
 
     func pointer(isInside: Bool) {
@@ -76,25 +76,28 @@ final class SurfaceController {
         let next = NotchModeReducer.reduce(model.mode, event)
         guard next != model.mode else { return }
         let closes = !next.isOpen
+        fitWindow(to: model.layout, isOpen: next.isOpen, now: next.isOpen)
         model.mode = next
-        fitWindow(now: next.isOpen)
         if closes { onClose() }
     }
 
-    private var frame: CGRect { model.layout.windowFrame(on: screen.frame, isOpen: model.mode.isOpen) }
-
     private var drawnFrame: CGRect {
-        let window = frame
+        let window = model.layout.windowFrame(on: screen.frame, isOpen: model.mode.isOpen)
         return CGRect(
             x: window.midX - model.drawnSize.width / 2, y: window.maxY - model.drawnSize.height,
             width: model.drawnSize.width, height: model.drawnSize.height
         )
     }
 
-    private func fitWindow(now: Bool) {
+    /// The window grows before the content changes, and the content is laid out in it at once.
+    /// Otherwise the move to the new middle and top of the window would join the animation,
+    /// and the surface would travel to the notch instead of growing out of it.
+    private func fitWindow(to layout: SurfaceLayout, isOpen: Bool, now: Bool) {
         shrinkTimer?.cancel()
+        let frame = layout.windowFrame(on: screen.frame, isOpen: isOpen)
         if now {
             panel?.setFrame(frame, display: true)
+            panel?.contentView?.layoutSubtreeIfNeeded()
             return
         }
         shrinkTimer = Task { [weak self, delays] in

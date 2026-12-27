@@ -77,7 +77,7 @@ struct SurfaceLayoutTests {
     @Test(arguments: [true, false])
     func openIsWideEnoughWhateverTheState(isQuiet: Bool) {
         let frame = SurfaceLayout(surface: .notch(notch), isQuiet: isQuiet).windowFrame(on: macBook.frame, isOpen: true)
-        #expect(frame.width == SurfaceLayout.openWidth + 20 && frame.maxY == 982)
+        #expect(frame.width == SurfaceLayout.openWidth + 20 + 88 && frame.midX == 756 && frame.maxY == 982)
     }
 }
 

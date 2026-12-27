@@ -55,6 +55,18 @@ struct SessionFolderReaderTests {
         #expect(try read("7.json", json(name: name)).first?.name == "shop")
     }
 
+    @Test(arguments: [
+        ("local_ab-12", "claude://code/continue?session=local_ab-12"), ("last", nil), ("local_a&source=x", nil), ("local_", nil), ("", nil),
+        ("local_" + String(repeating: "a", count: 65), nil),
+    ] as [(String, String?)])
+    func linksToASessionOfTheClaudeApp(id: String, link: String?) throws {
+        #expect(try read("7.json", json(extra: "\"hostSessionId\":\"\(id)\",")).first?.link?.absoluteString == link)
+    }
+
+    @Test func aTerminalSessionHasNoLink() throws {
+        #expect(try #require(try read("7.json", json()).first).link == nil)
+    }
+
     @Test func leavesOutADeadProcess() throws {
         #expect(try read("7.json", json(), starts: [:]).isEmpty)
     }
@@ -138,7 +150,7 @@ struct SystemProcessInspectorTests {
     }
 
     @MainActor @Test func findsNoAppAboveLaunchd() {
-        #expect(OwningAppActivator().owner(of: 1) == nil)
+        #expect(SessionOpener().owner(of: 1) == nil)
     }
 }
 

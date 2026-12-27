@@ -24,11 +24,14 @@ public struct SessionListView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(rows) { row in
-                        SessionRowView(row: row) { open(row.session) }.frame(height: Self.rowHeight)
+                        SessionRowView(row: row) { open(row.session) }
+                            .frame(height: Self.rowHeight)
+                            .transition(.opacity)
                     }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollEdgeEffectStyle(.soft, for: .vertical)
             .frame(height: Self.rowHeight * CGFloat(min(rows.count, Self.visibleRows)))
             .padding(8)
         }
@@ -38,13 +41,13 @@ public struct SessionListView: View {
 private struct SessionRowView: View {
     let row: SessionRow
     let action: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: row.status.symbol)
                     .foregroundStyle(row.status.color)
+                    .contentTransition(.symbolEffect(.replace))
                     .frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.session.name).fontWeight(.medium)
@@ -64,14 +67,31 @@ private struct SessionRowView: View {
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.white.opacity(isHovered ? 0.1 : 0), in: .rect(cornerRadius: 16, style: .continuous))
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .buttonStyle(RowButtonStyle())
         .help(row.session.folder.path(percentEncoded: false))
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Shows the app this session runs in")
+        .accessibilityHint("Opens this session")
+    }
+}
+
+/// Lights up under the pointer and gives way under a press, like a row of a system menu.
+private struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Highlight(configuration: configuration) }
+
+    private struct Highlight: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .background(.white.opacity(configuration.isPressed ? 0.18 : isHovered ? 0.1 : 0), in: .rect(cornerRadius: 16, style: .continuous))
+                .contentShape(.rect)
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(.easeOut(duration: 0.12), value: isHovered)
+                .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+                .onHover { isHovered = $0 }
+        }
     }
 }
 
