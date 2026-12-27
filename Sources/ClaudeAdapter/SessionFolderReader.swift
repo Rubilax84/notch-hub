@@ -16,6 +16,8 @@ struct FolderReading: Equatable, Sendable {
 struct SessionFolderReader: Sendable {
     let folder: URL
     let processes: any ProcessInspecting
+    /// This app. A Claude that it has started itself, or through another program, is asked something and is nobody's session.
+    var hub = ProcessInfo.processInfo.processIdentifier
     private static let sizeLimit = 1_048_576
 
     /// `previous` fills in for a file caught halfway through being written.
@@ -28,7 +30,7 @@ struct SessionFolderReader: Sendable {
         }
         var reading = FolderReading()
         for file in files {
-            guard let owner = Self.owner(of: file) else { continue }
+            guard let owner = Self.owner(of: file), !isStartedByHub(owner) else { continue }
             if let decoded = decode(file) {
                 if let start = processes.startTime(of: decoded.pid), decoded.belongs(toProcessStartedAt: start) {
                     reading.sessions[file] = decoded.session
@@ -46,6 +48,9 @@ struct SessionFolderReader: Sendable {
     private static func owner(of file: URL) -> Int32? {
         file.pathExtension == "json" ? Int32(file.deletingPathExtension().lastPathComponent) : nil
     }
+
+    /// Four or five looks at the system's list of processes, about 0.04 ms for a session: too little to be worth remembering.
+    private func isStartedByHub(_ process: Int32) -> Bool { processes.lineage(of: process).dropFirst().contains(hub) }
 
     /// A file older than the process was left by an earlier owner of the same id.
     private func isOfRunningProcess(_ file: URL, _ owner: Int32) -> Bool {

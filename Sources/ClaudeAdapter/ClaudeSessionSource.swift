@@ -2,22 +2,26 @@ import Core
 import Foundation
 
 /// Live Claude Code sessions from every config folder in the home folder, also from one that is made later.
+/// Those that `hub`, this app, has started itself are left out.
 public struct ClaudeSessionSource: SessionSource {
     private let folders: ClaudeConfigFolders
     private let processes: any ProcessInspecting
+    private let hub: Int32
 
     public init(
-        home: URL = FileManager.default.homeDirectoryForCurrentUser, processes: any ProcessInspecting = SystemProcessInspector()
+        home: URL = FileManager.default.homeDirectoryForCurrentUser, processes: any ProcessInspecting = SystemProcessInspector(),
+        hub: Int32 = ProcessInfo.processInfo.processIdentifier
     ) {
         folders = ClaudeConfigFolders(home: home)
         self.processes = processes
+        self.hub = hub
     }
 
     public var source: AgentSource { .claude }
 
     public func reports() -> AsyncStream<SourceReport> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            let scan = LiveScan(folders: folders, processes: processes) { continuation.yield($0) }
+            let scan = LiveScan(folders: folders, processes: processes, hub: hub) { continuation.yield($0) }
             continuation.onTermination = { _ in scan.stop() }
             scan.start()
         }
@@ -44,6 +48,7 @@ private final class LiveScan: @unchecked Sendable {
     private let queue = DispatchQueue(label: "NotchHub.LiveScan", qos: .utility)
     private let folders: ClaudeConfigFolders
     private let processes: any ProcessInspecting
+    private let hub: Int32
     private let deliver: @Sendable (SourceReport) -> Void
     private var home: EntriesWatcher?
     private var files: FolderWatcher?
@@ -52,9 +57,10 @@ private final class LiveScan: @unchecked Sendable {
     private var isRetryDue = false
     private var delivered: SourceReport?
 
-    init(folders: ClaudeConfigFolders, processes: any ProcessInspecting, deliver: @escaping @Sendable (SourceReport) -> Void) {
+    init(folders: ClaudeConfigFolders, processes: any ProcessInspecting, hub: Int32, deliver: @escaping @Sendable (SourceReport) -> Void) {
         self.folders = folders
         self.processes = processes
+        self.hub = hub
         self.deliver = deliver
     }
 
@@ -84,7 +90,7 @@ private final class LiveScan: @unchecked Sendable {
         let found = folders.sessionFolders()
         guard found != Set(readers.keys) else { return false }
         readers = Dictionary(uniqueKeysWithValues: found.map { folder in
-            (folder, readers[folder] ?? PacedReader(SessionFolderReader(folder: folder, processes: processes)))
+            (folder, readers[folder] ?? PacedReader(SessionFolderReader(folder: folder, processes: processes, hub: hub)))
         })
         files = found.isEmpty ? nil : FolderWatcher(folders: Array(found), queue: queue) { [weak self] in self?.scan() }
         return true
