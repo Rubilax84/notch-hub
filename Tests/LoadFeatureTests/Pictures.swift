@@ -40,7 +40,7 @@ struct LoadPictures {
             var sample: LoadSample = kind.hasPrefix("public") ? .publicOnly : kind.hasPrefix("nothing") ? LoadSample() : isChoking ? .choking : .working
             if kind.hasPrefix("hottest") {
                 sample.temperature = .known(Temperature(celsius: 82, place: .hottestSensor))
-                sample.fans = .known([2501, 2480])
+                sample.fans = .known([Fan(turns: 2501, most: 6550), Fan(turns: 2480, most: 6550)])
             }
             for second in 0..<(kind.hasPrefix("awaited") ? 0 : 55) {
                 if !kind.hasPrefix("nothing") { sample.processor = .known(isChoking ? min(Double(second) / 20, 1) : 0.35 + 0.2 * sin(Double(second) / 3) + (second == 30 ? 0.4 : 0)) }

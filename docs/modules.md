@@ -76,7 +76,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 | --- | --- | --- | --- | --- | --- |
 | Sessions (built) | Waiting, working, finished | One for each that waits, one with rows; all of them | Permission request | Session files | - |
 | Limits (built) | `warning` from 90% | Half with rings; every window | - | One wait, until a known reset | Asked if older than 5 min |
-| Mac load (built) | `warning` when it chokes | Half with the last minute; dials and culprits | - | The system's notices, a look at the load every 30 s | A sample each second |
+| Mac load (built) | `warning` when it chokes | Half with the last minute; dials and culprits | - | The system's notices, a look at the load every 30 s, the use of the processor every 2 s | A sample every 2 s |
 | [Code](code-hosts.md) (built) | `news`, builds that failed and reviews asked | One full line, the most urgent; all in groups | - | Asked every 5 min, each minute while a build of mine runs | Asked every minute |
 | Mail | `news`, with the number | Rows; the latest few | - | The source's notices | - |
 | Music, timer | `ongoing` | Full, with buttons | - | The source's notices | - |

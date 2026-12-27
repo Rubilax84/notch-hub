@@ -130,7 +130,7 @@ private final class Cast {
             sessions: sessions, requests: requests, changes: agentChanges, isAnsweringOff: kind == .everything, open: { _ in true }, run: { await requests.follow() }
         )
         let loadChanges = ModuleChanges(), clock = clock
-        let loadModule = HubModule.load(LoadStore(Source(load), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, changes: loadChanges)
+        let loadModule = HubModule.load(LoadStore(Source(load), uses: NoUse(), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, changes: loadChanges)
         let codeChanges = ModuleChanges(), projects = Projects(kind)
         let code = CodeStore(hosts: { projects.map { [$0] } ?? [] }, news: NoNews()) { codeChanges.tell() }
         modules = kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges) { _ in true }]
@@ -181,7 +181,9 @@ private final class Cast {
         sample.cores = [fast, small]
         sample.temperature = .known(Temperature(celsius: 74, place: .processor))
         sample.memory = .known(Memory(used: 21 << 30, total: 32 << 30))
-        sample.fans = .known([2501])
+        sample.macPower = .known(16.4)
+        sample.graphics = .known(0.18)
+        sample.fans = .known([Fan(turns: 2501, most: 6550)])
         sample.jobs = .known([
             Job(id: .init(process: 10, start: 1), name: "swift-test", project: "notch-hub", share: 2.4),
             Job(id: .init(process: 11, start: 1), name: "Google Chrome", share: 0.6), Job(id: .init(process: 0, start: 0), name: "macOS and others", share: 0.4),
@@ -203,6 +205,10 @@ private struct Source: LoadSource {
     let told: Told<LoadSample>
     init(_ told: Told<LoadSample>) { self.told = told }
     func samples() -> AsyncStream<LoadSample> { told.stream() }
+}
+
+private struct NoUse: UseSource {
+    func uses() -> AsyncStream<Double> { AsyncStream { $0.finish() } }
 }
 
 private struct Signs: StrainSource {

@@ -16,6 +16,9 @@ public struct LastMinute: Sendable {
 
     public init() {}
 
+    /// Nothing has come for longer than a point takes.
+    public func isLate(at now: Instant) -> Bool { points.last.map { now - $0.time > Self.gap / 2 } ?? true }
+
     public mutating func add(_ use: Double, at now: Instant) {
         points.removeAll { now - $0.time > Self.length }
         points.append((now, use))

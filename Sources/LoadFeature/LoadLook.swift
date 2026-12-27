@@ -10,6 +10,9 @@ extension Dial.Kind {
         case .heat: "thermometer.medium"
         case .memory: "memorychip.fill"
         case .power: "bolt.fill"
+        case .cores(let place): place == 0 ? "hare.fill" : "tortoise.fill"
+        case .graphics: "cube.fill"
+        case .fan: "fan.fill"
         }
     }
 
@@ -19,6 +22,9 @@ extension Dial.Kind {
         case .heat: [Palette.yellow, Palette.orange]
         case .memory: [Palette.purple, Palette.pink]
         case .power: [Palette.green, Palette.mint]
+        case .cores(let place): place == 0 ? [Palette.sky, Palette.purple] : [Palette.mint, Palette.cyan]
+        case .graphics: [Palette.pink, Palette.coral]
+        case .fan: [Palette.sky, Palette.cyan]
         }
     }
 }

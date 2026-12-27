@@ -226,11 +226,11 @@ struct SmallMeterTests {
 
     @Test func aMacWithoutAFanHasNoFanMeter() {
         #expect(FanMeter(count: 0) { _ in 1 } == nil)
-        func fans(_ speeds: [Double?]) -> Figure<[Double]> {
-            var meter = FanMeter(count: speeds.count) { speeds[$0] }!
+        func fans(_ speeds: [Double?]) -> Figure<[Fan]> {
+            var meter = FanMeter(count: speeds.count, most: { [6550, 0][$0] }) { speeds[$0] }!
             return meter.samples(at: [0])[0].fans
         }
-        #expect(fans([0, 2500]) == .known([0, 2500]))
+        #expect(fans([0, 2500]) == .known([Fan(turns: 0, most: 6550), Fan(turns: 2500)]), "none turns at most 0 times")
         #expect(fans([2500, nil]) == .missing && fans([2500, 90_000]) == .missing)
     }
 

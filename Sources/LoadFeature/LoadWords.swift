@@ -13,13 +13,23 @@ struct Line: Equatable, Identifiable {
 
 /// A figure that has a full measure, as a ring shows it.
 struct Dial: Equatable, Identifiable {
-    enum Kind { case processor, heat, memory, power }
+    enum Kind: Hashable {
+        case processor, heat, memory, power
+        case graphics, fan
+        /// One kind of core, by its place among them: the fastest come first.
+        case cores(Int)
+    }
 
     var kind: Kind
     var line: Line
     /// `nil` while it is awaited.
     var share: Double?
+    /// What belongs to it and has no ring of its own.
+    var detail: String?
     var id: Kind { kind }
+
+    /// For VoiceOver, after its title.
+    var spoken: String { line.text == Line.awaited ? "" : [line.text, detail].compactMap { $0 }.joined(separator: ", ") }
 }
 
 extension LoadSample {
@@ -48,21 +58,25 @@ extension LoadSample {
         ].compactMap { $0 }
     }
 
-    /// What the rings have no room for.
-    func details(locale: Locale = .current) -> [Line] {
+    /// The second row of the page: what stands behind the first.
+    func innerDials(locale: Locale = .current) -> [Dial] {
         let words = Words(locale: locale)
-        let cores = cores.map { kind in
-            Line(title: "\(kind.name) cores", text: Self.joined(kind.use.text(words.percent), kind.frequency.text(words.gigahertz)) ?? Line.awaited)
+        let cores = cores.enumerated().compactMap { place, kind in
+            line("\(kind.name) cores", kind.use, words.percent).map {
+                Dial(kind: .cores(place), line: $0, share: kind.use.value, detail: kind.frequency.value.map(words.gigahertz))
+            }
         }
-        let parts: [Line?] = [
-            line("Processor", power, words.watts(\.processor)),
-            Self.joined(graphics.text(words.percent), line("", power, words.watts(\.graphics))?.text).map { Line(title: "Graphics", text: $0) },
-            line("Neural engine", power, words.watts(\.neuralEngine)),
-            line("Memory", memory) { "\(words.number($0.used, digits: 1)) of \(words.gigabytes($0.total, digits: 0))" },
-            line(fans.value.map { $0.count > 1 } == true ? "Fans" : "Fan", fans, words.turns),
-        ]
-        return cores + parts.compactMap { $0 }
+        let graphics = line("Graphics", graphics, words.percent).map {
+            Dial(kind: .graphics, line: $0, share: self.graphics.value, detail: power.value?.graphics.map(words.watts))
+        }
+        let fan = line(fans.value.map { $0.count > 1 } == true ? "Fans" : "Fan", fans, words.turns).map {
+            Dial(kind: .fan, line: $0, share: fans.value.flatMap(Self.share), detail: fans.value?.contains { $0.turns >= 1 } == true ? "rpm" : nil)
+        }
+        return cores + [graphics, fan].compactMap { $0 }
     }
+
+    /// Of the most they can. The faster one is the one that is heard.
+    private static func share(of fans: [Fan]) -> Double? { fans.compactMap { fan in fan.most.map { fan.turns / $0 } }.max() }
 
     /// The tile in words, for VoiceOver.
     func spoken(strain: Strain?, locale: Locale = .current) -> String {
@@ -72,12 +86,6 @@ extension LoadSample {
 
     private func line<Value>(_ title: String, _ figure: Figure<Value>, _ words: (Value) -> String?) -> Line? {
         figure.text(words).map { Line(title: title, text: $0) }
-    }
-
-    /// Two figures of one thing. One that is awaited is not worth a dash beside the other.
-    private static func joined(_ first: String?, _ second: String?) -> String? {
-        let parts = [first, second].compactMap { $0 }, known = parts.filter { $0 != Line.awaited }
-        return parts.isEmpty ? nil : known.isEmpty ? Line.awaited : known.joined(separator: ", ")
     }
 }
 
@@ -129,11 +137,10 @@ private struct Words {
     /// As macOS counts memory: a Mac with 32 GB has 32 × 1024³ bytes.
     func gigabytes(_ bytes: UInt64, digits: Int) -> String { measured(Double(bytes) / 0x1p30, UnitInformationStorage.gigabytes, digits: digits) }
 
-    func number(_ bytes: UInt64, digits: Int) -> String { (Double(bytes) / 0x1p30).formatted(.number.precision(.fractionLength(digits)).locale(locale)) }
-
-    func turns(_ fans: [Double]) -> String {
-        guard fans.contains(where: { $0 >= 1 }) else { return "Off" }
-        return fans.map { $0.formatted(.number.precision(.fractionLength(0)).locale(locale)) }.joined(separator: " and ") + " rpm"
+    /// Of the fastest: two fans of a Mac turn nearly alike.
+    func turns(_ fans: [Fan]) -> String {
+        let most = fans.map(\.turns).max() ?? 0
+        return most < 1 ? "Off" : most.formatted(.number.precision(.fractionLength(0)).locale(locale))
     }
 
     private func measured<Unit: Dimension>(_ value: Double, _ unit: Unit, digits: Int) -> String {

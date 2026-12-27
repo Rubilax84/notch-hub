@@ -71,7 +71,9 @@ struct StrainStoreTests {
 
     @Test func endsWithItsSource() async {
         let run = await start()
+        #expect(await eventually { bench.use.told.listening == 1 })
         bench.strain.told.finish()
+        bench.use.told.finish()
         await run.value
     }
 }
@@ -93,6 +95,36 @@ struct LoadStoreTests {
         #expect(await eventually { bench.load.told.listening == 0 })
         #expect(store.sample == LoadSample.working.awaited, "old figures do not pass for new ones")
         #expect(store.lastMinute.lines.count == 1, "the last minute is still the last minute")
+    }
+
+    @Test func theLastMinuteIsKnownBeforeAnybodyLooks() async {
+        let store = bench.loadStore, follow = Task { await store.follow() }
+        #expect(await eventually { bench.use.told.listening == 1 })
+        for (index, use) in [0.1, 0.2].enumerated() {
+            bench.use.told.say(use)
+            #expect(await eventually { store.lastMinute.lines.first?.count == index + 1 })
+            bench.pass(2)
+        }
+        #expect(store.sample == nil && bench.load.told.starts == 0, "nothing else is measured for it")
+
+        let look = Task { await store.look() }
+        #expect(await eventually { bench.load.told.listening == 1 })
+        bench.load.told.say(.working)
+        #expect(await eventually { store.lastMinute.lines.map { $0.map(\.use) } == [[0.1, 0.2, 0.38]] }, "one line without a gap")
+        bench.pass(1)
+        bench.use.told.say(0.9)
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(store.lastMinute.lines.first?.count == 3, "one point for one moment")
+        bench.pass(2)
+        bench.use.told.say(0.8)
+        #expect(await eventually { store.lastMinute.lines.first?.last?.use == 0.8 }, "the measurement is late")
+        look.cancel()
+        await look.value
+        bench.use.told.say(0.3)
+        #expect(await eventually { store.lastMinute.lines.first?.last?.use == 0.3 })
+        follow.cancel()
+        await follow.value
+        #expect(await eventually { bench.use.told.listening == 0 })
     }
 
     @Test func viewersOnSeveralDisplaysShareOneMeasurement() async {
@@ -151,7 +183,7 @@ struct LoadModuleTests {
 
     @Test func endsWhenCancelledWhileItWaits() async {
         let bench = Bench()
-        #expect(await ModuleContract.endsWhenCancelled(.load(from: FakeLoad(), strains: FakeStrain())))
+        #expect(await ModuleContract.endsWhenCancelled(.load(from: FakeLoad(), uses: FakeUse(), strains: FakeStrain())))
         let run = Task { [module = bench.module] in await module.run() }
         #expect(await eventually { bench.strain.told.listening == 1 })
         bench.strain.told.say(StrainSigns(load: 4))
@@ -177,9 +209,8 @@ struct LoadModuleTests {
 @MainActor
 struct LoadWordsTests {
     private let locale = Locale(identifier: "en_GB")
-    private func texts(_ lines: [Line]) -> [String] { lines.map { "\($0.title) \($0.text)" } }
 
-    private func dials(_ sample: LoadSample, _ locale: Locale? = nil) -> [String] { texts(sample.dials(locale: locale ?? self.locale).map(\.line)) }
+    private func dials(_ sample: LoadSample, _ locale: Locale? = nil) -> [String] { sample.dials(locale: locale ?? self.locale).map { "\($0.line.title) \($0.line.text)" } }
 
     @Test func thePageHasFourDials() {
         #expect(dials(.working) == ["Processor 38%", "Heat 74°", "Memory 21 GB", "Power 16 W"])
@@ -212,7 +243,6 @@ struct LoadWordsTests {
         var sample = LoadSample()
         sample.power = .known(ChipPower(graphics: 3))
         #expect(dials(sample).isEmpty)
-        #expect(texts(sample.details(locale: locale)) == ["Graphics 3.0 W"])
         sample.power = .known(ChipPower(processor: 9.96))
         #expect(dials(sample) == ["Chip power 10 W"])
         sample.macPower = .known(20)
@@ -237,30 +267,29 @@ struct LoadWordsTests {
         #expect(minute.wave.map(\.count) == [2, 1] && minute.wave[1] == [Wave.Point(place: 1, value: 0.4)])
     }
 
-    @Test func theDetails() {
-        #expect(texts(LoadSample.working.details(locale: locale)) == [
-            "Super cores 62%, 4.6 GHz", "Efficiency cores 21%, 1.8 GHz", "Processor 8.2 W", "Graphics 18%, 0.3 W", "Neural engine 0.0 W",
-            "Memory 21.3 of 32 GB", "Fan 2,501 rpm",
-        ])
-        #expect(texts(LoadSample.publicOnly.details(locale: locale)) == ["Super cores 62%", "Efficiency cores 21%", "Memory 21.3 of 32 GB"])
-        #expect(texts(LoadSample.working.awaited.details(locale: locale)) == [
-            "Super cores –", "Efficiency cores –", "Processor –", "Graphics –", "Neural engine –", "Memory –", "Fan –",
-        ])
-        #expect(LoadSample().details(locale: locale).isEmpty)
+    private func inner(_ sample: LoadSample) -> [String] {
+        sample.innerDials(locale: locale).map { [$0.line.title, $0.line.text, $0.detail].compactMap { $0 }.joined(separator: " ") }
     }
 
-    @Test func oneAwaitedFigureOfTwoIsNotShownAsADash() {
-        var sample = LoadSample()
-        (sample.graphics, sample.power) = (.known(0.5), .pending)
-        #expect(texts(sample.details(locale: locale)) == ["Processor –", "Graphics 50%", "Neural engine –"])
+    @Test func theDialsBehindTheFirst() {
+        #expect(inner(.working) == ["Super cores 62% 4.6 GHz", "Efficiency cores 21% 1.8 GHz", "Graphics 18% 0.3 W", "Fan 2,501 rpm"])
+        #expect(LoadSample.working.innerDials().map(\.share) == [0.62, 0.21, 0.18, 2501.0 / 6550])
+        #expect(LoadSample.working.innerDials().map(\.kind) == [.cores(0), .cores(1), .graphics, .fan])
+        #expect(inner(.publicOnly) == ["Super cores 62%", "Efficiency cores 21%"])
+        #expect(inner(LoadSample.working.awaited) == ["Super cores –", "Efficiency cores –", "Graphics –", "Fan –"])
+        #expect(LoadSample.working.awaited.innerDials().allSatisfy { $0.share == nil && $0.spoken.isEmpty })
+        #expect(LoadSample.working.innerDials(locale: locale).map(\.spoken).first == "62%, 4.6 GHz")
+        #expect(LoadSample().innerDials().isEmpty)
     }
 
     @Test func fansThatStandStillAreOff() {
         var sample = LoadSample()
-        sample.fans = .known([0])
-        #expect(texts(sample.details(locale: locale)) == ["Fan Off"])
-        sample.fans = .known([0, 1200])
-        #expect(texts(sample.details(locale: locale)) == ["Fans 0 and 1,200 rpm"])
+        sample.fans = .known([Fan(turns: 0, most: 6000)])
+        #expect(inner(sample) == ["Fan Off"] && sample.innerDials()[0].share == 0)
+        sample.fans = .known([Fan(turns: 0, most: 6000), Fan(turns: 1200, most: 6000)])
+        #expect(inner(sample) == ["Fans 1,200 rpm"] && sample.innerDials()[0].share == 0.2)
+        sample.fans = .known([Fan(turns: 1200)])
+        #expect(inner(sample) == ["Fan 1,200 rpm"] && sample.innerDials()[0].share == nil, "how much it can is not told")
     }
 
     @Test func aJobIsSaidInWords() {
@@ -319,7 +348,7 @@ struct LoadViewTests {
         #expect(!AccessibleTree(panel).words.contains("swift-test"), "nothing is read twice")
 
         tile()?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
-        #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasPrefix("Neural engine") } })
+        #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasPrefix("Efficiency cores") } })
         #expect(AccessibleTree(panel).words.contains { $0.hasPrefix("swift-test, notch-hub, 2") })
         try await Task.sleep(for: .milliseconds(600)) // the overview is gone
         #expect(bench.load.told.starts == 1 && bench.load.told.listening == 1, "one measurement goes on from the tile to the page")

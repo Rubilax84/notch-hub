@@ -7,10 +7,10 @@ A small gauge of the Mac in the notch: how hard it works, how hot it is, and **w
 ## What is shown
 
 - **Tile, half as wide as the hub:** the use of the processor, large, with its last minute as a wave, the temperature, and the heaviest job: "swift-test, 2.4 cores". While the Mac chokes the tile is yellow, or red when it is hot, and says why in place of its name: "Mac is overloaded", "Mac lacks memory", "Mac is too hot".
-- **Page:** four dials (processor, heat, memory, power), the last minute with its peak, the three heaviest jobs with a bar each, and the figures behind the dials: use and frequency of each kind of core, power of processor, graphics and neural engine, use of graphics, memory of how much, the fan.
+- **Page:** four dials (processor, heat, memory, power of the whole Mac), the last minute with its peak, a second row of dials (each kind of core with its frequency, graphics with its power, the fan as a share of the most it can), and at the end the three heaviest jobs with a bar each.
 - **What a full ring is:** all cores, 100 °C, all memory. For power there is no figure for the most a chip can draw: the ring is full at 2.5 W for each core, as measured on an M5, and stays full beyond.
 - **A job is counted in cores**, 1.0 is one in full use. Its bar is compared with the heaviest one. A hammer marks a job in a project, a window an app, the apple what remains.
-- **The wave begins empty** when the hub was closed for a minute, since nothing is measured then. Where nobody looked there is a gap.
+- **The last minute is there when the hub opens.** How busy the processor is, and nothing else, is read every two seconds all the time (`UseSource`): 0.08 ms, 0.004% of a core. It does not run at the low priority of the other figures, or it would come too late when every core is busy. While somebody looks, the full sample gives the points, so that all on the page changes at one moment. Only the first minute after the start of the hub, and a sleep, leave a gap.
 - **Closed notch:** nothing while the Mac is fine. A yellow symbol, red for heat, when it has been choking for 20 seconds, gone after 20 calm ones. The symbol tells the reason, and the tile and the page say it in words: heat (macOS reports `serious` or `critical`), memory (it reports pressure), work (2.5 or more jobs for each core, by the load average). It never opens the notch, and stands below a waiting session.
 - **"–"** stands for a figure that is a change between two samples, until there are two. A figure this Mac does not tell is left out: its dial is not there and the others share the room.
 - Nothing is stopped from here, only shown.
@@ -59,9 +59,9 @@ Measured in the real shell on the display, release build, in percent of one core
 
 - **Nothing moves between two samples.** The wave, the dials and the digits did at first, for half of each second, and the app had to draw each frame itself. On an awake display the open hub was seen at about half a core that way.
 - So an open hub leaves its overview out while the displays sleep, so that nothing is drawn for nobody.
-- The sampling runs at a low priority, so on the slow cores: a sample takes 6 to 7 ms there, two thirds of it for the processes. The spread comes from their clock.
+- The sampling runs at a low priority, so on the slow cores: a sample takes 6 to 7 ms there, more than half of it for the processes. The spread comes from their clock.
 - **Open:** one sample every two seconds from the `.task` of the tile or the page, whichever is seen, shared by all displays; going from one to the other does not interrupt it. The second one comes after 0.3 s. When the last viewer is gone, or the displays sleep, all is let go.
-- **Closed:** the notices of the system are awaited: heat, memory, waking, an app that starts or comes to the front. At each the signs are looked at once, and again by itself: every 10 seconds while something suggests work (heat above nominal, short memory, or a load from half of the cores up), else every 30, since macOS sends no notice when a load grows and agents building in the background are just that case. A look is three system calls, not a sample. The load is an average of the last minute, so the symbol follows a jump by about a minute.
+- **Closed:** the use of the processor for the last minute, as told above; for the rest the notices of the system are awaited: heat, memory, waking, an app that starts or comes to the front. At each the signs are looked at once, and again by itself: every 10 seconds while something suggests work (heat above nominal, short memory, or a load from half of the cores up), else every 30, since macOS sends no notice when a load grows and agents building in the background are just that case. A look is three system calls, not a sample. The load is an average of the last minute, so the symbol follows a jump by about a minute.
 
 ## Security
 

@@ -12,8 +12,8 @@ public struct LoadSample: Equatable, Sendable {
     public var graphics = Figure<Double>.missing
     public var temperature = Figure<Temperature>.missing
     public var memory = Figure<Memory>.missing
-    /// Turns a minute of each fan. Missing on a Mac without one.
-    public var fans = Figure<[Double]>.missing
+    /// Missing on a Mac without one.
+    public var fans = Figure<[Fan]>.missing
     /// What keeps the processor busy, the heaviest first, `Job.limit` at most.
     public var jobs = Figure<[Job]>.missing
 
@@ -36,6 +36,18 @@ public struct LoadSample: Equatable, Sendable {
 }
 
 /// In watts. A part the chip does not tell is `nil`.
+public struct Fan: Equatable, Sendable {
+    /// In a minute.
+    public var turns: Double
+    /// The most it can.
+    public var most: Double?
+
+    public init(turns: Double, most: Double? = nil) {
+        self.turns = turns
+        self.most = most
+    }
+}
+
 public struct ChipPower: Equatable, Sendable {
     public var processor: Double?
     public var graphics: Double?

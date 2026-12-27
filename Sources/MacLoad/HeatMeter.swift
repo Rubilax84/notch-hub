@@ -41,19 +41,21 @@ struct HeatMeter: Instrument {
 struct FanMeter: Instrument {
     private let count: Int
     private let speed: (Int) -> Double?
+    private let most: [Double?]
 
-    init?(smc: SMC) { self.init(count: smc.number("FNum").map { Int($0) } ?? 0) { smc.number("F\($0)Ac") } }
+    init?(smc: SMC) { self.init(count: smc.number("FNum").map { Int($0) } ?? 0, most: { smc.number("F\($0)Mx") }) { smc.number("F\($0)Ac") } }
 
     /// `nil` for a Mac without one.
-    init?(count: Int, speed: @escaping (Int) -> Double?) {
+    init?(count: Int, most: (Int) -> Double? = { _ in nil }, speed: @escaping (Int) -> Double?) {
         guard count > 0 else { return nil }
         self.count = count
         self.speed = speed
+        self.most = (0..<count).map { most($0).flatMap { (1...20_000).contains($0) ? $0 : nil } }
     }
 
     func read(into sample: inout LoadSample, at time: Double) {
         let speeds = (0..<count).compactMap(speed).filter { (0...20_000).contains($0) }
-        if speeds.count == count { sample.fans = .known(speeds) }
+        if speeds.count == count { sample.fans = .known(zip(speeds, most).map(Fan.init)) }
     }
 }
 

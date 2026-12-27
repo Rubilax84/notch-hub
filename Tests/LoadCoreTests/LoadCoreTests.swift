@@ -19,7 +19,7 @@ struct FigureTests {
         sample.graphics = .known(0.5)
         sample.temperature = .known(Temperature(celsius: 50, place: .processor))
         sample.memory = .known(Memory(used: 1, total: 2))
-        sample.fans = .known([1])
+        sample.fans = .known([Fan(turns: 1)])
         sample.jobs = .known([])
         sample.cores = [CoreKind(name: "Super", count: 4)]
         sample.cores[0].use = .known(1)
@@ -119,6 +119,13 @@ struct LastMinuteTests {
 
     @Test func whereNobodyLookedThereIsAGap() {
         #expect(lines([0, 5, 10.1, 12]) == [[48, 53], [58, 60]])
+    }
+
+    @Test func tellsWhenAPointIsLate() {
+        var minute = LastMinute()
+        #expect(minute.isLate(at: start))
+        minute.add(0.5, at: start)
+        #expect(!minute.isLate(at: start + .seconds(2)) && minute.isLate(at: start + .seconds(3)))
     }
 
     @Test func keepsTheFigures() {

@@ -25,8 +25,8 @@ private final class Held: Sendable {
 
 struct MacLoadSourceTests {
     @Test func oneMissingInstrumentTakesOnlyItsOwnFigure() {
-        var all: [any Instrument] = [Stub { $0.processor = .known(0.5) }, Stub { $0.fans = .known([1]) }]
-        #expect(all.sample(at: 0).processor == .known(0.5) && all.sample(at: 0).fans == .known([1]))
+        var all: [any Instrument] = [Stub { $0.processor = .known(0.5) }, Stub { $0.fans = .known([Fan(turns: 1)]) }]
+        #expect(all.sample(at: 0).processor == .known(0.5) && all.sample(at: 0).fans == .known([Fan(turns: 1)]))
         all.removeLast()
         #expect(all.sample(at: 0).processor == .known(0.5) && all.sample(at: 0).fans == .missing)
     }
@@ -49,14 +49,36 @@ struct MacLoadSourceTests {
         #expect(count >= 3 && reads.value == count)
     }
 
-    @Test func theSecondSampleComesSoonAndTheRestEachSecond() async {
+    @Test func theUseOfTheProcessorAloneIsToldUntilNobodyListens() async {
+        let reads = Counter()
+        let source = MacUseSource(source: MacLoadSource(pause: .milliseconds(5)) {
+            [Stub { sample in
+                reads.add()
+                if reads.value > 1 { sample.processor = .known(0.25) } // the first is no change yet
+            }]
+        })
+        for await use in source.uses() {
+            #expect(use == 0.25)
+            break
+        }
+        try? await Task.sleep(for: .milliseconds(20))
+        let count = reads.value
+        try? await Task.sleep(for: .milliseconds(40))
+        #expect(count >= 2 && reads.value == count)
+        for await use in MacUseSource().uses() {
+            #expect((0...1).contains(use), "this Mac")
+            break
+        }
+    }
+
+    @Test func theSecondSampleComesSoonAndTheRestEveryTwoSeconds() async {
         let clock = ContinuousClock(), start = clock.now
         var times: [Duration] = []
         for await _ in MacLoadSource(instruments: { [] }).samples() {
             times.append(clock.now - start)
             if times.count == 3 { break }
         }
-        #expect(times[1] - times[0] < .milliseconds(900) && times[2] - times[1] > .milliseconds(900), "\(times)")
+        #expect(times[1] - times[0] < .milliseconds(900) && times[2] - times[1] > .milliseconds(1900), "\(times)")
     }
 
     /// The real Mac under the tests, whatever it is: public figures are there and all others make sense or are missing.

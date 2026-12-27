@@ -7,17 +7,19 @@ public struct MacLoadSource: LoadSource {
 
     private let instruments: @Sendable () -> [any Instrument]
     private let pause: Duration
+    private let priority: TaskPriority
 
     public init() { self.init(instruments: Self.ofThisMac) }
 
-    init(pause: Duration = .seconds(2), instruments: @escaping @Sendable () -> [any Instrument]) {
+    init(pause: Duration = .seconds(2), priority: TaskPriority = .utility, instruments: @escaping @Sendable () -> [any Instrument]) {
         self.pause = pause
+        self.priority = priority
         self.instruments = instruments
     }
 
     public func samples() -> AsyncStream<LoadSample> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            let work = Task.detached(priority: .utility) {
+            let work = Task.detached(priority: priority) {
                 var instruments = instruments()
                 var pause = min(Self.firstPause, pause)
                 while !Task.isCancelled {

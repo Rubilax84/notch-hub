@@ -3,19 +3,19 @@ import LoadCore
 import NotchShell
 import SwiftUI
 
-/// Four dials, the last minute, the heaviest jobs, and the figures behind the dials.
+/// Four dials, the last minute, the dials behind the first, and the heaviest jobs.
 struct LoadPage: View {
     let store: LoadStore
     let strain: StrainStore
 
     var body: some View {
-        let sample = store.sample ?? .expected, dials = sample.dials(), details = sample.details()
+        let sample = store.sample ?? .expected, dials = sample.dials(), innerDials = sample.innerDials()
         VStack(spacing: TileSurface.spacing) {
             if let strain = strain.shown { StrainNote(strain: strain).transition(.opacity) }
             if !dials.isEmpty { DialRow(dials: dials) }
             if sample.processor != .missing { MinuteGraph(lastMinute: store.lastMinute) }
+            if !innerDials.isEmpty { DialRow(dials: innerDials) }
             if sample.jobs != .missing { JobList(jobs: sample.jobs.value ?? []) }
-            if !details.isEmpty { DetailGrid(lines: details) }
         }
         .task { await store.look() }
     }
@@ -62,6 +62,7 @@ private struct DialRow: View {
                                 .figure()
                                 .minimumScaleFactor(0.7)
                                 .frame(maxWidth: 52)
+                            if let detail = dial.detail { Text(detail).font(.system(size: 9, weight: .medium, design: .rounded)).figure().foregroundStyle(.quiet) }
                         }
                     }
                     .frame(width: 72, height: 72)
@@ -71,7 +72,7 @@ private struct DialRow: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(dial.line.title)
-                .accessibilityValue(dial.line.text == Line.awaited ? "" : dial.line.text)
+                .accessibilityValue(dial.spoken)
             }
         }
         .padding(.vertical, 12)
@@ -148,38 +149,5 @@ private struct JobRow: View {
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(job.spoken())
-    }
-}
-
-/// Two columns of small lines.
-private struct DetailGrid: View {
-    let lines: [Line]
-
-    var body: some View {
-        Grid(horizontalSpacing: 20, verticalSpacing: 6) {
-            ForEach(Array(stride(from: 0, to: lines.count, by: 2)), id: \.self) { start in
-                GridRow {
-                    DetailLine(line: lines[start])
-                    if start + 1 < lines.count { DetailLine(line: lines[start + 1]) } else { Color.clear.frame(height: 1) }
-                }
-            }
-        }
-        .font(.system(size: 11))
-        .padding(12)
-        .onTile(Tint(Palette.grey, Palette.blue, strength: 0.16))
-    }
-}
-
-private struct DetailLine: View {
-    let line: Line
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(line.title).foregroundStyle(.quiet)
-            Spacer(minLength: 0)
-            Text(line.text).fontWeight(.medium).fontDesign(.rounded).monospacedDigit() // ten small figures that roll each second would cost as much as the rest of the page
-        }
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
     }
 }

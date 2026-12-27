@@ -32,6 +32,11 @@ struct FakeLoad: LoadSource {
     func samples() -> AsyncStream<LoadSample> { told.stream() }
 }
 
+struct FakeUse: UseSource {
+    let told = Telling<Double>()
+    func uses() -> AsyncStream<Double> { told.stream() }
+}
+
 struct FakeStrain: StrainSource {
     let told = Telling<StrainSigns>()
     func signs() -> AsyncStream<StrainSigns> { told.stream() }
@@ -40,14 +45,14 @@ struct FakeStrain: StrainSource {
 /// The module with sources and a clock of a test's own.
 @MainActor
 final class Bench {
-    let load = FakeLoad(), strain = FakeStrain()
+    let load = FakeLoad(), use = FakeUse(), strain = FakeStrain()
     let changes = ModuleChanges()
     private(set) var now = SuspendingClock.now
     /// What the store asked to wait for; ends when the test says so.
     private(set) var waits: [Duration] = []
     private var wakers: [CheckedContinuation<Void, Never>] = []
     private(set) var told = 0
-    private(set) lazy var loadStore = LoadStore(load, now: { [unowned self] in now })
+    private(set) lazy var loadStore = LoadStore(load, uses: use, now: { [unowned self] in now })
     private(set) lazy var strainStore = StrainStore(strain, now: { [unowned self] in now }, sleep: { [unowned self] in await sleep($0) }) { [unowned self] in
         told += 1
         changes.tell()
@@ -89,7 +94,7 @@ extension LoadSample {
         sample.graphics = .known(0.18)
         sample.temperature = .known(Temperature(celsius: 74.2, place: .processor))
         sample.memory = .known(Memory(used: 21 << 30 + 300 << 20, total: 32 << 30))
-        sample.fans = .known([2501])
+        sample.fans = .known([Fan(turns: 2501, most: 6550)])
         sample.jobs = .known([
             Job(id: .init(process: 10, start: 1), name: "swift-test", project: "notch-hub", share: 2.4),
             Job(id: .init(process: 11, start: 1), name: "Google Chrome", share: 0.61),

@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The order here is the order in the open hub. A new module is one more line.
         let hub = ModuleHub([
             .claude(answeredBy: engine, isAnsweringOff: start == .off),
-            .load(from: MacLoadSource(), strains: MacStrainSource()),
+            .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource()),
             .limits(),
             .code(),
         ])
