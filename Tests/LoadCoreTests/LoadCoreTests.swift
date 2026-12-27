@@ -118,7 +118,7 @@ struct LastMinuteTests {
     }
 
     @Test func whereNobodyLookedThereIsAGap() {
-        #expect(lines([0, 3, 6.1, 7]) == [[53, 56], [59, 60]])
+        #expect(lines([0, 5, 10.1, 12]) == [[48, 53], [58, 60]])
     }
 
     @Test func keepsTheFigures() {

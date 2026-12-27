@@ -18,8 +18,17 @@ struct CodeRowTests {
         #expect(state(request(1, build(.passed), .ready)) == .ready && state(request(1, nil, .ready)) == .ready)
         #expect(state(request(1, build(.running), .ready)) == .running)
         #expect(state(request(1, build(.stopped), .ready)) == .stopped)
-        #expect(state(request(1, build(.unknown), .ready)) == .unknown)
-        #expect(state(request(1, build(.passed), .open)) == .open && state(request(1, build(.passed), .unknown)) == .unknown)
+        #expect(state(request(1, build(.unknown), .ready)) == .open, "not ready with a build that told nothing")
+        #expect(state(request(1, build(.passed), .open)) == .open && state(request(1, build(.passed), .unknown)) == .open)
+        #expect(state(request(1, build(.passed), .inReview)) == .inReview && state(request(1, nil, .inReview)) == .inReview)
+        #expect(state(request(1, build(.running, 5), .inReview)) == .running && state(request(1, build(.stopped), .inReview)) == .stopped)
+        #expect(state(request(1, build(.failed), .inReview)) == .failed && state(request(1, nil, .inReview, isDraft: true)) == .draft)
+    }
+
+    /// Some checks wait for somebody for days. What else is known of the request still counts.
+    @Test func aCheckThatNeverEndsHidesNothing() {
+        #expect(state(request(1, build(.running, 180), .inReview)) == .inReview)
+        #expect(state(request(1, build(.running, 180), .ready)) == .open && state(request(1, build(.running, 180), .open)) == .open)
     }
 
     @Test func aReviewIsAskedWhateverTheBuildIs() {
@@ -35,7 +44,7 @@ struct CodeRowTests {
     }
 
     @Test func oneThatRunsForTwoHoursIsNotBelieved() {
-        #expect(state(request(1, build(.running, 119))) == .running && state(request(1, build(.running, 120))) == .unknown)
+        #expect(state(request(1, build(.running, 119))) == .running && state(request(1, build(.running, 120))) == .open)
         #expect(state(branch(build(.running, 121))) == .unknown)
         #expect(state(branch(build(.failed, 500))) == .failed)
     }
@@ -100,7 +109,7 @@ struct CodeListTests {
     @Test func everyStateBelongsToOneGroup() {
         let kinds = Dictionary(grouping: CodeState.allCases, by: \.kind)
         #expect(kinds == [
-            .broken: [.failed, .changesRequested, .conflict], .asked: [.reviewAsked], .ready: [.ready], .running: [.running], .rest: [.passed, .open, .draft, .stopped, .unknown],
+            .broken: [.failed, .changesRequested, .conflict], .asked: [.reviewAsked], .ready: [.ready], .running: [.running], .rest: [.inReview, .passed, .open, .draft, .stopped, .unknown],
         ])
     }
 

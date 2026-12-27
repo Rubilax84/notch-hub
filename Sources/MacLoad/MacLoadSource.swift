@@ -10,7 +10,7 @@ public struct MacLoadSource: LoadSource {
 
     public init() { self.init(instruments: Self.ofThisMac) }
 
-    init(pause: Duration = .seconds(1), instruments: @escaping @Sendable () -> [any Instrument]) {
+    init(pause: Duration = .seconds(2), instruments: @escaping @Sendable () -> [any Instrument]) {
         self.pause = pause
         self.instruments = instruments
     }

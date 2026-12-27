@@ -58,6 +58,7 @@ extension CodeState {
         case .reviewAsked: "eye.fill"
         case .ready: "arrow.triangle.merge"
         case .running: "hammer.fill"
+        case .inReview: "person.2.fill"
         case .passed: "checkmark"
         case .open: "arrow.triangle.pull"
         case .draft: "pencil"

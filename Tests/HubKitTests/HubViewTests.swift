@@ -200,19 +200,15 @@ struct HubViewTests {
         #expect(shell.surfaces[9]?.model.drawnSize.height == SurfaceLayout.tallest)
     }
 
-    @Test func theCornersOfTheHubAndItsTilesHaveOneCentre() {
-        #expect(SurfaceLayout.openRadius == TileSurface.cornerRadius + HubLayout.margin)
-    }
-
     @Test func halvesStandBesideEachOtherAsTallAsTheTallerOne() async throws {
         let shell = shell([tile("top", .full, height: 40), tile("left", .half, height: 50), tile("right", .half, height: 90), tile("alone", .half, height: 40)])
         defer { end(shell) }
         try await open(shell)
         #expect(await eventually { log.sizes.count == 4 })
-        let sizes = log.sizes, whole = SurfaceLayout.openWidth - 28
+        let sizes = log.sizes, whole = SurfaceLayout.openWidth - 2 * HubLayout.margin
         let top = try #require(sizes["top"]), left = try #require(sizes["left"]), right = try #require(sizes["right"]), alone = try #require(sizes["alone"])
-        #expect(top.width == whole && alone.width == whole && left.width == (whole - 8) / 2 && right.width == left.width)
+        #expect(top.width == whole && alone.width == whole && left.width == (whole - 6) / 2 && right.width == left.width)
         #expect(left.height == right.height && right.height >= 90 && left.minY == right.minY)
-        #expect(right.minX - left.maxX == 8 && left.minY - top.maxY == 8 && alone.minY - left.maxY == 8)
+        #expect(right.minX - left.maxX == 6 && left.minY - top.maxY == 6 && alone.minY - left.maxY == 6)
     }
 }

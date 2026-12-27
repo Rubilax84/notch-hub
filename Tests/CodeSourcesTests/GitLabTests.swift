@@ -73,11 +73,11 @@ struct GitLabTests {
         for (request, standing) in [
             (Self.request(), CodeRequest.Standing.ready), (Self.request(conflicts: true), .conflict), (Self.request(review: "REQUESTED_CHANGES"), .changesRequested), (Self.request(review: nil), .ready),
             (Self.request(status: "CONFLICT"), .conflict), (Self.request(status: "REQUESTED_CHANGES"), .changesRequested),
-            (Self.request(status: "CHECKING"), .unknown), (Self.request(status: "UNCHECKED"), .unknown), (Self.request(status: "SOMETHING_NEW"), .unknown), (Self.request(status: nil), .unknown),
+            (Self.request(status: "NOT_APPROVED"), .inReview), (Self.request(status: "CHECKING"), .unknown), (Self.request(status: "UNCHECKED"), .unknown), (Self.request(status: "SOMETHING_NEW"), .unknown), (Self.request(status: nil), .unknown),
         ] { #expect(try await mine(request)?.request?.standing == standing, "\(request)") }
         for status in [
             "BLOCKED_STATUS", "CI_MUST_PASS", "CI_STILL_RUNNING", "COMMITS_STATUS", "DISCUSSIONS_NOT_RESOLVED", "DRAFT_STATUS", "EXTERNAL_STATUS_CHECKS", "JIRA_ASSOCIATION", "LOCKED_LFS_FILES",
-            "LOCKED_PATHS", "MERGE_TIME", "MISSING_LINKED_WORK_ITEM", "NEED_REBASE", "NOT_APPROVED", "SECURITY_POLICIES_VIOLATIONS", "SECURITY_POLICY_PIPELINE_CHECK", "TITLE_NOT_MATCHING",
+            "LOCKED_PATHS", "MERGE_TIME", "MISSING_LINKED_WORK_ITEM", "NEED_REBASE", "SECURITY_POLICIES_VIOLATIONS", "SECURITY_POLICY_PIPELINE_CHECK", "TITLE_NOT_MATCHING",
         ] { #expect(try JSONDecoder.request(Self.request(status: status)).item(.author).request?.standing == .open, "\(status)") }
     }
 

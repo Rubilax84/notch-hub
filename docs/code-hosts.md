@@ -24,7 +24,7 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 2. A review asked of me.
 3. Mine and ready to merge.
 4. Running now.
-5. Everything else is one line with a number, which unfolds, and is unfolded from the start when there is nothing above it: open, drafts, builds that passed or were stopped, and what is unknown.
+5. Everything else is one line with a number, which unfolds, and is unfolded from the start when there is nothing above it: in review, open, drafts, builds that passed, were stopped or told nothing.
 
 The newest comes first in each group. A row: a badge for the state, the title, the project with the number, the state in words, how long ago. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. Every row is there; the page scrolls. A click opens it in the browser; a row without a usable link only shows.
 
@@ -37,7 +37,8 @@ The newest comes first in each group. A row: a badge for the state, the title, t
 ## What counts as what
 
 - **Ready to merge** only when the host itself says so (`mergeStateStatus` is `CLEAN` or `HAS_HOOKS`, `detailedMergeStatus` is `MERGEABLE`), it is no draft, and its build passed or there is none.
-- **A word we do not know is "Unknown"**, never good. So is a build that has been "running" for two hours or more: they often never end.
+- **A word we do not know is never good.** Of a request it leaves what is certain, "Open"; of a branch, "No result". So does a build that has been "running" for two hours or more: often one check waits for somebody and never ends. It hides nothing else that is known, but nothing is "ready" with it.
+- **In review:** the user's own request, and somebody has still to approve it (`REVIEW_REQUIRED`, `NOT_APPROVED`). Nothing for the user to do, so it stands under "Everything else".
 - **A build of a main branch** is shown when the last commit there is the user's: what others have broken is theirs to mend. It is dropped after a week. A push to another branch without a request is not shown.
 - **News:** a failure is told once for its commit, also when the build is started again; a new push starts anew. What was there when a login was first asked is no news, so nothing is told right after the start of the hub.
 - What two logins see is one row, the one that needs the user more.

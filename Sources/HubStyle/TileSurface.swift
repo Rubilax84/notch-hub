@@ -2,7 +2,10 @@ import SwiftUI
 
 /// The lit surface of a tile. The hub draws it under a tile of the overview; a page puts its parts on it by `.onTile`.
 public struct TileSurface: View {
-    public static let cornerRadius: CGFloat = 20
+    /// As the tiles of Reminders have it. What lies on a tile has the same.
+    public nonisolated static let cornerRadius: CGFloat = 8
+    /// Between two tiles.
+    public nonisolated static let spacing: CGFloat = 6
     public static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous) }
 
     private let tint: Tint

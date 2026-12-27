@@ -71,9 +71,10 @@ struct GitLabRequest: Decodable {
         case "MERGEABLE": .ready
         case "CONFLICT": .conflict
         case "REQUESTED_CHANGES": .changesRequested
+        case "NOT_APPROVED": .inReview
         case "BLOCKED_STATUS", "CI_MUST_PASS", "CI_STILL_RUNNING", "COMMITS_STATUS", "DISCUSSIONS_NOT_RESOLVED", "DRAFT_STATUS",
              "EXTERNAL_STATUS_CHECKS", "JIRA_ASSOCIATION", "LOCKED_LFS_FILES", "LOCKED_PATHS", "MERGE_TIME", "MISSING_LINKED_WORK_ITEM",
-             "NEED_REBASE", "NOT_APPROVED", "SECURITY_POLICIES_VIOLATIONS", "SECURITY_POLICY_PIPELINE_CHECK", "TITLE_NOT_MATCHING": .open
+             "NEED_REBASE", "SECURITY_POLICIES_VIOLATIONS", "SECURITY_POLICY_PIPELINE_CHECK", "TITLE_NOT_MATCHING": .open
         default: .unknown // it is still looking, or this is a word we do not know
         }
     }

@@ -10,7 +10,7 @@ struct LoadPage: View {
 
     var body: some View {
         let sample = store.sample ?? .expected, dials = sample.dials(), details = sample.details()
-        VStack(spacing: 8) {
+        VStack(spacing: TileSurface.spacing) {
             if let strain = strain.shown { StrainNote(strain: strain).transition(.opacity) }
             if !dials.isEmpty { DialRow(dials: dials) }
             if sample.processor != .missing { MinuteGraph(lastMinute: store.lastMinute) }
@@ -25,7 +25,7 @@ extension LoadSample {
     /// Every figure awaited.
     static let expected: LoadSample = {
         var sample = LoadSample()
-        (sample.power, sample.processor, sample.temperature, sample.memory, sample.jobs) = (.pending, .pending, .pending, .pending, .pending)
+        (sample.macPower, sample.processor, sample.temperature, sample.memory, sample.jobs) = (.pending, .pending, .pending, .pending, .pending)
         return sample
     }()
 }

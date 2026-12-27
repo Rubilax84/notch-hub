@@ -55,7 +55,7 @@ struct RequestText: View {
         .clipShape(box)
     }
 
-    private var box: RoundedRectangle { RoundedRectangle(cornerRadius: 12, style: .continuous) }
+    private var box: RoundedRectangle { TileSurface.shape }
 
     /// Fades the text out and leads on, also for those who cannot scroll.
     private var more: some View {

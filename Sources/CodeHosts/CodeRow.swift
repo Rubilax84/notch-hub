@@ -6,7 +6,11 @@ public enum CodeState: CaseIterable, Sendable {
     case reviewAsked
     case ready
     case running
-    case passed, open, draft, stopped, unknown
+    /// The user's own, and it is others who have to look at it.
+    case inReview
+    case passed, open, draft, stopped
+    /// A build that has told nothing. A request is at least open.
+    case unknown
 
     /// Where it stands in the list.
     public var kind: CodeGroup.Kind {
@@ -15,7 +19,7 @@ public enum CodeState: CaseIterable, Sendable {
         case .reviewAsked: .asked
         case .ready: .ready
         case .running: .running
-        case .passed, .open, .draft, .stopped, .unknown: .rest
+        case .inReview, .passed, .open, .draft, .stopped, .unknown: .rest
         }
     }
 
@@ -37,10 +41,13 @@ public enum CodeState: CaseIterable, Sendable {
             self = .running
         } else if request.isDraft {
             self = .draft
-        } else if let build, build != .passed {
-            self = Self(build)
+        } else if build == .stopped {
+            self = .stopped
+        } else if request.standing == .inReview {
+            self = .inReview
         } else {
-            self = request.standing == .ready ? .ready : request.standing == .open ? .open : .unknown
+            // One check that never ends must not hide what else is known, but nothing is ready with it either.
+            self = request.standing == .ready ? .ready : .open
         }
     }
 

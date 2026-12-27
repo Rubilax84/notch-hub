@@ -10,7 +10,7 @@ public struct LastMinute: Sendable {
 
     static let length = Duration.seconds(60)
     /// More than one missed sample.
-    static let gap = Duration.seconds(3)
+    static let gap = Duration.seconds(5)
 
     private var points: [(time: Instant, use: Double)] = []
 

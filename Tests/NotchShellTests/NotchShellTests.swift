@@ -178,7 +178,7 @@ struct SurfaceLayoutTests {
         }
         #expect(layout(32).bottomRadius(isOpen: false) == 9 && layout(32).flare(isOpen: false) == 6)
         #expect(layout(16).bottomRadius(isOpen: false) == 4.5 && layout(16).flare(isOpen: false) == 3)
-        #expect(layout(16).bottomRadius(isOpen: true) == 34 && layout(16).flare(isOpen: true) == 10) // the open surface keeps its own
+        #expect(layout(16).bottomRadius(isOpen: true) == 16 && layout(16).flare(isOpen: true) == 10) // the open surface keeps its own
     }
 
     @Test func theOpenRowHasRoomForItsButtonBesideALowNotch() {

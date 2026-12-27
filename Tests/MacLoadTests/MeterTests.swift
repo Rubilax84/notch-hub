@@ -122,6 +122,17 @@ struct ChipMeterTests {
         #expect(counter.take(2, writtenAt: 7, readAt: 9) == 1)
     }
 
+    /// Seen on macOS 27.3: the counters of the processor stood still for minutes, that of graphics did not.
+    @Test func aCounterThatStandsStillIsNotWaitedFor() {
+        func both(_ time: Double) -> [ChipReport.Energy] { [energy("CPU Energy", 7000, at: 1), energy("GPU Energy", Int64(time) * 1000, at: time)] }
+        #expect(powers([both(50), both(52), both(56)], at: [50, 52, 56]) == [.pending, .pending, .known(ChipPower(graphics: 1))])
+        #expect(powers([[energy("CPU Energy", 7, at: 1)], [energy("CPU Energy", 7, at: 1)]], at: [50, 56]) == [.pending, .missing])
+        let half = (0...1).map { [energy("DIE_0_CPU Energy", Int64($0) * 1000, at: 50 + Double($0) * 6), energy("DIE_1_CPU Energy", 7, at: 1)] }
+        #expect(powers(half, at: [50, 56])[1] == .missing, "half a processor is none")
+        let again = [both(50), both(56), [energy("CPU Energy", 9000, at: 57)], [energy("CPU Energy", 12000, at: 58)]]
+        #expect(powers(again, at: [50, 56, 57, 58]).last == .known(ChipPower(processor: 3)))
+    }
+
     @Test func bothDiesCountAndOneAloneDoesNot() {
         let first = [energy("DIE_0_CPU Energy", 0, at: 1), energy("DIE_1_CPU Energy", 0, at: 1), energy("DRAM", 0, at: 1)]
         #expect(powers([first, [energy("DIE_0_CPU Energy", 1000, at: 2), energy("DIE_1_CPU Energy", 2000, at: 2), energy("DRAM", 0, at: 2)]], at: [1, 2])[1]

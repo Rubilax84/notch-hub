@@ -7,7 +7,7 @@ struct LimitsPage: View {
     let store: LimitsStore
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: TileSurface.spacing) {
             if store.lines.isEmpty {
                 Text(store.silence)
                     .font(.system(size: 12))

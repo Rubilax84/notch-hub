@@ -49,7 +49,7 @@ private struct PageTitle: ViewModifier {
 
 enum HubLayout {
     /// Between the edge of the hub and its tiles.
-    static let margin: CGFloat = 14
+    static let margin: CGFloat = 12
 }
 
 /// As tall as what is in it, up to what the display has room for.

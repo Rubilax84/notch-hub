@@ -7,8 +7,8 @@ struct SurfaceLayout: Equatable {
     static let tallest: CGFloat = 900
     /// What is left free below the open surface and its shadow.
     private static let bottomGap: CGFloat = 8
-    /// The corner of a tile and the margin beside it together, so that both corners have one centre.
-    static let openRadius: CGFloat = 34
+    /// The corner of a window of the system.
+    static let openRadius: CGFloat = 16
     /// The width Live Activities ask a compact view to fit in.
     static let sideWidth: CGFloat = 28
     /// Room for the shadow of the open surface.

@@ -1,8 +1,9 @@
+import HubStyle
 import SwiftUI
 
 /// Tiles in their order, one below the other: two halves that follow each other share a row and its height.
 struct TileGrid: Layout {
-    static let spacing: CGFloat = 8
+    static let spacing = TileSurface.spacing
 
     /// Which tiles stand in which row.
     static func rows(of widths: [ModuleTile.Width]) -> [Range<Int>] {

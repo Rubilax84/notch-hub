@@ -13,7 +13,7 @@ struct SessionPage: View {
     var body: some View {
         let rows = store.rows, notes = store.notes(isAnsweringOff: isAnsweringOff)
         let waiting = rows.filter { $0.status == .waiting }, others = rows.filter { $0.status != .waiting }
-        VStack(spacing: 8) {
+        VStack(spacing: TileSurface.spacing) {
             if !waiting.isEmpty { list(waiting).onTile(.waiting) }
             if !others.isEmpty || !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {

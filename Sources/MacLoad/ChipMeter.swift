@@ -40,11 +40,13 @@ struct ChipMeter: Instrument {
 
     private mutating func power(_ energies: [ChipReport.Energy], at time: Double) -> Figure<ChipPower> {
         // A chip made of two dies has each part twice.
-        var parts: [ChipPart: [Double?]] = [:]
+        var parts: [ChipPart: [Double?]] = [:], stalled: Set<ChipPart> = []
         for energy in energies {
             guard let part = ChipPart(channel: energy.name), let joules = energy.joules else { continue }
             parts[part, default: []].append(self.energies[energy.name, default: EnergyCounter()].take(joules, writtenAt: energy.time, readAt: time))
+            if self.energies[energy.name]?.isStalled(at: time) == true { stalled.insert(part) }
         }
+        stalled.forEach { parts[$0] = nil }
         guard !parts.isEmpty else { return .missing }
         func watts(_ part: ChipPart) -> Double? {
             guard let dies = parts[part], !dies.contains(nil) else { return nil }
@@ -94,6 +96,11 @@ extension ChipReport.Energy {
 struct EnergyCounter {
     private var last: (joules: Double, time: Double)?
     private var watts: Double?
+    /// When the last value was first read.
+    private var seen = 0.0
+
+    /// macOS has stopped to write it down, sometimes for minutes: there is nothing to wait for.
+    func isStalled(at now: Double) -> Bool { last != nil && now - seen > longestInterval }
 
     /// The chip writes its counters down a moment before or after they are read, so the power goes by its times, not by ours.
     /// `nil` until there is a second one.
@@ -106,6 +113,7 @@ struct EnergyCounter {
                 time - last.time <= longestInterval && joules >= last.joules ? (joules - last.joules) / (time - last.time) : nil
             }
             last = (joules, time)
+            seen = now
         }
         return watts
     }

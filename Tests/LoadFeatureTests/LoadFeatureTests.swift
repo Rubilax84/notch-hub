@@ -182,7 +182,7 @@ struct LoadWordsTests {
     private func dials(_ sample: LoadSample, _ locale: Locale? = nil) -> [String] { texts(sample.dials(locale: locale ?? self.locale).map(\.line)) }
 
     @Test func thePageHasFourDials() {
-        #expect(dials(.working) == ["Processor 38%", "Heat 74°", "Memory 21 GB", "Power 8.6 W"])
+        #expect(dials(.working) == ["Processor 38%", "Heat 74°", "Memory 21 GB", "Power 16 W"])
         #expect(dials(.expected) == ["Processor –", "Heat –", "Memory –", "Power –"])
         #expect(dials(.publicOnly) == ["Processor 38%", "Memory 21 GB"])
         #expect(dials(LoadSample()).isEmpty)
@@ -192,7 +192,7 @@ struct LoadWordsTests {
 
     @Test func aDialIsAsFullAsItsFigure() {
         func shares(_ sample: LoadSample) -> [Double?] { sample.dials().map { $0.share.map { ($0 * 100).rounded() / 100 } } }
-        #expect(shares(.working) == [0.38, 0.74, 0.67, 0.34], "ten cores draw about 25 W")
+        #expect(shares(.working) == [0.38, 0.74, 0.67, 0.47], "ten cores draw about 25 W, the rest 10")
         #expect(shares(.expected) == [nil, nil, nil, nil])
         var sample = LoadSample()
         (sample.power, sample.memory) = (.known(ChipPower(processor: 25)), .known(Memory(used: 1, total: 0)))
@@ -214,12 +214,16 @@ struct LoadWordsTests {
         #expect(dials(sample).isEmpty)
         #expect(texts(sample.details(locale: locale)) == ["Graphics 3.0 W"])
         sample.power = .known(ChipPower(processor: 9.96))
-        #expect(dials(sample) == ["Power 10 W"])
+        #expect(dials(sample) == ["Chip power 10 W"])
+        sample.macPower = .known(20)
+        #expect(dials(sample) == ["Power 20 W"])
+        (sample.power, sample.macPower) = (.missing, .pending)
+        #expect(dials(sample) == ["Power –"], "it is on its way")
     }
 
     @Test func theTileIsSaidInWords() {
         #expect(LoadSample.working.spoken(strain: nil, locale: locale)
-            == "Mac, Processor 38%, Heat 74°, Memory 21 GB, Power 8.6 W, swift-test, notch-hub, 2.4 cores")
+            == "Mac, Processor 38%, Heat 74°, Memory 21 GB, Power 16 W, swift-test, notch-hub, 2.4 cores")
         #expect(LoadSample.expected.spoken(strain: .heat, locale: locale) == Strain.heat.title)
         #expect(LoadSample().spoken(strain: nil, locale: locale) == "Mac")
     }
@@ -236,11 +240,11 @@ struct LoadWordsTests {
     @Test func theDetails() {
         #expect(texts(LoadSample.working.details(locale: locale)) == [
             "Super cores 62%, 4.6 GHz", "Efficiency cores 21%, 1.8 GHz", "Processor 8.2 W", "Graphics 18%, 0.3 W", "Neural engine 0.0 W",
-            "Memory 21.3 of 32 GB", "Whole Mac 16 W", "Fan 2,501 rpm",
+            "Memory 21.3 of 32 GB", "Fan 2,501 rpm",
         ])
         #expect(texts(LoadSample.publicOnly.details(locale: locale)) == ["Super cores 62%", "Efficiency cores 21%", "Memory 21.3 of 32 GB"])
         #expect(texts(LoadSample.working.awaited.details(locale: locale)) == [
-            "Super cores –", "Efficiency cores –", "Processor –", "Graphics –", "Neural engine –", "Memory –", "Whole Mac –", "Fan –",
+            "Super cores –", "Efficiency cores –", "Processor –", "Graphics –", "Neural engine –", "Memory –", "Fan –",
         ])
         #expect(LoadSample().details(locale: locale).isEmpty)
     }
@@ -315,7 +319,7 @@ struct LoadViewTests {
         #expect(!AccessibleTree(panel).words.contains("swift-test"), "nothing is read twice")
 
         tile()?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
-        #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasPrefix("Whole Mac") } })
+        #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasPrefix("Neural engine") } })
         #expect(AccessibleTree(panel).words.contains { $0.hasPrefix("swift-test, notch-hub, 2") })
         try await Task.sleep(for: .milliseconds(600)) // the overview is gone
         #expect(bench.load.told.starts == 1 && bench.load.told.listening == 1, "one measurement goes on from the tile to the page")

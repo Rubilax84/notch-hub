@@ -12,7 +12,7 @@ public struct RowButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .lightsUp(cornerRadius: 12, isPressed: configuration.isPressed)
+                .lightsUp(cornerRadius: TileSurface.cornerRadius, isPressed: configuration.isPressed)
                 .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
                 .animation(.snappy(duration: 0.2), value: configuration.isPressed)
         }

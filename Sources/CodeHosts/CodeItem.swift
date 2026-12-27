@@ -54,6 +54,8 @@ public struct CodeRequest: Equatable, Sendable {
         case conflict, changesRequested
         /// Nothing is in its way.
         case ready
+        /// Somebody has still to approve it.
+        case inReview
         /// Something else is still to be done.
         case open
         /// The host does not know yet, or says what we do not understand.

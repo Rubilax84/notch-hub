@@ -27,6 +27,8 @@ extension LoadSample {
     /// measured on an M5 with ten cores, and beyond it the ring is full.
     private static let wattsForEachCore = 2.5
     private static let usualCores = 10
+    /// About what the display and the rest take. Only for the length of the ring.
+    private static let wattsBesideTheChip = 10.0
 
     /// The four of the page, and the first two of them on the tile. One that this Mac does not tell is left out.
     func dials(locale: Locale = .current) -> [Dial] {
@@ -39,7 +41,10 @@ extension LoadSample {
             dial(.processor, "Processor", processor, words.percent) { $0 },
             dial(.heat, temperature.value?.place == .hottestSensor ? "Hottest sensor" : "Heat", temperature, { words.degrees($0.celsius) }) { $0.celsius / 100 },
             dial(.memory, "Memory", memory, { words.gigabytes($0.used, digits: 0) }) { $0.total > 0 ? Double($0.used) / Double($0.total) : nil },
-            dial(.power, "Power", power, words.watts(\.total)) { $0.total.map { $0 / most } },
+            // What the whole Mac draws comes from the controller and never stands still, as the counters of the chip sometimes do.
+            macPower == .missing
+                ? dial(.power, "Chip power", power, words.watts(\.total)) { $0.total.map { $0 / most } }
+                : dial(.power, "Power", macPower, words.watts) { $0 / (most + Self.wattsBesideTheChip) },
         ].compactMap { $0 }
     }
 
@@ -54,7 +59,6 @@ extension LoadSample {
             Self.joined(graphics.text(words.percent), line("", power, words.watts(\.graphics))?.text).map { Line(title: "Graphics", text: $0) },
             line("Neural engine", power, words.watts(\.neuralEngine)),
             line("Memory", memory) { "\(words.number($0.used, digits: 1)) of \(words.gigabytes($0.total, digits: 0))" },
-            line("Whole Mac", macPower, words.watts),
             line(fans.value.map { $0.count > 1 } == true ? "Fans" : "Fan", fans, words.turns),
         ]
         return cores + parts.compactMap { $0 }

@@ -10,11 +10,12 @@ extension CodeState {
         case .reviewAsked: "Review requested"
         case .ready: "Ready to merge"
         case .running: "Building"
+        case .inReview: "In review"
         case .passed: "Build passed"
         case .open: "Open"
         case .draft: "Draft"
         case .stopped: "Build stopped"
-        case .unknown: "Unknown"
+        case .unknown: "No result"
         }
     }
 }

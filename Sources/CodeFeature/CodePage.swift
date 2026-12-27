@@ -10,7 +10,7 @@ struct CodePage: View {
 
     var body: some View {
         let groups = store.list.groups, notes = CodeNotes(store.troubles).lines
-        VStack(spacing: 8) {
+        VStack(spacing: TileSurface.spacing) {
             ForEach(groups) { group in
                 Group {
                     if group.kind == .rest {

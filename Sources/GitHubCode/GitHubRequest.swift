@@ -38,7 +38,8 @@ struct GitHubRequest: Decodable {
     private func standing(_ merge: String?) -> CodeRequest.Standing {
         if mergeable == "CONFLICTING" { return .conflict }
         if reviewDecision == "CHANGES_REQUESTED" { return .changesRequested }
-        guard mergeable == "MERGEABLE", [nil, "APPROVED", "REVIEW_REQUIRED"].contains(reviewDecision) else { return .unknown }
+        if reviewDecision == "REVIEW_REQUIRED" { return .inReview }
+        guard mergeable == "MERGEABLE", [nil, "APPROVED"].contains(reviewDecision) else { return .unknown }
         guard looksReady else { return .open }
         return switch merge {
         case "CLEAN", "HAS_HOOKS": .ready

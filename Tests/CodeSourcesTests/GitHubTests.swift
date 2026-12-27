@@ -93,10 +93,10 @@ struct GitHubTests {
     @Test func oneWithAHindranceIsNotAskedForAgain() async throws {
         for (request, standing) in [
             (Self.request(mergeable: "CONFLICTING", review: "CHANGES_REQUESTED"), CodeRequest.Standing.conflict), (Self.request(review: "CHANGES_REQUESTED"), .changesRequested),
-            (Self.request(review: "REVIEW_REQUIRED"), .open), (Self.request(isDraft: true), .open), (Self.request(build: "PENDING"), .open),
+            (Self.request(review: "REVIEW_REQUIRED"), .inReview), (Self.request(mergeable: "UNKNOWN", review: "REVIEW_REQUIRED"), .inReview), (Self.request(mergeable: "CONFLICTING", review: "REVIEW_REQUIRED"), .conflict), (Self.request(isDraft: true), .open), (Self.request(build: "PENDING"), .open),
             (Self.request(mergeable: "UNKNOWN"), .unknown), (Self.request(mergeable: "SOMETHING_NEW"), .unknown), (Self.request(review: "SOMETHING_NEW"), .unknown),
         ] { #expect(try await mine(request, merge: "CLEAN")?.request?.standing == standing, "\(request)") }
-        #expect(hosts.asked.count == 8)
+        #expect(hosts.asked.count == 10)
         #expect(try await mine(Self.request(isDraft: true))?.request?.isDraft == true)
     }
 

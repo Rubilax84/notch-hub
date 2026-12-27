@@ -7,7 +7,7 @@ A small gauge of the Mac in the notch: how hard it works, how hot it is, and **w
 ## What is shown
 
 - **Tile, half as wide as the hub:** the use of the processor, large, with its last minute as a wave, the temperature, and the heaviest job: "swift-test, 2.4 cores". While the Mac chokes the tile is yellow, or red when it is hot, and says why in place of its name: "Mac is overloaded", "Mac lacks memory", "Mac is too hot".
-- **Page:** four dials (processor, heat, memory, power), the last minute with its peak, the three heaviest jobs with a bar each, and the figures behind the dials: use and frequency of each kind of core, power of processor, graphics and neural engine, use of graphics, memory of how much, the whole Mac, the fan.
+- **Page:** four dials (processor, heat, memory, power), the last minute with its peak, the three heaviest jobs with a bar each, and the figures behind the dials: use and frequency of each kind of core, power of processor, graphics and neural engine, use of graphics, memory of how much, the fan.
 - **What a full ring is:** all cores, 100 °C, all memory. For power there is no figure for the most a chip can draw: the ring is full at 2.5 W for each core, as measured on an M5, and stays full beyond.
 - **A job is counted in cores**, 1.0 is one in full use. Its bar is compared with the heaviest one. A hammer marks a job in a project, a window an app, the apple what remains.
 - **The wave begins empty** when the hub was closed for a minute, since nothing is measured then. Where nobody looked there is a gap.
@@ -41,7 +41,8 @@ Tried on a MacBook Pro 14" with M5 and macOS 27.3, without administrator rights:
 The private functions are looked up at run time. One that is missing takes its figure away and nothing else.
 
 - **Temperature** is that of the hottest core: of the sensors `Tp..` (fast cores) and `Te..` (efficient ones) of the controller. It was compared with Mx Power Gadget at 11 moments, at rest and under load, from 60 to 102 °C: the two agree to within 1.5 °C. The 82 against 98 °C of the first try came from the HID sensors, which lie elsewhere on the chip and are cooler. On a chip without `Tp..` (an M3 is said to have other names) their hottest is shown, and is called "Hottest sensor".
-- **Power is that of processor, graphics and neural engine**, as `powermetrics` and other tools add it up. Under load it agrees with Mx Power Gadget to within 1 W. At rest it shows 2 W where that tool shows about 1; why is not known.
+- **The dial shows what the whole Mac draws**, by the controller. That of the chip (processor, graphics and neural engine, as `powermetrics` adds it up) is shown only on a Mac whose controller does not tell, and is then called "Chip power".
+- **The chip's own counters need somebody with the rights of an administrator.** On macOS 27.3 the counters of processor and neural engine stood still for minutes, until `powermetrics` ran as root; those of graphics went on. Mx Power Gadget has a helper with such rights for it. We do not want one. So a counter that has stood still for five seconds takes its line away, and comes back with it. The controller has more keys that rise with the processor (`PHPC`, `PZC0`), but what they measure is not known.
 - **Counters of energy stand still while nobody reads them.** The first value can be hours old, and the change to the second is then hundreds of watts. Each value carries the time at which the chip wrote it, and the power goes by those times. Units differ between channels (mJ for the processor, nJ for graphics) and are read, not assumed.
 - **A child that ends passes all its time on to its parent**, also what was counted already, so that is taken off again.
 
@@ -59,7 +60,7 @@ Measured in the real shell on the display, release build, in percent of one core
 - **Nothing moves between two samples.** The wave, the dials and the digits did at first, for half of each second, and the app had to draw each frame itself. On an awake display the open hub was seen at about half a core that way.
 - So an open hub leaves its overview out while the displays sleep, so that nothing is drawn for nobody.
 - The sampling runs at a low priority, so on the slow cores: a sample takes 6 to 7 ms there, two thirds of it for the processes. The spread comes from their clock.
-- **Open:** one sample a second from the `.task` of the tile or the page, whichever is seen, shared by all displays; going from one to the other does not interrupt it. The second one comes after 0.3 s. When the last viewer is gone, or the displays sleep, all is let go.
+- **Open:** one sample every two seconds from the `.task` of the tile or the page, whichever is seen, shared by all displays; going from one to the other does not interrupt it. The second one comes after 0.3 s. When the last viewer is gone, or the displays sleep, all is let go.
 - **Closed:** the notices of the system are awaited: heat, memory, waking, an app that starts or comes to the front. At each the signs are looked at once, and again by itself: every 10 seconds while something suggests work (heat above nominal, short memory, or a load from half of the cores up), else every 30, since macOS sends no notice when a load grows and agents building in the background are just that case. A look is three system calls, not a sample. The load is an average of the last minute, so the symbol follows a jump by about a minute.
 
 ## Security
