@@ -1,0 +1,97 @@
+import Darwin
+import Foundation
+
+/// Listens in a folder for as long as it lives. All state is confined to `queue`.
+public final class SocketServer: @unchecked Sendable {
+    struct Limits {
+        /// More clients than this are turned away at once.
+        var connections = 32
+        var request = DispatchTimeInterval.seconds(2)
+    }
+
+    /// For one reader. Ends when the server stops.
+    public let events: AsyncStream<ServerEvent>
+
+    private let limits: Limits
+    private let isAllowed: (Socket) -> Bool
+    private let accept: (Socket) -> Socket.Accepted
+    private let continuation: AsyncStream<ServerEvent>.Continuation
+    private let queue = DispatchQueue(label: "NotchHub.SocketServer", qos: .userInitiated)
+    private let source: any DispatchSourceRead
+    private let listener: Socket
+    private var connections: [UUID: ServerConnection] = [:]
+    private var received: Set<UUID> = []
+    private var isStopped = false
+
+    /// Fails with `SocketFolder.Failure.inUse` when another copy of the app is listening.
+    public convenience init(in folder: SocketFolder) throws {
+        try self.init(in: folder, limits: Limits())
+    }
+
+    init(
+        in folder: SocketFolder,
+        limits: Limits,
+        isAllowed: @escaping (Socket) -> Bool = { Peer.isOwned(by: getuid(), $0) },
+        accept: @escaping (Socket) -> Socket.Accepted = { $0.accept() }
+    ) throws {
+        try folder.prepare()
+        let lock = try folder.lock()
+        do {
+            try folder.removeStaleSocket()
+            listener = try Socket.listen(at: folder.socketPath, backlog: Int32(limits.connections))
+        } catch {
+            close(lock)
+            throw error
+        }
+        self.limits = limits
+        self.isAllowed = isAllowed
+        self.accept = accept
+        (events, continuation) = AsyncStream.makeStream()
+        source = DispatchSource.makeReadSource(fileDescriptor: listener.descriptor, queue: queue)
+        // The lock goes last: until then nobody else may touch the socket's file.
+        source.setCancelHandler { [listener] in
+            listener.close()
+            try? folder.removeStaleSocket()
+            close(lock)
+        }
+        source.setEventHandler { [weak self] in self?.welcome() }
+        source.activate()
+    }
+
+    deinit { tearDown() }
+
+    public func stop() {
+        queue.sync { tearDown() }
+    }
+
+    private func tearDown() {
+        guard !isStopped else { return }
+        isStopped = true
+        source.cancel()
+        connections.values.forEach { $0.finish() }
+        continuation.finish()
+    }
+
+    private func welcome() {
+        switch accept(listener) {
+        case .nobody: break
+        // Trying again at once would keep the processor busy for nothing. Without a server Claude asks by itself.
+        case .failed: tearDown()
+        case .socket(let socket):
+            guard connections.count < limits.connections, isAllowed(socket) else { return socket.close() }
+            let connection = ServerConnection(socket, queue: queue) { [weak self] in self?.pass($0) }
+            connections[connection.id] = connection
+            connection.start(requestLimit: limits.request)
+        }
+    }
+
+    private func pass(_ event: ServerEvent) {
+        switch event {
+        case .received(let connection, _): received.insert(connection.id)
+        case .closed(let id):
+            connections[id] = nil
+            guard received.remove(id) != nil else { return }
+        }
+        continuation.yield(event)
+    }
+}

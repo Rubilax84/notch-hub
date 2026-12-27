@@ -1,6 +1,6 @@
 # Notch Hub: architecture of version 1
 
-Status: the notch, the pill and the session list work (steps 3 and 4). Answering requests, with `Transport` and `notch-hook`, is not built yet, so what is said about requests below is design.
+Status: the notch, the pill and the session list work (steps 3 and 4). The engine that answers requests (`Transport`, `notch-hook`, the broker) is built and tested, but the app does not start it yet: there is no card to show a request, so what is said about the card below is design.
 
 ## Product
 
@@ -69,23 +69,29 @@ Names may change in code; the split may not.
 ```swift
 // Core
 protocol SessionSource: Sendable { func snapshots() -> AsyncStream<[Session]> }
-protocol RequestSource: Sendable { func requests() -> AsyncStream<IncomingRequest> }
+protocol RequestSource: Sendable { func events() -> AsyncStream<RequestEvent> }
+enum RequestEvent { case arrived(IncomingRequest), closed(RequestID) }
 /// One per connection. Used at most once.
-protocol ReplyChannel: Sendable { func send(_ decision: Decision) async -> Delivery }
+protocol ReplyChannel: Sendable {
+  func send(_ decision: Decision) async -> Delivery
+  func release()                               // lets the hook go without an answer
+}
 
 enum Decision { case allow, deny }
 enum Delivery { case sent, gone, uncertain }   // never "allowed": a write does not prove Claude applied it
 
 enum CardKind {
   case answerable(deadline: ContinuousClock.Instant)
-  case notice(reason: NoticeReason)            // no buttons, the hook is already released
+  case notice(NoticeReason)                    // no buttons, the hook is already released
 }
 
 /// The only owner of open requests.
 actor RequestBroker {
-  func admit(_ request: IncomingRequest)
+  func follow(_ source: some RequestSource) async
   func decide(_ id: RequestID, _ decision: Decision) async -> Delivery
-  func release(_ id: RequestID, because reason: ReleaseReason)
+  func leaveToAgent(_ id: RequestID)
+  func releaseAll()                            // sleep, screen lock
+  func update(_ sessions: [Session])
   func snapshots() -> AsyncStream<[RequestCard]>
 }
 
@@ -102,14 +108,14 @@ enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEven
 
 ## A request, step by step
 
-1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, the config folder and the source.
+1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_ENTRYPOINT`.
 2. The app acknowledges (target 300 ms). No acknowledgement: the hook exits with 0 and no output.
-3. `ClaudeAdapter` decodes the request. Anything unknown, too large to show in full, or in need of more than yes or no (`AskUserQuestion`, `ExitPlanMode`) becomes a notice.
+3. `ClaudeAdapter` decodes the request. Anything unknown, too large to show in full (over 64 KB of text), from a client that step 1 has not proven, or in need of more than yes or no (`AskUserQuestion`, `ExitPlanMode`) becomes a notice.
 4. `RequestBroker` admits it under the id of its connection. Claude gives no `tool_use_id`, so session and command are never used to match an answer.
 5. On a click the broker checks the deadline and consumes the id, both before its first `await`, then writes once. No retry.
-6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice.
+6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice; news that began before the request came is about an earlier one and does not count. A notice ends when its session leaves `waiting`, or after the time of a card.
 
-The deadline starts at 60 s and never exceeds the hook's timeout. It is tuned per kind of client after step 1.
+The deadline starts at 60 s. The hook waits 70 s for an answer, and Claude stops it after 90 s, so the app is the one to end a request. It is tuned per kind of client after step 1.
 
 ## SOLID
 
@@ -126,7 +132,8 @@ Left out on purpose (YAGNI): a plugin system, a registry of agents or features, 
 - No polling. Session files are watched with file events; the displays and sleep report changes themselves.
 - One short process per permission request, none per tool call.
 - Animations run only while something moves; a quiet notch draws nothing.
-- To measure before release: CPU at rest close to 0%, start of the hook to acknowledgement, memory after a day.
+- The hook takes about 6 ms when the app is not there and about 10 ms with the check of the signature and an answer, on the Mac of 2026-12-27 (the first start after a build, about 0.2 s).
+- To measure before release: CPU at rest close to 0%, memory after a day.
 
 ## How sessions are read
 
@@ -141,11 +148,11 @@ macOS has no public way to ask whether a display is in full screen. `CoveredDisp
 
 ## Security
 
-- **Reading a request:** the socket is in a checked folder with mode 0700, and the hook verifies the app's identifier and signing certificate through its audit token. No ad-hoc signature is accepted.
+- **Reading a request:** the socket is in a checked folder with mode 0700, and the hook checks the code of the listening app, by its audit token, against the requirement in `requirement.txt` beside it. There is no usable certificate yet, so `build-app.sh` writes the hash of the very build it has made (`cdhash`). Therefore the hook stands outside the app, in `dist/plugin`, and after every build of the app the plugin has to be updated too; until then the hook stays silent. With a certificate only the text of the requirement changes. No file or an unreadable one: nothing is sent.
 - **Answering:** the press and the release of the mouse must hit the same request. Buttons are dead for 0.4 s after the front card, its layout or its display changes. A new request never replaces the card in front.
-- **What is shown is what will run:** control and bidirectional characters are made visible, and nothing is cut silently. What cannot be shown in full cannot be allowed.
+- **What is shown is what will run:** control, bidirectional and invisible characters are spelled out (`⟨U+202E⟩`), and nothing is cut silently: every field of a tool's input is in the request. What cannot be shown in full cannot be allowed.
 - **Traces:** commands and file contents stay out of logs, errors and the disk.
-- **Limits:** frame size (1 MiB to start) and number of connections. A second copy of the app exits on a lock taken before it touches the socket.
+- **Limits:** frame size (1 MiB to start), 32 connections, 2 s to send a request. A second copy of the app is stopped by a lock taken before it touches the socket.
 - **Not offered:** "always allow" and global hotkeys. A hotkey can hit a card nobody has read.
 
 Accepted risks: a process of the same user can forge a card or edit Claude's settings, since it already has those rights. The files in `sessions/` are undocumented and may change; then the list is to fall back to `claude agents --json`, refreshed on request and shown with its age (not built).
@@ -153,10 +160,10 @@ Accepted risks: a process of the same user can forge a card or edit Claude's set
 ## Order of work
 
 1. **Prove the hook with a throwaway script.** In the desktop app and in a terminal: is the dialog usable while the hook waits; is a late "allow" ignored after a "deny" in Claude; is the hook stopped; can two identical requests be mixed up; what do subagents, a resumed session and two config folders do. A client gets buttons only if it passes; the others get notices. If none passes, stop and decide again.
-2. Signed hook, broker and a plain window. Tests: kill, freeze, second copy, wrong signature.
+2. Signed hook, broker and a plain window. Tests: kill, freeze, second copy, wrong signature. Done, but for the window.
 3. The notch on the MacBook and the pill on other displays. Done, before step 2.
 4. The session list. Done.
-5. The plugin, turned on for one config folder at a time.
+5. The plugin, turned on for one config folder at a time. Built by `build-app.sh`, not turned on anywhere.
 
 ## Step 1: what the hook test showed
 
@@ -176,5 +183,5 @@ Claude Code 2.1.358, 2026-12-27, a throwaway hook in a folder of its own that al
 ## Open
 
 - The cases of step 1 marked as not tested.
-- Which stable signing certificate is used, and how long the first signature check takes.
+- Which stable signing certificate is used.
 - The final values of 60 s, 300 ms, 0.4 s and 1 MiB.

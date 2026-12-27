@@ -1,12 +1,17 @@
 #!/bin/bash
-# Builds dist/NotchHub.app. The signature is ad hoc: good for this Mac, not for giving away.
+# Builds NotchHub.app and the Claude Code plugin into dist, or into the folder given.
+# The signatures are ad hoc: good for this Mac, not for giving away.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+dist=${1:-dist}
 swift build -c release --product NotchHub
-app=dist/NotchHub.app
+swift build -c release --product notch-hook
+products=$(swift build -c release --show-bin-path)
+
+app=$dist/NotchHub.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
-cp "$(swift build -c release --show-bin-path)/NotchHub" "$app/Contents/MacOS/"
+cp "$products/NotchHub" "$app/Contents/MacOS/"
 cat > "$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -22,5 +27,44 @@ cat > "$app/Contents/Info.plist" <<'P'
 <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>
 P
-codesign --force --sign - "$app"
+# The hardened runtime keeps foreign code out of the process, which the check of the signature would not notice.
+codesign --force --options runtime --sign - "$app"
+cdhash=$(codesign --display --verbose=3 "$app" 2>&1 | sed -n 's/^CDHash=//p')
+
+# The helper sends requests only to the app built here. With a certificate, only this line changes:
+# identifier "com.rubilax84.notchhub" and anchor apple generic and certificate leaf[subject.OU] = "<team>"
+requirement="cdhash H\"$cdhash\""
+codesign --verify -R="$requirement" "$app"
+
+plugin=$dist/plugin
+rm -rf "$plugin"
+mkdir -p "$plugin/.claude-plugin" "$plugin/hooks" "$plugin/helper"
+cp "$products/notch-hook" "$plugin/helper/"
+codesign --force --options runtime --sign - "$plugin/helper/notch-hook"
+echo "$requirement" > "$plugin/helper/requirement.txt"
+# Claude Code keeps its copy of a plugin until the version changes, and the copy knows only the app it was built with.
+cat > "$plugin/.claude-plugin/plugin.json" <<P
+{
+  "name": "notch-hub",
+  "displayName": "Notch Hub",
+  "version": "0.1.0+${cdhash:0:12}",
+  "description": "Shows permission requests in the MacBook notch, where they can be allowed or denied",
+  "author": { "name": "Notch Hub" }
+}
+P
+# Seconds: longer than the helper waits (70), which waits longer than a card stands in the app (60).
+cat > "$plugin/hooks/hooks.json" <<'P'
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": [], "timeout": 90 }
+        ]
+      }
+    ]
+  }
+}
+P
 echo "$app"
+echo "$plugin"

@@ -4,19 +4,28 @@ import PackageDescription
 let package = Package(
     name: "NotchHub",
     platforms: [.macOS(.v26)],
-    products: [.executable(name: "NotchHub", targets: ["NotchHub"])],
+    products: [
+        .executable(name: "NotchHub", targets: ["NotchHub"]),
+        .executable(name: "notch-hook", targets: ["notch-hook"]),
+    ],
     targets: [
         .target(name: "Core"),
-        .target(name: "ClaudeAdapter", dependencies: ["Core"]),
+        .target(name: "Transport"),
+        .target(name: "ClaudeAdapter", dependencies: ["Core", "Transport"]),
         .target(name: "NotchShell"),
         .target(name: "AgentsFeature", dependencies: ["Core", "NotchShell"]),
         .executableTarget(
             name: "NotchHub",
-            dependencies: ["Core", "ClaudeAdapter", "NotchShell", "AgentsFeature"],
+            dependencies: ["Core", "ClaudeAdapter", "Transport", "NotchShell", "AgentsFeature"],
             path: "Sources/App"
         ),
-        .testTarget(name: "CoreTests", dependencies: ["Core"]),
-        .testTarget(name: "ClaudeAdapterTests", dependencies: ["ClaudeAdapter"]),
+        .executableTarget(name: "notch-hook", dependencies: ["Transport"], path: "Sources/Hook"),
+        .target(name: "TestSupport", dependencies: ["Core"], path: "Tests/Support"),
+        .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
+        .testTarget(name: "TransportTests", dependencies: ["Transport", "TestSupport"]),
+        .testTarget(name: "ClaudeAdapterTests", dependencies: ["ClaudeAdapter", "Transport", "TestSupport"]),
+        .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
+        .testTarget(name: "AppTests", dependencies: ["NotchHub", "notch-hook", "TestSupport"]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell"]),
         .testTarget(name: "AgentsFeatureTests", dependencies: ["AgentsFeature"]),
     ]
