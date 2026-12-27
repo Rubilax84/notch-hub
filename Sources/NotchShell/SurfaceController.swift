@@ -51,9 +51,10 @@ final class SurfaceController {
     }
 
     func update(screen: Screen, surface: Surface, signal: HubSignal) {
+        let moved = screen.frame != self.screen.frame
         self.screen = screen
         let next = SurfaceLayout(surface: surface, isQuiet: signal.state == .quiet)
-        fitWindow(to: next, isOpen: model.mode.isOpen, now: next.compactWidth >= model.layout.compactWidth)
+        fitWindow(to: next, isOpen: model.mode.isOpen, atOnce: moved)
         if model.surface != surface { model.surface = surface }
         if model.signal != signal { model.signal = signal }
     }
@@ -76,7 +77,7 @@ final class SurfaceController {
         let next = NotchModeReducer.reduce(model.mode, event)
         guard next != model.mode else { return }
         let closes = !next.isOpen
-        fitWindow(to: model.layout, isOpen: next.isOpen, now: next.isOpen)
+        fitWindow(to: model.layout, isOpen: next.isOpen)
         model.mode = next
         if closes { onClose() }
     }
@@ -92,18 +93,21 @@ final class SurfaceController {
     /// The window grows before the content changes, and the content is laid out in it at once.
     /// Otherwise the move to the new middle and top of the window would join the animation,
     /// and the surface would travel to the notch instead of growing out of it.
-    private func fitWindow(to layout: SurfaceLayout, isOpen: Bool, now: Bool) {
+    ///
+    /// It shrinks only after the content has: whoever asks, a surface that is still closing is not cut off.
+    private func fitWindow(to layout: SurfaceLayout, isOpen: Bool, atOnce: Bool = false) {
+        guard let panel else { return }
         shrinkTimer?.cancel()
         let frame = layout.windowFrame(on: screen.frame, isOpen: isOpen)
-        if now {
-            panel?.setFrame(frame, display: true)
-            panel?.contentView?.layoutSubtreeIfNeeded()
+        if atOnce || frame.contains(panel.frame) {
+            panel.setFrame(frame, display: true)
+            panel.contentView?.layoutSubtreeIfNeeded()
             return
         }
         shrinkTimer = Task { [weak self, delays] in
             try? await Task.sleep(for: delays.shrink)
-            guard !Task.isCancelled, let self else { return }
-            panel?.setFrame(frame, display: true)
+            guard !Task.isCancelled else { return }
+            self?.panel?.setFrame(frame, display: true)
         }
     }
 }
