@@ -9,7 +9,7 @@ For whoever builds the next module, a person or an agent. The why is in [archite
 1. **Write down what it shows** in `docs/<name>.md`: in the closed notch, in the open one, when it is empty, what it costs, what it can read.
 2. **Port.** If it takes data from outside, declare what it needs as a protocol beside its rules, in the feature or, when an adapter must see it too, in a small target of its own. Not in `Core`: that belongs to the agents. Views and rules know only the protocol.
 3. **Adapter.** A target of its own that knows the app, the system call or the file format. Only this one knows it.
-4. **Feature target** `<Name>Feature`, depending on `HubKit` and `NotchShell`: a store, a view, and a factory that returns a `HubModule`.
+4. **Feature target** `<Name>Feature`, depending on `HubKit`, `HubStyle` and `NotchShell`: a store, a tile, a page, and a factory that returns a `HubModule`. Draw with the parts of `HubStyle`; what two modules need belongs there.
 5. **Wiring in `App`:** a file that puts the concrete parts together, as `ClaudeModule.swift` does, and one line in `AppDelegate`, in the place where the module is to stand.
 6. **Tests**, with `ModuleContract` among them.
 
@@ -24,8 +24,25 @@ extension HubModule {
             run: { await store.follow() },                       // feeds the store, ends when cancelled
             glance: { store.isLow ? Glance(urgency: .warning, symbol: "battery.25percent", color: .red,
                                            text: "\(store.percent)", label: "Battery at \(store.percent) percent") : nil },
-            section: ModuleSection(isEmpty: { !store.hasBattery }) { dismiss in BatteryView(store: store) }
+            section: ModuleSection(tiles: { store.hasBattery ? [.battery(store)] : [] }) { dismiss in BatteryPage(store: store) }
         )
+    }
+}
+
+extension ModuleTile {
+    static func battery(_ store: BatteryStore) -> ModuleTile {
+        ModuleTile(
+            id: "battery", width: .half, tint: store.isLow ? .failure : Tint(Palette.green, Palette.mint), opensPage: true,
+            label: { "Battery at \(store.percent) percent" }                  // the whole tile for VoiceOver
+        ) { dismiss in
+            HStack(spacing: 10) {
+                Ring(store.share, [Palette.green, Palette.mint]).frame(width: 42, height: 42)
+                Text("\(store.percent)%").font(.system(size: 14, weight: .bold, design: .rounded)).rolls(with: store.percent)
+            }
+            .padding(12)
+            .frame(minHeight: 150, maxHeight: .infinity, alignment: .top)     // as tall as the half beside it
+            .accessibilityHidden(true)                                         // the label has said it
+        }
     }
 }
 ```
@@ -35,24 +52,34 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 ## Which part for what
 
 - **`glance`** only for what is worth a look now. A figure that is always there is not: people stop seeing it. `nil` most of the time.
-- **Urgency:** `waiting` when the user must do something, `warning` before something goes wrong, `ongoing` while something runs, `news` when it is over. Never raise it to be seen sooner.
-- **`section`** as tall as it needs. The hub scrolls and writes the heading. Empty when there is nothing: an app that is not on this Mac leaves no trace.
+- **Urgency:** `waiting` when the user must do something, `warning` before something goes wrong, `ongoing` while something runs, `news` when it is over. Never raise it to be seen sooner. A `warning` is yellow, and red when it is too late; its symbol belongs to one module only, for it is all that a closed notch tells.
+- **`tiles`**, asked again after each `tell()`. None when there is nothing: an app that is not on this Mac leaves no trace, and an open page of it closes. An `id` stays the same for as long as the tile is about the same thing. The hub draws the surface and the hover, and gives the tile its place.
+- **Which tile for what:**
+  - *half*: one figure or a few that are always there (Mac, limits). It has 150 pt of height and stands beside another half.
+  - *full, 50 to 56 pt*: one thing that wants to be dealt with, with a badge and at most one button ("Open"). In its colour of meaning: `.waiting`, `.warning`, `.failure`. Two at most, then one that counts the rest.
+  - *full, with rows*: a few of many, at most four and fewer when something above it is urgent, then "3 more". The page has all.
+  - A tile answers at a glance. What has to be read belongs on the page.
+- **`page`** as tall as it needs, a `VStack(spacing: 8)` of parts each `.onTile(tint)`. The hub scrolls it, sets its margins, names it by the module and leads back. There is no page behind a page.
+- **A click** anywhere on a tile with `opensPage` leads to the page; a button in it does its own thing. A row that does something has `RowButtonStyle`, a small button `PillButtonStyle`.
+- **VoiceOver** finds such a tile as one button called `label`, and beside it the buttons in it. So hide from it what is only drawn.
 - **`attention`** opens the hub by itself. Only when waiting costs the user something, as a permission request does. New mail does not.
-- **Work only while it is seen** (a sample each second, a question over the network) goes into `.task` of the section's view: it starts when the hub opens and is cancelled when it closes. `run` is for what must be known while it is closed, and for work that may outlast the open hub: then `.task` only asks for it, and `run` does it.
-- **Is there anything to show?** A view that is not shown cannot find out. `isEmpty` answers from what the store knows; the store looks when `run` starts.
+- **Work only while it is seen** (a sample each second, a question over the network) goes into `.task` of the tile and of the page: it starts when they are shown and is cancelled when they are gone. From one to the other both are there for a moment, so count who looks, as `LoadStore` does. `run` is for what must be known while it is closed, and for work that may outlast the open hub: then `.task` only asks for it, and `run` does it.
+- **The hub can be open on several displays at once**, and each has its own `.task`: they share one piece of work.
+- **A glance that can grow old** takes itself back at the right moment; nobody else will.
+- **Is there anything to show?** A view that is not shown cannot find out. `tiles` answers from what the store knows; the store looks when `run` starts.
 - **Starting a program** of an agent makes a process that the list of sessions leaves out by itself, as long as the hub is its ancestor.
-- **A failure** is a quiet line in its own section, never a glance.
+- **A failure** of the module itself is a quiet line on its tile, never a glance.
 
 ## The planned modules, held against the interface
 
-| Module | `glance` | `section` | `attention` | While closed | While open |
+| Module | `glance` | Tiles, page | `attention` | While closed | While open |
 | --- | --- | --- | --- | --- | --- |
-| Sessions (built) | Waiting, working, finished | List | Permission request | Session files | - |
-| Limits | `warning` from 90% | A line for each agent | - | One wait, until a known reset | Asked if older than 5 min |
-| Mac load | `warning` when it chokes | Figures and culprits | - | The system's own notices | A sample each second |
-| Mail | `news`, with the number | The latest few | - | The source's notices | - |
-| Music, timer | `ongoing` | Buttons | - | The source's notices | - |
-| Shelf | - | Files | - | - | - |
+| Sessions (built) | Waiting, working, finished | One for each that waits, one with rows; all of them | Permission request | Session files | - |
+| Limits (built) | `warning` from 90% | Half with rings; every window | - | One wait, until a known reset | Asked if older than 5 min |
+| Mac load (built) | `warning` when it chokes | Half with the last minute; dials and culprits | - | The system's notices, a look at the load every 30 s | A sample each second |
+| Mail | `news`, with the number | Rows; the latest few | - | The source's notices | - |
+| Music, timer | `ongoing` | Full, with buttons | - | The source's notices | - |
+| Shelf | - | Rows of files | - | - | - |
 
 Two things these will ask of the frame that it does not have, to be built when the first of them needs it: dropping a file onto the closed notch (shelf), and a picture in place of the symbol (music).
 
@@ -60,6 +87,7 @@ Two things these will ask of the frame that it does not have, to be built when t
 
 - [ ] Nothing outside its own targets changed, but `Package.swift` and the wiring in `App`.
 - [ ] `ModuleContract.breaches` is empty in each of its states, and `endsWhenCancelled`.
+- [ ] `Contrast.least` is at least `Contrast.enough` for each colour of words on each of its tints.
 - [ ] Without its app or its permission it is not there, and nothing complains.
 - [ ] No repeating timer while the hub is closed, unless its document says why and what it costs. One wait for a known moment is fine. What it costs is measured and written in its document.
 - [ ] Nothing private in `label` or `announcement`, in logs or on disk.

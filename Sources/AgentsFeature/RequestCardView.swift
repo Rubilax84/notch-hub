@@ -1,4 +1,5 @@
 import Core
+import HubStyle
 import NotchShell
 import SwiftUI
 
@@ -42,17 +43,18 @@ private struct Card: View {
             if let explanation = face.explanation {
                 Text(explanation)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quiet)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 6)
                 noticeButtons
             } else {
                 RequestText(parts: face.parts) { store.reachedEnd(of: face.id) }
                 requestButtons
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 14)
         .padding(.top, 6)
-        .padding(.bottom, 18)
+        .padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -88,15 +90,25 @@ private struct Card: View {
     }
 }
 
-/// Who asks, and for what.
+/// Who asks, and for what, on a tile like that of a session that waits.
 private struct CardTitle: View {
     let face: CardFace
     let session: Session?
 
     var body: some View {
+        HStack(alignment: .top, spacing: 11) {
+            Badge(face.look.symbol, face.look.plate, size: 34)
+            words
+        }
+        .padding(12)
+        .onTile(face.look.tint)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: 3) {
             WholeText(face.title)
-                .font(.headline)
+                .font(.system(size: 14, weight: .semibold))
             HStack(spacing: 10) {
                 Text(verbatim: place).help(face.request.folder ?? "")
                 if let profile = face.request.profile {
@@ -108,11 +120,10 @@ private struct CardTitle: View {
                 }
             }
             .labelStyle(TagStyle())
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.system(size: 11.5))
+            .foregroundStyle(.quiet)
             .lineLimit(1)
         }
-        .accessibilityElement(children: .combine)
     }
 
     /// The project, and the name of the session where it says more.
@@ -145,7 +156,7 @@ struct TimeLeft: View {
                     .accessibilityLabel("\(seconds) seconds left")
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.quiet)
             .fixedSize()
         }
     }

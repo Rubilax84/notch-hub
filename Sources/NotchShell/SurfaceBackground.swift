@@ -1,12 +1,19 @@
 import SwiftUI
 
-/// The body of the surface. At the camera it is as black as the housing; away from it, it turns into dark glass.
+/// The body of the surface. At the camera it is as black as the housing; away from it, a little of the glass behind is seen.
+/// Open, it is so dark that words on its coloured tiles can be read over any wallpaper.
 struct SurfaceBackground: View {
     let shape: NotchShape
     let isOpen: Bool
     /// The row joined to the camera housing; 0 where there is none.
     let housingHeight: CGFloat
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    /// How much of the glass an open surface covers.
+    static let openCover = 0.94
+    static let openColor = Color(red: 0.05, green: 0.055, blue: 0.08)
+    private static let capsuleCover = 0.5
 
     /// A closed notch is one piece with the housing: no glass, no edge of its own.
     private var isGlass: Bool { isOpen || housingHeight == 0 }
@@ -17,12 +24,14 @@ struct SurfaceBackground: View {
             Color.clear.glassEffect(isGlass ? .regular : .identity, in: shape)
             VStack(spacing: 0) {
                 Color.black.frame(height: housingHeight)
-                LinearGradient(colors: [.black.opacity(housingHeight > 0 ? 1 : 0.5), .black.opacity(isGlass ? 0.5 : 1)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.black.opacity(housingHeight > 0 ? 1 : cover), (isOpen ? Self.openColor : .black).opacity(isGlass ? cover : 1)], startPoint: .top, endPoint: .bottom)
             }
             .clipShape(shape)
             rim
         }
     }
+
+    private var cover: Double { reduceTransparency ? 1 : isOpen ? Self.openCover : Self.capsuleCover }
 
     /// Light caught by the lower edge. It fades out upwards, where the surface joins the housing.
     private var rim: some View {

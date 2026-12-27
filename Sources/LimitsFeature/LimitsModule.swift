@@ -1,4 +1,5 @@
 import HubKit
+import HubStyle
 import Limits
 import NotchShell
 
@@ -7,8 +8,16 @@ extension HubModule {
     public static func limits(_ store: LimitsStore, changes: ModuleChanges) -> HubModule {
         HubModule(
             id: ID("limits"), name: "Limits", changes: changes, run: { await store.follow() }, glance: { Glance(store.lines) },
-            section: ModuleSection(isEmpty: { !store.hasSource && store.lines.isEmpty }) { _ in LimitListView(store: store) }
+            section: ModuleSection(tiles: { store.hasSource || !store.lines.isEmpty ? [.limits(store)] : [] }) { _ in LimitsPage(store: store) }
         )
+    }
+}
+
+extension ModuleTile {
+    static func limits(_ store: LimitsStore) -> ModuleTile {
+        ModuleTile(id: "limits", width: .half, tint: Tint(Palette.purple, Palette.pink), opensPage: true, label: { store.spoken }) { _ in
+            LimitsTile(store: store)
+        }
     }
 }
 

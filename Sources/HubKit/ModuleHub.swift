@@ -7,10 +7,11 @@ import SwiftUI
 public final class ModuleHub {
     static let name = "Notch Hub"
 
-    /// The sections that have something to show.
-    private(set) var sections: [HubModule] = []
+    /// What the overview shows, in order.
+    private(set) var tiles: [HubTile] = []
     /// Whose attention page is shown, or was last: the page is still seen while the hub closes.
     private(set) var attending: HubModule?
+    private var pages = OpenPages()
 
     @ObservationIgnored private let modules: [HubModule]
     @ObservationIgnored private var onSignal: (HubSignal) -> Void = { _ in }
@@ -31,24 +32,60 @@ public final class ModuleHub {
     }
 
     /// The overview has been looked at and is closed again.
-    public func seen() { sections.forEach { $0.section?.seen() } }
+    public func seen() { shown.forEach { $0.section?.seen() } }
+
+    /// The module whose page is open there, `nil` for the overview.
+    func page(in visit: HubVisit) -> HubModule? {
+        pages[visit].flatMap { id in modules.first { $0.id == id } }
+    }
+
+    func open(_ module: HubModule, in visit: HubVisit) { withAnimation(Motion.change) { pages.open(module.id, in: visit) } }
+    func goBack(in visit: HubVisit) { withAnimation(Motion.change) { pages.close(in: visit) } }
+
+    /// Those with a tile in the overview.
+    private var shown: [HubModule] {
+        let ids = Set(tiles.map(\.module.id))
+        return modules.filter { ids.contains($0.id) }
+    }
 
     private func refresh() {
         let voices = modules.map { Voice(glance: $0.glance(), attention: $0.attention?.current()) }
         let front = Arbiter.attending(voices, current: attending.flatMap { now in modules.firstIndex { $0.id == now.id } })
         if let front, modules[front].id != attending?.id { attending = modules[front] }
 
-        let filled = modules.filter { $0.section?.isEmpty() == false }
-        if filled.map(\.id) != sections.map(\.id) { sections = filled }
+        let filled = modules.flatMap { module in module.section?.tiles().map { HubTile(module: module, tile: $0) } ?? [] }
+        withAnimation(Motion.change) { // a tile that grows or goes moves all below it
+            tiles = filled
+            pages.keep(Set(filled.map(\.module.id)))
+        }
 
-        let next = HubSignal(
-            title: filled.count == 1 ? filled[0].name : Self.name,
-            glance: Arbiter.glance(voices), attention: front.flatMap { voices[$0].attention }
-        )
+        let next = HubSignal(title: Self.name, glance: Arbiter.glance(voices), attention: front.flatMap { voices[$0].attention })
         guard next != signal else { return }
         signal = next
         onSignal(next)
     }
+}
+
+/// A tile and whose it is.
+@MainActor
+struct HubTile: Identifiable {
+    struct ID: Hashable {
+        let module: HubModule.ID
+        let tile: String
+    }
+
+    let module: HubModule
+    let tile: ModuleTile
+    nonisolated let id: ID
+
+    init(module: HubModule, tile: ModuleTile) {
+        self.module = module
+        self.tile = tile
+        id = ID(module: module.id, tile: tile.id)
+    }
+
+    /// Where there is no page, nothing leads to one.
+    var opensPage: Bool { tile.opensPage && module.section?.page != nil }
 }
 
 /// What one module has to say at the moment.

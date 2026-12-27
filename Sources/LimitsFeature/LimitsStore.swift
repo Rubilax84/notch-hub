@@ -13,6 +13,8 @@ public final class LimitsStore {
     enum Phase { case unasked, asking, answered }
 
     private(set) var lines: [LimitLine] = []
+    /// All that each of the owners has told, where a line has only the fullest.
+    private(set) var windows: [LimitOwner: [LimitWindow]] = [:]
     private(set) var phase = Phase.unasked
     /// There is an agent on this Mac that can be asked.
     private(set) var hasSource = false
@@ -21,7 +23,7 @@ public final class LimitsStore {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let wait: @Sendable (TimeInterval) async throws -> Void
     @ObservationIgnored private let onChange: () -> Void
-    @ObservationIgnored private var book = LimitBook()
+    @ObservationIgnored private var ledger = LimitLedger()
     @ObservationIgnored private var asked: Date?
     @ObservationIgnored private var requests: AsyncStream<Void>.Continuation?
     /// Waits for the moments at which figures pass away. One wait for each, and none when there are no figures.
@@ -56,7 +58,7 @@ public final class LimitsStore {
         guard let asked else { return true }
         let now = now()
         // An asking that lies ahead is the work of a clock that was set back.
-        return !(0..<Self.fresh).contains(now.timeIntervalSince(asked)) || book.hasReset(since: asked, by: now)
+        return !(0..<Self.fresh).contains(now.timeIntervalSince(asked)) || ledger.hasReset(since: asked, by: now)
     }
 
     private func ask() async {
@@ -66,7 +68,7 @@ public final class LimitsStore {
         let questions = await survey.questions()
         hasSource = !questions.isEmpty
         await survey.ask(questions) { readings in
-            book.hear(readings, at: now())
+            ledger.hear(readings, at: now())
             show()
         }
         phase = .answered
@@ -74,7 +76,7 @@ public final class LimitsStore {
         show()
     }
 
-    /// Shows what the book says now, and again whenever it will say something else by itself.
+    /// Shows what the ledger says now, and again whenever it will say something else by itself.
     private func show() {
         refresh()
         passing?.cancel()
@@ -84,13 +86,17 @@ public final class LimitsStore {
     }
 
     private func refresh() {
-        withAnimation(Motion.change) { lines = book.lines(at: now()) }
+        let now = now(), latest = ledger.lines(at: now)
+        withAnimation(Motion.change) {
+            lines = latest
+            windows = Dictionary(uniqueKeysWithValues: latest.map { ($0.owner, ledger.windows(of: $0.owner, at: now)) })
+        }
         onChange()
     }
 
     /// `nil` when there is nothing that could pass. One second more, since a wait that ended early would only be followed by another.
     private var timeToNextChange: TimeInterval? {
         let now = now()
-        return book.nextChange(after: now).map { $0.timeIntervalSince(now) + 1 }
+        return ledger.nextChange(after: now).map { $0.timeIntervalSince(now) + 1 }
     }
 }

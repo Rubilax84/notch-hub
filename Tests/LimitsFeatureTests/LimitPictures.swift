@@ -19,6 +19,8 @@ struct LimitPictures {
             Desk.reading("Codex", nil, Desk.window(12, in: 4), Desk.window(2, 10_080, in: 160)),
             Desk.reading("Antigravity", nil, Desk.window(25, in: 3, models: "Gemini"), Desk.window(4, 10_080, in: 160, models: "Gemini")),
         ],
+        "two": [Desk.reading("Claude", nil, Desk.window(37, in: 1.5), Desk.window(59, 10_080, in: 40)), Desk.reading("Codex", nil, Desk.window(12, in: 4))],
+        "many": (0..<6).map { Desk.reading("Agent \($0)", nil, Desk.window(Double(90 - $0 * 15), in: 1.5), Desk.window(20, 10_080, in: 40)) },
         "near": [
             Desk.reading("Claude", nil, Desk.window(37, in: 1.5), Desk.window(95, 10_080, in: 40)),
             Desk.reading("Claude", "work", Desk.window(100, in: 2.2), Desk.window(41, 10_080, in: 84)),
@@ -32,7 +34,7 @@ struct LimitPictures {
         ],
     ]
 
-    @Test(arguments: ["asking", "none", "one", "three", "near", "old"], [false, true])
+    @Test(arguments: ["asking", "none", "one", "two", "three", "near", "old", "many"], [false, true])
     func limits(kind: String, isContrast: Bool) async throws {
         let desk = Desk()
         // The rows measure their age by the real clock, so the invented one is moved to it.
@@ -49,6 +51,11 @@ struct LimitPictures {
         shell.surfaces.values.forEach { $0.handle(.clicked) }
         if kind != "asking" { #expect(await eventually { desk.store.phase == .answered }) }
         try await draw(kind + (isContrast ? "-contrast" : ""), shell)
+        for surface in shell.surfaces.values {
+            let tile = surface.panel.flatMap { AccessibleTree($0).elements.first { ($0.value(forKey: "accessibilityLabel") as? String)?.hasPrefix("Limits.") == true } }
+            tile?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        }
+        try await draw(kind + "-page" + (isContrast ? "-contrast" : ""), shell)
         shell.surfaces.values.forEach { $0.remove() }
         guard kind == "near", !isContrast else { return }
         let closed = desk.shell()

@@ -12,6 +12,7 @@ extension EnvironmentValues {
     @Entry public var displayPlace: DisplayPlace?
     /// How tall the content of an open surface may be.
     @Entry public var contentHeightLimit = SurfaceLayout.openHeightLimit
+    @Entry public var hubVisit = HubVisit()
 }
 
 @MainActor @Observable
@@ -20,6 +21,9 @@ final class SurfaceModel {
     var signal: HubSignal
     var surface: Surface
     var place: DisplayPlace
+    var visit: HubVisit
+    /// While the displays sleep nobody sees the overview, and nothing would hold back what moves in it: it would take a whole core.
+    var isAwake = true
     /// What is drawn now, without the empty rest of the window.
     @ObservationIgnored var drawnSize = CGSize.zero
 
@@ -27,6 +31,7 @@ final class SurfaceModel {
         self.signal = signal
         self.surface = surface
         self.place = place
+        visit = HubVisit(on: place.display)
     }
 
     var layout: SurfaceLayout { SurfaceLayout(surface: surface, signal: signal) }
@@ -85,43 +90,23 @@ struct SurfaceView<Content: View>: View {
 
     private func page(_ page: HubPage) -> some View {
         VStack(spacing: 0) {
-            header(page == .attention ? model.signal.attention : nil)
-                .frame(height: model.layout.rowHeight(isOpen: true))
-            content(page)
+            Color.clear.frame(height: model.layout.rowHeight(isOpen: true))
+            if model.isAwake || page == .attention { content(page) } // a request is never touched
+        }
+        .overlayPreferenceValue(HubTitle.Key.self, alignment: .top) { title in
+            header(page, named: title).frame(height: model.layout.rowHeight(isOpen: true))
         }
         .environment(\.contentHeightLimit, SurfaceLayout.openHeightLimit - model.layout.rowHeight(isOpen: true))
+        .environment(\.hubVisit, model.visit)
         .environment(\.appearsActive, true) // the window never takes the keyboard, and buttons in such a window look switched off
     }
 
-    private func header(_ attention: Attention?) -> some View {
-        HStack(spacing: 0) { // two equal halves, so that nothing stands behind the camera
-            Text(attention?.title ?? model.signal.title)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.leading, 20)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Color.clear.frame(width: model.layout.cameraWidth)
-            HStack {
-                if let detail = attention?.detail {
-                    Text(detail)
-                        .font(.subheadline)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
-                }
-                Menu { quitButton } label: { Image(systemName: "ellipsis") }
-                    .menuStyle(.button)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.small)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .accessibilityLabel("More")
-            }
-            .padding(.trailing, 14)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-        .lineLimit(1)
+    private func header(_ page: HubPage, named title: HubTitle?) -> some View {
+        let attention = page == .attention ? model.signal.attention : nil
+        return SurfaceHeader(
+            title: attention.map { HubTitle(text: $0.title) } ?? title ?? HubTitle(text: model.signal.title),
+            detail: attention?.detail, cameraWidth: model.layout.cameraWidth
+        ) { quitButton }
     }
 
     private var compactRow: some View {
@@ -134,42 +119,5 @@ struct SurfaceView<Content: View>: View {
 
     private var quitButton: some View {
         Button("Quit Notch Hub") { NSApplication.shared.terminate(nil) }
-    }
-}
-
-/// A glance, or only a dot, snug around the camera.
-private struct CompactRow: View {
-    let signal: HubSignal
-    let layout: SurfaceLayout
-
-    var body: some View {
-        if layout.compact == .dot {
-            HStack(spacing: 0) {
-                Circle()
-                    .fill(.orange)
-                    .frame(width: 8, height: 8)
-                    .frame(width: SurfaceLayout.sideWidth)
-                if layout.cameraWidth > 0 { Color.clear.frame(width: layout.cameraWidth + SurfaceLayout.sideWidth) }
-            }
-            .transition(Motion.compact)
-        } else if let glance = signal.glance {
-            HStack(spacing: 0) {
-                Image(systemName: glance.symbol)
-                    .foregroundStyle(glance.color)
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce, value: glance.urgency == .waiting) // once, when something starts to wait
-                    .frame(width: SurfaceLayout.sideWidth)
-                Color.clear.frame(width: layout.cameraWidth)
-                Text(glance.text ?? "")
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .frame(width: SurfaceLayout.sideWidth)
-            }
-            .font(.system(.callout, weight: .semibold))
-            .lineLimit(1)
-            .transition(Motion.compact)
-        } else {
-            Color.clear
-        }
     }
 }

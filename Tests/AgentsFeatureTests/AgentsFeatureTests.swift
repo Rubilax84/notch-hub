@@ -1,6 +1,7 @@
 @testable import AgentsFeature
 import AppKit
 import Core
+@testable import HubKit
 @testable import NotchShell
 import SwiftUI
 import Testing
@@ -78,15 +79,102 @@ struct AgentsStoreTests {
         #expect(Set(store.rows.map(\.id)).count == 2)
     }
 
-    @Test func saysQuietlyWhatDoesNotWork() {
-        #expect(ListNotes(failures: [], isAnsweringOff: false).notes.isEmpty)
-        #expect(ListNotes(failures: [(.test, .noAccess), (.test, .unreadable)], isAnsweringOff: true).notes
-            == ["No access to some of Claude’s sessions", "Claude’s sessions cannot be read", "Answering is off"])
+    @Test func saysQuietlyWhatDoesNotWork() async {
+        let store = AgentsStore {}
+        #expect(store.notes(isAnsweringOff: false).isEmpty && store.notes(isAnsweringOff: true) == ["Answering is off"])
+        await store.follow(ListSource([.failing(.noAccess)]))
+        await store.follow(ListSource([.failing(.unreadable)], source: AgentSource(name: "Codex")))
+        #expect(store.notes(isAnsweringOff: true) == ["No access to some of Claude’s sessions", "Codex’s sessions cannot be read", "Answering is off"])
+    }
+
+    @Test func saysInOneWordWhatHasBecomeOfASession() {
+        let locale = Locale(identifier: "en_US"), now = Date(timeIntervalSince1970: 1_800_000_000)
+        func word(_ activity: Session.Activity, isFinished: Bool = false) -> String {
+            SessionRow(session: session("a", activity, since: now.timeIntervalSince1970 - 300), isFinished: isFinished).state(at: now, locale: locale)
+        }
+        #expect([word(.working), word(.waiting), word(.idle), word(.idle, isFinished: true), word(.unknown)] == ["5 min", "5 min", "5 min. ago", "Done", "Unknown"])
     }
 
     @Test func everyStatusHasASymbolThatExists() {
         for status in SessionRow.Status.allCases {
             #expect(NSImage(systemSymbolName: status.symbol, accessibilityDescription: nil) != nil, "\(status)")
         }
+    }
+}
+
+@MainActor
+struct SessionTilesTests {
+    private func rows(_ activities: Session.Activity...) -> [SessionRow] {
+        activities.enumerated().map { SessionRow(session: session("\($0)", $1), isFinished: false) }
+    }
+    private func ids(_ rows: [SessionRow], notes: [String] = []) -> [String] { SessionTiles(rows).tiles(notes: notes) { _, _ in }.map(\.id) }
+
+    @Test func eachThatWaitsHasATileUpToTwo() {
+        #expect(ids([]).isEmpty)
+        #expect(ids(rows(.waiting)) == ["waiting 0 1"])
+        #expect(ids(rows(.waiting, .waiting)) == ["waiting 0 1", "waiting 1 1"])
+        let five = SessionTiles(rows(.waiting, .waiting, .waiting, .waiting, .waiting))
+        #expect(five.waiting.count == 2 && five.moreWaiting == 3)
+        #expect(ids(rows(.waiting, .waiting, .waiting, .working)) == ["waiting 0 1", "waiting 1 1", "more waiting", "others"])
+    }
+
+    @Test func theOthersShareOneWithRoomForFour() {
+        let tiles = SessionTiles(rows(.working, .working, .working, .working))
+        #expect(tiles.others.count == 4 && tiles.moreOthers == 0)
+        let many = SessionTiles(rows(.waiting, .working, .working, .idle, .idle, .idle, .unknown))
+        #expect(many.others.map(\.session.id.value) == ["1", "2", "3"] && many.moreOthers == 3)
+        #expect((0...6).map(SessionTiles.othersRoom) == [4, 3, 2, 1, 1, 1, 1], "the more wait, the less room")
+        #expect(many.tiles(notes: ["Answering is off"]) { _, _ in }.last?.label() == "Sessions, 3 more, Answering is off")
+    }
+
+    @Test func restingOnesDoNotCrowdOutTheLiving() async {
+        let store = AgentsStore {}
+        let resting = (0..<9).map { session("idle \($0)", .idle, since: 100) }
+        await store.follow(ListSource(lists: [resting + [session("alive", .working, since: 1)]]))
+        #expect(SessionTiles(store.rows).others.first?.session.name == "alive")
+    }
+
+    @Test func aNoteIsSeenEvenWhenNothingElseIsThere() {
+        #expect(ids([], notes: ["Claude’s sessions cannot be read"]) == ["others"])
+        let tile = SessionTiles(rows(.waiting)).tiles(notes: ["Answering is off"]) { _, _ in }[1]
+        #expect(tile.id == "others" && tile.label() == "Sessions, Answering is off")
+    }
+
+    @Test func aTileSaysWhoWaits() {
+        let tile = SessionTiles(rows(.waiting)).tiles(notes: []) { _, _ in }[0]
+        #expect(tile.label() == "0, Claude is waiting for you, 0" && tile.tint == .waiting)
+    }
+
+    @Test func keepsTheContractInEachState() async {
+        for lists in [[], [session("a", .waiting)], (0..<7).map { session("\($0)", .waiting) }, (0..<7).map { session("\($0)", .working) }] {
+            for isAnsweringOff in [false, true] {
+                let desk = Desk()
+                desk.isAnsweringOff = isAnsweringOff
+                await desk.sessions.follow(ListSource(lists: [lists]))
+                #expect(ModuleContract.breaches(of: desk.module()).isEmpty)
+                #expect(desk.hub().tiles.isEmpty == lists.isEmpty, "answering that is off makes no tile of its own")
+            }
+        }
+        let desk = Desk()
+        await desk.sessions.follow(ListSource([.failing(.unreadable)]))
+        #expect(ModuleContract.breaches(of: desk.module()).isEmpty && desk.hub().tiles.map(\.tile.id) == ["others"])
+        await desk.ask()
+        #expect(await desk.isFront(desk.store.front?.id) && ModuleContract.breaches(of: desk.module()).isEmpty)
+    }
+
+    @Test func wordsCanBeReadOnItsTiles() {
+        for status in SessionRow.Status.allCases where status != .waiting {
+            #expect(Contrast.least(status.color, on: SessionPage.tint) >= Contrast.enough, "\(status)")
+        }
+        #expect(Contrast.leastQuiet(on: SessionPage.tint) >= Contrast.enough)
+    }
+
+    @Test func aCardLooksLikeWhatItWants() {
+        func symbol(_ kind: CardFace.Kind) -> String {
+            CardFace(id: RequestID(), request: PermissionRequest(source: .test, sessionID: nil, folder: nil, tool: nil, parts: []), kind: kind).look.symbol
+        }
+        let hand = SessionRow.Status.waiting.symbol
+        #expect(symbol(.request(deadline: .now)) == hand && symbol(.sending(deadline: .now)) == hand && symbol(.notice(.tooLong)) == hand)
+        #expect(symbol(.notice(.checkInAgent)) == "exclamationmark" && symbol(.unconfirmed(isCertain: true)) == "exclamationmark")
     }
 }

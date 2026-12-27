@@ -1,4 +1,5 @@
 import Core
+import HubStyle
 import SwiftUI
 
 /// Everything that will run, word for word. What does not fit scrolls, and says so.
@@ -79,10 +80,10 @@ private struct PartView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: part.label).font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: part.label).font(.caption).foregroundStyle(.quiet)
             WholeText(part.text.isEmpty ? "(empty)" : part.text)
                 .font(.system(.callout, design: .monospaced))
-                .foregroundStyle(part.text.isEmpty ? .secondary : .primary)
+                .foregroundStyle(part.text.isEmpty ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
         }
         .accessibilityElement(children: .combine)
     }

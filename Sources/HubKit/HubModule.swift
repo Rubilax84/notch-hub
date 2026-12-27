@@ -44,25 +44,6 @@ public final class ModuleChanges {
     public func tell() { listener() }
 }
 
-/// A module's part of the open hub. It is as tall as it needs to be: the hub scrolls, not the section.
-@MainActor
-public struct ModuleSection {
-    /// An empty one is left out with its heading.
-    let isEmpty: () -> Bool
-    /// The hub has been open with this in it, and is closed again.
-    let seen: () -> Void
-    let content: (_ dismiss: @escaping () -> Void) -> AnyView
-
-    public init(
-        isEmpty: @escaping () -> Bool, seen: @escaping () -> Void = {},
-        @ViewBuilder content: @escaping (_ dismiss: @escaping () -> Void) -> some View
-    ) {
-        self.isEmpty = isEmpty
-        self.seen = seen
-        self.content = { AnyView(content($0)) }
-    }
-}
-
 /// What a module opens the hub for by itself.
 @MainActor
 public struct ModuleAttention {

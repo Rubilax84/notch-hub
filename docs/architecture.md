@@ -10,7 +10,7 @@ The MacBook notch becomes a hub for what is running on the Mac. Version 1 has on
 - a permission request is shown in the notch and can be allowed or denied there;
 - when nothing is going on, the notch looks like an ordinary notch.
 
-Later features (print farm, Mac load, file shelf) are not built and have no code prepared for them. The only thing done for them now is a border: the notch shell knows nothing about agents.
+Later features (print farm, file shelf) are not built and have no code prepared for them. The only thing done for them now is a border: the notch shell knows nothing about agents.
 
 The look follows [design.md](design.md).
 
@@ -27,7 +27,7 @@ There is one hub and one state. Each display only shows a part of it.
 | A display goes away with an open card | The card moves to a remaining display and its click guard restarts |
 | Full screen app on an external display | No pill there; a card goes to another display. With no other display there is no card, and Claude asks alone. The notch stays: the strip beside the camera is black and empty then |
 
-The card does not follow the pointer once it is shown, and the next one in the queue comes up on the same display. Neither the pointer leaving nor a click elsewhere closes it: it ends as described in step 6 below. If the session list was open there, it comes back afterwards. Exactly one display has working buttons; the others still open the session list.
+The card does not follow the pointer once it is shown, and the next one in the queue comes up on the same display. Neither the pointer leaving nor a click elsewhere closes it: it ends as described in step 6 below. If the overview or a page was open there, it comes back afterwards. Exactly one display has working buttons; the others still open the overview.
 
 ## Rule that everything else serves
 
@@ -40,11 +40,11 @@ The card does not follow the pointer once it is shown, and the next one in the q
 | A module may have | Asked by the hub | Without it |
 | --- | --- | --- |
 | `glance` | What would you put beside the camera now, and how urgent is it? | It is never beside the camera |
-| `section` | What do you show in the open hub? | It has no section; an empty one is left out as well |
+| `section` | Which tiles do you have for the overview, and what is on the page behind them? | It is not in the open hub; one without tiles at the moment is left out as well |
 | `attention` | Is there something that cannot wait? | It never opens the hub |
 | `run` | Work until you are cancelled | Every module has it |
 
-A module says **what** it has, never **where** it goes or that it comes before another. `Arbiter` decides: beside the camera the most urgent, among equals the first in order; a page that wants attention stays until it is over. `ModuleHub` runs the modules and makes one `HubSignal` of them for the shell. The order of the modules is one list in `App`.
+A module says **what** it has, never **where** it goes or that it comes before another. `Arbiter` decides: beside the camera the most urgent, among equals the first in order; a page that wants attention stays until it is over. `TileGrid` lays the tiles out, two halves in a row. `ModuleHub` runs the modules, knows which page is open on which display (`OpenPages`), and makes one `HubSignal` of them for the shell. The order of the modules is one list in `App`.
 
 **To add a module:** a target for its rules and views, a factory that returns a `HubModule`, one line in `App`. Nothing in `NotchShell`, `HubKit` or another module changes. When it seems that something must, the interface is wrong: that is mended first.
 
@@ -56,6 +56,8 @@ What is expected to change, and where that stays:
 | Another agent | An adapter, one line in its module |
 | A new form of glance (a picture, a ring) | `Glance` and the row that draws it |
 | Another rule of who comes first | `Arbiter` |
+| The look of all modules: colours, tiles, rings | `HubStyle` |
+| Another arrangement of the tiles | `TileGrid` |
 | Order and choice of modules by the user | `App` makes the list from settings |
 | Another form of the hub, or a new kind of display | `NotchShell` |
 | Outside programs ([clients.md](clients.md)) | They become modules, made at run time |
@@ -73,9 +75,19 @@ flowchart TD
   App --> Sources[ClaudeLimits, CodexLimits, AntigravityLimits]
   App --> Adapter[ClaudeAdapter]
   App --> Transport
+  App --> Load[LoadFeature]
+  App --> MacLoad
+  Load --> LoadCore
+  Load --> Kit
+  Load --> Shell
+  MacLoad --> LoadCore
   Agents --> Core
   Agents --> Kit
   Kit --> Shell
+  Kit --> Style[HubStyle]
+  Agents --> Style
+  Load --> Style
+  LimitsF --> Style
   Agents --> Shell
   LimitsF --> Limits
   LimitsF --> Kit
@@ -105,8 +117,10 @@ flowchart TD
 | `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
 | `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | modules, agents |
-| `HubKit` | The interface of a module, and one hub made of many | a module needs another way to speak | any module by name, displays |
-| `AgentsFeature` | Session list and request card | the agents screen changes | sockets, files, Claude's formats |
+| `HubStyle` | The parts every module draws with: palette, tile, badge, ring, wave, bar | the look changes | anybody: it has only SwiftUI |
+| `HubKit` | The interface of a module, and one hub made of many | a module needs another way to speak | any module by name, how a display is shaped |
+| `AgentsFeature` | Tiles and page of the sessions, and the request card | the agents screen changes | sockets, files, Claude's formats |
+| `LoadCore`, `MacLoad`, `LoadFeature` | The load of the Mac: rules, reading, view ([mac-load.md](mac-load.md)) | its figures change | each other's part, agents |
 | `Limits` | Which figure of an allowance counts, and the port they come through ([limits.md](limits.md)) | the rules of limits change | any agent, programs, views |
 | `Programs` | Find a program, ask it something and end it | starting programs changes | any agent, what the answer means |
 | `ClaudeLimits`, `CodexLimits`, `AntigravityLimits` | Ask one program and translate its answer | that program changes | each other, views |
@@ -161,11 +175,16 @@ struct Glance { var urgency: Urgency; var symbol: String; var color: Color; var 
 /// Something that cannot wait: the shell opens for it by itself and names it in the top row. Its owner draws the rest.
 struct Attention { var id: UUID; var title: String; var detail: String?; var announcement: String }
 enum HubPage { case overview, attention }
+/// The content names itself in the top row and may offer a way back, as in a navigation stack. Attention keeps its own title.
+extension View { func hubTitle(_ text: String?, back: (() -> Void)?) -> some View }
+/// From the opening of the overview on one display to its closing, in the environment. An open page belongs to one visit.
+struct HubVisit { let display: CGDirectDisplayID }
 
 // HubKit. A part a module does not have is nil.
 struct HubModule { let id: ID; let name: String; let changes: ModuleChanges; let run: () async -> Void
   let glance: () -> Glance?; let section: ModuleSection?; let attention: ModuleAttention? }
-struct ModuleSection { let isEmpty: () -> Bool; let seen: () -> Void; let content: (_ dismiss: () -> Void) -> AnyView }
+struct ModuleSection { let tiles: () -> [ModuleTile]; let seen: () -> Void; let page: ((_ dismiss: () -> Void) -> AnyView)? }
+struct ModuleTile { let id: String; let width: Width; let tint: Tint; let opensPage: Bool; let label: () -> String; let content: (_ dismiss: () -> Void) -> AnyView }
 struct ModuleAttention { let current: () -> Attention?; let content: (_ dismiss: () -> Void) -> AnyView }
 
 /// Pure functions: every row of the display table is a test without a display.
@@ -201,7 +220,7 @@ Left out on purpose (YAGNI): modules loaded at run time, settings for things nob
 
 - No polling. Session files are watched with file events; the displays and sleep report changes themselves.
 - One short process per permission request, none per tool call.
-- Animations run only while something moves; a quiet notch draws nothing.
+- Animations run only while something moves; a quiet notch draws nothing. While the displays sleep an open surface leaves its overview or page out (`SurfaceModel.isAwake`): it stays open, nothing in it counts as seen, and a request is not touched. The open hub with the Mac measured each second is in [mac-load.md](mac-load.md).
 - The hook takes about 6 ms when the app is not there and about 10 ms with the check of the signature and an answer, on the Mac of 2026-12-27 (the first start after a build, about 0.2 s).
 - To measure before release: CPU at rest close to 0%, memory after a day.
 

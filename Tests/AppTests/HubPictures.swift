@@ -1,0 +1,227 @@
+import AgentsFeature
+import AppKit
+import Core
+@testable import HubKit
+import Limits
+import LimitsFeature
+import LoadCore
+@testable import LoadFeature
+@testable import NotchShell
+import SwiftUI
+import Testing
+import TestSupport
+
+private let environment = ProcessInfo.processInfo.environment
+private let demoFolder = environment["NOTCH_DEMO"].flatMap { $0.hasPrefix("/") ? $0 : nil }
+private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
+
+/// All modules together with invented figures, to look at, not a check: NOTCH_PICTURES=<folder> swift test --filter HubPictures
+/// Glass cannot be seen in those. NOTCH_DEMO=<folder> shows the hub for some seconds on the real display, over a sheet of the
+/// test's own that is dark or light, and takes only what lies on that sheet; while the Mac is locked, the hub's window alone.
+@MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
+struct HubPictures {
+    enum Kind: String, CaseIterable, Sendable {
+        case calm, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", card, closed
+
+        /// The words its tile begins with.
+        var page: String? {
+            switch self {
+            case .sessions: "Sessions"
+            case .mac: "Mac, "
+            case .limits: "Limits."
+            default: nil
+            }
+        }
+    }
+
+    @Test(arguments: Kind.allCases, demoFolder == nil ? [NSColor.black] : [NSColor(white: 0.08, alpha: 1), .white])
+    func hub(kind: Kind, wallpaper: NSColor) async throws {
+        let screen = Self.screen, middle = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let sheet = demoFolder.map { _ in Self.sheet(wallpaper, on: screen) }
+        defer { sheet?.orderOut(nil) }
+        let cast = Cast(kind), hub = ModuleHub(cast.modules)
+        let shell = NotchShell(signal: hub.signal, surroundings: Surroundings(screens: { [screen] }, pointer: { middle }, announce: { _ in }), onClose: {}) {
+            AnyView(HubView(hub: hub, page: $0, dismiss: $1))
+        }
+        shell.arrange()
+        hub.start { shell.show($0) }
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        await cast.play()
+        let surface = try #require(shell.surfaces[screen.id]), panel = try #require(surface.panel)
+        if kind != .closed, kind != .card {
+            surface.handle(.clicked)
+            try await cast.measure()
+        }
+        if let page = kind.page {
+            let tile = AccessibleTree(panel).elements.first {
+                ($0.value(forKey: "accessibilityRole") as? String) == "AXButton" && ($0.value(forKey: "accessibilityLabel") as? String)?.hasPrefix(page) == true
+            }
+            try #require(tile, "no tile \(page)").perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        }
+        try await Task.sleep(for: .milliseconds(1000))
+        let name = "\(try #require(pictureFolder))/\(kind.rawValue)\(sheet == nil ? "" : wallpaper == .white ? "-light" : "-dark").png"
+        if let sheet { try await Self.photograph(panel, on: sheet, to: name) } else { try Self.draw(panel, to: name) }
+    }
+
+    private static var screen: Screen {
+        let away = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), camera: .notch(CGRect(x: -19336.5, y: -19050, width: 185, height: 32)))
+        return demoFolder == nil ? away : NSScreen.screens.compactMap { Screen($0, windows: []) }.first { $0.camera != nil } ?? away
+    }
+
+    /// Hides whatever else is there, also the menu bar.
+    private static func sheet(_ color: NSColor, on screen: Screen) -> NSWindow {
+        let frame = CGRect(x: screen.frame.midX - 300, y: screen.frame.maxY - 560, width: 600, height: 560)
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = color
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 1)
+        window.setFrame(frame, display: true)
+        window.orderFrontRegardless()
+        ScreenLayer.shared?.hold(window)
+        return window
+    }
+
+    private static func photograph(_ panel: NSPanel, on sheet: NSWindow, to file: String) async throws {
+        let frame = sheet.frame, height = NSScreen.screens[0].frame.maxY
+        let area = "-R\(Int(frame.minX)),\(Int(height - frame.maxY)),\(Int(frame.width)),\(Int(frame.height))"
+        if try await capture([area, file]) { return }
+        #expect(try await capture(["-o", "-l\(panel.windowNumber)", file]))
+    }
+
+    private static func capture(_ arguments: [String]) async throws -> Bool {
+        let camera = Process()
+        camera.executableURL = URL(filePath: "/usr/sbin/screencapture")
+        camera.arguments = ["-x"] + arguments
+        try camera.run()
+        while camera.isRunning { try await Task.sleep(for: .milliseconds(10)) }
+        return camera.terminationStatus == 0
+    }
+
+    private static func draw(_ panel: NSPanel, to file: String) throws {
+        let content = try #require(panel.contentView), bitmap = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: bitmap)
+        try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: file))
+    }
+}
+
+/// The modules with what they are to show.
+@MainActor
+private final class Cast {
+    private let kind: HubPictures.Kind
+    private let sessions: AgentsStore, requests: RequestStore, limits: LimitsStore
+    private let broker = RequestBroker(lifetime: .seconds(60))
+    private let load = Told<LoadSample>(), strain = Told<StrainSigns>()
+    /// Runs ahead, so that a minute is over in a second.
+    private let clock = Clock()
+    let modules: [HubModule]
+
+    private final class Clock { var now = SuspendingClock.now }
+
+    init(_ kind: HubPictures.Kind) {
+        self.kind = kind
+        let agentChanges = ModuleChanges(), limitChanges = ModuleChanges()
+        let sessions = AgentsStore { agentChanges.tell() }, requests = RequestStore(broker: broker) { agentChanges.tell() }
+        let limits = LimitsStore(survey: LimitSurvey(kind == .nothing || kind == .alone ? [] : [Agents(isNear: kind == .everything)])) { limitChanges.tell() }
+        (self.sessions, self.requests, self.limits) = (sessions, requests, limits)
+        let agents = HubModule.agents(
+            sessions: sessions, requests: requests, changes: agentChanges, isAnsweringOff: kind == .everything, open: { _ in true }, run: { await requests.follow() }
+        )
+        let loadChanges = ModuleChanges(), clock = clock
+        let loadModule = HubModule.load(LoadStore(Source(load), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, changes: loadChanges)
+        modules = kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges)]
+    }
+
+    func play() async {
+        func session(_ name: String, _ project: String, _ activity: Session.Activity, _ minutes: Double) -> Session {
+            Session(id: SessionID(source: .test, value: name), name: name, folder: URL(filePath: "/work/\(project)"), activity: activity, since: .now - minutes * 60, processID: 1)
+        }
+        let usual = [session("Checkout tests", "shop", .waiting, 1), session("New homepage", "landing", .working, 5), session("Slow query", "api", .working, 9)]
+        let ended = usual.dropLast() + [session("Slow query", "api", .idle, 2)]
+        let more = [
+            session("Release notes with a name that is much too long for one line", "documentation", .waiting, 3), session("Third", "shop", .waiting, 4),
+            session("Payments", "a-project-with-a-long-name", .working, 70), session("Icons", "app", .idle, 300), session("Old one", "app", .idle, 900),
+            session("Older one", "app", .idle, 2000),
+        ]
+        switch kind {
+        case .nothing, .alone: break
+        case .everything: await sessions.follow(ListSource([.sessions(usual + more), .failing(.noAccess, showing: ended + more)]))
+        case .sessions: await sessions.follow(ListSource(lists: [usual + more, ended + more]))
+        default: await sessions.follow(ListSource(lists: [usual, Array(ended)]))
+        }
+        guard kind == .card else { return }
+        let request = PermissionRequest(
+            source: .test, sessionID: "Checkout tests", agentID: nil, profile: "work", folder: "/work/shop", tool: "Bash",
+            parts: [.init(label: "command", text: "git push origin checkout-redesign"), .init(label: "description", text: "Publish the branch")]
+        )
+        await broker.admit(IncomingRequest(id: RequestID(), request: request, obstacle: nil, reply: FakeReply()))
+    }
+
+    func measure() async throws {
+        guard kind != .nothing else { return }
+        #expect(await eventually { load.isHeard })
+        let course = [22, 25, 20, 34, 30, 42, 38, 60, 52, 48, 66, 58, 40, 36, 30, 33, 28, 24, 31, 44, 52, 71, 64, 46, 38].map { $0 / 100.0 }
+        for use in course {
+            load.say(sample(kind == .everything ? min(use * 1.4, 1) : use))
+            try await Task.sleep(for: .milliseconds(40))
+            clock.now += .milliseconds(2450)
+        }
+    }
+
+    private func sample(_ use: Double) -> LoadSample {
+        var sample = LoadSample()
+        sample.power = .known(ChipPower(processor: 8.2, graphics: 0.4, neuralEngine: 0))
+        sample.processor = .known(use)
+        var fast = CoreKind(name: "Super", count: 4), small = CoreKind(name: "Efficiency", count: 6)
+        (fast.use, fast.frequency, small.use, small.frequency) = (.known(0.62), .known(4.58e9), .known(0.21), .known(1.84e9))
+        sample.cores = [fast, small]
+        sample.temperature = .known(Temperature(celsius: 74, place: .processor))
+        sample.memory = .known(Memory(used: 21 << 30, total: 32 << 30))
+        sample.fans = .known([2501])
+        sample.jobs = .known([
+            Job(id: .init(process: 10, start: 1), name: "swift-test", project: "notch-hub", share: 2.4),
+            Job(id: .init(process: 11, start: 1), name: "Google Chrome", share: 0.6), Job(id: .init(process: 0, start: 0), name: "macOS and others", share: 0.4),
+        ])
+        return sample
+    }
+}
+
+private final class Told<Value: Sendable>: @unchecked Sendable { // behind the lock
+    private let lock = NSLock()
+    private var listeners: [AsyncStream<Value>.Continuation] = []
+
+    var isHeard: Bool { lock.withLock { !listeners.isEmpty } }
+    func stream() -> AsyncStream<Value> { AsyncStream { continuation in lock.withLock { listeners.append(continuation) } } }
+    func say(_ value: Value) { lock.withLock { listeners }.forEach { $0.yield(value) } }
+}
+
+private struct Source: LoadSource {
+    let told: Told<LoadSample>
+    init(_ told: Told<LoadSample>) { self.told = told }
+    func samples() -> AsyncStream<LoadSample> { told.stream() }
+}
+
+private struct Signs: StrainSource {
+    let told: Told<StrainSigns>
+    init(_ told: Told<StrainSigns>) { self.told = told }
+    func signs() -> AsyncStream<StrainSigns> { told.stream() }
+}
+
+private struct Agents: LimitSource {
+    let isNear: Bool
+
+    func questions() -> [LimitQuestion] {
+        let isNear = isNear
+        return [LimitQuestion {
+            func reading(_ agent: String, _ profile: String?, _ short: Double, _ week: Double) -> LimitReading {
+                let windows = [
+                    LimitWindow(minutes: 300, percent: short, resets: .now + 7000), LimitWindow(minutes: LimitWindow.week, percent: week, resets: .now + 200_000),
+                    profile == nil && agent == "Claude" ? LimitWindow(minutes: LimitWindow.week, models: "Fable", percent: 11, resets: .now + 200_000) : nil,
+                ]
+                return LimitReading(owner: LimitOwner(agent: agent, profile: profile), windows: windows.compactMap(\.self), asOf: .now)
+            }
+            return [
+                reading("Claude", nil, 44, isNear ? 100 : 59), reading("Claude", "work", 93, 41), reading("Codex", nil, 30, 12), reading("Antigravity", nil, 10, 25),
+            ] + (isNear ? [reading("Claude", "a-client-with-a-long-name", 3, 5)] : [])
+        }]
+    }
+}

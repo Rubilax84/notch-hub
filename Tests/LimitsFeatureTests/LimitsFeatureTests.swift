@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
-import HubKit
+@testable import HubKit
+import HubStyle
 @testable import Limits
 @testable import LimitsFeature
 @testable import NotchShell
@@ -175,7 +176,7 @@ struct LimitsStoreTests {
 /// Whether the hub would leave the section out, asked of a real hub.
 @MainActor
 enum SectionFrame {
-    static func isEmpty(_ desk: Desk) -> Bool { ModuleHub([desk.module]).signal.title != "Limits" }
+    static func isEmpty(_ desk: Desk) -> Bool { ModuleHub([desk.module]).tiles.isEmpty }
 }
 
 @MainActor @Suite(.timeLimit(.minutes(1)))
@@ -250,6 +251,21 @@ struct LimitsModuleTests {
         #expect(desk.agents.asked == 1)
     }
 
+    @Test func theTileLeadsToEveryWindow() async throws {
+        let shell = desk.shell()
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        desk.agents.say([Desk.reading("Claude", nil, Desk.window(37), Desk.window(59, 10_080, in: 40), Desk.window(11, 10_080, in: 40, models: "Fable"))])
+        #expect(await eventually { desk.store.hasSource })
+        let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
+        surface.handle(.clicked)
+        func tile() -> NSObject? { AccessibleTree(panel).elements.first { ($0.value(forKey: "accessibilityLabel") as? String)?.hasPrefix("Limits. Claude, 5 hours: 37") == true } }
+        #expect(await eventually { tile() != nil })
+        #expect(!AccessibleTree(panel).words.contains { $0.contains("Fable") }, "the rings have the fullest")
+        tile()?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasPrefix("Claude, 5 hours: 37") && $0.contains("Week of Fable: 11") } })
+        #expect(desk.agents.asked == 1, "the page asks no second time")
+    }
+
     @Test func theGlanceSpeaksForTheOneNearestToItsLimit() throws {
         func glance(_ percents: Double...) -> Glance? {
             var book = LimitBook()
@@ -258,19 +274,16 @@ struct LimitsModuleTests {
         }
         #expect(glance() == nil && glance(89) == nil)
         let warning = try #require(glance(20, 90))
-        #expect(warning.urgency == .warning && warning.text == "90" && warning.color == .yellow)
+        #expect(warning.urgency == .warning && warning.text == "90" && warning.color == Palette.yellow)
         #expect(warning.label == "Agent 1 has used 90 percent of its limit", "whose login it is stays out of what is read aloud")
-        #expect(glance(100)?.color == .red && glance(100)?.text == "100")
+        #expect(glance(100)?.color == Palette.rose && glance(100)?.text == "100")
     }
 
     @Test func everySymbolExists() throws {
         let glance = try #require(Glance([Desk.line(Desk.reading("Claude", nil, Desk.window(95)))]))
         #expect(NSImage(systemSymbolName: glance.symbol, accessibilityDescription: nil) != nil)
-        for percent in stride(from: 0.0, through: 100, by: 5) {
-            #expect(NSImage(systemSymbolName: Desk.window(percent).symbol, accessibilityDescription: nil) != nil)
-        }
-        #expect(Set(stride(from: 0.0, through: 100, by: 5).map { Desk.window($0).symbol }).count == 4)
-        #expect([0, 89, 90, 100].map { Desk.window($0).color } == [.secondary, .secondary, .yellow, .red])
+        #expect([0, 89, 90, 99, 100].map { Desk.window($0).color } == [.white, .white, Palette.yellow, Palette.yellow, Palette.rose])
+        #expect([0, 89, 90, 99, 100].map { Desk.window($0).warning } == [nil, nil, [Palette.yellow], [Palette.yellow], [Palette.red]])
     }
 }
 
@@ -298,13 +311,76 @@ struct LimitWordsTests {
 
     @Test func namesAWindowByItsLength() {
         let locale = Locale(identifier: "en_GB")
-        #expect([300, 90, 1440, 10_080, 43_200].map { Desk.window(1, $0).name(.narrow, locale: locale) } == ["5h", "2h", "24h", "Week", "30d"])
-        #expect(Desk.window(1, 300).name(.wide, locale: locale) == "5 hours")
+        #expect([300, 90, 1440, 10_080, 43_200].map { Desk.window(1, $0).name(locale: locale) } == ["5 hours", "2 hours", "24 hours", "Week", "30 days"])
+        #expect(Desk.window(1, 10_080, models: "Fable").name(locale: locale) == "Week of Fable")
     }
 
     @Test func saysAllOfItAloud() {
         let reading = Desk.reading("Claude", "work", Desk.window(12), Desk.window(34, 10_080, in: 30), Desk.window(56, 10_080, in: 30, models: "Fable"), ago: 20)
         #expect(words(reading).spoken == "Claude, work, 5 hours: 12 percent used, Week of Fable: 56 percent used, Resets Mon 23:15, 20 min ago")
         #expect(words(Desk.reading("Codex", nil, Desk.window(12, in: nil))).spoken == "Codex, 5 hours: 12 percent used")
+        #expect(words(reading).spoken(reading.windows)
+            == "Claude, work, 5 hours: 12 percent used, Resets 19:15, Week: 34 percent used, Resets Mon 23:15, Week of Fable: 56 percent used, Resets Mon 23:15, 20 min ago")
+    }
+
+    @Test func theTileNotesTheOldestFigureOrThatThereAreMore() {
+        let fresh = Desk.reading("Claude", nil, Desk.window(1)), old = Desk.reading("Codex", nil, Desk.window(1), ago: 20)
+        let older = Desk.reading("Gemini", nil, Desk.window(1), ago: 90), undated = Desk.reading("Other", nil, Desk.window(1), ago: nil)
+        #expect(LimitsTile.note([], of: 0) == nil && LimitsTile.note([words(fresh)], of: 1) == nil)
+        #expect(LimitsTile.note([words(fresh)], of: 3) == "2 more")
+        #expect(LimitsTile.note([words(fresh), words(old), words(older), words(undated)], of: 6) == words(older).age)
+        #expect(LimitsTile.note([words(fresh), words(undated)], of: 2) == "age unknown")
+    }
+
+    @Test func aLoginIsCalledByItsOwnName() {
+        #expect(LimitOwner(agent: "Claude").shortName == "Claude" && LimitOwner(agent: "Claude", profile: "work").shortName == "work")
+    }
+}
+
+@MainActor
+struct LimitLookTests {
+    @Test func everyAgentHasItsColoursAndAStrangerToo() {
+        let owners = [LimitOwner(agent: "Claude"), LimitOwner(agent: "Codex"), LimitOwner(agent: "Antigravity"), LimitOwner(agent: "Claude", profile: "work")]
+        let colors = owners.map(AgentColors.colors)
+        #expect(colors[0] == [Palette.coral, Palette.orange] && Set(colors).count == 4)
+        let stranger = AgentColors.colors(of: LimitOwner(agent: "Nobody knows it"))
+        #expect(stranger.count == 2 && stranger == AgentColors.colors(of: LimitOwner(agent: "Nobody knows it")))
+    }
+
+    @Test func wordsCanBeReadOnItsTiles() {
+        let desk = Desk()
+        for tint in [ModuleTile.limits(desk.store).tint, LimitsPage.tint] {
+            for color in [Palette.lilac, Palette.yellow, Palette.rose, .white] { #expect(Contrast.least(color, on: tint) >= Contrast.enough) }
+            #expect(Contrast.leastQuiet(on: tint) >= Contrast.enough)
+        }
+    }
+}
+
+@MainActor
+struct LimitLedgerTests {
+    private let owner = LimitOwner(agent: "Claude"), week = Desk.window(40, 10_080, in: 60), fable = Desk.window(11, 10_080, in: 60, models: "Fable")
+
+    @Test func keepsEveryWindowOfTheReadingThatIsShown() {
+        var ledger = LimitLedger()
+        #expect(ledger.windows(of: owner, at: Desk.start).isEmpty)
+        ledger.hear([Desk.reading("Claude", nil, fable, week, Desk.window(20))], at: Desk.start)
+        #expect(ledger.windows(of: owner, at: Desk.start) == [Desk.window(20), week, fable], "the short one first, then that for all models")
+        #expect(ledger.windows(of: owner, at: Desk.start + 3 * 3600) == [week, fable], "the short one has started anew")
+        #expect(ledger.windows(of: LimitOwner(agent: "Codex"), at: Desk.start).isEmpty)
+    }
+
+    @Test func anOlderReadingDoesNotChangeThem() {
+        var ledger = LimitLedger()
+        ledger.hear([Desk.reading("Claude", nil, week, fable)], at: Desk.start)
+        ledger.hear([Desk.reading("Claude", nil, week, ago: 20)], at: Desk.start)
+        #expect(ledger.windows(of: owner, at: Desk.start) == [week, fable])
+        ledger.hear([Desk.reading("Claude", nil, Desk.window(41, 10_080, in: 60), ago: -1)], at: Desk.start + 60)
+        #expect(ledger.windows(of: owner, at: Desk.start + 60).map(\.percent) == [41])
+    }
+
+    @Test func aReadingFromTheFutureIsOneOfNow() {
+        var ledger = LimitLedger()
+        ledger.hear([Desk.reading("Claude", nil, week, ago: -30)], at: Desk.start)
+        #expect(ledger.windows(of: owner, at: Desk.start) == [week])
     }
 }

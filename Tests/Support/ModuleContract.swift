@@ -19,9 +19,24 @@ public enum ModuleContract {
             if attention.title.isEmpty { breaches.append("its page has no title") }
             if attention.announcement.isEmpty { breaches.append("its page says nothing to VoiceOver") }
         }
+        breaches += section(of: module)
         if module.glance() != module.glance() || module.attention?.current() != module.attention?.current() {
             breaches.append("asked twice it answers differently, so the hub would never come to rest")
         }
+        return breaches
+    }
+
+    private static func section(of module: HubModule) -> [String] {
+        guard let section = module.section else { return [] }
+        let tiles = section.tiles(), ids = tiles.map(\.id)
+        var breaches: [String] = []
+        if Set(ids).count < ids.count { breaches.append("two of its tiles have one id: \(ids)") }
+        if ids != section.tiles().map(\.id) { breaches.append("asked twice it has other tiles, so they would never come to rest") }
+        for tile in tiles where tile.opensPage {
+            if section.page == nil { breaches.append("“\(tile.id)” leads to a page that is not there") }
+            if tile.label().isEmpty { breaches.append("“\(tile.id)” is a button without words for VoiceOver") }
+        }
+        if section.page != nil, !tiles.isEmpty, !tiles.contains(where: \.opensPage) { breaches.append("nothing leads to its page") }
         return breaches
     }
 

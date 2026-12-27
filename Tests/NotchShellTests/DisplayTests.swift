@@ -135,6 +135,26 @@ struct DrawnDisplayTests {
         #expect(abs(here.title.midY - here.row.midY) <= 2)
     }
 
+    /// The longest name of a page, beside the way back.
+    @Test(arguments: Report.notches)
+    func theTitleOfAPageFitsBesideTheCamera(report: Report) async throws {
+        func title(_ report: Report) async throws -> CGRect {
+            let place = try #require(PlacementPolicy.place(on: [report.screen], signal: .quiet, pointer: .zero, current: nil).surfaces[9])
+            let surface = SurfaceController(screen: report.screen, surface: place, signal: .quiet, onChange: { _, _ in }) { _, _ in
+                Color.clear.frame(height: 60).hubTitle("Sessions", back: {})
+            }
+            defer { surface.remove() }
+            surface.handle(.clicked)
+            try await Task.sleep(for: .milliseconds(900))
+            let layout = surface.model.layout, width = SurfaceLayout.openWidth, height = layout.rowHeight(isOpen: true)
+            let left = CGRect(x: layout.top.x - width / 2, y: layout.top.y - height, width: (width - layout.cameraWidth) / 2, height: height)
+            let drawing = try Drawing(#require(surface.panel))
+            return try #require(drawing.bounds(in: left, where: isBright))
+        }
+        let here = try await title(report), free = try await title(Report(name: "", size: CGSize(width: 1512, height: 982), gap: CGSize(width: 160, height: 35)))
+        #expect(free.width > 60 && abs(here.width - free.width) <= 1, "\(here) in place of \(free)")
+    }
+
     private nonisolated func isBright(_ color: NSColor) -> Bool { max(color.redComponent, color.greenComponent, color.blueComponent) > 0.45 && color.alphaComponent > 0.9 }
 }
 

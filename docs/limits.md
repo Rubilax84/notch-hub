@@ -4,12 +4,13 @@ Status: built, a module by [modules.md](modules.md), for version 1.1.
 
 ## What is shown
 
-- **Open notch:** under the sessions, one line for each agent and login: its name, a thin bar for the short window and one for the week, the percentage used, when it starts anew. Those nearest to their limit come first. Of the two bars the brighter one is the one the percentage speaks of.
+- **Tile, half as wide as the hub:** two rings for each agent and login, outside the week, inside the short window, with the percentage of the fuller one and a name: the login's, or the agent's where it has only the usual one. Those nearest to their limit come first, four at most, then "2 more" in the corner. If a figure is old, its age stands there instead, that of the oldest.
+- **Page:** a tile for each agent and login with every window it has told of, also those of single models: a bar, the percentage and when it starts anew. A figure that is old tells its age.
 - **Closed notch:** nothing while there is enough. From 90% a small gauge, below a request and a waiting session in importance. It never opens the notch, and it is gone once its window has started anew.
-- Colour comes in only near the limit, yellow from 90% and red at 100%; the percentage and the needle of the gauge say the same without it. It reads 100% only when nothing is left.
-- **Several limits of one kind** (Claude's week for all models and the one of a single model, Antigravity's two groups of models): the fullest is shown, with the name of its models if it is not for all.
+- **Only the ring that is near its limit changes its colour**, yellow from 90% and red at 100%; the percentage says the same without it. It reads 100% only when nothing is left. Otherwise an agent has its own colours (`AgentColors`); one that is not known there, and every further login, gets a pair by its name, always the same.
+- **Several limits of one kind** (Claude's week for all models and the one of a single model, Antigravity's two groups of models): the rings and the gauge show the fullest, the page all of them, with the names of their models.
 - An agent that gives no figure is left out. A figure older than 5 minutes tells its age, one whose source does not tell says "age unknown", and one that is 5 hours old is dropped: a short window is another one by then. A window that has started anew is not shown.
-- When nobody gave a figure, one quiet line says so. With no agent that can be asked, the section is not there.
+- When nobody gave a figure, one quiet line says so. With no agent that can be asked, the tile is not there.
 
 ## Where the figures come from
 
@@ -40,6 +41,7 @@ flowchart TD
 ```
 
 - `Limits` has the rules and the port, `LimitSource`: which questions there are now, each of one program. It is a target of its own and not a part of `Core`, which is about sessions and answers and changes for other reasons. `LimitBook` keeps the freshest figure of each owner, `LimitSurvey` asks a few programs at a time.
+- `LimitLedger`, in the feature, is the book and beside each of its lines all windows of the reading it was made of, since a `LimitLine` has only the fullest of each kind.
 - `Programs` finds a program and asks it something. It knows no agent.
 - An adapter knows one program and its format. Another agent is one more adapter and one line in `App/LimitsModule.swift`.
 - `App` hands Claude's folders to `ClaudeLimits`, from the same search that the list of sessions uses. To depend on `ClaudeAdapter` for them would bring sockets and hooks along.
@@ -47,10 +49,10 @@ flowchart TD
 
 ## When it asks
 
-- When the section comes on the screen and the last asking was 5 minutes ago or more, or a window has started anew since. Never by itself, never twice at once, at most three programs side by side. The figures from before stay meanwhile, and each answer is shown as it comes.
+- When the tile or the page comes on the screen and the last asking was 5 minutes ago or more, or a window has started anew since. Never by itself, never twice at once, at most three programs side by side. The figures from before stay meanwhile, and each answer is shown as it comes.
 - The gauge of the closed notch lives on those same figures, so it can be late: whoever does not open the hub is not warned.
 - **Nothing is repeated.** One wait is held while there are figures: until the next moment at which one of them passes away. It starts no program. The time the Mac sleeps counts, so what passed meanwhile is put right on waking.
-- Which agents are here is looked up when the module starts and at every asking. Where there was none at all, the section is not there and nobody can ask, so the first agent to be installed is noticed at the next start of the hub.
+- Which agents are here is looked up when the module starts and at every asking. Where there was none at all, the tile is not there and nobody can ask, so the first agent to be installed is noticed at the next start of the hub.
 - Asking once more after a session ends would keep the gauge fresher, and would tie this module to the sessions. It could come through the frame: `ModuleHub` would tell all modules that something in another one is over, without saying what, and this one would treat it like an opening.
 
 ## Performance
@@ -82,4 +84,4 @@ To look which agents are here takes about 9 ms, off the main thread. Time limits
 
 `swift test --filter 'LimitsTests|LimitSourcesTests|LimitsFeatureTests'`: scripts stand in for the agents. Each source: present, missing, failing, hanging, broken output. The freshest of several, in either order. Claude's text in an unknown wording. A window that has started anew; 89, 90 and 100%; two openings in a row make one asking.
 
-By hand: `NOTCH_LIVE=1 swift test --filter LiveLimits` asks the real programs and prints the figures, `NOTCH_PICTURES=<folder> swift test --filter LimitPictures` draws the section in the real shell.
+By hand: `NOTCH_LIVE=1 swift test --filter LiveLimits` asks the real programs and prints the figures, `NOTCH_PICTURES=<folder> swift test --filter LimitPictures` draws the tile and the page in the real shell.

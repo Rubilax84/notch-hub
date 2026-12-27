@@ -1,6 +1,5 @@
 import Core
 import NotchShell
-import SwiftUI
 
 /// What agents have to tell the hub.
 extension Glance {
@@ -32,26 +31,5 @@ extension Attention {
             id: front.id.value, title: front.heading, detail: requests.count > 1 ? "1 of \(requests.count)" : nil,
             announcement: front.announcement
         )
-    }
-}
-
-extension SessionRow.Status {
-    var symbol: String {
-        switch self {
-        case .waiting: "exclamationmark.circle.fill"
-        case .working: "ellipsis.circle.fill"
-        case .finished: "checkmark.circle.fill"
-        case .idle: "circle"
-        case .unknown: "questionmark.circle"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .waiting: .orange
-        case .working: .blue
-        case .finished: .green
-        case .idle, .unknown: .secondary
-        }
     }
 }
