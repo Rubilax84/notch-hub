@@ -21,14 +21,14 @@ In the order of development. Work after version 1 is a proposal: its order can c
 ## Version 1.1: everyday use
 
 11. [Limits of the agents](limits.md): how much of its allowance each agent has used and when it starts anew. Claude, Codex and Antigravity, every profile.
-12. Launch at login.
-13. Settings: which config folders to show, when external displays get the capsule.
-14. A fallback for reading sessions, in case Claude changes its file format.
+12. [Mac load](mac-load.md): power, processor, temperature, memory, and which job is choking the machine.
+13. Launch at login.
+14. Settings: which config folders to show, when external displays get the capsule.
+15. A fallback for reading sessions, in case Claude changes its file format.
 
 ## Later: a hub
 
-15. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. First, since some of the items below become its clients.
-16. Mac load: which build is choking the machine.
+16. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. First, since some of the items below become its clients.
 17. Built-in integrations for Codex (sessions and answers) and Antigravity (sessions only), in the same list.
 18. A file shelf with previews of `.3mf` and `.stl`.
 19. Print farm: print progress and new orders from LayerFlow3D.
