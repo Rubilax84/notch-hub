@@ -4,6 +4,7 @@ import LoadCore
 @testable import NotchShell
 import SwiftUI
 import Testing
+import TestSupport
 
 private let environment = ProcessInfo.processInfo.environment
 private let isOnDisplay = environment["NOTCH_DEMO"]?.hasPrefix("/") == true

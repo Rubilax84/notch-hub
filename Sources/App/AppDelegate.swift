@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hub = ModuleHub([
             .claude(answeredBy: engine, isAnsweringOff: start == .off),
             .load(from: MacLoadSource(), strains: MacStrainSource()),
+            .limits(),
         ])
         let shell = NotchShell(signal: hub.signal, onClose: { hub.seen() }) { page, dismiss in
             HubView(hub: hub, page: page, dismiss: dismiss)

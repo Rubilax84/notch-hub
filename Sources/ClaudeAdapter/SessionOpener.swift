@@ -24,11 +24,8 @@ public struct SessionOpener {
     }
 
     func owner(of processID: Int32) -> NSRunningApplication? {
-        var current = processID
-        for _ in 0..<32 {
-            if let app = NSRunningApplication(processIdentifier: current), app.activationPolicy == .regular { return app }
-            guard let parent = processes.parent(of: current), parent > 1 else { return nil }
-            current = parent
+        for process in processes.lineage(of: processID) {
+            if let app = NSRunningApplication(processIdentifier: process), app.activationPolicy == .regular { return app }
         }
         return nil
     }

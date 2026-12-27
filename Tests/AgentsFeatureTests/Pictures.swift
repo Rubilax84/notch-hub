@@ -1,6 +1,7 @@
 @testable import AgentsFeature
 import AppKit
 import Core
+@testable import HubKit
 @testable import NotchShell
 import SwiftUI
 import Testing
@@ -37,6 +38,7 @@ struct Pictures {
     }
 
     @Test func lists() async throws {
+        desk.isAnsweringOff = true // has to be known before the module is made
         let shell = shell(on: inner)
         shell.surfaces[9]?.handle(.clicked)
         try await draw("empty", shell)
@@ -45,9 +47,26 @@ struct Pictures {
             session("Slow query", .idle, 9000),
         ])]))
         try await draw("list-closed", shell)
-        desk.isAnsweringOff = true
         shell.surfaces.values.forEach { $0.handle(.clicked) }
         try await draw("list", shell)
+        shell.surfaces.values.forEach { $0.remove() }
+    }
+
+    /// Beside a second module: headings, and one scroll for all.
+    @Test func severalModules() async throws {
+        await desk.sessions.follow(ListSource(lists: [[session("Checkout", .waiting, 40), session("Landing", .working, 300)]]))
+        let other = HubModule(
+            id: .init("other"), name: "Another module", changes: ModuleChanges(), run: {},
+            section: ModuleSection(isEmpty: { false }) { _ in Text("What it shows").padding(.horizontal, 20).padding(.vertical, 8) }
+        )
+        let hub = ModuleHub([desk.module(), other])
+        let middle = CGPoint(x: inner.frame.midX, y: inner.frame.midY)
+        let shell = NotchShell(signal: hub.signal, surroundings: Surroundings(screens: { [inner, outer] }, pointer: { middle }, announce: { _ in }), onClose: {}) { page, dismiss in
+            AnyView(HubView(hub: hub, page: page, dismiss: dismiss))
+        }
+        shell.arrange()
+        shell.surfaces.values.forEach { $0.handle(.clicked) }
+        try await draw("several modules", shell)
         shell.surfaces.values.forEach { $0.remove() }
     }
 

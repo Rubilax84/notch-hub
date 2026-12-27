@@ -4,6 +4,15 @@ import Foundation
 /// Facts about a running process. `nil` means that there is no such process.
 public protocol ProcessInspecting: Sendable {
     func startTime(of processID: Int32) -> Date?
+    func parent(of processID: Int32) -> Int32?
+}
+
+extension ProcessInspecting {
+    /// The process, the one that started it, and so on up to `launchd`, which is not told. Each is looked up only when it is
+    /// asked for. The end is certain: a parent may be gone, and an id that is used again could close a ring.
+    func lineage(of processID: Int32) -> PrefixSequence<UnfoldFirstSequence<Int32>> {
+        sequence(first: processID) { child in parent(of: child).flatMap { $0 > 1 ? $0 : nil } }.prefix(32)
+    }
 }
 
 public struct SystemProcessInspector: ProcessInspecting {
@@ -15,7 +24,7 @@ public struct SystemProcessInspector: ProcessInspecting {
         return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
     }
 
-    func parent(of processID: Int32) -> Int32? {
+    public func parent(of processID: Int32) -> Int32? {
         info(processID)?.kp_eproc.e_ppid
     }
 
