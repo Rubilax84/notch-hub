@@ -154,7 +154,7 @@ Claude Code 2.1.358, 2026-12-27, a throwaway hook in a folder of its own that al
 | Case | Terminal | Desktop app |
 | --- | --- | --- |
 | The hook answers "allow" while the dialog is open | The dialog is usable meanwhile; the command runs, the dialog closes | The command runs |
-| "Deny" in Claude, the hook still waiting | The hook gets SIGTERM at once; the command does not run | Not tested yet |
+| "Deny" in Claude, the hook still waiting | The hook gets SIGTERM at once; the command does not run | The same |
 | The same, but the hook ignores SIGTERM | It is gone before its late answer; the command does not run | Not tested |
 | Two identical requests in one message | Asked one after the other, each with its own hook | Not tested |
 | Two subagents, the same command at once | Two hooks at once, told apart by `agent_id`; both were allowed, so a mix-up is not ruled out | Not tested |
