@@ -44,6 +44,18 @@ One port, `CodeHost`: says which login it is for, and gives its requests and bui
 
 While the hub is open: asked when the figures are older than a minute. While closed, unlike other modules, it has to ask, or it could not tell of a failure: every 5 minutes, and every minute while a build of mine from the last two hours runs. Not while the display sleeps or there is no network. After a refusal for asking too often it waits as long as the host says. One asking at a time; each program has 15 seconds.
 
+## Why it asks, and is not told
+
+Both hosts have webhooks, but a webhook is a request from their servers to an address on the internet, and a laptop has none.
+
+- `gh webhook forward` brings them to a Mac. GitHub means it [for testing only](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/using-the-github-cli-to-forward-webhooks-for-testing), for one person at a time in each repository. GitLab's page names nothing of the kind.
+- A webhook is set up in each project, and [GitLab wants a maintainer for it](https://docs.gitlab.com/user/project/integrations/webhooks/). In a team's project that is not the user's own business.
+- A relay of our own on the internet would work, and would see the names of private projects. It would also have to be kept running.
+
+So the first version asks. What tells it that something has changed is a port of its own, `CodeNews`: a stream of "ask now". Today it speaks on opening, on waking and when the network is back. A relay, or a push noticed on this Mac, is one more adapter, and the module does not change.
+
+GitHub's [notifications](https://docs.github.com/en/rest/activity/notifications) name finished builds and asked reviews, and an unchanged answer costs nothing of the allowance. They may replace the question every 5 minutes for GitHub; to be tried while building, since our first try got no mark of the last change to send back.
+
 ## What can go wrong
 
 - **Old "running" builds** that never end: only those of the last two hours count as running.
