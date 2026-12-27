@@ -6,24 +6,28 @@ extension AgentSource {
 }
 
 /// Claude's config folders in a home folder: `.claude`, and `.claude-<profile>` for each further login.
-struct ClaudeConfigFolders: Sendable {
+public struct ClaudeConfigFolders: Sendable {
     private static let usual = ".claude"
     private static let furtherPrefix = ".claude-"
 
     let home: URL
 
+    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
+
+    /// All of them, by the path that Claude is given for them.
+    public func all() -> [URL] {
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: home.path(percentEncoded: false))) ?? []
+        return entries.filter { $0 == Self.usual || $0.hasPrefix(Self.furtherPrefix) }.map { home.appending(path: $0, directoryHint: .isDirectory) }
+    }
+
     /// The folders of sessions in all of them, whether these exist yet or not.
     func sessionFolders() -> Set<URL> {
-        let entries = (try? FileManager.default.contentsOfDirectory(atPath: home.path(percentEncoded: false))) ?? []
-        return Set(entries.filter { $0 == Self.usual || $0.hasPrefix(Self.furtherPrefix) }.map { name in
-            // File events tell of nothing under a path with a link in it that leads to a folder not made yet.
-            let config = home.appending(path: name, directoryHint: .isDirectory).withoutLinks
-            return config.appending(path: "sessions", directoryHint: .isDirectory).withoutLinks
-        })
+        // File events tell of nothing under a path with a link in it that leads to a folder not made yet.
+        Set(all().map { $0.withoutLinks.appending(path: "sessions", directoryHint: .isDirectory).withoutLinks })
     }
 
     /// What to call the login that uses this folder: `nil` for the usual one, the whole path for a folder elsewhere.
-    func profile(of configFolder: String) -> String? {
+    public func profile(of configFolder: String) -> String? {
         let folder = URL(filePath: configFolder, directoryHint: .isDirectory).standardizedFileURL
         guard !configFolder.isEmpty else { return nil }
         guard folder.deletingLastPathComponent().path == home.standardizedFileURL.path else { return configFolder }

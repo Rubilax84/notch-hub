@@ -7,7 +7,9 @@ import TestSupport
 
 private struct FakeProcesses: ProcessInspecting {
     var starts: [Int32: Date]
+    var parents: [Int32: Int32] = [:]
     func startTime(of processID: Int32) -> Date? { starts[processID] }
+    func parent(of processID: Int32) -> Int32? { parents[processID] }
 }
 
 /// 2026-12-27 15:04:15 UTC
@@ -137,6 +139,20 @@ struct SessionFolderReaderTests {
         let better = reader.read(previous: [:])
         #expect(better.unreadable == [7] && better.sessions.count == 1 && !better.isFailing)
     }
+
+    /// 50 is the hub. 7 was started by it, 8 through another program, 9 by somebody else; the parent of 10 is gone.
+    @Test func leavesOutWhatTheHubHasStartedItself() throws {
+        let folder = try TemporaryFolder()
+        let processes = FakeProcesses(
+            starts: Dictionary(uniqueKeysWithValues: [7, 8, 9, 10, 50].map { ($0, start) }), parents: [7: 50, 8: 81, 81: 50, 50: 1, 9: 91, 91: 1]
+        )
+        let reader = SessionFolderReader(folder: folder.sessions, processes: processes, hub: 50)
+        for pid in [Int32(7), 8, 9, 10, 50] { try folder.write("\(pid).json", json(pid: pid)) }
+        #expect(Set(reader.read(previous: [:]).sessions.values.map(\.processID)) == [9, 10, 50])
+        for pid in [7, 8] { try folder.write("\(pid).json", "{\"pid\":") }
+        let halfWritten = reader.read(previous: [:])
+        #expect(halfWritten.sessions.count == 3 && halfWritten.unreadable.isEmpty, "nor is it something that cannot be read")
+    }
 }
 
 struct SourceReportTests {
@@ -195,6 +211,7 @@ private final class CountingProcesses: ProcessInspecting {
         count.withLock { $0 += 1 }
         return SystemProcessInspector().startTime(of: processID)
     }
+    func parent(of processID: Int32) -> Int32? { SystemProcessInspector().parent(of: processID) }
 }
 
 @Suite(.timeLimit(.minutes(1)))
@@ -223,12 +240,24 @@ struct ClaudeSessionSourceTests {
         return process
     }
 
+    /// The tests stand for the hub, so what they start is not a session unless they say that they are not it.
+    @Test func whatThisAppHasStartedIsNoSession() async throws {
+        let home = try Home(), process = try sleeper()
+        defer { process.terminate() }
+        try home.make(".claude/sessions")
+        try home.write(".claude/sessions/\(process.processIdentifier).json", file("a", process.processIdentifier))
+        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        #expect(await updates.next() == .nothing)
+        var strangers = ClaudeSessionSource(home: home.url, hub: 0).reports().makeAsyncIterator()
+        #expect(names(await strangers.next()) == ["a"])
+    }
+
     @Test func aFailureEndsWithTheProcessThatCausedIt() async throws {
         let home = try Home(), process = try sleeper()
         defer { process.terminate() }
         try home.make(".claude/sessions")
         try home.write(".claude/sessions/\(process.processIdentifier).json", "junk")
-        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        var updates = ClaudeSessionSource(home: home.url, hub: 0).reports().makeAsyncIterator()
         #expect(await updates.next() == .failing(.unreadable))
         process.terminate() // no file changes
         #expect(await updates.next() == .nothing)
@@ -242,7 +271,7 @@ struct ClaudeSessionSourceTests {
         try home.make(".claude-work/sessions")
         try home.write(".claude/sessions/\(pid).json", file("a", pid))
 
-        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        var updates = ClaudeSessionSource(home: home.url, hub: 0).reports().makeAsyncIterator()
         #expect(names(await updates.next()) == ["a"])
 
         try home.write(".claude-work/sessions/\(mine).json", file("b", status: "idle"))
@@ -386,6 +415,14 @@ struct SystemProcessInspectorTests {
     @Test(arguments: [Int32(-1), 0, 99_999_999])
     func knowsNoSuchProcess(pid: Int32) {
         #expect(SystemProcessInspector().startTime(of: pid) == nil)
+    }
+
+    @Test func tellsWhoStartedWhomAsFarAsThereIsAnybody() {
+        let processes = FakeProcesses(starts: [:], parents: [5: 4, 4: 3, 3: 1, 8: 9, 9: 8, 6: 0])
+        #expect(Array(processes.lineage(of: 5)) == [5, 4, 3])
+        #expect(Array(processes.lineage(of: 7)) == [7], "its parent is gone")
+        #expect(Array(processes.lineage(of: 6)) == [6])
+        #expect(Array(processes.lineage(of: 8)).count == 32, "a ring has no end of its own")
     }
 
     @MainActor @Test func findsNoAppAboveLaunchd() {

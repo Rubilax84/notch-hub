@@ -15,9 +15,18 @@ let package = Package(
         .target(name: "NotchShell"),
         .target(name: "HubKit", dependencies: ["NotchShell"]),
         .target(name: "AgentsFeature", dependencies: ["Core", "HubKit", "NotchShell"]),
+        .target(name: "Limits"),
+        .target(name: "Programs"),
+        .target(name: "ClaudeLimits", dependencies: ["Limits", "Programs"]),
+        .target(name: "CodexLimits", dependencies: ["Limits", "Programs"]),
+        .target(name: "AntigravityLimits", dependencies: ["Limits", "Programs"]),
+        .target(name: "LimitsFeature", dependencies: ["Limits", "HubKit", "NotchShell"]),
         .executableTarget(
             name: "NotchHub",
-            dependencies: ["Core", "ClaudeAdapter", "Transport", "NotchShell", "HubKit", "AgentsFeature"],
+            dependencies: [
+                "Core", "ClaudeAdapter", "Transport", "NotchShell", "HubKit", "AgentsFeature",
+                "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature",
+            ],
             path: "Sources/App"
         ),
         .executableTarget(name: "notch-hook", dependencies: ["Transport"], path: "Sources/Hook"),
@@ -30,5 +39,10 @@ let package = Package(
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "HubKitTests", dependencies: ["HubKit", "NotchShell", "TestSupport"]),
         .testTarget(name: "AgentsFeatureTests", dependencies: ["AgentsFeature", "TestSupport"]),
+        .testTarget(name: "LimitsTests", dependencies: ["Limits"]),
+        .testTarget(name: "LimitSourcesTests", dependencies: [
+            "Limits", "Programs", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "TestSupport",
+        ]),
+        .testTarget(name: "LimitsFeatureTests", dependencies: ["LimitsFeature", "Limits", "HubKit", "NotchShell", "TestSupport"]),
     ]
 )

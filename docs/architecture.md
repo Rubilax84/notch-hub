@@ -69,12 +69,19 @@ flowchart TD
   App[App: composition root] --> Shell[NotchShell]
   App --> Kit[HubKit]
   App --> Agents[AgentsFeature]
+  App --> LimitsF[LimitsFeature]
+  App --> Sources[ClaudeLimits, CodexLimits, AntigravityLimits]
   App --> Adapter[ClaudeAdapter]
   App --> Transport
   Agents --> Core
   Agents --> Kit
   Kit --> Shell
   Agents --> Shell
+  LimitsF --> Limits
+  LimitsF --> Kit
+  LimitsF --> Shell
+  Sources --> Limits
+  Sources --> Programs
   Adapter --> Core
   Adapter --> Transport
   Hook[notch-hook] --> Transport
@@ -89,6 +96,10 @@ flowchart TD
 | `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | modules, agents |
 | `HubKit` | The interface of a module, and one hub made of many | a module needs another way to speak | any module by name, displays |
 | `AgentsFeature` | Session list and request card | the agents screen changes | sockets, files, Claude's formats |
+| `Limits` | Which figure of an allowance counts, and the port they come through ([limits.md](limits.md)) | the rules of limits change | any agent, programs, views |
+| `Programs` | Find a program, ask it something and end it | starting programs changes | any agent, what the answer means |
+| `ClaudeLimits`, `CodexLimits`, `AntigravityLimits` | Ask one program and translate its answer | that program changes | each other, views |
+| `LimitsFeature` | When to ask, and the lines and the gauge | the limits screen changes | programs, formats |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
 
 The Claude plugin that registers the hook is packaging, not a module.
@@ -182,6 +193,7 @@ Left out on purpose (YAGNI): modules loaded at run time, settings for things nob
 
 - `ClaudeConfigFolders` finds `.claude` and `.claude-<profile>` in the home folder. A watch on the home folder's own list of files (not on what is inside its folders) notices one that is made or removed later.
 - `ClaudeSessionSource` reads `sessions/<pid>.json` in each: name, folder, status, times. Transcripts and the keys beside these files are never opened.
+- A Claude that the hub has started itself, directly or through another program, is not a session: it is only asked something ([limits.md](limits.md)). Its ancestors are looked up at each scan, about 0.04 ms for a session.
 - A session counts as live when its process runs and started at the recorded time, since process ids are reused. The end of a process is watched too: a killed session leaves its file behind.
 - A folder that is closed to us, or whose files nobody understands while their processes run, is a failure, not an empty list ([integrations.md](integrations.md)). Reading it again waits for a change, and longer after each failure, up to 8 s; other folders are read as ever.
 - A file caught half-written keeps its last state. A status word we do not know is shown as "Unknown".

@@ -1,38 +1,85 @@
 # Limits of the agents
 
-Status: design, a module by [modules.md](modules.md), for version 1.1.
+Status: built, a module by [modules.md](modules.md), for version 1.1.
 
 ## What is shown
 
-- **Open notch:** under the sessions, one line for each agent and profile: its name, a thin bar for the short window and one for the week, the percentage used, when it starts anew. Those nearest to their limit come first.
-- **Closed notch:** nothing while there is enough. From 90% a small gauge, below a request and a waiting session in importance. It never opens the notch.
-- Colour comes in only near the limit; the percentage and the symbol say the same without it.
-- An agent that gives no figure is left out. A figure keeps its age ("20 min ago"), and one whose window has already started anew is not shown as current.
+- **Open notch:** under the sessions, one line for each agent and login: its name, a thin bar for the short window and one for the week, the percentage used, when it starts anew. Those nearest to their limit come first. Of the two bars the brighter one is the one the percentage speaks of.
+- **Closed notch:** nothing while there is enough. From 90% a small gauge, below a request and a waiting session in importance. It never opens the notch, and it is gone once its window has started anew.
+- Colour comes in only near the limit, yellow from 90% and red at 100%; the percentage and the needle of the gauge say the same without it. It reads 100% only when nothing is left.
+- **Several limits of one kind** (Claude's week for all models and the one of a single model, Antigravity's two groups of models): the fullest is shown, with the name of its models if it is not for all.
+- An agent that gives no figure is left out. A figure older than 5 minutes tells its age, one whose source does not tell says "age unknown", and one that is 5 hours old is dropped: a short window is another one by then. A window that has started anew is not shown.
+- When nobody gave a figure, one quiet line says so. With no agent that can be asked, the section is not there.
 
 ## Where the figures come from
 
-**From the agents themselves. envai is not needed**: most people will not have it. Looked up on 2026-12-27; built sources are still to be tried one by one.
+**From the agents themselves. envai is not needed**: most people will not have it. The hub asks the agent, not the agent's server: the agent signs in and asks, the hub reads only the answer. It never takes a token: Anthropic does [not allow](https://code.claude.com/docs/en/legal-and-compliance) other developers to collect, store or pass on Claude.ai credentials, and a token opens far more than the limits.
 
-| Agent | Own source | Weak point |
+All three were tried for real on 2026-12-27, and their figures agreed with those of envai.
+
+| Source | What is started | Good to know |
 | --- | --- | --- |
-| Codex | `account/rateLimits/read` of `codex app-server`; the same figures also stand in its session files | The app server is marked experimental |
-| Antigravity | `agy usage` | Its output has not been tried yet |
-| Claude | `claude -p "/usage"`, with `CLAUDE_CONFIG_DIR` for each profile. Tried with 2.1.358: the 5-hour window, the week and the week of a single model, no model call, no cost, about 5 s | The figures are text for people, so the wording may change. Needs the `claude` command: a Mac with the desktop app alone is to be checked |
+| `ClaudeLimits` (2.1.358) | `claude -p /usage --output-format json --no-session-persistence --safe-mode --tools ""`, once for each login, with `CLAUDE_CONFIG_DIR` for all but the usual one | No model is called. The figures are text for people in the zone we ask for (`TZ=UTC`), and only the exact wording is taken. Only logins with an account are asked, by `oauthAccount` in `.claude.json`; its `cachedUsageUtilization.fetchedAtMs` tells how old the answer is, for with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` Claude repeats an earlier one |
+| `CodexLimits` (0.180.0) | `codex app-server`, asked for `account/rateLimits/read` | Marked experimental by OpenAI. Taken over the session files: it answers in half a second, from the server, with both windows, while a session file is as old as the last session. It has to be ended from here: it ends by itself only without having answered. Only the usual `~/.codex` |
+| `AntigravityLimits` | `agy --log-file=/dev/null usage --json` | JSON with a share that is *left*. One login for the whole Mac |
 
-- **The hub asks the agent, not the agent's server.** Claude Code itself signs in and asks Anthropic; the hub reads only the answer. It never takes Claude's token: Anthropic does [not allow](https://code.claude.com/docs/en/legal-and-compliance) other developers to collect, store or pass on Claude.ai credentials, and a token opens far more than the limits.
+- **For each agent and login the freshest figure wins.** One without an age never wins over a dated one, and is shown only while there is no other.
+- Codex and Antigravity are asked only when their folder is in the home folder, so that nobody who never used them finds one there because of us. Not signed in, they answer with an error and open nothing (tried with an empty home folder).
 - Text that does not match what is expected gives no figure, never a guessed one.
-- To check when it is built: the call must not show up as a session in the notch, start the user's hooks or leave a transcript.
+- **The asking Claude is not a session.** It writes `sessions/<pid>.json` for a second in spite of `--no-session-persistence`. The list of sessions leaves out every Claude that the hub has started itself, also through envai.
+- **envai was tried as a fourth source and left out.** It told nothing that the agents did not, lacked two windows, asked the same agents a second time, and version 0.50.0 uses Claude's login itself. It can come back as one more adapter.
 - The status line of Claude Code gets the same figures as JSON (`rate_limits`). It is kept in reserve, since it means changing the user's settings.
-- **envai, where it is installed, is one more source:** `envai limits --json` gives all agents and profiles at once, in one call. For each agent and profile the freshest figure wins.
 
-Port `LimitSource` in `Core`, one adapter for each source (`CodexLimits`, `AntigravityLimits`, `ClaudeLimits`, `EnvaiLimits`), one type that picks the freshest, view `LimitsFeature`. A missing agent or a missing envai means one source less, never an error. No sources: the section is not there.
+## How it is built
 
-## Performance and security
+```mermaid
+flowchart TD
+  App --> Feature[LimitsFeature] --> Limits
+  App --> Adapters[ClaudeLimits, CodexLimits, AntigravityLimits] --> Limits
+  Adapters --> Programs
+```
 
-- Commands (`claude`, `codex`, `agy`, `envai`) may go to the network, so none runs on a timer: only when the list is opened and the figures are older than 5 minutes, and once after a session finishes, never twice at once, each with a time limit.
-- The gauge of the closed notch lives on those same figures, so it can be late.
-- Each command uses its own login; the hub sees neither logins nor tokens. Figures stay in memory.
+- `Limits` has the rules and the port, `LimitSource`: which questions there are now, each of one program. It is a target of its own and not a part of `Core`, which is about sessions and answers and changes for other reasons. `LimitBook` keeps the freshest figure of each owner, `LimitSurvey` asks a few programs at a time.
+- `Programs` finds a program and asks it something. It knows no agent.
+- An adapter knows one program and its format. Another agent is one more adapter and one line in `App/LimitsModule.swift`.
+- `App` hands Claude's folders to `ClaudeLimits`, from the same search that the list of sessions uses. To depend on `ClaudeAdapter` for them would bring sockets and hooks along.
+- The view only requests figures. `run` asks, so closing the hub does not break an asking off; its time limit does, or turning the module off.
+
+## When it asks
+
+- When the section comes on the screen and the last asking was 5 minutes ago or more, or a window has started anew since. Never by itself, never twice at once, at most three programs side by side. The figures from before stay meanwhile, and each answer is shown as it comes.
+- The gauge of the closed notch lives on those same figures, so it can be late: whoever does not open the hub is not warned.
+- **Nothing is repeated.** One wait is held while there are figures: until the next moment at which one of them passes away. It starts no program. The time the Mac sleeps counts, so what passed meanwhile is put right on waking.
+- Which agents are here is looked up when the module starts and at every asking. Where there was none at all, the section is not there and nobody can ask, so the first agent to be installed is noticed at the next start of the hub.
+- Asking once more after a session ends would keep the gauge fresher, and would tie this module to the sessions. It could come through the frame: `ModuleHub` would tell all modules that something in another one is over, without saying what, and this one would treat it like an opening.
+
+## Performance
+
+Measured on 2026-12-27. Closed: no program, one sleeping task. Each opening after 5 minutes:
+
+| | Takes | Of the processor |
+| --- | --- | --- |
+| Claude, for each login | 1.4 to 2.9 s | 0.9 s |
+| Codex | 0.5 to 0.6 s | not measured |
+| Antigravity | 2.4 to 3 s | 0.4 s |
+
+To look which agents are here takes about 9 ms, off the main thread. Time limits: 30 s for Claude, 15 s for Codex and Antigravity.
+
+## Security
+
+- No token, Keychain entry or file of credentials is read, asked for or logged. Of `.claude.json` two things are taken: whether there is an account, and the date of the last figures.
+- A program gets little of the environment: home folder, user, language, proxies and certificates. A key that lies in the hub's own environment is not handed on, no file of the hub stays open in it, and it works in an empty folder that is removed afterwards.
+- It is ended with everything it has started: when it has answered, is too slow, prints more than 1 MB, or the module is turned off. If the hub itself is killed meanwhile, a program that hangs goes on.
+- Programs are looked for in `PATH`, in the usual folders of the home folder, in Homebrew's and in `nvm`'s. Whoever can write there can already run anything as this user.
+- Figures stay in memory. What a program complains of is not read. The gauge tells aloud the agent and the percentage, not whose login it is.
+
+## Open
+
+- A Mac with the Claude app alone: without the `claude` command there is no figure for Claude.
+- Antigravity's versions before 1.5, and logins of Codex in other folders, which are not asked.
 
 ## Tests
 
-Each source: present, missing, failing, hanging, broken output. No envai; envai alone; both, with either the fresher. Claude's text in an unknown wording. A window that has started anew; 89, 90 and 100%; two openings in a row make one call.
+`swift test --filter 'LimitsTests|LimitSourcesTests|LimitsFeatureTests'`: scripts stand in for the agents. Each source: present, missing, failing, hanging, broken output. The freshest of several, in either order. Claude's text in an unknown wording. A window that has started anew; 89, 90 and 100%; two openings in a row make one asking.
+
+By hand: `NOTCH_LIVE=1 swift test --filter LiveLimits` asks the real programs and prints the figures, `NOTCH_PICTURES=<folder> swift test --filter LimitPictures` draws the section in the real shell.
