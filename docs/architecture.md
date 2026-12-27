@@ -12,6 +12,8 @@ The MacBook notch becomes a hub for what is running on the Mac. Version 1 has on
 
 Later features (print farm, Mac load, file shelf) are not built and have no code prepared for them. The only thing done for them now is a border: the notch shell knows nothing about agents.
 
+The look follows [design.md](design.md).
+
 ### Several displays
 
 There is one hub and one state. Each display only shows a part of it.
@@ -19,7 +21,7 @@ There is one hub and one state. Each display only shows a part of it.
 | Situation | What is shown |
 | --- | --- |
 | Quiet | An ordinary notch on the MacBook, nothing elsewhere |
-| Sessions running | Eyes and a count on the MacBook, a small pill on external displays |
+| Sessions running | A symbol and a count on the MacBook, a small pill on external displays |
 | A request arrives | The card opens on the display with the pointer; the others show a dot |
 | Lid closed | Everything is in the pill |
 | A display goes away with an open card | The card moves to a remaining display and its click guard restarts |
@@ -89,7 +91,7 @@ actor RequestBroker {
 
 // NotchShell
 /// All that a feature tells the shell.
-struct HubSignal: Equatable { var mood: Mood; var count: Int; var attention: AttentionID? }
+struct HubSignal: Equatable { var state: HubState; var count: Int; var attention: AttentionID? }
 
 /// Pure functions: every row of the display table is a test without a display.
 enum PlacementPolicy { static func place(_ screens: [Screen], pointer: Point, signal: HubSignal, current: Placement?) -> Placement }
@@ -145,8 +147,23 @@ Accepted risks: a process of the same user can forge a card or edit Claude's set
 4. The session list.
 5. The plugin, turned on for one config folder at a time.
 
+## Step 1: what the hook test showed
+
+Claude Code 2.1.358, 2026-12-27, a throwaway hook in a folder of its own that allowed one harmless command after a set delay.
+
+| Case | Terminal | Desktop app |
+| --- | --- | --- |
+| The hook answers "allow" while the dialog is open | The dialog is usable meanwhile; the command runs, the dialog closes | The command runs |
+| "Deny" in Claude, the hook still waiting | The hook gets SIGTERM at once; the command does not run | Not tested yet |
+| The same, but the hook ignores SIGTERM | It is gone before its late answer; the command does not run | Not tested |
+| Two identical requests in one message | Asked one after the other, each with its own hook | Not tested |
+| Two subagents, the same command at once | Two hooks at once, told apart by `agent_id`; both were allowed, so a mix-up is not ruled out | Not tested |
+| The terminal is closed | The hook gets SIGTERM | Not tested |
+
+`CLAUDE_CODE_ENTRYPOINT` tells the clients apart (`cli`, `claude-desktop`). In the terminal the session file went `waiting`, then `idle`, along with the dialog. Not tested: "Yes" pressed in Claude, a resumed session, a second config folder.
+
 ## Open
 
-- Everything in step 1, the terminal above all: Claude's documentation does not say what it does.
+- The cases of step 1 marked as not tested.
 - Which stable signing certificate is used, and how long the first signature check takes.
 - The final values of 60 s, 300 ms, 0.4 s and 1 MiB.
