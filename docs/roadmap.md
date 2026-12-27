@@ -13,7 +13,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 4. The answering engine: a request reaches the app, the answer goes back.
 5. The request card: the whole command, Allow, Deny, Leave to Claude.
 6. A queue and several displays: the card opens where the pointer is, and requests never replace each other.
-7. [The Claude connector](integrations.md) works whether Claude is there or not, and notices it coming and going.
+7. [The built-in Claude integration](integrations.md) works whether Claude is there or not, and notices it coming and going.
 8. Testing by an agent that did not write the code, and fixes.
 9. Pre-final version for the owner to try.
 
@@ -26,9 +26,9 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 ## Later: a hub
 
-14. [Clients](clients.md): an app knows the hub, connects by itself and decides what to show and how. First, since the items below become clients.
+14. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. First, since some of the items below become its clients.
 15. Mac load: which build is choking the machine.
-16. Codex and Antigravity in the same list. To check first: whether they report their state.
+16. Built-in integrations for Codex and Antigravity, in the same list. To check first: whether they report their state.
 17. A file shelf with previews of `.3mf` and `.stl`.
 18. Print farm: print progress and new orders from LayerFlow3D.
 19. Quick input: a task for an agent or a note, by a hotkey.

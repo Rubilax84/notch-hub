@@ -1,10 +1,22 @@
-# Clients: apps show themselves through the hub
+# Clients: the layer for outside programs
 
-Status: design. The public contract is built after version 1; version 1 already keeps to the direction.
+Status: design. Built after version 1.
 
-## The principle
+## Two layers
 
-**The hub knows no app. An app knows the hub.** The hub does not look for apps, read their files or know how to draw them. An app finds the hub, connects, and says what to show and how. The hub offers the place, the look and the rules.
+| | Built-in integration | Client |
+| --- | --- | --- |
+| Where it lives | Inside the hub, as modules of its own | In the outside program |
+| Who knows whom | It knows the app deeply: formats, folders, actions | The program knows the hub, the hub does not know the program |
+| What it can do | Its own screens, answering requests, opening a session | Show activities made of the hub's blocks, get presses back |
+| Example | Claude; later Codex and Antigravity | envai, 3MF Gallery, LayerFlow3D, any script |
+| Described in | [integrations.md](integrations.md) | here |
+
+**An integration is built in only for a reason:** it takes decisions that must be safe, needs a screen of its own, or the app cannot be taught to know the hub. Everything else is a client.
+
+## The principle of this layer
+
+**The hub knows no outside program. The program knows the hub.** The hub does not look for it, read its files or know how to draw it. The program finds the hub, connects, and says what to show and how. The hub offers the place, the look and the rules.
 
 It is what Live Activities are to an iPhone: the system owns the Dynamic Island, the app owns its content.
 
@@ -50,20 +62,12 @@ What an app shows is an **activity**. It begins, is updated and ends.
 2. **The command `notch-hub`**, for scripts: `notch-hub show --id build --title "Build" --progress 0.4 --ttl 60`. Without the hub it ends with success and does nothing.
 3. **A Swift package**, for Mac apps, when a first one asks for it.
 
-## Apps that do not know the hub
-
-Claude Code will never speak this contract by itself. For such an app there is a **connector**: a small client that knows both sides. It is an ordinary client, with no rights of its own.
-
-- The Claude hook is already one: Claude runs it, and it finds the hub.
-- The reader of Claude's sessions is the other. In version 1 it runs inside the app, behind the ports of `Core`. The hub does not see the difference, so it can move out without a change to the hub.
-- How a connector behaves when its app is missing: [integrations.md](integrations.md).
-
 ## Trust
 
 - The user is asked once for each app: "Allow *Name* to show in the notch?". Settings turn each one off.
 - An app is known by its code signature; a script only by the name it gives, marked as not verified.
 - **The open view always names the app it belongs to.** No client can pass for another or for the hub.
-- **Allow and Deny of an agent's request are not a block.** They have a channel of their own, open only to a connector the user has turned on, and a look that no block can copy.
+- **Allow and Deny of an agent's request are not a block.** They belong to built-in integrations, have a channel of their own and a look that no block can copy.
 - A client cannot open the notch by itself. The user can grant that to one app, for `waiting` only.
 - No HTML, scripts, pictures or colours of its own. Text is text; invisible characters are made visible.
 - Limits on activities, blocks, text length and updates a second. Over the limit one client is refused, the others notice nothing.
@@ -75,9 +79,9 @@ A request, then `waiting`, `failed`, `working`, `finished`; among equals the lat
 
 ## SOLID
 
-- **S** The hub arranges, a client describes, a connector translates.
-- **O** A new app changes nothing in the hub, not even a list in `App`.
-- **L** Every client is held to the same contract tests, the hub's own connectors included.
+- **S** The hub arranges, a client describes.
+- **O** A new app changes nothing in the hub, not even a list.
+- **L** Every client is held to the same contract tests.
 - **I** An app that only shows a number sends `compact` and nothing else.
 - **D** Both sides depend on the contract, neither on the other.
 
