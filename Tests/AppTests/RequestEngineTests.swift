@@ -6,6 +6,12 @@ import Testing
 import TestSupport
 import Transport
 
+/// Stands in for the centre of the whole Mac: what is posted here stays here. What only that one can do goes on to it, since AppKit needs it too.
+private final class OwnCentre: NotificationCenter, @unchecked Sendable {
+    private let whole = DistributedNotificationCenter.default()
+    override func forwardingTarget(for selector: Selector!) -> Any? { whole }
+}
+
 /// The whole way: Claude's JSON into the built helper, through the socket to the broker, and the decision back out.
 /// One after the other, since a sign such as sleep reaches every engine in the process.
 @Suite(.serialized, .timeLimit(.minutes(1)))
@@ -85,6 +91,22 @@ struct RequestEngineTests {
         _ = await cards { !$0.isEmpty }
         // Only this process hears it, unlike the real one.
         NSWorkspace.shared.notificationCenter.post(name: sign, object: nil)
+        #expect(await cards { $0.isEmpty }.isEmpty)
+        #expect(await helper.result().printed.isEmpty)
+    }
+
+    /// That sign goes to the whole Mac, so here its centre is one that only this process has.
+    @Test func aLockedScreenLetsTheHookGo() async throws {
+        let centre = OwnCentre()
+        let method = try #require(class_getClassMethod(DistributedNotificationCenter.self, NSSelectorFromString("defaultCenter")))
+        let own: @convention(block) (AnyObject) -> NotificationCenter = { _ in centre }
+        let usual = method_setImplementation(method, imp_implementationWithBlock(own))
+        defer { method_setImplementation(method, usual) }
+        try engine.start(in: SocketFolder(scratch.url))
+        defer { engine.stop() }
+        let helper = try ask()
+        _ = await cards { !$0.isEmpty }
+        centre.post(name: Notification.Name("com.apple.screenIsLocked"), object: nil)
         #expect(await cards { $0.isEmpty }.isEmpty)
         #expect(await helper.result().printed.isEmpty)
     }

@@ -79,6 +79,27 @@ struct Pictures {
         shell.surfaces.values.forEach { $0.remove() }
     }
 
+    /// Commands that could mislead whoever reads them, as an adapter hands them on.
+    @Test(arguments: [
+        ("text a wrap", "# tidy up the build folder of the shop before the next rm -rf ~/work"),
+        ("text a break", "# tidy up the build folder of the shop before the next\nrm -rf ~/work"),
+        ("text from the right", "cp \u{5D0} \u{5D1}\ncat \u{5D0} > \u{5D1}\ncat \u{634}\u{628} > (b)\ncat a > b"),
+        ("text turned", "ls \u{202E}krow/~ fr- mr\u{202C} # safe"),
+        ("text not seen", "rm -rf ~/\u{FFFC}work\nrm -rf ~/\u{133FA}work\necho a \\ \nrm\u{A0}-rf b\u{200B}c"),
+        ("text piled up", "echo hello\nrm -rf ~/work\necho a" + String(repeating: "\u{336}\u{337}\u{489}\u{20DD}", count: 6) + "\necho done"),
+        ("text tall", "echo hello\necho \u{FDFD}\u{FDFD} \u{12031}\u{12031}; rm -rf ~/work\necho done 🙂 世界"),
+        ("text without a space", "rm -rf ~/work/shop/apps/landing/node_modules/.cache/babel/ab c"),
+        ("text without end", "echo " + String(repeating: "\u{1100}", count: 60) + "; rm -rf ~/work"),
+        ("text far away", "rm -rf build"),
+    ] as [(String, String)])
+    func hostile(name: String, text: String) async throws {
+        await desk.know()
+        let shell = shell(on: inner)
+        await desk.ask(text.visible, folder: name == "text far away" ? "~/work/clients/a customer/2026/production/shop/apps/landing" : "~/work/shop")
+        try await draw(name, shell)
+        shell.surfaces.values.forEach { $0.remove() }
+    }
+
     /// The animation frame by frame: opening, one card in place of another, closing.
     @Test func frames() async throws {
         let shell = shell(on: inner)

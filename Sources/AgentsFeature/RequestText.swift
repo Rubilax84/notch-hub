@@ -80,10 +80,12 @@ private struct PartView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: part.label).font(.caption).foregroundStyle(.quiet)
-            WholeText(part.text.isEmpty ? "(empty)" : part.text)
-                .font(.system(.callout, design: .monospaced))
-                .foregroundStyle(part.text.isEmpty ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
+            ExactText(part.label, size: 10, isQuiet: true)
+            if part.text.isEmpty {
+                Text("(empty)").font(.callout).foregroundStyle(.quiet)
+            } else {
+                ExactText(part.text, size: 12)
+            }
         }
         .accessibilityElement(children: .combine)
     }

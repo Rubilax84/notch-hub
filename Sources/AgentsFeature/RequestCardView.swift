@@ -109,8 +109,16 @@ private struct CardTitle: View {
         VStack(alignment: .leading, spacing: 3) {
             WholeText(face.title)
                 .font(.system(size: 14, weight: .semibold))
+            if let folder = face.folder { ExactText(folder, size: 11.5, isQuiet: true) }
+            asker
+        }
+    }
+
+    /// Whose request it is: the session, its login and its helper, as far as they are worth a word.
+    @ViewBuilder private var asker: some View {
+        if name != nil || face.request.profile != nil || face.request.agentID != nil {
             HStack(spacing: 10) {
-                Text(verbatim: place).help(face.request.folder ?? "")
+                if let name { Text(verbatim: name) }
                 if let profile = face.request.profile {
                     Label { Text(verbatim: profile).truncationMode(.middle) } icon: { Image(systemName: "person.crop.circle") }
                         .accessibilityLabel("Profile \(profile)")
@@ -126,12 +134,8 @@ private struct CardTitle: View {
         }
     }
 
-    /// The project, and the name of the session where it says more.
-    private var place: String {
-        let project = face.request.folder.map { URL(filePath: $0).lastPathComponent }
-        let name = session?.name == project ? nil : session?.name
-        return [project, name].compactMap(\.self).joined(separator: " – ")
-    }
+    /// Of the session, where it says more than the folder.
+    private var name: String? { session.flatMap { $0.name == $0.project ? nil : $0.name } }
 }
 
 private struct TagStyle: LabelStyle {

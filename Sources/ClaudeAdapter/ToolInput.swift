@@ -34,6 +34,6 @@ struct ToolInput {
     }
 
     private func part(_ label: String, _ text: String) -> PermissionRequest.Part {
-        .init(label: label.visible, text: text.visible)
+        .init(label: label.visibleInLine, text: text.visible)
     }
 }

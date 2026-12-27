@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import TestSupport
 @testable import Transport
@@ -24,6 +25,21 @@ private struct RawClient {
 
     func hasBeenHungUpOn() async -> Bool {
         await eventually { socket.read() == .ended }
+    }
+}
+
+/// A time without descriptors, begun and ended by a test.
+private final class Shortage: Sendable {
+    private let state = Mutex((isOn: false, failures: 0))
+    var failures: Int { state.withLock { $0.failures } }
+    func begin() { state.withLock { $0.isOn = true } }
+    func end() { state.withLock { $0.isOn = false } }
+    func accept(_ listener: Socket) -> Socket.Accepted {
+        let fails = state.withLock { state in
+            if state.isOn { state.failures += 1 }
+            return state.isOn
+        }
+        return fails ? .failed : listener.accept()
     }
 }
 
@@ -244,13 +260,44 @@ struct SocketServerTests {
         #expect(await connection.reply(Data("yes".utf8)) == .nothing)
     }
 
-    /// With no descriptors left, say: the socket stays ready, and to try again would never end.
-    @Test func stopsWhenItCannotAccept() async throws {
-        let server = try SocketServer(in: folder, limits: .init(), accept: { _ in .failed })
+    /// With no descriptors left, say: it leaves the socket alone for a while, answers who waits already, and then takes the next.
+    @Test func aMomentInWhichItCannotAcceptPasses() async throws {
+        let shortage = Shortage()
+        let server = try SocketServer(in: folder, limits: .init(), accept: shortage.accept)
+        defer { server.stop() }
+        var events = server.events.makeAsyncIterator()
+        let early = try RawClient(folder)
+        defer { early.socket.close() }
+        _ = early.socket.write(try request("early"))
+        guard case .received(let connection, _) = await events.next() else { Issue.record("no request"); return }
+        shortage.begin()
+        let late = try RawClient(folder)
+        defer { late.socket.close() }
+        _ = late.socket.write(try request("late"))
+        #expect(await eventually { shortage.failures > 0 })
+        #expect(await connection.reply(Data("yes".utf8)) == .complete)
+        guard case .closed = await events.next() else { Issue.record("no end"); return }
+        shortage.end()
+        guard case .received(let next, let payload) = await events.next() else { Issue.record("it does not come back"); return }
+        #expect(payload == Data("late".utf8))
+        #expect(await next.reply(Data("yes".utf8)) == .complete)
+    }
+
+    /// A pause is no end: whoever stops it then leaves the folder free all the same, and it does not try without rest.
+    @Test(arguments: [true, false])
+    func canBeStoppedInAPause(isTold: Bool) async throws {
+        let shortage = Shortage()
+        shortage.begin()
+        var server: SocketServer? = try SocketServer(in: folder, limits: .init(), accept: shortage.accept)
         let client = try RawClient(folder)
         defer { client.socket.close() }
-        for await event in server.events { Issue.record("told of \(event)") }
-        #expect(await eventually { (try? RawClient(folder)) == nil })
+        #expect(await eventually { shortage.failures > 0 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(shortage.failures == 1)
+        if isTold { server?.stop() }
+        server = nil // without a word it ends as well
+        #expect(await client.hasBeenHungUpOn())
+        #expect(await eventually { (try? SocketServer(in: folder)) != nil })
     }
 
     @Test func goesOnWhenNobodyIsThereAfterAll() async throws {

@@ -7,6 +7,8 @@ public final class SocketServer: @unchecked Sendable {
         /// More clients than this are turned away at once.
         var connections = 32
         var request = DispatchTimeInterval.seconds(2)
+        /// How long it takes nobody in after it could not, with no file handles left, say.
+        var pause = DispatchTimeInterval.seconds(1)
     }
 
     /// For one reader. Ends when the server stops.
@@ -22,6 +24,7 @@ public final class SocketServer: @unchecked Sendable {
     private var connections: [UUID: ServerConnection] = [:]
     private var received: Set<UUID> = []
     private var isStopped = false
+    private var isPaused = false
 
     /// Fails with `SocketFolder.Failure.inUse` when another copy of the app is listening.
     public convenience init(in folder: SocketFolder) throws {
@@ -68,6 +71,7 @@ public final class SocketServer: @unchecked Sendable {
         guard !isStopped else { return }
         isStopped = true
         source.cancel()
+        goOn() // a source that is paused would never end
         connections.values.forEach { $0.finish() }
         continuation.finish()
     }
@@ -75,14 +79,27 @@ public final class SocketServer: @unchecked Sendable {
     private func welcome() {
         switch accept(listener) {
         case .nobody: break
-        // Trying again at once would keep the processor busy for nothing. Without a server Claude asks by itself.
-        case .failed: tearDown()
+        case .failed: pause()
         case .socket(let socket):
             guard connections.count < limits.connections, isAllowed(socket) else { return socket.close() }
             let connection = ServerConnection(socket, queue: queue) { [weak self] in self?.pass($0) }
             connections[connection.id] = connection
             connection.start(requestLimit: limits.request)
         }
+    }
+
+    /// Whoever is at the door stays there, so trying again at once would keep the processor busy for nothing.
+    /// Those who are in already wait and are answered as ever. Whoever has to wait too long asks without us.
+    private func pause() {
+        isPaused = true
+        source.suspend()
+        queue.asyncAfter(deadline: .now() + limits.pause) { [weak self] in self?.goOn() }
+    }
+
+    private func goOn() {
+        guard isPaused else { return }
+        isPaused = false
+        source.resume()
     }
 
     private func pass(_ event: ServerEvent) {

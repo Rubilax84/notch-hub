@@ -36,8 +36,8 @@ public struct CardFace: Identifiable, Equatable {
 
 /// The words of a card. None of them says that something was allowed: that is not known here.
 extension CardFace {
-    /// A tool's name longer than this does not fit into a title.
-    static let longestTool = 60
+    /// Longer than this they do not fit above the text.
+    static let longestTool = 60, longestFolder = 160
 
     /// In the narrow place beside the camera.
     var heading: String {
@@ -57,7 +57,7 @@ extension CardFace {
     }
 
     var title: String {
-        let tool = request.tool.flatMap { $0.count <= Self.longestTool ? $0 : nil }
+        let tool = request.tool.flatMap { Self.isFitForTitle($0) ? $0 : nil }
         switch kind {
         case .notice(.needsMoreThanYesOrNo): return "\(agent) has a question for you"
         case .notice(.checkInAgent), .unconfirmed: return tool.map { "\(agent) asked to use \($0)" } ?? "\(agent) asked for permission"
@@ -65,11 +65,17 @@ extension CardFace {
         }
     }
 
-    /// All that will run. A tool's name that the title has no room for is a part of it.
+    /// Where it will run, the whole way to it: the same command does something else in another folder.
+    var folder: String? { request.folder.flatMap { $0.count <= Self.longestFolder ? $0 : nil } }
+
+    /// All that will run. A tool's name or a folder that there is no room for above is a part of it.
     var parts: [PermissionRequest.Part] {
-        guard let tool = request.tool, tool.count > Self.longestTool else { return request.parts }
-        return [.init(label: "tool", text: tool)] + request.parts
+        let tool = request.tool.flatMap { Self.isFitForTitle($0) ? nil : $0 }, folder = folder == nil ? request.folder : nil
+        return [("tool", tool), ("folder", folder)].compactMap { label, text in text.map { .init(label: label, text: $0) } } + request.parts
     }
+
+    /// A title is plain text, which can show these characters as they are and no others.
+    private static func isFitForTitle(_ tool: String) -> Bool { tool.count <= longestTool && tool.utf8.allSatisfy { (0x21..<0x7F).contains($0) } }
 
     /// Why there is nothing to allow or deny, `nil` where there is.
     var explanation: String? {

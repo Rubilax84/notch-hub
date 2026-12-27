@@ -113,7 +113,7 @@ flowchart TD
 
 | Target | Its one job | It changes when | Must not know |
 | --- | --- | --- | --- |
-| `Core` | Sessions, requests and the rule "one decision per request" | the rules of answering change | AppKit, files, sockets, Claude |
+| `Core` | Sessions, requests, the rule "one decision per request", and how a text is written so that all of it is seen (`visible`) | the rules of answering change | AppKit, files, sockets, Claude |
 | `ClaudeAdapter` | Translate Claude's hook JSON and session files | Claude changes a format | windows, views |
 | `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
@@ -199,7 +199,7 @@ enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEven
 
 1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_ENTRYPOINT`.
 2. The app acknowledges (target 300 ms). No acknowledgement: the hook exits with 0 and no output.
-3. `ClaudeAdapter` decodes the request. Anything unknown, too large to show in full (over 64 KB of text), from a client that step 1 has not proven, or in need of more than yes or no (`AskUserQuestion`, `ExitPlanMode`) becomes a notice.
+3. `ClaudeAdapter` decodes the request. Anything unknown, with a name twice in one JSON object (readers do not agree on which counts), without a folder, too large to show in full (over 64 KB of text, tool and folder included), from a client that step 1 has not proven, or in need of more than yes or no (`AskUserQuestion`, `ExitPlanMode`) becomes a notice.
 4. `RequestBroker` admits it under the id of its connection. Claude gives no `tool_use_id`, so session and command are never used to match an answer.
 5. On a click the broker checks the deadline and consumes the id, both before its first `await`, then writes once. No retry.
 6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice; news that began before the request came is about an earlier one and does not count. A notice ends when its session leaves `waiting`, or after the time of a card.
@@ -242,9 +242,12 @@ macOS has no public way to ask whether a display is in full screen. `CoveredDisp
 
 - **Reading a request:** the socket is in a checked folder with mode 0700, and the hook checks the code of the listening app, by its audit token, against the requirement in `requirement.txt` beside it. There is no usable certificate yet, so `build-app.sh` writes the hash of the very build it has made (`cdhash`). Therefore the hook stands outside the app, in `dist/plugin`, and after every build of the app the plugin has to be updated too; until then the hook stays silent. With a certificate only the text of the requirement changes. No file or an unreadable one: nothing is sent.
 - **Answering:** the press and the release of the mouse must hit the same request. Buttons are dead for 0.4 s after the front card, its layout or its display changes. A new request never replaces the card in front.
-- **What is shown is what will run:** control, bidirectional and invisible characters are spelled out (`⟨U+202E⟩`), and nothing is cut silently: every field of a tool's input is in the request. What cannot be shown in full cannot be allowed, and what does not fit into the card has to be scrolled to its end before "Allow" works. `WholeText` draws it: plain SwiftUI text puts hyphens into long words and draws nothing at all when it is very tall.
+- **What is shown is what will run.** Nothing is cut silently: every field of a tool's input is in the request, and the folder it runs in stands on the card the whole way, with `~` for the home folder. What cannot be shown in full cannot be allowed, and what does not fit into the card has to be scrolled to its end before "Allow" works. Two steps see to it that two different texts never look the same:
+  - `visible` in `Core` spells out by number (`⟨U+202E⟩`) what is not seen or changes how others are seen: control, direction and invisible characters, other spaces than the usual one, more than two marks on a letter, any mark on something else, and the bracket `⟨` itself. In a name (`visibleInLine`) line breaks and tabs too. Every name that comes from outside goes through it, on the card and in the lists.
+  - `ExactText` in `AgentsFeature` draws commands, field names and the folder. Each character is drawn by itself in its stored order from left to right, so that letters written from the right turn nothing around; each row is as tall as its tallest sign. What this Mac has no picture of is spelled out there. What counts as one character but goes on without end, as letters of some languages do, is drawn in parts, so that nothing runs out of the box. Beside the text a line that begins has its number, when there are several, and a row that only goes on has an arrow; a space at the end of a row is a faint dot, a tab an arrow. These marks are drawn, not written: VoiceOver reads the text alone, and no text can stand in their margin.
+  - Not told apart: letters of different alphabets that look alike (Latin and Cyrillic "a").
 - **Traces:** commands and file contents stay out of logs, errors and the disk. The closed notch and what VoiceOver says by itself tell only that something is asked.
-- **Limits:** frame size (1 MiB to start), 32 connections, 2 s to send a request. A second copy of the app is stopped by a lock taken before it touches the socket.
+- **Limits:** frame size (1 MiB to start), 32 connections, 2 s to send a request. When a client cannot be taken in, as with no file handles left, the server leaves its door for 1 s and tries again, for as long as it takes; open requests go on meanwhile, and whoever comes then is asked by Claude itself. Nothing on the screen says so. A second copy of the app is stopped by a lock taken before it touches the socket.
 - **Not offered:** "always allow" and global hotkeys. A hotkey can hit a card nobody has read.
 
 Accepted risks: a process of the same user can forge a card or edit Claude's settings, since it already has those rights. The files in `sessions/` are undocumented and may change; then the list is to fall back to `claude agents --json`, refreshed on request and shown with its age (not built).

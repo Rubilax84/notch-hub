@@ -1,9 +1,14 @@
 import Core
 import Foundation
 
+extension Session {
+    /// The folder it works in, by its name and in full. On a disk any character may be in them.
+    var project: String { folder.lastPathComponent.visibleInLine }
+    var path: String { folder.path(percentEncoded: false).visibleInLine }
+}
+
 extension SessionRow {
-    /// The folder it works in.
-    var project: String { session.folder.lastPathComponent }
+    var project: String { session.project }
 
     /// Where there is room for one word: how long it works, or what has become of it.
     func state(at now: Date, locale: Locale = .current) -> String {

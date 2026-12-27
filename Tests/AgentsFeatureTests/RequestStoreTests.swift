@@ -299,6 +299,21 @@ struct CardWordsTests {
         #expect(face(kind, tool: long).title == "Claude asks for permission")
         #expect(face(kind, tool: long).parts.first == .init(label: "tool", text: long) && face(kind, tool: long).parts.count == 2)
         #expect(face(kind, tool: nil).title == "Claude asks for permission" && face(kind, tool: nil).parts.count == 1)
+        // A title would turn it around, or show its gap as one between words.
+        for name in ["mcp__\u{5D0}__\u{5D1}", "Read Bash", "Read⟨U+000A⟩Bash"] as [String] {
+            #expect(face(kind, tool: name).title == "Claude asks for permission" && face(kind, tool: name).parts.first == .init(label: "tool", text: name))
+        }
+    }
+
+    @Test func theFolderIsAlwaysShownInFull() {
+        func face(_ folder: String?) -> CardFace {
+            CardFace(id: RequestID(), request: PermissionRequest(source: .test, sessionID: "s", folder: folder, tool: "Bash", parts: [.init(label: "command", text: "ls")]), kind: .request(deadline: .now))
+        }
+        let fits = "/" + String(repeating: "f", count: CardFace.longestFolder - 1), long = fits + "f"
+        #expect(face("~/work/shop").folder == "~/work/shop" && face("~/work/shop").parts.count == 1)
+        #expect(face(fits).folder == fits && face(fits).parts.count == 1)
+        #expect(face(long).folder == nil && face(long).parts == [.init(label: "folder", text: long), .init(label: "command", text: "ls")])
+        #expect(face(nil).folder == nil && face(nil).parts.count == 1)
     }
 
     @Test func titlesTellWhatIsAskedOrWas() {
@@ -319,21 +334,13 @@ struct CardWordsTests {
 @MainActor
 struct WholeTextTests {
     @Test func onlyALongRunMayBeBrokenAnywhere() {
-        let short = "swift test --filter Checkout\n\tls  -la "
+        let short = "Claude asks to use  Bash "
         #expect(WholeText.breakable(short) == short && WholeText.breakable("").isEmpty)
         let long = String(repeating: "a", count: 21)
-        #expect(WholeText.breakable("x \(long)\ny") == "x a\(String(repeating: "\u{200B}a", count: 20))\ny")
-        #expect(WholeText.breakable("\(long)\t") != "\(long)\t" && WholeText.breakable("日本語日本語日本") == "日本語日本語日本") // 24 bytes, 8 characters
+        #expect(WholeText.breakable("x \(long) y") == "x a\(String(repeating: "\u{200B}a", count: 20)) y")
+        #expect(WholeText.breakable(String(long.dropLast())) == long.dropLast())
         for text in [short, long, "e\u{301}🙂👨‍👩‍👧" + long] {
             #expect(WholeText.breakable(text).unicodeScalars.filter { $0 != "\u{200B}" }.elementsEqual(text.unicodeScalars))
-        }
-    }
-
-    @Test func blocksAreTheWholeText() {
-        for text in ["", "a", "\n", "a\nb\n", String(repeating: "x\n", count: WholeText.blockLines), String(repeating: "\n", count: 1000) + "end"] {
-            let blocks = WholeText.blocks(of: text)
-            #expect(blocks.joined(separator: "\n") == text && !blocks.isEmpty)
-            #expect(blocks.allSatisfy { $0.count(where: { $0 == "\n" }) < WholeText.blockLines })
         }
     }
 
