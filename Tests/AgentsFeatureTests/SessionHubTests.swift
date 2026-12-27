@@ -53,9 +53,9 @@ struct SessionHubTests {
         let names = (1...6).map { "Session \($0)" }
         let (shell, panel) = try await open(names.map { session($0, .working) } + [session("Asks", .waiting)])
         defer { shell.surfaces.values.forEach { $0.remove() } }
-        #expect(await eventually { words(panel, "Session 4") && words(panel, "Sessions, 2 more") })
+        #expect(await eventually { words(panel, "Session 3") && words(panel, "Sessions, 3 more") })
         #expect(!words(panel, "Session 5"))
-        await press("Sessions, 2 more", panel)
+        await press("Sessions, 3 more", panel)
         #expect(await eventually { words(panel, "Back") && (names + ["Asks"]).allSatisfy { words(panel, $0) } })
         await press("Session 6, shop, Working, 5 min", panel)
         #expect(await eventually { log.opened == ["Session 6"] && shell.surfaces[9]?.model.mode == .collapsed })

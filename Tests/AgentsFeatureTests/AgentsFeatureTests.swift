@@ -88,7 +88,7 @@ struct AgentsStoreTests {
     }
 
     @Test func saysInOneWordWhatHasBecomeOfASession() {
-        let locale = Locale(identifier: "en_US"), now = Date.now
+        let locale = Locale(identifier: "en_US"), now = Date(timeIntervalSince1970: 1_800_000_000)
         func word(_ activity: Session.Activity, isFinished: Bool = false) -> String {
             SessionRow(session: session("a", activity, since: now.timeIntervalSince1970 - 300), isFinished: isFinished).state(at: now, locale: locale)
         }
@@ -122,8 +122,9 @@ struct SessionTilesTests {
         let tiles = SessionTiles(rows(.working, .working, .working, .working))
         #expect(tiles.others.count == 4 && tiles.moreOthers == 0)
         let many = SessionTiles(rows(.waiting, .working, .working, .idle, .idle, .idle, .unknown))
-        #expect(many.others.map(\.session.id.value) == ["1", "2", "3", "4"] && many.moreOthers == 2)
-        #expect(many.tiles(notes: ["Answering is off"]) { _, _ in }.last?.label() == "Sessions, 2 more, Answering is off")
+        #expect(many.others.map(\.session.id.value) == ["1", "2", "3"] && many.moreOthers == 3)
+        #expect((0...6).map(SessionTiles.othersRoom) == [4, 3, 2, 1, 1, 1, 1], "the more wait, the less room")
+        #expect(many.tiles(notes: ["Answering is off"]) { _, _ in }.last?.label() == "Sessions, 3 more, Answering is off")
     }
 
     @Test func restingOnesDoNotCrowdOutTheLiving() async {

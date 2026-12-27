@@ -57,7 +57,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 - **Which tile for what:**
   - *half*: one figure or a few that are always there (Mac, limits). It has 150 pt of height and stands beside another half.
   - *full, 50 to 56 pt*: one thing that wants to be dealt with, with a badge and at most one button ("Open"). In its colour of meaning: `.waiting`, `.warning`, `.failure`. Two at most, then one that counts the rest.
-  - *full, with rows*: a few of many, at most four, then "3 more". The page has all.
+  - *full, with rows*: a few of many, at most four and fewer when something above it is urgent, then "3 more". The page has all.
   - A tile answers at a glance. What has to be read belongs on the page.
 - **`page`** as tall as it needs, a `VStack(spacing: 8)` of parts each `.onTile(tint)`. The hub scrolls it, sets its margins, names it by the module and leads back. There is no page behind a page.
 - **A click** anywhere on a tile with `opensPage` leads to the page; a button in it does its own thing. A row that does something has `RowButtonStyle`, a small button `PillButtonStyle`.

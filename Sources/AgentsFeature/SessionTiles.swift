@@ -4,7 +4,9 @@ import HubStyle
 
 /// The sessions as the overview has them: each that waits on a tile of its own, the others together on one.
 struct SessionTiles {
-    static let waitingRoom = 2, othersRoom = 4
+    static let waitingRoom = 2
+    /// The more wait, the less room for the others, so that the tiles of other modules stay in sight.
+    static func othersRoom(waiting: Int) -> Int { max(4 - waiting, 1) }
 
     let waiting: ArraySlice<SessionRow>
     let moreWaiting: Int
@@ -15,7 +17,7 @@ struct SessionTiles {
     init(_ rows: [SessionRow]) {
         let waiting = rows.filter { $0.status == .waiting }, others = rows.filter { $0.status != .waiting }
         self.waiting = waiting.prefix(Self.waitingRoom)
-        self.others = others.prefix(Self.othersRoom)
+        self.others = others.prefix(Self.othersRoom(waiting: waiting.count))
         moreWaiting = waiting.count - self.waiting.count
         moreOthers = others.count - self.others.count
     }
