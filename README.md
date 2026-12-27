@@ -1,6 +1,6 @@
-# Agent Notch
+# Notch Hub
 
-A macOS app that turns the MacBook notch into a panel for coding agents: it shows live Claude Code sessions and lets you answer a permission request without looking for the window.
+A macOS app that turns the MacBook notch into an interactive hub for what is running on your Mac. It starts with coding agents: live Claude Code sessions, and permission requests you can answer without looking for the window.
 
 **Status:** design. There is no app yet, only a clickable prototype with made-up data: open `prototype/index.html` in a browser.
 
