@@ -29,7 +29,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 ## Version 1.2: tools for developers
 
-17. [Code](code-hosts.md) (built, but for the look of the new design): pull requests, merge requests and builds from GitHub and GitLab.
+17. [Code](code-hosts.md) (built): pull requests, merge requests and builds from GitHub and GitLab.
 18. Long commands: a build or a test run in the terminal is over, or has failed. The first client of the layer for outside programs.
 19. Local servers: what listens on which port, for which project, and stopping it.
 20. Containers: what runs, what fell over.

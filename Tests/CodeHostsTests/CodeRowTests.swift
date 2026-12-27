@@ -80,14 +80,10 @@ struct CodeListTests {
             asked: [request(7, role: .reviewer)], builds: [branch(build(.failed, 15), "main"), branch(build(.running, 1), "next")]
         ))
         #expect(names(rows) == ["#5", "main", "#6", "#4", "#7", "#3", "next", "#2", "#1"])
-        #expect(names(CodeList(rows).rest) == ["#1"] && CodeList(rows).front.count == 8)
     }
 
-    @Test func atMostEightAreShownAndTheOthersAreCounted() {
-        let many = rows(report(mine: (1...9).map { request($0, build(.failed), ago: Double($0)) } + [request(10)]))
-        #expect(CodeList(many).front.count == 8 && names(CodeList(many).rest) == ["#9", "#10"], "the ninth is not lost")
-        let calm = CodeList(rows(report(mine: [request(1), request(2, isDraft: true)])))
-        #expect(calm.front.isEmpty && calm.rest.count == 2 && !calm.isEmpty)
+    @Test func aListIsEmptyOnlyWithoutRows() {
+        #expect(!CodeList(rows(report(mine: [request(1), request(2, isDraft: true)]))).isEmpty)
         #expect(CodeList().isEmpty && CodeList([]).isEmpty)
     }
 

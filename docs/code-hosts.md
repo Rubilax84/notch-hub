@@ -1,6 +1,6 @@
 # Code: pull requests, merge requests and builds
 
-Status: the rules, both hosts and the closed notch are built and wired in, a module by [modules.md](modules.md). The open hub shows a plain list for now; its coloured tile and page come with the new design.
+Status: built and wired in, a module by [modules.md](modules.md).
 
 ## What it is for
 
@@ -8,19 +8,29 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 
 ## What it shows
 
-**Open hub:** one list for all hosts and logins, in groups, what needs the user first.
+**Tile:** one line, 50 pt high, for all hosts and logins. It has the most urgent item: its state in words with the title beside it, the project without its groups, how long ago. On the right are the numbers of reviews asked and of what is ready to merge, each left out at zero. A click opens the page. Its colour is that of the group the item is in:
+
+| Group | Colour |
+| --- | --- |
+| Mine and broken | Red |
+| A review asked | Violet |
+| Ready to merge | Green |
+| Running | Blue |
+| Everything else, or only a trouble | Grey |
+
+**Page:** the same groups in this order, each on a tile of its colour with a heading.
 
 1. Mine and broken: a failed check, a conflict, asked for changes.
 2. A review asked of me.
 3. Mine and ready to merge.
 4. Running now.
-5. Everything else is one line with a number, which unfolds: open, drafts, builds that passed or were stopped, and what is unknown.
+5. Everything else is one line with a number, which unfolds, and is unfolded from the start when there is nothing above it: open, drafts, builds that passed or were stopped, and what is unknown.
 
-The newest comes first in each group. A row: a symbol for the state, the title, the project with the number, how long ago. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. At most eight rows; the others are counted in the last line. A click opens the page in the browser.
+The newest comes first in each group. A row: a badge for the state, the title, the project with the number, the state in words, how long ago. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. Every row is there; the page scrolls. A click opens it in the browser; a row without a usable link only shows.
 
 **Closed notch:** `news` with the number of my builds that failed and of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
 
-**Empty:** no section without a host the user is signed in to, and none when there is nothing to show. A host that does not answer, asks to wait or tells only a part is a quiet line, and only if it has told something before; its rows stay.
+**Empty:** no section without a host the user is signed in to, and none when there is nothing to show. A host that does not answer, asks to wait or tells only a part is a quiet line at the end of the page, and only if it has told something before; its rows stay. The tile tells of it only when there is nothing else to tell.
 
 **Left out of the first version:** merging, approving, starting a build again. They change something for other people and need a design of their own.
 
@@ -66,10 +76,11 @@ flowchart TD
 - `CodeHosts` has the rules and both ports. `CodeBook` keeps what each login told last, `CodeList` gives it out in groups with the most urgent and the counts, `CodeTidings` knows what is new, `CodePace` when each login is due.
 - `HostPrograms` asks an API through a program that signs in by itself. It knows no host by name.
 - `CodeAsker` asks in time, `CodeStore` keeps what the screen shows. Both know the ports only.
+- `CodeSummary` chooses what the tile says, `CodeLook` gives each group its colours and symbols. `CodeTile`, `CodePage` and `CodeEntry` only draw.
 
 ## What it costs
 
-- **While the section is on the screen:** asked once the figures are a minute old, and every minute as long as it is open.
+- **While the tile or the page is on the screen:** asked once the figures are a minute old, and every minute as long as it is open.
 - **While closed**, unlike other modules, it has to ask, or it could not tell of a failure: every 5 minutes, and every minute while a build of mine from the last two hours runs. Between askings there is one wait and no timer.
 - **Not while the display sleeps or there is no network.** On waking it asks at once, but never twice within a minute.
 - After a refusal that login waits as long as the host says, 15 minutes if it does not say, whoever looks. The others go on. Where nobody is signed in, it asks once an hour.
@@ -108,7 +119,6 @@ So the first version asks. What tells it that asking is worth it is a port of it
 
 ## Open
 
-- The tile and the page of the new design.
 - A company's own GitLab or GitHub, as said above.
 - No real review asked of us, no open merge request and no failed build was there while building: these are tested with invented answers in the form of the hosts' schema.
 - More than 20 requests of a kind: the oldest are not seen.
@@ -117,4 +127,4 @@ So the first version asks. What tells it that asking is worth it is a port of it
 
 `swift test --filter 'CodeHostsTests|CodeSourcesTests|CodeFeatureTests'`: scripts stand in for `gh` and `glab`, all names are invented. Each state of a request and a build from both hosts; missing, signed out, slow, refused, half an answer; two logins with the same project; news once for each commit; the pace closed, open, running, asleep and refused; `ModuleContract` in each state.
 
-By hand: `NOTCH_LIVE=1 swift test --filter LiveCode` asks the real hosts and prints numbers only, `NOTCH_PICTURES=<folder> swift test --filter CodePictures` draws the section.
+By hand: `NOTCH_LIVE=1 swift test --filter LiveCode` asks the real hosts and prints numbers only, `NOTCH_PICTURES=<folder> swift test --filter CodePictures` draws the tile and the page in each colour, `HubPictures` all modules together.

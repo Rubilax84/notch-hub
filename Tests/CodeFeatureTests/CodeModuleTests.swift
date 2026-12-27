@@ -2,7 +2,8 @@ import AppKit
 @testable import CodeFeature
 @testable import CodeHosts
 import Foundation
-import HubKit
+@testable import HubKit
+import HubStyle
 @testable import NotchShell
 import SwiftUI
 import Testing
@@ -13,7 +14,7 @@ struct CodeModuleTests {
     private let host = FakeHost()
 
     /// Whether the hub would leave the section out, asked of a real hub.
-    private func isEmpty(_ desk: CodeDesk) -> Bool { ModuleHub([desk.module]).signal.title != "Code" }
+    private func isEmpty(_ desk: CodeDesk) -> Bool { ModuleHub([desk.module]).tiles.isEmpty }
 
     private func asked(_ desk: CodeDesk) async {
         desk.run()
@@ -76,10 +77,11 @@ struct CodeModuleTests {
         }
         #expect(glance(failed: 0, asked: 0) == nil)
         let failed = try #require(glance(failed: 1, asked: 0)), asked = try #require(glance(failed: 0, asked: 2)), both = try #require(glance(failed: 2, asked: 1))
-        #expect(failed.urgency == .news && failed.color == .red && failed.text == "1" && failed.label == "1 build failed")
-        #expect(asked.urgency == .news && asked.color == .orange && asked.text == "2" && asked.label == "2 reviews requested")
+        #expect(failed.urgency == .news && failed.color == Palette.rose && failed.text == "1" && failed.label == "1 build failed")
+        #expect(asked.urgency == .news && asked.color == Palette.lilac && asked.text == "2" && asked.label == "2 reviews requested")
         #expect(both.symbol == failed.symbol && both.text == "3" && both.label == "2 builds failed, 1 review requested")
         #expect(glance(failed: 100, asked: 0)?.text == "99")
+        for glance in [failed, asked] { #expect(NSImage(systemSymbolName: glance.symbol, accessibilityDescription: nil) != nil) }
     }
 
     @Test func toOpenTheHubKeepsItFreshAndToCloseItIsToHaveSeenIt() async throws {
@@ -99,51 +101,151 @@ struct CodeModuleTests {
     }
 
     /// Pressed as VoiceOver presses them.
-    @Test func aRowOpensItsPageAndTheOthersUnfold() async throws {
+    @Test func theTileLeadsToThePageAndARowToItsOwn() async throws {
         let desk = CodeDesk(host)
-        host.say(mine: [CodeDesk.item(1, "Paint", .failed), CodeDesk.item(2, "Polish")])
+        let unlinked = CodeItem(
+            id: .init(host: "GitHub", project: "acme/rocket", name: "#3"), title: "Unlinked", link: nil, commit: "c", changed: desk.now, build: nil,
+            request: CodeRequest(role: .author, isDraft: false, standing: .conflict)
+        )
+        host.say(mine: [CodeDesk.item(1, "Paint", .failed), unlinked, CodeDesk.item(2, "Polish")], asked: [CodeDesk.item(4, "Look", role: .reviewer)])
         let shell = desk.shell()
         defer { shell.surfaces.values.forEach { $0.remove() } }
         #expect(await eventually { !desk.waited.isEmpty })
-        let surface = try #require(shell.surfaces[9])
+        let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
         surface.handle(.clicked)
-        func button(_ words: String) -> NSObject? { surface.panel.map(AccessibleButtons.init)?.first(with: words) }
-        #expect(await eventually { button("Paint") != nil })
-        let row = try #require(button("Paint"))
-        for words in ["Build failed", "acme/rocket #1"] { #expect((row.value(forKey: "accessibilityLabel") as? String)?.contains(words) == true) }
-        #expect(button("Polish") == nil)
-        AccessibleButtons.press(try #require(button("1 more")))
-        #expect(await eventually { button("Polish") != nil })
+        #expect(await eventually { panel.button("Conflict, Unlinked, rocket #3, ")  != nil }, "the newest of the broken")
+        #expect(panel.button("Conflict, ")?.words?.hasSuffix(", 1 review requested") == true)
+        #expect(!AccessibleTree(panel).words.contains("Conflict"), "nothing is read twice")
+        #expect(await eventually { desk.waited.last == 60 }, "to see the tile is to look")
+
+        panel.button("Conflict, ")?.press()
+        #expect(await eventually { panel.button("Paint, Build failed, acme/rocket #1, ") != nil })
+        try await Task.sleep(for: .milliseconds(600)) // the overview is gone
+        #expect(desk.waited.last == 60 && host.asked == 1, "and so is to see the page")
+        let words = AccessibleTree(panel).words
+        for heading in ["Needs fixing", "Waiting for your review"] { #expect(words.contains(heading)) }
+        #expect(!words.contains("Ready to merge") && !words.contains("Building now"), "a group with nothing in it is left out")
+        #expect(words.contains { $0.hasPrefix("Unlinked, Conflict, ") } && panel.button("Unlinked, ") == nil, "nothing is behind it")
+
+        #expect(panel.button("Polish") == nil)
+        let fold = try #require(panel.button("Everything else, 1"))
+        #expect(fold.value(forKey: "accessibilityValue") as? String == "Collapsed")
+        fold.press()
+        #expect(await eventually { panel.button("Polish, Open") != nil && panel.button("Everything else, 1")?.value(forKey: "accessibilityValue") as? String == "Expanded" })
+        panel.button("Everything else, 1")?.press()
+        #expect(await eventually { panel.button("Polish") == nil })
 
         desk.canOpen = false
-        AccessibleButtons.press(row)
+        panel.button("Paint, ")?.press()
         #expect(await eventually { desk.opened.map(\.absoluteString) == ["https://example.org/1"] })
         #expect(surface.model.mode.isOpen, "there is nothing to leave it for")
         desk.canOpen = true
-        AccessibleButtons.press(row)
+        panel.button("Paint, ")?.press()
         #expect(await eventually { desk.opened.count == 2 && !surface.model.mode.isOpen })
+        #expect(await eventually { desk.waited.last == 300 }, "and nobody looks any more")
+    }
+
+    @Test func aPageWithNothingUrgentBeginsUnfoldedAndHasTheTroubles() async throws {
+        let desk = CodeDesk(host)
+        host.say(mine: [CodeDesk.item(2, "Polish")])
+        let shell = desk.shell()
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        #expect(await eventually { !desk.waited.isEmpty })
+        host.say(.silent)
+        desk.pass(300)
+        #expect(await eventually { !desk.store.troubles.isEmpty })
+        let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
+        surface.handle(.clicked)
+        #expect(await eventually { panel.button("Open, Polish, ") != nil })
+        #expect(panel.button("Open, ")?.words?.contains("answer") == false, "the tile has something better to tell")
+        panel.button("Open, ")?.press()
+        #expect(await eventually { panel.button("Polish, Open, acme/rocket #2, ") != nil })
+        #expect(AccessibleTree(panel).words.contains("GitHub does not answer"))
+    }
+
+    @Test func anOpenTileFollowsWhatIsToldAndThePageNamesTheHosts() async throws {
+        let lab = FakeHost("GitLab"), desk = CodeDesk(host, lab)
+        host.say(mine: [CodeDesk.item(1, "Paint", .running)])
+        lab.say(mine: [CodeDesk.item(7, "Pumps", .running, host: "GitLab", ago: 9)])
+        let shell = desk.shell()
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        #expect(await eventually { desk.waited == [60] })
+        let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
+        surface.handle(.clicked)
+        #expect(await eventually { panel.button("Building, Paint, ") != nil && desk.waited.count > 1 })
+        func tint() -> Tint? { ModuleTile.code(desk.store)?.tint }
+        #expect(tint() == CodeGroup.Kind.running.tint)
+        host.say(mine: [CodeDesk.item(1, "Paint", .failed)])
+        desk.pass(60)
+        #expect(await eventually { panel.button("Build failed, Paint, ") != nil && panel.button("Building, ") == nil })
+        #expect(tint() == .failure)
+        panel.button("Build failed, ")?.press()
+        #expect(await eventually { panel.button("Paint, Build failed, GitHub · acme/rocket #1, ") != nil && panel.button("Pumps, Building, GitLab · acme/rocket !7, ") != nil })
+    }
+
+    @Test func whenOnlyATroubleIsLeftTheTileTellsIt() async throws {
+        let desk = CodeDesk(host)
+        host.say(mine: [])
+        let shell = desk.shell()
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        #expect(await eventually { !desk.waited.isEmpty })
+        host.say(.silent)
+        desk.pass(300)
+        #expect(await eventually { !desk.store.troubles.isEmpty })
+        let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
+        surface.handle(.clicked)
+        #expect(await eventually { panel.button("Code, GitHub does not answer") != nil })
+        panel.button("Code, ")?.press()
+        #expect(await eventually { panel.button("Back") != nil && AccessibleTree(panel).words.contains("GitHub does not answer") })
+        #expect(panel.button("Everything else") == nil)
     }
 }
 
-/// The buttons of a window as VoiceOver finds them.
 @MainActor
-struct AccessibleButtons {
-    private let all: [NSObject]
-
-    init(_ panel: NSPanel) {
-        // SwiftUI describes itself only to someone who asks for more than the usual. The call is old, and has no successor.
-        NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true, with: "AXEnhancedUserInterface")
-        panel.contentView?.layoutSubtreeIfNeeded()
-        all = (panel.contentView.map { Self.below($0, 0) } ?? []).filter { $0.value(forKey: "accessibilityRole") as? String == "AXButton" }
+struct CodeTileTests {
+    private let now = CodeDesk.start, locale = Locale(identifier: "en_GB")
+    private func list(_ items: CodeItem...) -> CodeList {
+        var book = CodeBook()
+        book.hear(CodeReport(mine: items, asked: [], builds: []), from: CodeLogin(host: "GitHub"))
+        return CodeList(book.rows(at: now))
     }
 
-    func first(with words: String) -> NSObject? { all.first { ($0.value(forKey: "accessibilityLabel") as? String)?.contains(words) == true } }
+    @Test func hasTheColourOfTheMostUrgent() throws {
+        let rest = CodeDesk.item(1), running = CodeDesk.item(2, "x", .running), ready = CodeDesk.item(3, "x", .passed, .ready)
+        let asked = CodeDesk.item(4, role: .reviewer), failed = CodeDesk.item(5, "x", .failed)
+        let kinds = [list(rest), list(rest, running), list(rest, running, ready), list(rest, running, ready, asked), list(rest, running, ready, asked, failed)]
+            .map { CodeSummary($0, troubles: [CodeLogin(host: "GitLab"): .silent])?.kind }
+        #expect(kinds == [.rest, .running, .ready, .asked, .broken])
+        #expect(CodeGroup.Kind.broken.tint == .failure)
+        for one in CodeGroup.Kind.allCases { #expect(CodeGroup.Kind.allCases.filter { $0.tint == one.tint } == [one]) }
+    }
 
-    static func press(_ button: NSObject) { button.perform(#selector(NSAccessibilityElement.accessibilityPerformPress)) }
+    @Test func countsWhatWaitsAndLeavesOutNothing() throws {
+        let one = try #require(CodeSummary(list(CodeDesk.item(1, "Paint", .failed), CodeDesk.item(2, role: .reviewer), CodeDesk.item(3, "x", .passed, .ready)), troubles: [:]))
+        #expect(one.counts.map(\.kind) == [.asked, .ready] && one.counts.map(\.number) == [1, 1])
+        #expect(one.spoken(at: now, locale: locale) == "Build failed, Paint, rocket #1, 5 min ago, 1 review requested, 1 ready to merge")
+        let ready = try #require(CodeSummary(list(CodeDesk.item(3, "Wings", .passed, .ready)), troubles: [:]))
+        #expect(ready.counts.map(\.kind) == [.ready])
+        let reviews = try #require(CodeSummary(CodeList((1...120).map { CodeRow(CodeDesk.item($0, role: .reviewer), at: now) }), troubles: [:]))
+        #expect(reviews.counts.map(\.spoken) == ["120 reviews requested"])
+        #expect(try #require(CodeSummary(list(CodeDesk.branch(.failed)), troubles: [:])).counts.isEmpty)
+    }
 
-    private static func below(_ element: NSObject, _ depth: Int) -> [NSObject] {
-        guard depth < 40, element.responds(to: #selector(NSAccessibilityElement.accessibilityChildren)) else { return [] }
-        return [element] + (element.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).flatMap { below($0, depth + 1) }
+    @Test func tellsATroubleOnlyWhenThereIsNothingElse() throws {
+        let troubles = [CodeLogin(host: "GitLab"): CodeTrouble.silent, CodeLogin(host: "GitHub"): .refused]
+        #expect(CodeSummary(list(), troubles: [:]) == nil)
+        let alone = try #require(CodeSummary(list(), troubles: troubles))
+        #expect(alone.kind == .rest && alone.spoken(at: now) == "Code, GitHub asks to wait before asking again, GitLab does not answer")
+        let row = try #require(CodeSummary(list(CodeDesk.branch(.passed)), troubles: troubles))
+        #expect(row.spoken(at: now, locale: locale) == "Build passed, main, moon, 5 min ago")
+    }
+
+    @Test func wordsCanBeReadInEachColour() {
+        for kind in CodeGroup.Kind.allCases {
+            for color in [kind.color, .white] { #expect(Contrast.least(color, on: kind.tint) >= Contrast.enough, "\(kind): \(Contrast.least(color, on: kind.tint))") }
+            #expect(Contrast.leastQuiet(on: kind.tint) >= Contrast.enough, "\(kind): \(Contrast.leastQuiet(on: kind.tint))")
+        }
+        #expect(Set(CodeGroup.Kind.allCases.map(\.color)).count == 5 && Set(CodeGroup.Kind.allCases.map(\.plate)).count == 5)
     }
 }
 
@@ -153,16 +255,25 @@ struct CodeWordsTests {
     private func row(_ item: CodeItem) -> CodeRow { CodeRow(item, at: now) }
 
     @Test func everyStateHasItsOwnWordsAndASymbolThatExists() {
-        for state in CodeState.allCases { #expect(NSImage(systemSymbolName: state.symbol, accessibilityDescription: nil) != nil, "\(state)") }
-        #expect(Set(CodeState.allCases.map(\.symbol)).count == CodeState.allCases.count && Set(CodeState.allCases.map(\.title)).count == CodeState.allCases.count)
-        #expect(CodeState.allCases.filter { $0.color == .green } == [.ready], "green only for what is good for certain")
-        #expect(CodeState.allCases.filter { $0.color == .red } == [.failed])
-        #expect(CodeState.allCases.filter { $0.color == .orange } == [.changesRequested, .conflict, .reviewAsked])
+        let states = CodeState.allCases, kinds = CodeGroup.Kind.allCases
+        for symbol in states.map(\.symbol) + kinds.map(\.symbol) + [CodeNotes.symbol] {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
+        }
+        #expect(Set(states.map(\.symbol)).count == states.count && Set(states.map(\.title)).count == states.count)
+        #expect(Set(kinds.map(\.symbol)).count == kinds.count && Set(kinds.map(\.title)).count == kinds.count)
+        #expect(states.filter { $0.kind.color == Palette.green } == [.ready], "green only for what is good for certain")
     }
 
     @Test func tellsWhereItIs() {
         #expect(row(CodeDesk.item(7)).place(withHost: false) == "acme/rocket #7" && row(CodeDesk.item(7, host: "GitLab")).place(withHost: true) == "GitLab · acme/rocket !7")
         #expect(row(CodeDesk.branch(.failed)).place(withHost: false) == "acme/moon" && row(CodeDesk.branch(.failed)).place(withHost: true) == "GitHub · acme/moon")
+        #expect(row(CodeDesk.item(7)).shortPlace == "rocket #7" && row(CodeDesk.branch(.failed, project: "a/b/moon")).shortPlace == "moon")
+        #expect(row(CodeDesk.item(7, project: "")).shortPlace == " #7", "whatever a host may say")
+    }
+
+    @Test func saysAllOfARowAloud() {
+        let locale = Locale(identifier: "en_GB")
+        #expect(row(CodeDesk.item(7, "Paint", .running)).spoken(withHost: true, at: now, locale: locale) == "Paint, Building, GitHub · acme/rocket #7, 5 min ago")
     }
 
     @Test func tellsHowLongAgo() {

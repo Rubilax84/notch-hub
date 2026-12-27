@@ -100,6 +100,7 @@ flowchart TD
   CodeF --> CodeHosts
   CodeF --> Kit
   CodeF --> Shell
+  CodeF --> Style
   Hosts --> CodeHosts
   Hosts --> HostPrograms
   Hosts --> Programs
@@ -129,7 +130,7 @@ flowchart TD
 | `HostPrograms` | Ask an API through a program that signs in by itself | such programs print answers in another way | any host, what the answer means |
 | `GitHubCode`, `GitLabCode` | Ask one host and translate its answer | that host changes | each other, views |
 | `MacNews` | Tell when asking is of use: display and network | the Mac tells it in another way | hosts, views |
-| `CodeFeature` | Asking in time, the list and its glance | the code screen changes | programs, formats |
+| `CodeFeature` | Asking in time, the tile, the page and the glance | the code screen changes | programs, formats |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
 
 The Claude plugin that registers the hook is packaging, not a module.

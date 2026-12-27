@@ -47,7 +47,7 @@ let package = Package(
         .testTarget(name: "ClaudeAdapterTests", dependencies: ["ClaudeAdapter", "Transport", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "TestSupport", "AgentsFeature", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell",
+            "NotchHub", "notch-hook", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "HubStyleTests", dependencies: ["HubStyle", "TestSupport"]),
@@ -64,7 +64,7 @@ let package = Package(
         .testTarget(name: "CodeSourcesTests", dependencies: [
             "CodeHosts", "HostPrograms", "Programs", "GitHubCode", "GitLabCode", "MacNews", "TestSupport",
         ]),
-        .testTarget(name: "CodeFeatureTests", dependencies: ["CodeFeature", "CodeHosts", "HubKit", "NotchShell", "TestSupport"]),
+        .testTarget(name: "CodeFeatureTests", dependencies: ["CodeFeature", "CodeHosts", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "LimitsFeatureTests", dependencies: ["LimitsFeature", "Limits", "HubKit", "NotchShell", "TestSupport"]),
     ]
 )

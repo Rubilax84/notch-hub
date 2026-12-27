@@ -85,3 +85,24 @@ struct WaveTests {
         #expect(Wave.step(of: [line((0.5, 1), (0.75, 1), (1, 1))]) == 0.25)
     }
 }
+
+@MainActor
+struct NameLineTests {
+    /// How far to the right something is drawn, in a line 200 wide.
+    private func ink(_ name: String, in place: String?) throws -> Int {
+        let renderer = ImageRenderer(content: NameLine(name, in: place, size: 13).frame(width: 200, alignment: .leading).foregroundStyle(.white).environment(\.colorScheme, .dark))
+        let picture = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        return try #require((0..<picture.pixelsWide).last { x in (0..<picture.pixelsHigh).contains { (picture.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.3 } })
+    }
+
+    @Test func aLongPlaceIsCutAndNotLost() throws {
+        let name = try ink("Checkout", in: nil)
+        let short = try ink("Checkout", in: "shop"), long = try ink("Checkout", in: String(repeating: "a-long-project-", count: 6))
+        #expect(name < short && short < long && long > 170)
+    }
+
+    @Test func aPlaceWithoutRoomIsLeftOut() throws {
+        let name = "A name that takes nearly all of it"
+        #expect(try ink(name, in: "a-project-with-a-name") == ink(name, in: nil))
+    }
+}

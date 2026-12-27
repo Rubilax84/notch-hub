@@ -1,5 +1,7 @@
 import AgentsFeature
 import AppKit
+@testable import CodeFeature
+@testable import CodeHosts
 import Core
 @testable import HubKit
 import Limits
@@ -21,7 +23,7 @@ private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct HubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case calm, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", card, closed
+        case calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", card, closed
 
         /// The words its tile begins with.
         var page: String? {
@@ -29,6 +31,7 @@ struct HubPictures {
             case .sessions: "Sessions"
             case .mac: "Mac, "
             case .limits: "Limits."
+            case .code: "Build failed, "
             default: nil
             }
         }
@@ -128,7 +131,9 @@ private final class Cast {
         )
         let loadChanges = ModuleChanges(), clock = clock
         let loadModule = HubModule.load(LoadStore(Source(load), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, changes: loadChanges)
-        modules = kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges)]
+        let codeChanges = ModuleChanges(), projects = Projects(kind)
+        let code = CodeStore(hosts: { projects.map { [$0] } ?? [] }, news: NoNews()) { codeChanges.tell() }
+        modules = kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges) { _ in true }]
     }
 
     func play() async {
@@ -223,5 +228,39 @@ private struct Agents: LimitSource {
                 reading("Claude", nil, 44, isNear ? 100 : 59), reading("Claude", "work", 93, 41), reading("Codex", nil, 30, 12), reading("Antigravity", nil, 10, 25),
             ] + (isNear ? [reading("Claude", "a-client-with-a-long-name", 3, 5)] : [])
         }]
+    }
+}
+
+private struct NoNews: CodeNews {
+    func signals() -> AsyncStream<CodeSignal> { AsyncStream { _ in } }
+}
+
+/// A host with a build that failed, or with nothing that needs the user.
+private struct Projects: CodeHost {
+    let login = CodeLogin(host: "GitHub")
+    private let isBusy: Bool
+
+    init?(_ kind: HubPictures.Kind) {
+        if kind == .alone { return nil }
+        isBusy = kind != .calm
+    }
+
+    func look() async -> CodeAnswer {
+        func item(_ number: Int, _ title: String, _ build: CodeBuild.State, _ standing: CodeRequest.Standing = .open, role: CodeRequest.Role = .author, ago minutes: Double) -> CodeItem {
+            CodeItem(
+                id: .init(host: login.host, project: "acme/shop", name: "#\(number)"), title: title, link: nil, commit: "c", changed: .now - minutes * 60,
+                build: CodeBuild(build, since: .now - minutes * 60), request: CodeRequest(role: role, isDraft: false, standing: standing)
+            )
+        }
+        let calm = [item(31, "Darker footer", .passed, ago: 200), item(28, "Fewer fonts", .passed, ago: 3000)]
+        guard isBusy else { return .told(CodeReport(mine: [item(35, "Faster search", .passed, .ready, ago: 25)] + calm, asked: [], builds: [])) }
+        let main = CodeItem(
+            id: .init(host: login.host, project: "acme/shop", name: "main"), title: "main", link: nil, commit: "m", changed: .now - 130,
+            build: CodeBuild(.failed, since: .now - 130), request: nil
+        )
+        return .told(CodeReport(
+            mine: [item(35, "Faster search", .passed, .ready, ago: 25), item(36, "New checkout", .running, ago: 3)] + calm,
+            asked: [item(40, "Pay by card in two steps instead of five", .passed, role: .reviewer, ago: 12), item(38, "Larger pictures", .passed, role: .reviewer, ago: 90)], builds: [main]
+        ))
     }
 }

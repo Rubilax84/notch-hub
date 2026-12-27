@@ -17,17 +17,19 @@ public struct NameLine: View {
     public var body: some View {
         ViewThatFits(in: .horizontal) {
             if let place {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    title.fixedSize()
-                    ViewThatFits(in: .horizontal) { // as wide as it is, or cut to what there is
-                        beside(place).fixedSize()
-                        beside(place).frame(minWidth: Self.readable, idealWidth: Self.readable, maxWidth: .infinity, alignment: .leading)
-                    }
-                }
+                with(beside(place).fixedSize())
+                with(beside(place).frame(minWidth: Self.readable, idealWidth: Self.readable, maxWidth: .infinity, alignment: .leading)) // cut to what there is
             }
             title.truncationMode(.middle)
         }
         .lineLimit(1)
+    }
+
+    private func with(_ place: some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            title.fixedSize()
+            place
+        }
     }
 
     private var title: some View { Text(name).font(.system(size: size, weight: .semibold)) }

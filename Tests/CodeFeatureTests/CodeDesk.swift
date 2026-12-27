@@ -6,6 +6,7 @@ import HubKit
 @testable import NotchShell
 import SwiftUI
 import Synchronization
+import TestSupport
 
 /// A host that says what a test wants, when it wants it.
 final class FakeHost: CodeHost {
@@ -133,4 +134,16 @@ final class CodeDesk {
             changed: now - minutes * 60, build: CodeBuild(state, since: now - minutes * 60), request: nil
         )
     }
+}
+
+/// Buttons as VoiceOver finds and presses them.
+extension NSPanel {
+    func button(_ beginning: String) -> NSObject? {
+        AccessibleTree(self).elements.first { $0.value(forKey: "accessibilityRole") as? String == "AXButton" && $0.words?.hasPrefix(beginning) == true }
+    }
+}
+
+extension NSObject {
+    var words: String? { value(forKey: "accessibilityLabel") as? String }
+    @MainActor func press() { perform(#selector(NSAccessibilityElement.accessibilityPerformPress)) }
 }

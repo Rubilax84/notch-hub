@@ -32,11 +32,16 @@ struct CodePictures {
              CodeReport(mine: [item(7, "New engine", .running, host: "GitLab", project: "acme/engines/liquid-fuel-and-other-things", ago: 4), item(9, "Old engine", .passed, .conflict, host: "GitLab", project: "acme/engines", ago: 1500)], asked: [], builds: [CodeDesk.branch(.passed, project: "acme/fuel", host: "GitLab", ago: 33, from: now)], isPartial: true))
         case "many":
             (CodeReport(mine: (1...7).map { item($0, "Request number \($0)", $0 % 2 == 0 ? .failed : .passed, $0 % 2 == 0 ? .open : .ready, ago: Double($0 * 7)) } + calm, asked: (50...53).map { item($0, "Please look at \($0)", .passed, role: .reviewer, ago: Double($0)) }, builds: []), nil)
+        case "ready": (CodeReport(mine: [item(40, "Bigger windows", .passed, .ready, ago: 180)], asked: [], builds: []), nil)
+        case "running": (CodeReport(mine: [item(40, "Bigger windows", .running, ago: 2)] + calm, asked: [], builds: []), nil)
+        case "crowd":
+            (CodeReport(mine: [item(1, "Count down in seconds and tell everyone in the building about it", .passed, .changesRequested, project: "acme/a-project-with-a-name-that-does-not-end", ago: 14)] + (2...130).map { item($0, "Request \($0)", .passed, .ready, ago: Double($0)) }, asked: (200...320).map { item($0, "Look at \($0)", .passed, role: .reviewer, ago: Double($0)) }, builds: []), nil)
+        case "trouble": (CodeReport(mine: [], asked: [], builds: [], isPartial: true), CodeReport(mine: [], asked: [], builds: [], isPartial: true))
         default: (CodeReport(mine: calm, asked: [], builds: [CodeDesk.branch(.passed, ago: 40, from: now)]), nil)
         }
     }
 
-    @Test(arguments: ["calm", "failed", "reviews", "both", "many"], [false, true])
+    @Test(arguments: ["calm", "failed", "reviews", "ready", "running", "both", "many", "crowd", "trouble"], [false, true])
     func code(kind: String, isContrast: Bool) async throws {
         let gitHub = FakeHost(), gitLab = FakeHost("GitLab"), told = Self.reports(kind)
         let desk = told.gitLab == nil ? CodeDesk(gitHub) : CodeDesk(gitHub, gitLab)
@@ -51,12 +56,12 @@ struct CodePictures {
         try await draw(name + "-closed", shell)
         shell.surfaces.values.forEach { $0.handle(.clicked) }
         try await draw(name, shell)
-        if kind == "calm" {
-            for surface in shell.surfaces.values {
-                let fold = try #require(surface.panel.map(AccessibleButtons.init)?.first(with: "4 items"))
-                AccessibleButtons.press(fold)
-            }
-            try await draw(name + "-unfolded", shell)
+        let tile = try #require(CodeSummary(desk.store.list, troubles: desk.store.troubles)?.spoken(at: .now).prefix(12))
+        for surface in shell.surfaces.values { try #require(surface.panel?.button(String(tile))).press() }
+        try await draw(name + "-page", shell)
+        if kind == "both" {
+            for surface in shell.surfaces.values { try #require(surface.panel?.button("Everything else")).press() }
+            try await draw(name + "-page-unfolded", shell)
         }
         shell.surfaces.values.forEach { $0.remove() }
     }

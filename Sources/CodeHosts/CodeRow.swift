@@ -92,8 +92,6 @@ public struct CodeGroup: Identifiable, Equatable, Sendable {
 
 /// All that is known, in its order, for whoever shows it.
 public struct CodeList: Equatable, Sendable {
-    static let most = 8
-
     /// `rows` as the book orders them.
     public let rows: [CodeRow]
 
@@ -112,9 +110,4 @@ public struct CodeList: Equatable, Sendable {
     }
 
     public func count(of kind: CodeGroup.Kind) -> Int { rows.count { $0.state.kind == kind } }
-
-    /// A few that matter.
-    public var front: [CodeRow] { Array(rows.prefix { $0.state.kind != .rest }.prefix(Self.most)) }
-    /// The others, to stand behind a number.
-    public var rest: [CodeRow] { Array(rows.dropFirst(front.count)) }
 }

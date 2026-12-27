@@ -15,6 +15,9 @@ public final class CodeStore {
     /// There are rows of more than one host.
     private(set) var hasSeveralHosts = false
 
+    /// `nil` when there is nothing to show.
+    var summary: CodeSummary? { CodeSummary(list, troubles: troubles) }
+
     @ObservationIgnored private var book = CodeBook()
     @ObservationIgnored private let asker: CodeAsker
     @ObservationIgnored private let now: () -> Date
