@@ -20,11 +20,11 @@ extension Screen {
     @MainActor
     init?(_ screen: NSScreen, windows: [CGRect]) {
         guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
-        var notch: CGSize?
-        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea, screen.safeAreaInsets.top > 0 {
-            notch = CGSize(width: right.minX - left.maxX, height: screen.safeAreaInsets.top)
-        }
+        let camera = Camera(
+            display: screen.frame, visible: screen.visibleFrame, safeTop: screen.safeAreaInsets.top,
+            left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea
+        )
         let id = number.uint32Value
-        self.init(id: id, frame: screen.frame, notch: notch, isCovered: CoveredDisplays.isCovered(CGDisplayBounds(id), by: windows))
+        self.init(id: id, frame: screen.frame, camera: camera, isCovered: CoveredDisplays.isCovered(CGDisplayBounds(id), by: windows))
     }
 }

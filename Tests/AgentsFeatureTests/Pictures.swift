@@ -11,8 +11,8 @@ import TestSupport
 @MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["NOTCH_PICTURES"] != nil))
 struct Pictures {
     private let desk = Desk()
-    private let inner = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), notch: CGSize(width: 185, height: 32))
-    private let outer = Screen(id: 10, frame: CGRect(x: -17000, y: -20000, width: 1920, height: 1080), notch: nil)
+    private let inner = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), camera: .notch(CGRect(x: -19336.5, y: -19050, width: 185, height: 32)))
+    private let outer = Screen(id: 10, frame: CGRect(x: -17000, y: -20000, width: 1920, height: 1080))
 
     private func shell(on pointer: Screen) -> NotchShell<AnyView> {
         let middle = CGPoint(x: pointer.frame.midX, y: pointer.frame.midY)

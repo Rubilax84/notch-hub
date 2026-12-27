@@ -11,8 +11,9 @@ import TestSupport
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct RequestCardTests {
     private final class World {
-        var screens = [Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), notch: CGSize(width: 185, height: 32))]
+        var screens = [Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), camera: .notch(RequestCardTests.notch))]
     }
+    private nonisolated static let notch = CGRect(x: -19336.5, y: -19050, width: 185, height: 32)
     private let world = World()
     private let desk = Desk()
     private var screen: Screen { world.screens[0] }
@@ -48,6 +49,7 @@ struct RequestCardTests {
     }
 
     private func click(_ title: String, in panel: NSPanel) async throws {
+        _ = await eventually { button(title, in: panel) != nil }
         let point = try middle(of: title, in: panel)
         mouse(.leftMouseDown, at: point, in: panel)
         try await Task.sleep(for: .milliseconds(60))
@@ -84,7 +86,7 @@ struct RequestCardTests {
         for (before, after) in zip(closing, closing.dropFirst()) { #expect(after.height <= before.height + 1) }
         #expect(open.width > 410 && open.height > 150)
         #expect(closing.last!.width < 190 && closing.last!.height < 34)
-        #expect(panel.frame.size == screen.notch)
+        #expect(await eventually { panel.frame == Self.notch.integral })
     }
 
     @Test func aRealClickAnswersOnce() async throws {
@@ -94,7 +96,7 @@ struct RequestCardTests {
         #expect(await desk.isFront(id))
         try await settle()
         let panel = try panel(shell)
-        #expect(desk.store.isRead) // a short one is all there
+        #expect(await eventually { desk.store.isRead }) // a short one is all there
         try await click("Allow", in: panel)
         #expect(reply.sent.isEmpty, "the store's clock has not moved: the button is dead")
         desk.pass()
@@ -109,8 +111,13 @@ struct RequestCardTests {
         defer { end(shell) }
         #expect(await desk.isFront(await desk.ask("/tmp/a.md", as: "file_path", tool: "Write", more: [.init(label: "content", text: "Hello")])))
         try await settle()
-        let words = AccessibleTree(try panel(shell)).words.joined(separator: "|")
-        for part in ["file_path", "/tmp/a.md", "content", "Hello"] { #expect(words.contains(part), "\(part) is not in \(words)") }
+        let panel = try panel(shell), parts = ["file_path", "/tmp/a.md", "content", "Hello"]
+        var words = ""
+        let isAllThere = await eventually {
+            words = AccessibleTree(panel).words.joined(separator: "|")
+            return parts.allSatisfy(words.contains)
+        }
+        #expect(isAllThere, "one of \(parts) is not in \(words)")
         #expect(!words.contains("command"))
     }
 
@@ -143,7 +150,7 @@ struct RequestCardTests {
         await desk.broker.leaveToAgent(a)
         #expect(await desk.isFront(b))
         try await settle()
-        #expect(desk.store.isRead)
+        #expect(await eventually { desk.store.isRead })
         desk.pass(.seconds(2))
         mouse(.leftMouseUp, at: point, in: panel)
         try await Task.sleep(for: .milliseconds(100))
@@ -168,14 +175,14 @@ struct RequestCardTests {
         #expect(reply.sent.isEmpty && desk.store.front != nil)
         var steps = 0
         while !desk.store.isRead, steps < 30 {
-            #expect(button("More Below", in: panel) != nil, "nothing says that there is more")
+            #expect(await eventually { desk.store.isRead || button("More Below", in: panel) != nil }, "nothing says that there is more")
+            if desk.store.isRead { break }
             try await click("More Below", in: panel)
             try await Task.sleep(for: .milliseconds(450))
             steps += 1
         }
         #expect(desk.store.isRead && steps > 2, "\(steps) steps")
-        #expect(button("More Below", in: panel) == nil)
-        #expect(isOn("Allow", in: panel) == true)
+        #expect(await eventually { button("More Below", in: panel) == nil && isOn("Allow", in: panel) == true })
         desk.pass()
         try await click("Allow", in: panel)
         #expect(await eventually { reply.sent == [.allow] })
@@ -213,21 +220,28 @@ struct RequestCardTests {
         #expect(!desk.store.isRead)
         panel.scrollToEnd()
         #expect(await eventually { desk.store.isRead })
-        try await Task.sleep(for: .milliseconds(300))
+        // Drawn a moment after it has come into view: later on a busy Mac.
+        var ink = 0
+        #expect(try await eventually {
+            ink = try inkOfTheLastLine(in: panel)
+            return ink > 1000
+        }, "\(ink) bright points where forty characters should be")
+    }
+
+    private func inkOfTheLastLine(in panel: NSPanel) throws -> Int {
         let view = try #require(panel.contentView), bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
         let buttons = try middle(of: "Leave to Claude", in: panel)
         // The last line stands about 45 points above the buttons, at the left of the text.
         let bottom = Int((panel.frame.maxY - buttons.y - 30) * scale), left = Int((SurfaceLayout.shadowMargin.width + 42) * scale)
-        let ink = (bottom - Int(34 * scale)..<bottom).reduce(0) { sum, y in
+        return (bottom - Int(34 * scale)..<bottom).reduce(0) { sum, y in
             sum + (left..<left + Int(250 * scale)).count { (bitmap.colorAt(x: $0, y: y)?.usingColorSpace(.deviceRGB)?.greenComponent ?? 0) > 0.7 }
         }
-        #expect(ink > 1000, "\(ink) bright points where forty characters should be")
     }
 
     @Test func movesToAnotherDisplayWithDeadButtons() async throws {
-        let other = Screen(id: 10, frame: CGRect(x: -17000, y: -20000, width: 2560, height: 1440), notch: nil)
+        let other = Screen(id: 10, frame: CGRect(x: -17000, y: -20000, width: 2560, height: 1440))
         world.screens.insert(other, at: 1)
         let shell = shell(), reply = FakeReply()
         defer { end(shell) }
@@ -238,12 +252,12 @@ struct RequestCardTests {
         shell.arrange()
         try await settle()
         let panel = try panel(shell, 10)
-        #expect(shell.surfaces.count == 1 && button("Deny", in: panel) != nil)
+        #expect(await eventually { shell.surfaces.count == 1 && button("Deny", in: panel) != nil })
         try await click("Deny", in: panel)
         #expect(reply.sent.isEmpty)
         // Another resolution of the same display moves the card as well.
         desk.pass()
-        world.screens = [Screen(id: 10, frame: CGRect(x: -17000, y: -20000, width: 1920, height: 1080), notch: nil)]
+        world.screens = [Screen(id: 10, frame: CGRect(x: -17000, y: -20000, width: 1920, height: 1080))]
         shell.arrange()
         try await Task.sleep(for: .milliseconds(200))
         try await click("Deny", in: panel)
@@ -262,7 +276,8 @@ struct RequestCardTests {
         try await settle()
         desk.pass()
         let panel = try panel(shell)
-        #expect(button("Allow", in: panel) == nil && button("Deny", in: panel) == nil && button("Dismiss", in: panel) != nil)
+        #expect(await eventually { button("Dismiss", in: panel) != nil })
+        #expect(button("Allow", in: panel) == nil && button("Deny", in: panel) == nil)
         try await click("Open Session", in: panel)
         #expect(await desk.isFront(nil))
         #expect(opened == ["Checkout tests"])
@@ -275,6 +290,7 @@ struct RequestCardTests {
         try await settle()
         desk.pass()
         let panel = try panel(shell)
+        #expect(await eventually { button("Dismiss", in: panel) != nil })
         #expect(button("Open Session", in: panel) == nil)
         try await click("Dismiss", in: panel)
         #expect(await desk.isFront(nil))
@@ -291,12 +307,12 @@ struct RequestCardTests {
         let panel = try panel(shell)
         let swap = try await SurfaceFrame.record(panel)
         try await settle()
-        #expect(button("Allow", in: panel) != nil)
+        #expect(await eventually { button("Allow", in: panel) != nil })
         desk.pass()
         desk.press(.leave, id)
         let back = try await SurfaceFrame.record(panel)
         for frame in swap + back { #expect(abs(frame.top - screen.frame.maxY) < 1 && frame.width > 410) } // it never closes in between
-        #expect(shell.surfaces[9]?.model.mode == .pinned && button("Allow", in: panel) == nil)
+        #expect(await eventually { shell.surfaces[9]?.model.mode == .pinned && button("Allow", in: panel) == nil })
     }
 
     /// The time left is drawn once a second, not with every frame.

@@ -31,7 +31,7 @@ final class SurfaceController {
             onClick: { [weak self] in self?.handle(.clicked) },
             content: { [weak self] page in content(page) { self?.handle(.dismissed) } }
         )
-        window = SurfaceWindow(content: view, frame: model.layout.windowFrame(on: screen.frame, isOpen: false), shrinkDelay: delays.shrink)
+        window = SurfaceWindow(content: view, frame: model.layout.windowFrame(isOpen: false), shrinkDelay: delays.shrink)
     }
 
     var panel: NotchPanel? { window?.panel }
@@ -43,8 +43,8 @@ final class SurfaceController {
 
     func update(screen: Screen, surface: Surface, signal: HubSignal) {
         let place = DisplayPlace(screen)
-        let frame = SurfaceLayout(surface: surface, signal: signal).windowFrame(on: place.frame, isOpen: model.mode.isOpen)
-        window?.fit(to: frame, atOnce: place != model.place)
+        let frame = SurfaceLayout(surface: surface, signal: signal).windowFrame(isOpen: model.mode.isOpen)
+        window?.fit(to: frame, atOnce: place != model.place || surface != model.surface)
         if model.place != place { model.place = place }
         if model.surface != surface { model.surface = surface }
         if model.signal != signal { model.signal = signal }
@@ -67,16 +67,13 @@ final class SurfaceController {
     func handle(_ event: NotchEvent) {
         let old = model.mode, new = NotchModeReducer.reduce(old, event)
         guard new != old else { return }
-        if new.isOpen != old.isOpen { window?.fit(to: model.layout.windowFrame(on: model.place.frame, isOpen: new.isOpen)) }
+        if new.isOpen != old.isOpen { window?.fit(to: model.layout.windowFrame(isOpen: new.isOpen)) }
         model.mode = new
         onChange(old, new)
     }
 
     private var drawnFrame: CGRect {
-        let window = model.layout.windowFrame(on: model.place.frame, isOpen: model.mode.isOpen)
-        return CGRect(
-            x: window.midX - model.drawnSize.width / 2, y: window.maxY - model.drawnSize.height,
-            width: model.drawnSize.width, height: model.drawnSize.height
-        )
+        let top = model.layout.top, size = model.drawnSize
+        return CGRect(x: top.x - size.width / 2, y: top.y - size.height, width: size.width, height: size.height)
     }
 }

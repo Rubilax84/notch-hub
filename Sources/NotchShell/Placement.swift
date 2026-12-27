@@ -3,13 +3,20 @@ import CoreGraphics
 struct Screen: Equatable, Identifiable {
     let id: CGDirectDisplayID
     let frame: CGRect
-    /// The size of the camera housing, on a display that has one.
-    let notch: CGSize?
+    var camera: Camera?
     /// A full screen app has the whole display.
     var isCovered = false
 
-    /// Beside the camera there is room even then.
-    fileprivate var canShowTheHub: Bool { notch != nil || !isCovered }
+    fileprivate var surface: Surface {
+        switch camera {
+        case .notch(let housing): .notch(housing)
+        case .island(let point): .capsule(below: point)
+        case nil: .capsule(below: CGPoint(x: frame.midX, y: frame.maxY))
+        }
+    }
+
+    /// Beside a notch there is room even then.
+    fileprivate var canShowTheHub: Bool { surface.housing != nil || !isCovered }
 
     /// The pointer at the very top of a display has the height of its upper edge.
     fileprivate func holds(_ pointer: CGPoint) -> Bool {
@@ -17,10 +24,16 @@ struct Screen: Equatable, Identifiable {
     }
 }
 
-/// What the hub looks like on one display.
+/// What the hub looks like on one display and where it is fastened, in screen coordinates.
 enum Surface: Equatable {
-    case notch(CGSize)
-    case capsule
+    /// One piece with the camera housing, which is this large.
+    case notch(CGRect)
+    /// On its own, with the middle of its upper edge right under this point.
+    case capsule(below: CGPoint)
+
+    var housing: CGRect? {
+        if case .notch(let housing) = self { housing } else { nil }
+    }
 }
 
 /// Where the hub stands.
@@ -37,15 +50,12 @@ enum PlacementPolicy {
         let isBusy = signal.state != .quiet || signal.attention != nil
         var placement = Placement()
         for screen in screens where screen.canShowTheHub {
-            if let notch = screen.notch {
-                placement.surfaces[screen.id] = .notch(notch)
-            } else if isBusy {
-                placement.surfaces[screen.id] = .capsule
-            }
+            let surface = screen.surface
+            if isBusy || surface.housing != nil { placement.surfaces[screen.id] = surface }
         }
         if signal.attention != nil {
             let able = screens.filter(\.canShowTheHub)
-            let chosen = able.first { $0.id == current } ?? able.first { $0.holds(pointer) } ?? able.first { $0.notch != nil } ?? able.first
+            let chosen = able.first { $0.id == current } ?? able.first { $0.holds(pointer) } ?? able.first { $0.camera != nil } ?? able.first
             placement.attention = chosen?.id
         }
         return placement

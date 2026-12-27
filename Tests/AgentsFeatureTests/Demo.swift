@@ -34,7 +34,7 @@ struct Demo {
         print("DEMO \(name) \(Double((began.duration(to: .now) / .milliseconds(10)).rounded()) / 100)")
         try await Task.sleep(for: .seconds(time))
         guard let folder = ProcessInfo.processInfo.environment["NOTCH_DEMO"], folder.hasPrefix("/"),
-              let panel = shell.surfaces.values.first(where: { $0.model.surface != .capsule })?.panel else { return }
+              let panel = shell.surfaces.values.first(where: { $0.model.surface.housing != nil })?.panel else { return }
         let camera = Process()
         camera.executableURL = URL(filePath: "/usr/sbin/screencapture")
         camera.arguments = ["-x", "-o", "-l\(panel.windowNumber)", "\(folder)/\(name.replacing(" ", with: "-")).png"]
@@ -46,7 +46,7 @@ struct Demo {
     private func start() async -> NotchShell<AnyView> {
         await desk.know()
         let screens = NSScreen.screens.compactMap { Screen($0, windows: []) }
-        let main = screens.first { $0.notch != nil } ?? screens[0]
+        let main = screens.first { $0.camera != nil } ?? screens[0]
         let pointer = CGPoint(x: main.frame.midX, y: main.frame.midY)
         let shell = desk.shell(Surroundings(screens: { screens }, pointer: { pointer }, announce: { _ in }))
         shell.arrange()

@@ -4,9 +4,13 @@ import SwiftUI
 import Testing
 import TestSupport
 
-private let notch = CGSize(width: 185, height: 32)
-private let macBook = Screen(id: 1, frame: CGRect(x: 0, y: 0, width: 1512, height: 982), notch: notch)
-private let external = Screen(id: 2, frame: CGRect(x: -557, y: 982, width: 2560, height: 1440), notch: nil)
+private let notch = CGRect(x: 663.5, y: 950, width: 185, height: 32)
+private let macBook = Screen(id: 1, frame: CGRect(x: 0, y: 0, width: 1512, height: 982), camera: .notch(notch))
+private let external = Screen(id: 2, frame: CGRect(x: -557, y: 982, width: 2560, height: 1440))
+private let capsule = Surface.capsule(below: CGPoint(x: 723, y: 2422))
+/// The same Mac with an island: its menu bar is 45 high.
+private let underIsland = CGPoint(x: 756, y: 937)
+private let islandMac = Screen(id: 1, frame: macBook.frame, camera: .island(below: underIsland))
 
 private let attention = Attention(id: UUID(), title: "Look")
 private let quiet = HubSignal(state: .quiet, count: 0, label: "quiet")
@@ -18,8 +22,8 @@ private func place(_ screens: [Screen], _ signal: HubSignal, pointer: CGPoint = 
 }
 
 struct PlacementPolicyTests {
-    private let covered = Screen(id: 2, frame: external.frame, notch: nil, isCovered: true)
-    private let third = Screen(id: 3, frame: CGRect(x: 4000, y: 0, width: 1000, height: 800), notch: nil)
+    private let covered = Screen(id: 2, frame: external.frame, isCovered: true)
+    private let third = Screen(id: 3, frame: CGRect(x: 4000, y: 0, width: 1000, height: 800))
 
     @Test func aQuietHubIsOnlyInTheNotch() {
         #expect(place([macBook, external], quiet) == Placement(surfaces: [1: .notch(notch)]))
@@ -29,11 +33,11 @@ struct PlacementPolicyTests {
     @Test(arguments: [HubSignal.State.working, .finished, .waiting])
     func aBusyHubIsOnEveryDisplay(state: HubSignal.State) {
         let signal = HubSignal(state: state, count: 1, label: "")
-        #expect(place([macBook, external], signal) == Placement(surfaces: [1: .notch(notch), 2: .capsule]))
+        #expect(place([macBook, external], signal) == Placement(surfaces: [1: .notch(notch), 2: capsule]))
     }
 
     @Test func attentionOpensTheDisplayWithThePointer() {
-        #expect(place([macBook, external], asking) == Placement(surfaces: [1: .notch(notch), 2: .capsule], attention: 1))
+        #expect(place([macBook, external], asking) == Placement(surfaces: [1: .notch(notch), 2: capsule], attention: 1))
         #expect(place([macBook, external], asking, pointer: onExternal).attention == 2)
         #expect(place([macBook, external], asking, pointer: CGPoint(x: 700, y: 982)).attention == 1) // at the very top of the lower one
         #expect(place([macBook, external], asking, pointer: CGPoint(x: 0, y: 2422)).attention == 2) // and of the upper one
@@ -62,8 +66,16 @@ struct PlacementPolicyTests {
         #expect(place([macBook, covered], asking, pointer: onExternal, current: 2).attention == 1)
         #expect(place([covered, third], asking, pointer: onExternal).attention == 3)
         #expect(place([covered], asking, pointer: onExternal) == Placement()) // nowhere to go: the asker decides without us
-        let inner = Screen(id: 1, frame: macBook.frame, notch: notch, isCovered: true)
+        let inner = Screen(id: 1, frame: macBook.frame, camera: .notch(notch), isCovered: true)
         #expect(place([inner, external], asking).attention == 1) // the strip beside the camera is free even then
+    }
+
+    @Test func anIslandShowsTheHubByTheRulesOfTheCapsule() {
+        #expect(place([islandMac], quiet) == Placement())
+        #expect(place([islandMac, external], HubSignal(state: .working, count: 1, label: "")).surfaces == [1: .capsule(below: underIsland), 2: capsule])
+        #expect(place([external, islandMac], asking, pointer: CGPoint(x: -900, y: -900)).attention == 1) // the built-in one, as with a notch
+        let taken = Screen(id: 1, frame: macBook.frame, camera: .island(below: underIsland), isCovered: true)
+        #expect(place([taken, external], asking) == Placement(surfaces: [2: capsule], attention: 2)) // no black strip to stand in
     }
 }
 
@@ -128,20 +140,21 @@ struct NotchModeReducerTests {
 struct SurfaceLayoutTests {
     @Test func quietIsExactlyTheNotch() {
         let layout = SurfaceLayout(surface: .notch(notch), compact: .nothing)
-        #expect(layout.windowFrame(on: macBook.frame, isOpen: false) == CGRect(x: 663.5, y: 950, width: 185, height: 32))
+        #expect(layout.compactWidth == 185 && layout.rowHeight(isOpen: false) == 32 && layout.top == CGPoint(x: 756, y: 982))
+        #expect(layout.windowFrame(isOpen: false) == CGRect(x: 663, y: 950, width: 186, height: 32))
     }
 
     /// The first menu bar icon stands 36 pt from the notch.
     @Test func busyLeavesTheMenuBarIconsFree() {
-        let frame = SurfaceLayout(surface: .notch(notch), compact: .count).windowFrame(on: macBook.frame, isOpen: false)
+        let layout = SurfaceLayout(surface: .notch(notch), compact: .count), frame = layout.windowFrame(isOpen: false)
         #expect(frame.midX == 756 && frame.maxY == 982 && frame.height == 32)
-        #expect(frame.maxX - (756 + notch.width / 2) <= 36)
+        #expect((layout.compactWidth - 185) / 2 + layout.flare(isOpen: false) <= 36)
     }
 
     @Test func theCapsuleStandsBelowTheTopOfItsDisplay() {
-        let layout = SurfaceLayout(surface: .capsule, compact: .count)
-        #expect(layout.windowFrame(on: external.frame, isOpen: false) == CGRect(x: 695, y: 2394, width: 56, height: 26))
-        #expect(layout.windowFrame(on: external.frame, isOpen: true).maxY == 2420)
+        let layout = SurfaceLayout(surface: capsule, compact: .count)
+        #expect(layout.windowFrame(isOpen: false) == CGRect(x: 695, y: 2394, width: 56, height: 26))
+        #expect(layout.windowFrame(isOpen: true).maxY == 2420)
         #expect(layout.flare(isOpen: true) == 0)
         #expect(layout.bottomRadius(isOpen: false) == 13)
         #expect(layout.rowHeight(isOpen: true) > layout.rowHeight(isOpen: false))
@@ -149,21 +162,38 @@ struct SurfaceLayoutTests {
 
     @Test(arguments: [SurfaceLayout.Compact.nothing, .dot, .count])
     func openIsWideEnoughWhateverTheState(compact: SurfaceLayout.Compact) {
-        let frame = SurfaceLayout(surface: .notch(notch), compact: compact).windowFrame(on: macBook.frame, isOpen: true)
+        let frame = SurfaceLayout(surface: .notch(notch), compact: compact).windowFrame(isOpen: true)
         #expect(frame.width == SurfaceLayout.openWidth + 20 + 88 && frame.midX == 756 && frame.maxY == 982)
+    }
+
+    @Test func cornersAreAShareOfTheHeight() {
+        func layout(_ height: CGFloat) -> SurfaceLayout {
+            SurfaceLayout(surface: .notch(CGRect(x: 0, y: 0, width: 185, height: height)), compact: .count)
+        }
+        #expect(layout(32).bottomRadius(isOpen: false) == 9 && layout(32).flare(isOpen: false) == 6)
+        #expect(layout(16).bottomRadius(isOpen: false) == 4.5 && layout(16).flare(isOpen: false) == 3)
+        #expect(layout(16).bottomRadius(isOpen: true) == 24 && layout(16).flare(isOpen: true) == 10) // the open surface keeps its own
+    }
+
+    @Test func theOpenRowHasRoomForItsButtonBesideALowNotch() {
+        func row(_ height: CGFloat, isOpen: Bool) -> CGFloat {
+            SurfaceLayout(surface: .notch(CGRect(x: 0, y: 0, width: 111, height: height)), compact: .count).rowHeight(isOpen: isOpen)
+        }
+        #expect(row(20, isOpen: true) == 28 && row(20, isOpen: false) == 20)
+        #expect(row(33.5, isOpen: true) == 33.5 && row(33.5, isOpen: false) == 33.5)
     }
 }
 
 struct CompactTests {
     @Test func attentionElsewhereIsADot() {
-        #expect(SurfaceLayout(surface: .capsule, signal: quiet).compact == .nothing)
-        #expect(SurfaceLayout(surface: .capsule, signal: HubSignal(state: .working, count: 1, label: "")).compact == .count)
-        #expect(SurfaceLayout(surface: .capsule, signal: asking).compact == .dot)
+        #expect(SurfaceLayout(surface: capsule, signal: quiet).compact == .nothing)
+        #expect(SurfaceLayout(surface: capsule, signal: HubSignal(state: .working, count: 1, label: "")).compact == .count)
+        #expect(SurfaceLayout(surface: capsule, signal: asking).compact == .dot)
     }
 
     @Test func theDotTakesNoMoreRoomThanANumber() {
-        let capsule = SurfaceLayout(surface: .capsule, compact: .dot).windowFrame(on: external.frame, isOpen: false)
-        #expect(capsule.width == capsule.height)
+        let circle = SurfaceLayout(surface: capsule, compact: .dot).windowFrame(isOpen: false)
+        #expect(circle.width == circle.height)
         #expect(SurfaceLayout(surface: .notch(notch), compact: .dot).compactWidth == SurfaceLayout(surface: .notch(notch), compact: .count).compactWidth)
         #expect(SurfaceLayout(surface: .notch(notch), compact: .dot).flare(isOpen: false) == 6)
         #expect(SurfaceLayout(surface: .notch(notch), compact: .nothing).flare(isOpen: false) == 0)
@@ -189,13 +219,14 @@ struct NotchShapeTests {
 @MainActor @Suite(.timeLimit(.minutes(1)))
 struct SurfaceControllerTests {
     /// Far from every display, so that a test run shows nothing.
-    private let away = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), notch: notch)
+    private let away = Report.notches[0].screen
+    private let hole = Surface.notch(Report.notches[0].hole)
     private let working = HubSignal(state: .working, count: 1, label: "")
     private final class Counter { var value = 0 }
 
     private func make(_ closes: Counter = Counter()) -> SurfaceController {
         let delays = SurfaceController.Delays(rest: .milliseconds(40), leave: .milliseconds(40), shrink: .milliseconds(40))
-        return SurfaceController(screen: away, surface: .notch(notch), signal: working, title: "T", delays: delays,
+        return SurfaceController(screen: away, surface: hole, signal: working, title: "T", delays: delays,
                                  onChange: { if $1.overview == .closed, $0.overview != .closed { closes.value += 1 } }) { _, _ in Text("Content") }
     }
 
@@ -260,7 +291,7 @@ struct SurfaceControllerTests {
             var body: some View { Color.clear.onAppear { tell(isActive) } }
         }
         var seen: [Bool] = []
-        let surface = SurfaceController(screen: away, surface: .notch(notch), signal: working, title: "T", onChange: { _, _ in }) { _, _ in Probe { seen.append($0) } }
+        let surface = SurfaceController(screen: away, surface: hole, signal: working, title: "T", onChange: { _, _ in }) { _, _ in Probe { seen.append($0) } }
         surface.handle(.clicked)
         try await Task.sleep(for: .milliseconds(200))
         #expect(seen == [true] && surface.panel?.isKeyWindow == false)
@@ -269,8 +300,18 @@ struct SurfaceControllerTests {
 
     @Test func takesANewSignalAndSurface() {
         let surface = make()
-        surface.update(screen: external, surface: .capsule, signal: HubSignal(state: .waiting, count: 2, label: ""))
-        #expect(surface.model.surface == .capsule && surface.model.signal.count == 2 && surface.model.place == DisplayPlace(external))
+        surface.update(screen: external, surface: capsule, signal: HubSignal(state: .waiting, count: 2, label: ""))
+        #expect(surface.model.surface == capsule && surface.model.signal.count == 2 && surface.model.place == DisplayPlace(external))
+        surface.remove()
+    }
+
+    /// The menu bar can change its height while the display stays as it is.
+    @Test func followsItsPointAtOnce() {
+        let surface = make(), point = CGPoint(x: away.frame.midX, y: away.frame.maxY - 45)
+        surface.update(screen: away, surface: .capsule(below: point), signal: working)
+        #expect(surface.panel?.frame.maxY == point.y - 2)
+        surface.update(screen: away, surface: .capsule(below: CGPoint(x: point.x, y: point.y + 5)), signal: working)
+        #expect(surface.panel?.frame.maxY == point.y + 3)
         surface.remove()
     }
 }
@@ -286,8 +327,8 @@ struct NotchShellTests {
         init(_ screens: [Screen], pointer: CGPoint) { (self.screens, self.pointer) = (screens, pointer) }
     }
 
-    private let inner = Screen(id: 1, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), notch: notch)
-    private let outer = Screen(id: 2, frame: CGRect(x: -20557, y: -19018, width: 2560, height: 1440), notch: nil)
+    private let inner = Screen(id: 1, frame: Report.notches[0].frame, camera: Report.notches[0].camera)
+    private let outer = Screen(id: 2, frame: CGRect(x: -20557, y: -19018, width: 2560, height: 1440))
     private let onInner = CGPoint(x: -19500, y: -19500), onOuter = CGPoint(x: -20000, y: -18500)
 
     private func shell(_ world: World, _ signal: HubSignal = quiet) -> NotchShell<Text> {
@@ -345,7 +386,7 @@ struct NotchShellTests {
         world.screens = [outer] // the lid is closed
         shell.arrange()
         #expect(modes(shell) == [2: called])
-        world.screens = [inner, Screen(id: 2, frame: outer.frame, notch: nil, isCovered: true)]
+        world.screens = [inner, Screen(id: 2, frame: outer.frame, isCovered: true)]
         shell.arrange()
         #expect(modes(shell) == [1: called])
     }

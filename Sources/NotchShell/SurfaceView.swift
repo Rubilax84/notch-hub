@@ -44,7 +44,7 @@ struct SurfaceView<Content: View>: View {
         NotchShape(
             flare: model.layout.flare(isOpen: isOpen),
             bottomRadius: model.layout.bottomRadius(isOpen: isOpen),
-            roundsTop: model.surface == .capsule
+            roundsTop: model.surface.housing == nil
         )
     }
 
@@ -76,6 +76,7 @@ struct SurfaceView<Content: View>: View {
         .animation(isOpen ? Motion.opening : Motion.closing, value: model.mode)
         .animation(Motion.change, value: model.signal)
         .transaction { if reduceMotion { $0.animation = nil } }
+        .offset(model.layout.topInWindow)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
         .environment(\.displayPlace, model.place)
@@ -91,30 +92,34 @@ struct SurfaceView<Content: View>: View {
     }
 
     private func header(_ attention: Attention?) -> some View {
-        HStack {
+        HStack(spacing: 0) { // two equal halves, so that nothing stands behind the camera
             Text(attention?.title ?? title)
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: model.layout.cameraWidth)
-            if let detail = attention?.detail {
-                Text(detail)
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
+                .padding(.leading, 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Color.clear.frame(width: model.layout.cameraWidth)
+            HStack {
+                if let detail = attention?.detail {
+                    Text(detail)
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                }
+                Menu { quitButton } label: { Image(systemName: "ellipsis") }
+                    .menuStyle(.button)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .controlSize(.small)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel("More")
             }
-            Menu { quitButton } label: { Image(systemName: "ellipsis") }
-                .menuStyle(.button)
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.small)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .accessibilityLabel("More")
+            .padding(.trailing, 14)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .lineLimit(1)
-        .padding(.leading, 20)
-        .padding(.trailing, 14)
     }
 
     private var compactRow: some View {
