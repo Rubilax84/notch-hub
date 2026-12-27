@@ -31,10 +31,10 @@ struct SessionFile: Decodable {
         )
     }
 
-    /// The link behind the Claude app's Dock menu. Not documented: seen in version 20.3155 of the app.
+    /// The link the Claude app itself gives out for use outside it. Not in its public documentation: seen in version 20.3155.
     private var link: URL? {
         guard let hostSessionId, hostSessionId.wholeMatch(of: /local_[A-Za-z0-9-]{1,64}/) != nil else { return nil }
-        return URL(string: "claude://code/continue?session=\(hostSessionId)")
+        return URL(string: "claude://claude.ai/epitaxy/\(hostSessionId)")
     }
 
     private var activity: Session.Activity {

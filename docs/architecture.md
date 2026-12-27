@@ -135,7 +135,7 @@ Left out on purpose (YAGNI): a plugin system, a registry of agents or features, 
 - A session counts as live when its process runs and started at the recorded time, since process ids are reused. The end of a process is watched too: a killed session leaves its file behind.
 - A file caught half-written keeps its last state. A status word we do not know is shown as "Unknown".
 - "Finished" is ours, not Claude's: work was seen to end, and the list has not been opened and closed since. A failed turn cannot be told from a finished one in these files.
-- A click on a session of the Claude app opens that session, by the link the app's own Dock menu uses (`claude://code/continue?session=<id>`). The link only shows the session and is not documented; if it stops working, the app still comes forward. For a terminal or an editor the app comes forward, not the tab. Inside `tmux` no app is found, and the Mac beeps.
+- A click on a session of the Claude app opens that session, by the link the app gives out for use outside it (`claude://claude.ai/epitaxy/<id>`). It only shows the session. It is not in the public documentation; if it stops working, the app still comes forward. For a terminal or an editor the app comes forward, not the tab. Inside `tmux` no app is found, and the Mac beeps.
 
 macOS has no public way to ask whether a display is in full screen. `CoveredDisplays` takes an ordinary window at the very top of a display as the sign, so with a menu bar that hides itself a maximised window hides the pill too.
 

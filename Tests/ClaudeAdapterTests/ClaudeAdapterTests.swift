@@ -56,7 +56,7 @@ struct SessionFolderReaderTests {
     }
 
     @Test(arguments: [
-        ("local_ab-12", "claude://code/continue?session=local_ab-12"), ("last", nil), ("local_a&source=x", nil), ("local_", nil), ("", nil),
+        ("local_ab-12", "claude://claude.ai/epitaxy/local_ab-12"), ("last", nil), ("local_a&source=x", nil), ("local_a/../new", nil), ("local_", nil), ("", nil),
         ("local_" + String(repeating: "a", count: 65), nil),
     ] as [(String, String?)])
     func linksToASessionOfTheClaudeApp(id: String, link: String?) throws {
