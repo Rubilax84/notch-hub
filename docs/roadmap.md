@@ -19,10 +19,10 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 ## Version 1.1: everyday use
 
-10. Launch at login.
-11. Settings: which config folders to show, when external displays get the capsule.
-12. A fallback for reading sessions, in case Claude changes its file format.
-13. Usage limits for each envai profile.
+10. [Limits of the agents](limits.md): how much of its allowance each agent has used and when it starts anew. Claude, Codex and Antigravity, every profile.
+11. Launch at login.
+12. Settings: which config folders to show, when external displays get the capsule.
+13. A fallback for reading sessions, in case Claude changes its file format.
 
 ## Later: a hub
 
