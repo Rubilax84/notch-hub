@@ -47,7 +47,7 @@ public enum CodeState: CaseIterable, Sendable {
             self = .inReview
         } else {
             // One check that never ends must not hide what else is known, but nothing is ready with it either.
-            self = request.standing == .ready ? .ready : .open
+            self = request.standing == .ready && build != .unknown ? .ready : .open
         }
     }
 
