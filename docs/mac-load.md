@@ -1,6 +1,6 @@
 # Mac load
 
-Status: design, after version 1.
+Status: design, a module by [modules.md](modules.md), after version 1.
 
 A small gauge of the Mac in the notch: how hard it works, how hot it is, and **who is to blame**. Tools with graphs exist; the culprit by name, beside the agents that started it, is what they do not have.
 

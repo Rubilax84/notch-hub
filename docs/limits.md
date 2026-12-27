@@ -1,6 +1,6 @@
 # Limits of the agents
 
-Status: design, for version 1.1.
+Status: design, a module by [modules.md](modules.md), for version 1.1.
 
 ## What is shown
 
