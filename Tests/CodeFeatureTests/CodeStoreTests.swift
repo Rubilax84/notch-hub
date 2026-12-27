@@ -51,8 +51,11 @@ struct CodeStoreTests {
     @Test func whileSomebodyLooksItIsKeptFresh() async {
         let desk = await start()
         desk.now += 30
-        let views = [Task { await desk.store.watch() }, Task { await desk.store.watch() }] // on two displays
-        #expect(await eventually { desk.waited.last == 30 })
+        var views: [Task<Void, Never>] = []
+        for opened in 1...2 { // on two displays, one after the other: each begins a wait anew
+            views.append(Task { await desk.store.watch() })
+            #expect(await eventually { desk.waited.count == 1 + opened && desk.waited.last == 30 })
+        }
         await pause()
         #expect(host.asked == 1, "it is not a minute old")
         await pass(30, desk)
