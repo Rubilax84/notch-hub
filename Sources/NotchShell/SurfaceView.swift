@@ -1,19 +1,33 @@
 import SwiftUI
 
+/// Where an open surface stands. A content that must notice being moved can watch it.
+public struct DisplayPlace: Equatable, Sendable {
+    let display: Screen.ID
+    let frame: CGRect
+
+    init(_ screen: Screen) { (display, frame) = (screen.id, screen.frame) }
+}
+
+extension EnvironmentValues {
+    @Entry public var displayPlace: DisplayPlace?
+}
+
 @MainActor @Observable
 final class SurfaceModel {
     var mode = NotchMode.collapsed
     var signal: HubSignal
     var surface: Surface
+    var place: DisplayPlace
     /// What is drawn now, without the empty rest of the window.
     @ObservationIgnored var drawnSize = CGSize.zero
 
-    init(signal: HubSignal, surface: Surface) {
+    init(signal: HubSignal, surface: Surface, place: DisplayPlace) {
         self.signal = signal
         self.surface = surface
+        self.place = place
     }
 
-    var layout: SurfaceLayout { SurfaceLayout(surface: surface, isQuiet: signal.state == .quiet) }
+    var layout: SurfaceLayout { SurfaceLayout(surface: surface, signal: signal) }
 }
 
 /// The black surface around the camera: a compact row, and the feature's content under it when open.
@@ -22,7 +36,7 @@ struct SurfaceView<Content: View>: View {
     let title: String
     let onHover: (Bool) -> Void
     let onClick: () -> Void
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: (HubPage) -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOpen: Bool { model.mode.isOpen }
@@ -37,9 +51,8 @@ struct SurfaceView<Content: View>: View {
     var body: some View {
         ZStack(alignment: .top) {
             if isOpen {
-                VStack(spacing: 0) {
-                    header.frame(height: model.layout.rowHeight(isOpen: true))
-                    content()
+                ZStack(alignment: .top) {
+                    page(model.mode.page).id(model.mode.page).transition(Motion.swap)
                 }
                 .frame(width: SurfaceLayout.openWidth)
                 .transition(Motion.content(scale: model.layout.compactWidth / SurfaceLayout.openWidth))
@@ -65,12 +78,31 @@ struct SurfaceView<Content: View>: View {
         .transaction { if reduceMotion { $0.animation = nil } }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
+        .environment(\.displayPlace, model.place)
     }
 
-    private var header: some View {
+    private func page(_ page: HubPage) -> some View {
+        VStack(spacing: 0) {
+            header(page == .attention ? model.signal.attention : nil)
+                .frame(height: model.layout.rowHeight(isOpen: true))
+            content(page)
+        }
+        .environment(\.appearsActive, true) // the window never takes the keyboard, and buttons in such a window look switched off
+    }
+
+    private func header(_ attention: Attention?) -> some View {
         HStack {
-            Text(title).font(.headline)
+            Text(attention?.title ?? title)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: model.layout.cameraWidth)
+            if let detail = attention?.detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+            }
             Menu { quitButton } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.button)
                 .buttonStyle(.glass)
@@ -80,12 +112,13 @@ struct SurfaceView<Content: View>: View {
                 .fixedSize()
                 .accessibilityLabel("More")
         }
+        .lineLimit(1)
         .padding(.leading, 20)
         .padding(.trailing, 14)
     }
 
     private var compactRow: some View {
-        CompactRow(signal: model.signal, cameraWidth: model.layout.cameraWidth)
+        CompactRow(signal: model.signal, layout: model.layout)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(model.signal.label)
             .accessibilityAddTraits(.isButton)
@@ -97,20 +130,29 @@ struct SurfaceView<Content: View>: View {
     }
 }
 
-/// One symbol and one number, snug around the camera.
+/// One symbol and one number, or only a dot, snug around the camera.
 private struct CompactRow: View {
     let signal: HubSignal
-    let cameraWidth: CGFloat
+    let layout: SurfaceLayout
 
     var body: some View {
-        if let look = signal.state.look {
+        if layout.compact == .dot {
+            HStack(spacing: 0) {
+                Circle()
+                    .fill(.orange)
+                    .frame(width: 8, height: 8)
+                    .frame(width: SurfaceLayout.sideWidth)
+                if layout.cameraWidth > 0 { Color.clear.frame(width: layout.cameraWidth + SurfaceLayout.sideWidth) }
+            }
+            .transition(Motion.compact)
+        } else if let look = signal.state.look {
             HStack(spacing: 0) {
                 Image(systemName: look.symbol)
                     .foregroundStyle(look.color)
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.bounce, value: signal.state == .waiting) // once, when a session starts to wait
                     .frame(width: SurfaceLayout.sideWidth)
-                Color.clear.frame(width: cameraWidth)
+                Color.clear.frame(width: layout.cameraWidth)
                 Text(signal.count, format: .number)
                     .monospacedDigit()
                     .contentTransition(.numericText())

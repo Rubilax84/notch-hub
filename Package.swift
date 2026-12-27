@@ -26,7 +26,7 @@ let package = Package(
         .testTarget(name: "ClaudeAdapterTests", dependencies: ["ClaudeAdapter", "Transport", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: ["NotchHub", "notch-hook", "TestSupport"]),
-        .testTarget(name: "NotchShellTests", dependencies: ["NotchShell"]),
-        .testTarget(name: "AgentsFeatureTests", dependencies: ["AgentsFeature"]),
+        .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
+        .testTarget(name: "AgentsFeatureTests", dependencies: ["AgentsFeature", "TestSupport"]),
     ]
 )

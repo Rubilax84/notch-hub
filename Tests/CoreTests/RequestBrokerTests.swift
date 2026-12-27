@@ -65,13 +65,13 @@ struct RequestBrokerTests {
     init() { broker = RequestBroker(lifetime: .seconds(60), clock: clock) }
 
     private func incoming(_ reply: FakeReply, session: String? = "s", obstacle: NoticeReason? = nil, id: RequestID = RequestID()) -> IncomingRequest {
-        let request = PermissionRequest(sessionID: session, folder: "/tmp", tool: "Bash", parts: [.init(label: "command", text: "ls")])
+        let request = PermissionRequest(source: .test, sessionID: session, folder: "/tmp", tool: "Bash", parts: [.init(label: "command", text: "ls")])
         return IncomingRequest(id: id, request: request, obstacle: obstacle, arrived: arrival, reply: reply)
     }
 
     /// `after` counts from the arrival of the request.
     private func session(_ activity: Session.Activity, id: String = "s", after seconds: Double = 1) -> Session {
-        Session(id: id, name: id, folder: URL(filePath: "/tmp"), activity: activity, since: arrival.addingTimeInterval(seconds), processID: 1)
+        Session(id: SessionID(source: .test, value: id), name: id, folder: URL(filePath: "/tmp"), activity: activity, since: arrival.addingTimeInterval(seconds), processID: 1)
     }
 
     private func cards() async -> [RequestCard] {
@@ -88,6 +88,17 @@ struct RequestBrokerTests {
     private func waitUntil(_ condition: () async -> Bool) async {
         for _ in 0..<2000 where await !condition() { try? await Task.sleep(for: .milliseconds(1)) }
         #expect(await condition())
+    }
+
+    @Test func aSessionOfAnotherAppWithTheSameIdSaysNothing() async {
+        let reply = FakeReply(), id = await admitted(reply)
+        await broker.update([session(.waiting)])
+        let stranger = Session(
+            id: SessionID(source: AgentSource(name: "Other"), value: "s"), name: "s", folder: URL(filePath: "/tmp"),
+            activity: .idle, since: arrival.addingTimeInterval(5), processID: 2
+        )
+        await broker.update([session(.waiting), stranger])
+        #expect(await cards().map(\.id) == [id] && !reply.isReleased)
     }
 
     @Test(arguments: [Decision.allow, .deny], [Delivery.sent, .gone, .uncertain])
@@ -379,26 +390,40 @@ struct RequestBrokerTests {
 }
 
 struct ObservedSessionSourceTests {
-    private struct Fake: SessionSource {
-        let lists: [[Session]]
-        func snapshots() -> AsyncStream<[Session]> { 
-            AsyncStream { continuation in
-                lists.forEach { continuation.yield($0) }
-                continuation.finish()
-            }
-        }
+    private func session(_ id: String) -> Session {
+        Session(id: SessionID(source: .test, value: id), name: id, folder: URL(filePath: "/tmp"), activity: .idle, since: .distantPast, processID: 1)
     }
 
     @Test func showsEachListToTheObserverFirst() async {
-        let session = Session(id: "a", name: "a", folder: URL(filePath: "/tmp"), activity: .idle, since: .now, processID: 1)
         let seen = Mutex<[Int]>([])
-        let source = ObservedSessionSource(Fake(lists: [[], [session]])) { list in seen.withLock { $0.append(list.count) } }
-        var last: [Session]?
-        for await list in source.snapshots() {
-            last = list
-            #expect(seen.withLock { $0.contains(list.count) })
+        let source = ObservedSessionSource(ListSource([.nothing, .sessions([session("a")])])) { list in seen.withLock { $0.append(list.count) } }
+        var last: SourceReport?
+        for await report in source.reports() {
+            last = report
+            #expect(seen.withLock { $0.contains(report.sessions.count) })
         }
-        #expect(last == [session])
+        #expect(last == .sessions([session("a")]) && source.source == .test)
         #expect(seen.withLock { $0 } == [0, 1])
+    }
+
+    @Test func aFailingSourceStillShowsWhatItCanRead() async {
+        let seen = Mutex<[[String]]>([])
+        let source = ObservedSessionSource(ListSource([.failing(.noAccess, showing: [session("b")])])) { list in
+            seen.withLock { $0.append(list.map(\.name)) }
+        }
+        var reports: [SourceReport] = []
+        for await report in source.reports() { reports.append(report) }
+        #expect(reports == [.failing(.noAccess, showing: [session("b")])])
+        #expect(seen.withLock { $0 } == [["b"]])
+    }
+}
+
+struct SessionIDTests {
+    @Test func twoAppsMayUseTheSameId() {
+        let other = AgentSource(name: "Other")
+        #expect(SessionID(source: .test, value: "1") != SessionID(source: other, value: "1"))
+        let request = PermissionRequest(source: other, sessionID: "1", folder: nil, tool: nil, parts: [])
+        #expect(request.session == SessionID(source: other, value: "1"))
+        #expect(PermissionRequest(source: other, sessionID: nil, folder: nil, tool: nil, parts: []).session == nil)
     }
 }

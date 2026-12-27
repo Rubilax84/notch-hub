@@ -4,39 +4,36 @@ import Core
 @testable import NotchShell
 import SwiftUI
 import Testing
+import TestSupport
 
 private func session(_ id: String, _ activity: Session.Activity, since: Double = 0, name: String? = nil) -> Session {
-    Session(id: id, name: name ?? id, folder: URL(filePath: "/work/\(id)"), activity: activity, since: Date(timeIntervalSince1970: since), processID: 1)
+    Session(id: SessionID(source: .test, value: id), name: name ?? id, folder: URL(filePath: "/work/\(id)"), activity: activity, since: Date(timeIntervalSince1970: since), processID: 1)
 }
 
-private struct ListSource: SessionSource {
-    let lists: [[Session]]
-    func snapshots() -> AsyncStream<[Session]> {
-        AsyncStream { continuation in
-            lists.forEach { continuation.yield($0) }
-            continuation.finish()
-        }
-    }
-}
+@MainActor private let noRequests = RequestStore(broker: RequestBroker()) {}
+
+@MainActor
+private func signal(_ store: AgentsStore) -> HubSignal { HubSignal(sessions: store, requests: noRequests) }
 
 @MainActor
 struct AgentsStoreTests {
-    private final class Log { var signals: [HubSignal] = [] }
+    private final class Log { var signals: [HubSignal] = []; var record: () -> Void = {} }
 
     @Test func putsTheMostUrgentFirstThenTheLatest() async {
-        let store = AgentsStore { _ in }
+        let store = AgentsStore {}
         await store.follow(ListSource(lists: [
             [session("done", .working)],
             [session("odd", .unknown), session("old", .idle, since: 1), session("recent", .idle, since: 2), session("done", .idle),
              session("b", .working, since: 5), session("a", .working, since: 5), session("ask", .waiting)],
         ]))
-        #expect(store.rows.map(\.id) == ["ask", "a", "b", "done", "recent", "old", "odd"])
+        #expect(store.rows.map(\.session.id.value) == ["ask", "a", "b", "done", "recent", "old", "odd"])
         #expect(store.rows.map(\.status) == [.waiting, .working, .working, .finished, .idle, .idle, .unknown])
     }
 
     @Test func tellsTheShellOfEveryChange() async {
         let log = Log()
-        let store = AgentsStore { log.signals.append($0) }
+        let store = AgentsStore { log.record() }
+        log.record = { log.signals.append(signal(store)) }
         await store.follow(ListSource(lists: [
             [session("a", .working), session("b", .working)],
             [session("a", .waiting), session("b", .working)],
@@ -62,46 +59,39 @@ struct AgentsStoreTests {
         #expect(row.time(at: .now, locale: Locale(identifier: "en_US")) == expected)
     }
 
+    @Test func putsTheSessionsOfAllSourcesTogether() async {
+        let store = AgentsStore {}, other = AgentSource(name: "Another")
+        let stranger = Session(id: SessionID(source: other, value: "a"), name: "stranger", folder: URL(filePath: "/x"), activity: .working, since: .distantPast, processID: 2)
+        await store.follow(ListSource(lists: [[session("a", .working)]]))
+        await store.follow(ListSource(lists: [[stranger]], source: other))
+        #expect(Set(store.rows.map(\.id)).count == 2)
+        #expect(store.session(stranger.id)?.name == "stranger" && store.session(nil) == nil)
+
+        await store.follow(ListSource([.failing(.unreadable)])) // one that fails leaves the other alone
+        #expect(store.rows.map(\.session.name) == ["stranger"])
+        #expect(store.failures.map(\.source) == [.test] && store.failures.map(\.reason) == [.unreadable])
+        await store.follow(ListSource([.failing(.noAccess, showing: [session("a", .idle)])], source: .test))
+        #expect(store.rows.count == 2 && store.failures.map(\.reason) == [.noAccess])
+        await store.follow(ListSource([.nothing]))
+        #expect(store.rows.count == 1 && store.failures.isEmpty)
+    }
+
+    @Test func oneSessionOpenTwiceIsTwoRows() async {
+        let store = AgentsStore {}
+        let twice = [Int32(1), 2].map { Session(id: SessionID(source: .test, value: "a"), name: "a", folder: URL(filePath: "/x"), activity: .idle, since: .distantPast, processID: $0) }
+        await store.follow(ListSource(lists: [twice]))
+        #expect(Set(store.rows.map(\.id)).count == 2)
+    }
+
+    @Test func saysQuietlyWhatDoesNotWork() {
+        #expect(ListNotes(failures: [], isAnsweringOff: false).notes.isEmpty)
+        #expect(ListNotes(failures: [(.test, .noAccess), (.test, .unreadable)], isAnsweringOff: true).notes
+            == ["No access to some of Claude’s sessions", "Claude’s sessions cannot be read", "Answering is off"])
+    }
+
     @Test func everyStatusHasASymbolThatExists() {
         for status in SessionRow.Status.allCases {
             #expect(NSImage(systemSymbolName: status.symbol, accessibilityDescription: nil) != nil, "\(status)")
-        }
-    }
-}
-
-/// Pictures to look at, not a check: NOTCH_PICTURES=<folder> swift test --filter Pictures
-@MainActor
-struct Pictures {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["NOTCH_PICTURES"] != nil))
-    func draw() async throws {
-        let folder = URL(filePath: ProcessInfo.processInfo.environment["NOTCH_PICTURES"]!)
-        let now = Date.now.timeIntervalSince1970
-        let store = AgentsStore { _ in }
-        let earlier = [session("notes", .working)]
-        let long = "New homepage in its own worktree, with a very long name that does not fit"
-        await store.follow(ListSource(lists: [earlier, [
-            session("shop", .waiting, since: now - 40, name: "Checkout tests"), session("site", .working, since: now - 700, name: long),
-            session("notes", .idle, since: now - 200, name: "Release notes"), session("api", .idle, since: now - 9000, name: "Slow query"),
-        ]]))
-        let empty = AgentsStore { _ in }
-        let size = CGSize(width: 185, height: 32)
-        let away = CGRect(x: -20000, y: -20000, width: 1512, height: 982)
-        for (name, surface, mode, shown) in [
-            ("notch-compact", Surface.notch(size), NotchMode.collapsed, store), ("notch-open", .notch(size), .pinned, store),
-            ("capsule-compact", .capsule, .collapsed, store), ("capsule-open", .capsule, .pinned, store), ("notch-empty", .notch(size), .pinned, empty),
-        ] {
-            let model = SurfaceModel(signal: shown.signal, surface: surface)
-            model.mode = mode
-            let view = SurfaceView(model: model, title: "Sessions", onHover: { _ in }, onClick: {}) { SessionListView(store: shown) { _ in } }
-            let panel = NotchPanel(content: view.background(Color.blue))
-            panel.setFrame(model.layout.windowFrame(on: away, isOpen: mode.isOpen), display: true)
-            panel.orderFrontRegardless()
-            try await Task.sleep(for: .milliseconds(500))
-            let content = try #require(panel.contentView)
-            let bitmap = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
-            content.cacheDisplay(in: content.bounds, to: bitmap)
-            try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: "\(name).png"))
-            panel.orderOut(nil)
         }
     }
 }

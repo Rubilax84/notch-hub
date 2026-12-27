@@ -19,10 +19,17 @@ struct ClaudeHookInputTests {
     @Test func readsWhoAsks() {
         let plain = input()
         #expect(plain.obstacle == nil)
-        #expect(plain.request == PermissionRequest(sessionID: "s", folder: "/work", tool: "Bash", parts: [.init(label: "command", text: "ls")]))
+        #expect(plain.request == PermissionRequest(source: .claude, sessionID: "s", folder: "/work", tool: "Bash", parts: [.init(label: "command", text: "ls")]))
         let helper = input(extra: #""agent_id":"a1","prompt_id":"p","effort":{"level":"high"},"#, configFolder: "/Users/me/.claude-work")
         #expect(helper.request.agentID == "a1" && helper.request.profile == "/Users/me/.claude-work")
         #expect(helper.obstacle == nil)
+    }
+
+    /// The usual folder is the usual one also when Claude is told of it by name.
+    @Test(arguments: [("/Users/me/.claude", nil), ("/Users/me/.claude-work", "work"), (nil, nil)] as [(String?, String?)])
+    func namesOnlyAnUnusualProfile(folder: String?, profile: String?) {
+        let json = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"Bash","tool_input":{"command":"ls"}}"#.utf8)
+        #expect(ClaudeHookInput(json, client: "cli", configFolder: folder, home: URL(filePath: "/Users/me")).request.profile == profile)
     }
 
     @Test func showsACommandWithAllThatGoesWithIt() {

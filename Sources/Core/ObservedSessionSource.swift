@@ -1,4 +1,5 @@
-/// Shows each list to `observer` before passing it on, so that one scan serves two readers.
+/// Shows each list to `observer` before passing the report on, so that one scan serves two readers.
+/// A session that can no longer be read is not in the list: whoever waits for it is to stop, not to guess.
 public struct ObservedSessionSource<Base: SessionSource>: SessionSource {
     private let base: Base
     private let observer: @Sendable ([Session]) async -> Void
@@ -8,12 +9,14 @@ public struct ObservedSessionSource<Base: SessionSource>: SessionSource {
         self.observer = observer
     }
 
-    public func snapshots() -> AsyncStream<[Session]> {
+    public var source: AgentSource { base.source }
+
+    public func reports() -> AsyncStream<SourceReport> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let task = Task { [base, observer] in
-                for await sessions in base.snapshots() {
-                    await observer(sessions)
-                    continuation.yield(sessions)
+                for await report in base.reports() {
+                    await observer(report.sessions)
+                    continuation.yield(report)
                 }
                 continuation.finish()
             }

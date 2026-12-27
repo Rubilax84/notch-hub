@@ -11,7 +11,7 @@ final class RequestEngine {
     private var following: Task<Void, Never>?
     private var absences: [Task<Void, Never>] = []
 
-    /// Only once there is a screen that shows the broker's cards: from then on requests come in and wait for it.
+    /// From here on requests come in and wait for a screen that shows the broker's cards.
     /// Throws `SocketFolder.Failure.inUse` when another copy of the app is running.
     func start(in folder: SocketFolder = .standard) throws {
         let server = try SocketServer(in: folder)

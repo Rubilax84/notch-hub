@@ -19,7 +19,9 @@ public struct PermissionRequest: Equatable, Sendable {
         }
     }
 
-    public let sessionID: Session.ID?
+    public let source: AgentSource
+    /// The source's own id of the session.
+    public let sessionID: String?
     /// Set when a helper of the session asks, not the session itself.
     public let agentID: String?
     /// The login the session belongs to, `nil` for the usual one.
@@ -29,7 +31,11 @@ public struct PermissionRequest: Equatable, Sendable {
     /// Together they are all that will run. The first is the main one. Empty when it cannot be shown in full.
     public let parts: [Part]
 
-    public init(sessionID: Session.ID?, agentID: String? = nil, profile: String? = nil, folder: String?, tool: String?, parts: [Part]) {
+    public init(
+        source: AgentSource, sessionID: String?, agentID: String? = nil, profile: String? = nil,
+        folder: String?, tool: String?, parts: [Part]
+    ) {
+        self.source = source
         self.sessionID = sessionID
         self.agentID = agentID
         self.profile = profile
@@ -37,6 +43,8 @@ public struct PermissionRequest: Equatable, Sendable {
         self.tool = tool
         self.parts = parts
     }
+
+    public var session: SessionID? { sessionID.map { SessionID(source: source, value: $0) } }
 }
 
 public enum Decision: Equatable, Sendable { case allow, deny }

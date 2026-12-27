@@ -106,21 +106,12 @@ struct RequestEngineTests {
     }
 
     @Test func theBrokerSeesTheSessions() async throws {
-        struct Fake: SessionSource {
-            let lists: [[Session]]
-            func snapshots() -> AsyncStream<[Session]> {
-                AsyncStream { continuation in
-                    lists.forEach { continuation.yield($0) }
-                    continuation.finish()
-                }
-            }
-        }
         try engine.start(in: SocketFolder(scratch.url))
         defer { engine.stop() }
         let helper = try ask(session: "gone")
         _ = await cards { !$0.isEmpty }
-        let session = Session(id: "gone", name: "", folder: scratch.url, activity: .working, since: .now, processID: 1)
-        for await _ in engine.watching(Fake(lists: [[session], []])).snapshots() {}
+        let session = Session(id: SessionID(source: .claude, value: "gone"), name: "", folder: scratch.url, activity: .working, since: .now, processID: 1)
+        for await _ in engine.watching(ListSource([.sessions([session]), .nothing])).reports() {}
         #expect(await cards { $0.isEmpty }.isEmpty)
         #expect(await helper.result().printed.isEmpty)
     }

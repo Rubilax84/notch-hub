@@ -1,6 +1,6 @@
 # Built-in integrations
 
-Status: design. Version 1 builds it for Claude.
+Status: built for Claude. Codex and Antigravity are design.
 
 An integration built into the hub knows its app deeply. For Claude: live sessions of every profile, requests answered from the notch, a click that opens the session. When to build one in, and when an outside program should come as a client, is in [clients.md](clients.md).
 
@@ -26,18 +26,18 @@ Deep does not mean tangled: all knowledge of Claude is in its adapter. Codex and
 | The app is not on this Mac | Nothing | Nothing, no error |
 | The app is there, nothing is running | Nothing | Nothing |
 | Something to show | Its sessions or requests | Those |
-| The app is there but cannot be read | That it is failing, and why | One quiet line in the open list, never in the closed notch |
+| The app is there but cannot be read, or not all of it | That it is failing, and why, with what it could read | One quiet line in the open list, never in the closed notch, and the rest of the list |
 
 Absent is normal, failing is not. An empty list must never stand for "could not read".
 
 ## Behaviour
 
 1. **The app appears:** the integration begins to report. No restart.
-2. **It disappears:** what it showed goes at once, and open requests are released, so that the app's own dialog decides.
-3. **It fails:** the integration tries again when something changes (a file, a launch of the app), with a growing pause. No timer runs while nothing changes.
-4. **Its format changes:** all entries unreadable while its processes run means failing; some of them means the rest are shown.
+2. **It disappears:** what it showed goes at once, and the open requests of its sessions are released, so that the app's own dialog decides. The same goes for a session that can no longer be read.
+3. **It fails:** the integration tries again when something changes (a file, something in the home folder), with a growing pause from 0.25 s to 8 s. No timer runs while nothing changes.
+4. **Its format changes:** all entries unreadable while its processes run means failing; some of them means the rest are shown. A file older than the process with its id was left by an earlier one and says nothing.
 
-For Claude: a watch on the home folder itself, not on what is inside it, notices `~/.claude` and new `~/.claude-<profile>` folders. The hook works the other way round and already keeps the promise: with the hub closed, removed or frozen it prints nothing, and Claude asks as usual.
+For Claude: a watch on the home folder itself, not on what is inside it, notices `~/.claude` and new `~/.claude-<profile>` folders. No event tells that a closed config folder has been opened; the next change in the home folder's list of files has it tried again. The hook works the other way round and already keeps the promise: with the hub closed, removed or frozen it prints nothing, and Claude asks as usual.
 
 Finding an app never turns on answering. The hook is installed only when the user says so, for each config folder.
 
@@ -45,10 +45,11 @@ Finding an app never turns on answering. The hook is installed only when the use
 
 ```swift
 // Core: what a source may say
-enum SourceReport: Sendable { case nothing, sessions([Session]), failing(FailureReason) }
+enum SourceReport: Sendable { case nothing, sessions([Session]), failing(FailureReason, showing: [Session]) }
+enum FailureReason: Sendable { case noAccess, unreadable }
 ```
 
-`SessionSource` yields reports in place of bare lists. A session is known by its source and its own id together.
+`SessionSource` yields reports in place of bare lists. `failing` carries what could be read all the same: with one profile closed, the others stay in the list. A session is known by its source and its own id together (`SessionID`).
 
 ## Tests
 

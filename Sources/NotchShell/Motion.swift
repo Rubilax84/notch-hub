@@ -5,11 +5,11 @@ import SwiftUI
 /// One spring drives the width, height, corners and scale, so the shape and what is in it move as one body.
 /// Springs keep their speed when interrupted. What is inside dissolves on curves of its own:
 /// the old view is gone before it can be seen stretched, the new one comes when there is room for it.
-enum Motion {
+public enum Motion {
     static let opening = Animation.spring(duration: 0.46, bounce: 0.2)
     static let closing = Animation.spring(duration: 0.36, bounce: 0)
-    /// A new state or count in the closed surface.
-    static let change = Animation.smooth(duration: 0.32)
+    /// A new state or count in the closed surface, and one content in place of another in the open one.
+    public static let change = Animation.smooth(duration: 0.32)
     /// When the closing spring has come to rest and the window may shrink.
     static let settled = Duration.milliseconds(700)
 
@@ -18,6 +18,11 @@ enum Motion {
         .scale(scale: scale, anchor: .top).combined(with: dissolve(
             in: .easeOut(duration: 0.24).delay(0.06), out: .easeOut(duration: 0.14), radius: 10
         ))
+    }
+
+    /// For a content that takes the place of another while the surface stays open.
+    public static var swap: AnyTransition {
+        dissolve(in: .easeOut(duration: 0.24).delay(0.1), out: .easeOut(duration: 0.12), radius: 6)
     }
 
     /// For the symbol and number of the closed surface.

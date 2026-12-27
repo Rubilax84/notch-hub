@@ -1,0 +1,87 @@
+import Core
+
+/// The front card as it is drawn.
+public struct CardFace: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case request(deadline: ContinuousClock.Instant)
+        /// The answer is on its way: the same card, with nothing left to press.
+        case sending(deadline: ContinuousClock.Instant)
+        case notice(NoticeReason)
+        /// The answer did not arrive, or may not have.
+        case unconfirmed(isCertain: Bool)
+    }
+
+    let request: PermissionRequest
+    let kind: Kind
+    public let id: RequestID
+
+    init(id: RequestID, request: PermissionRequest, kind: Kind) {
+        self.id = id
+        self.request = request
+        self.kind = kind
+    }
+
+    init(_ card: RequestCard) {
+        let kind: Kind = switch card.kind {
+        case .answerable(let deadline): .request(deadline: deadline)
+        case .notice(let reason): .notice(reason)
+        }
+        self.init(id: card.id, request: card.request, kind: kind)
+    }
+
+    func with(_ kind: Kind) -> CardFace { CardFace(id: id, request: request, kind: kind) }
+
+    var agent: String { request.source.name }
+}
+
+/// The words of a card. None of them says that something was allowed: that is not known here.
+extension CardFace {
+    /// A tool's name longer than this does not fit into a title.
+    static let longestTool = 60
+
+    /// In the narrow place beside the camera.
+    var heading: String {
+        switch kind {
+        case .request, .sending: "Permission"
+        case .notice, .unconfirmed: agent
+        }
+    }
+
+    /// Said aloud to everyone in the room: that something is asked, never what.
+    var announcement: String {
+        switch kind {
+        case .request, .sending, .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient):
+            "\(agent) asks for permission"
+        case .notice(.checkInAgent), .unconfirmed: "Check in \(agent)"
+        }
+    }
+
+    var title: String {
+        let tool = request.tool.flatMap { $0.count <= Self.longestTool ? $0 : nil }
+        switch kind {
+        case .notice(.needsMoreThanYesOrNo): return "\(agent) has a question for you"
+        case .notice(.checkInAgent), .unconfirmed: return tool.map { "\(agent) asked to use \($0)" } ?? "\(agent) asked for permission"
+        default: return tool.map { "\(agent) asks to use \($0)" } ?? "\(agent) asks for permission"
+        }
+    }
+
+    /// All that will run. A tool's name that the title has no room for is a part of it.
+    var parts: [PermissionRequest.Part] {
+        guard let tool = request.tool, tool.count > Self.longestTool else { return request.parts }
+        return [.init(label: "tool", text: tool)] + request.parts
+    }
+
+    /// Why there is nothing to allow or deny, `nil` where there is.
+    var explanation: String? {
+        switch kind {
+        case .request, .sending: nil
+        case .notice(.needsMoreThanYesOrNo): "It takes more than a yes or a no. Answer in \(agent)."
+        case .notice(.unreadable): "Notch Hub cannot make out this request. Answer in \(agent)."
+        case .notice(.tooLong): "It is too long to show in full. Read it and answer in \(agent)."
+        case .notice(.unprovenClient): "Notch Hub cannot answer this kind of session yet. Answer in \(agent)."
+        case .notice(.checkInAgent): "The session went on without an answer from here. Check in \(agent)."
+        case .unconfirmed(isCertain: true): "This request was already over. Check in \(agent)."
+        case .unconfirmed(isCertain: false): "The answer may not have arrived. Check in \(agent)."
+        }
+    }
+}

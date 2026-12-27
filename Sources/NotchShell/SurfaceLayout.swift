@@ -11,8 +11,26 @@ struct SurfaceLayout: Equatable {
     private static let capsuleHeight: CGFloat = 26 // with the gap it stays inside the 30 pt menu bar
     private static let capsuleGap: CGFloat = 2
 
+    /// How much the closed surface tells.
+    enum Compact {
+        case nothing
+        /// Something wants attention and is shown on another display.
+        case dot
+        /// A symbol and a number.
+        case count
+    }
+
     let surface: Surface
-    let isQuiet: Bool
+    let compact: Compact
+
+    init(surface: Surface, compact: Compact) {
+        self.surface = surface
+        self.compact = compact
+    }
+
+    init(surface: Surface, signal: HubSignal) {
+        self.init(surface: surface, compact: signal.attention != nil ? .dot : signal.state == .quiet ? .nothing : .count)
+    }
 
     /// The height of the top row, which stands beside the camera where there is one.
     func rowHeight(isOpen: Bool) -> CGFloat {
@@ -31,12 +49,16 @@ struct SurfaceLayout: Equatable {
     }
 
     var compactWidth: CGFloat {
-        isQuiet ? cameraWidth : cameraWidth + 2 * Self.sideWidth
+        switch (compact, surface) {
+        case (.nothing, _): cameraWidth
+        case (.dot, .capsule): Self.capsuleHeight // a circle
+        case (.dot, .notch), (.count, _): cameraWidth + 2 * Self.sideWidth
+        }
     }
 
     /// The outward curve where the notch meets the edge of the display.
     func flare(isOpen: Bool) -> CGFloat {
-        guard case .notch = surface, isOpen || !isQuiet else { return 0 }
+        guard case .notch = surface, isOpen || compact != .nothing else { return 0 }
         return isOpen ? 10 : 6
     }
 

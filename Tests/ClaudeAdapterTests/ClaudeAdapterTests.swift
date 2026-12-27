@@ -1,7 +1,9 @@
 @testable import ClaudeAdapter
 import Core
 import Foundation
+import Synchronization
 import Testing
+import TestSupport
 
 private struct FakeProcesses: ProcessInspecting {
     var starts: [Int32: Date]
@@ -30,7 +32,7 @@ struct SessionFolderReaderTests {
         try folder.write(file, text)
         let reader = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: starts))
         let url = try #require(try FileManager.default.contentsOfDirectory(at: folder.sessions, includingPropertiesForKeys: nil).first)
-        return Array(reader.read(previous: Dictionary(uniqueKeysWithValues: previous.map { (url, $0) })).values)
+        return Array(reader.read(previous: Dictionary(uniqueKeysWithValues: previous.map { (url, $0) })).sessions.values)
     }
 
     @Test(arguments: [("busy" as String?, Session.Activity.working), ("waiting", .waiting), ("idle", .idle), ("new-word", .unknown), (nil, .unknown)])
@@ -40,7 +42,7 @@ struct SessionFolderReaderTests {
 
     @Test func readsTheRest() throws {
         let session = try #require(try read("7.json", json(extra: "\"startedAt\":1000,\"updatedAt\":2000,\"statusUpdatedAt\":3000,")).first)
-        #expect(session.id == "s" && session.name == "Title" && session.processID == 7)
+        #expect(session.id == SessionID(source: .claude, value: "s") && session.name == "Title" && session.processID == 7)
         #expect(session.folder.lastPathComponent == "shop")
         #expect(session.since == Date(timeIntervalSince1970: 3))
     }
@@ -93,46 +95,283 @@ struct SessionFolderReaderTests {
     }
 
     @Test func keepsTheLastStateOfAHalfWrittenFile() throws {
-        let last = Session(id: "s", name: "Old", folder: URL(filePath: "/tmp"), activity: .working, since: start, processID: 7)
+        let last = Session(id: SessionID(source: .claude, value: "s"), name: "Old", folder: URL(filePath: "/tmp"), activity: .working, since: start, processID: 7)
         #expect(try read("7.json", "{\"pid\":7,", previous: [last]) == [last])
         #expect(try read("7.json", "{\"pid\":7,", starts: [:], previous: [last]).isEmpty)
         #expect(try read("7.json", "{\"pid\":7,").isEmpty)
     }
 
-    @Test func aMissingFolderIsEmpty() {
-        let reader = SessionFolderReader(folder: URL(filePath: "/nowhere/at/all"), processes: FakeProcesses(starts: [:]))
-        #expect(reader.read(previous: [:]).isEmpty)
+    @Test func spellsOutWhatANameHides() throws {
+        #expect(try read("7.json", json(name: "a\u{202E}b")).first?.name == "a⟨U+202E⟩b")
+    }
+
+    @Test func aMissingFolderIsEmpty() throws {
+        let folder = try TemporaryFolder()
+        try folder.write("7.json", json())
+        for path in [URL(filePath: "/nowhere/at/all"), folder.sessions.appending(path: "7.json/deeper")] {
+            let reading = SessionFolderReader(folder: path, processes: FakeProcesses(starts: [:])).read(previous: [:])
+            #expect(reading == FolderReading() && !reading.isFailing)
+        }
+    }
+
+    @Test(arguments: ["sessions", ""])
+    func aClosedFolderIsNotAnEmptyOne(closed: String) throws {
+        let folder = try TemporaryFolder()
+        try folder.write("7.json", json())
+        let path = folder.url.appending(path: closed).path
+        chmod(path, 0)
+        defer { chmod(path, 0o700) }
+        let reading = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: [7: start])).read(previous: [:])
+        #expect(reading == FolderReading(isClosed: true) && reading.isFailing)
+    }
+
+    @Test func tellsWhichFilesItCannotUnderstand() throws {
+        let folder = try TemporaryFolder()
+        for name in ["7.json", "8.json", "9.json", "10.json"] { try folder.write(name, "{\"new\":1}") }
+        try FileManager.default.setAttributes([.modificationDate: start.addingTimeInterval(-60)], ofItemAtPath: folder.sessions.appending(path: "9.json").path)
+        let processes = FakeProcesses(starts: [7: start, 8: start, 9: start]) // 9 began after its file was written, 10 has ended
+        let reader = SessionFolderReader(folder: folder.sessions, processes: processes)
+        let reading = reader.read(previous: [:])
+        #expect(reading.unreadable == [7, 8] && reading.sessions.isEmpty && reading.isFailing)
+        try folder.write("8.json", json(pid: 8))
+        let better = reader.read(previous: [:])
+        #expect(better.unreadable == [7] && better.sessions.count == 1 && !better.isFailing)
+    }
+}
+
+struct SourceReportTests {
+    private let session = Session(id: SessionID(source: .claude, value: "s"), name: "", folder: URL(filePath: "/tmp"), activity: .idle, since: start, processID: 7)
+    private var some: FolderReading { FolderReading(sessions: [URL(filePath: "/a"): session], unreadable: [8]) }
+
+    @Test func absentIsNothingAndFailingIsNot() {
+        #expect(SourceReport([]) == .nothing)
+        #expect(SourceReport([FolderReading(), FolderReading()]) == .nothing)
+        #expect(SourceReport([FolderReading(unreadable: [8]), FolderReading()]) == .failing(.unreadable))
+        #expect(SourceReport([FolderReading(isClosed: true)]) == .failing(.noAccess))
+        #expect(SourceReport([some, FolderReading(unreadable: [9])]) == .sessions([session])) // the rest are shown
+        #expect(SourceReport([some, FolderReading(isClosed: true)]) == .failing(.noAccess, showing: [session]))
+    }
+
+    @Test func theOrderIsTheSameEachTime() {
+        let twice = [9, 7, 8].map { Session(id: session.id, name: "", folder: session.folder, activity: .idle, since: start, processID: $0) }
+        let reading = FolderReading(sessions: Dictionary(uniqueKeysWithValues: twice.map { (URL(filePath: "/\($0.processID)"), $0) }))
+        #expect(SourceReport([reading]).sessions.map(\.processID) == [7, 8, 9])
+    }
+}
+
+struct PacedReaderTests {
+    @Test func aFailingFolderIsReadLessAndLessOften() throws {
+        let folder = try TemporaryFolder()
+        try folder.write("7.json", "junk")
+        var reader = PacedReader(SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: [7: start])))
+        var now = DispatchTime(uptimeNanoseconds: 1_000_000_000)
+        var pauses: [Double] = []
+        for _ in 0..<7 {
+            #expect(reader.read(at: now) == nil && reader.reading.isFailing)
+            let later = reader.read(at: now)
+            let again = try #require(later)
+            #expect(reader.read(at: again - .nanoseconds(1000)) == again) // asking does not make it longer
+            pauses.append(Double(again.uptimeNanoseconds - now.uptimeNanoseconds) / 1e9)
+            now = again
+        }
+        #expect(pauses.map { ($0 * 100).rounded() / 100 } == [0.25, 0.5, 1, 2, 4, 8, 8])
+
+        try folder.write("7.json", json())
+        #expect(reader.read(at: now) == nil && reader.reading.sessions.count == 1)
+        #expect(reader.read(at: now) == nil) // well again: no pause
+        try FileManager.default.removeItem(at: folder.sessions.appending(path: "7.json"))
+        #expect(reader.read(at: now) == nil && !reader.reading.isFailing)
+        try folder.write("7.json", "junk")
+        #expect(reader.read(at: now) == nil && reader.reading.isFailing)
+        #expect(reader.read(at: now) == now + 0.25) // and the next failure begins with the shortest one
+    }
+}
+
+/// Counts the looks at processes, one for each session file that is read.
+private final class CountingProcesses: ProcessInspecting {
+    private let count = Mutex(0)
+    var looks: Int { count.withLock { $0 } }
+    func startTime(of processID: Int32) -> Date? {
+        count.withLock { $0 += 1 }
+        return SystemProcessInspector().startTime(of: processID)
     }
 }
 
 @Suite(.timeLimit(.minutes(1)))
 struct ClaudeSessionSourceTests {
-    @Test func followsFilesAndExitsAcrossFolders() async throws {
-        let first = try TemporaryFolder(), second = try TemporaryFolder()
+    private let mine = ProcessInfo.processInfo.processIdentifier
+
+    /// A home folder of a test's own.
+    private final class Home {
+        let url = FileManager.default.temporaryDirectory.appending(path: "home-" + UUID().uuidString, directoryHint: .isDirectory)
+        init() throws { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+        deinit { try? FileManager.default.removeItem(at: url) }
+        func make(_ path: String) throws { try FileManager.default.createDirectory(at: url.appending(path: path), withIntermediateDirectories: true) }
+        func write(_ path: String, _ text: String) throws { try Data(text.utf8).write(to: url.appending(path: path)) }
+        func remove(_ path: String) throws { try FileManager.default.removeItem(at: url.appending(path: path)) }
+        func mode(_ path: String, _ mode: mode_t) { chmod(url.appending(path: path).path, mode) }
+    }
+
+    private func names(_ report: SourceReport?) -> [String]? { report?.sessions.map(\.id.value) }
+    private func file(_ id: String, _ pid: Int32? = nil, status: String = "busy") -> String { json(pid: pid ?? mine, id: id, status: status, procStart: nil) }
+
+    private func sleeper() throws -> Process {
         let process = Process()
         process.executableURL = URL(filePath: "/bin/sleep")
         process.arguments = ["60"]
         try process.run()
+        return process
+    }
+
+    @Test func aFailureEndsWithTheProcessThatCausedIt() async throws {
+        let home = try Home(), process = try sleeper()
+        defer { process.terminate() }
+        try home.make(".claude/sessions")
+        try home.write(".claude/sessions/\(process.processIdentifier).json", "junk")
+        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        #expect(await updates.next() == .failing(.unreadable))
+        process.terminate() // no file changes
+        #expect(await updates.next() == .nothing)
+    }
+
+    @Test func followsFilesAndExitsAcrossFolders() async throws {
+        let home = try Home(), process = try sleeper()
         defer { process.terminate() }
         let pid = process.processIdentifier
-        let mine = ProcessInfo.processInfo.processIdentifier
-        try first.write("\(pid).json", json(pid: pid, id: "a", procStart: nil))
+        try home.make(".claude/sessions")
+        try home.make(".claude-work/sessions")
+        try home.write(".claude/sessions/\(pid).json", file("a", pid))
 
-        var updates = ClaudeSessionSource(configFolders: [first.url, second.url]).snapshots().makeAsyncIterator()
-        #expect(await updates.next()?.map(\.id) == ["a"])
+        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        #expect(names(await updates.next()) == ["a"])
 
-        try second.write("\(mine).json", json(pid: mine, id: "b", status: "idle", procStart: nil))
-        #expect(await updates.next()?.map(\.id) == ["a", "b"])
+        try home.write(".claude-work/sessions/\(mine).json", file("b", status: "idle"))
+        #expect(names(await updates.next()) == ["a", "b"])
 
-        try second.write("\(mine).json", json(pid: mine, id: "b", status: "waiting", procStart: nil))
-        #expect(await updates.next()?.last?.activity == .waiting)
+        try home.write(".claude-work/sessions/\(mine).json", file("b", status: "waiting"))
+        #expect(await updates.next()?.sessions.last?.activity == .waiting)
 
         // The same state written again is no news: the next element is already the end of the process.
-        try second.write("\(mine).json", json(pid: mine, id: "b", status: "waiting", procStart: nil))
+        try home.write(".claude-work/sessions/\(mine).json", file("b", status: "waiting"))
         try await Task.sleep(for: .milliseconds(600))
 
         process.terminate() // its file stays
-        #expect(await updates.next()?.map(\.id) == ["b"])
+        #expect(names(await updates.next()) == ["b"])
+    }
+
+    @Test func claudeMayComeAndGoWhileTheHubRuns() async throws {
+        let home = try Home()
+        try home.make("Documents")
+        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        #expect(await updates.next() == .nothing)
+
+        // As Claude does on its first start: the folder, and later the sessions in it.
+        try home.make(".claude")
+        try await Task.sleep(for: .milliseconds(300))
+        try home.make(".claude/sessions")
+        try await Task.sleep(for: .milliseconds(300))
+        try home.write(".claude/sessions/\(mine).json", file("a"))
+        #expect(names(await updates.next()) == ["a"])
+
+        try home.make(".claude-new/sessions")
+        try home.write(".claude-new/sessions/\(mine).json", file("b"))
+        #expect(names(await updates.next()) == ["a", "b"])
+
+        try home.remove(".claude-new")
+        #expect(names(await updates.next()) == ["a"])
+        try home.remove(".claude")
+        #expect(await updates.next() == .nothing)
+    }
+
+    @Test func followsAConfigFolderThatIsALink() async throws {
+        let home = try Home()
+        try home.make("dotfiles/claude")
+        try FileManager.default.createSymbolicLink(at: home.url.appending(path: ".claude"), withDestinationURL: home.url.appending(path: "dotfiles/claude"))
+        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        #expect(await updates.next() == .nothing)
+        try home.make("dotfiles/claude/sessions")
+        try home.write("dotfiles/claude/sessions/\(mine).json", file("a"))
+        #expect(names(await updates.next()) == ["a"])
+    }
+
+    @Test func filesNobodyUnderstandsAreAFailureUntilTheyAreUnderstood() async throws {
+        let home = try Home()
+        try home.make(".claude/sessions")
+        try home.write(".claude/sessions/\(mine).json", #"{"format":3}"#)
+        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        #expect(await updates.next() == .failing(.unreadable))
+        // Changes too soon after a failure: they are looked at when the pause is over, without another change.
+        try home.write(".claude/sessions/\(mine).json", file("a"))
+        #expect(names(await updates.next()) == ["a"])
+    }
+
+    @Test func aClosedFolderDoesNotTouchAnOpenOne() async throws {
+        let home = try Home()
+        try home.make(".claude/sessions")
+        try home.make(".claude-work/sessions")
+        try home.write(".claude/sessions/\(mine).json", file("a", status: "idle"))
+        try home.write(".claude-work/sessions/\(mine).json", file("b"))
+        home.mode(".claude-work", 0)
+        defer { home.mode(".claude-work", 0o700) }
+        var updates = ClaudeSessionSource(home: home.url).reports().makeAsyncIterator()
+        let first = await updates.next()
+        guard case .failing(.noAccess, let rest) = first else { Issue.record("\(String(describing: first))"); return }
+        #expect(rest.map(\.id.value) == ["a"])
+
+        try home.write(".claude/sessions/\(mine).json", file("a", status: "waiting"))
+        let second = await updates.next()
+        guard case .failing(.noAccess, let news) = second else { Issue.record("\(String(describing: second))"); return }
+        #expect(news.map(\.activity) == [.waiting])
+
+        try await Task.sleep(for: .milliseconds(1500)) // until nothing is left to be looked at again
+        home.mode(".claude-work", 0o700) // no event tells of it; the next change in the home folder does
+        try await Task.sleep(for: .milliseconds(100))
+        try home.write(".claude.json", "{}")
+        let third = await updates.next()
+        guard case .sessions(let all) = third else { Issue.record("\(String(describing: third))"); return }
+        #expect(all.map(\.id.value) == ["a", "b"])
+    }
+
+    /// The home folder is never quiet. What goes on in it must not have the sessions read again.
+    @Test func theRestOfTheHomeFolderReadsNothing() async throws {
+        let home = try Home(), processes = CountingProcesses()
+        try home.make(".claude/sessions")
+        try home.make(".claude/projects")
+        try home.make("Library/Caches")
+        try home.write(".claude/sessions/\(mine).json", file("a"))
+        var updates = ClaudeSessionSource(home: home.url, processes: processes).reports().makeAsyncIterator()
+        #expect(names(await updates.next()) == ["a"])
+        try await Task.sleep(for: .milliseconds(500)) // events of what was made before
+        let before = processes.looks
+        for index in 0..<50 {
+            try home.write("Library/Caches/\(index)", "x")
+            try home.write(".claude/projects/\(index).jsonl", "x")
+            try home.write(".claude.json", "\(index)")
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(processes.looks == before)
+        try home.write(".claude/sessions/\(mine).json", file("a", status: "idle"))
+        #expect(await updates.next()?.sessions.first?.activity == .idle)
+        #expect(processes.looks > before)
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct EntriesWatcherTests {
+    @Test func hearsOnlyOfTheFoldersOwnList() async throws {
+        let folder = try TemporaryFolder(), wakes = Mutex(0)
+        let queue = DispatchQueue(label: "test")
+        let watcher = EntriesWatcher(folder: folder.url, queue: queue) { wakes.withLock { $0 += 1 } }
+        #expect(watcher != nil)
+        for index in 0..<50 { try folder.write("\(index)", "x") } // one level down
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(wakes.withLock { $0 } == 0)
+        try FileManager.default.createDirectory(at: folder.url.appending(path: "new"), withIntermediateDirectories: false)
+        #expect(await eventually { wakes.withLock { $0 } > 0 })
+    }
+
+    @Test func thereIsNothingToWatchInAMissingFolder() {
+        #expect(EntriesWatcher(folder: URL(filePath: "/nowhere"), queue: .main) {} == nil)
     }
 }
 
@@ -155,13 +394,24 @@ struct SystemProcessInspectorTests {
 }
 
 struct ClaudeConfigFoldersTests {
-    @Test func findsProfilesWithSessions() throws {
+    @Test func findsEveryProfile() throws {
         let home = try TemporaryFolder().url
-        for path in [".claude/sessions", ".claude-work/sessions", ".claude-empty", ".claudette/sessions", "other/sessions"] {
+        for path in [".claude/sessions", ".claude-work/sessions", ".claude-new", ".claudette/sessions", "other/sessions"] {
             try FileManager.default.createDirectory(at: home.appending(path: path), withIntermediateDirectories: true)
         }
         defer { try? FileManager.default.removeItem(at: home) }
-        #expect(ClaudeConfigFolders.find(in: home).map(\.lastPathComponent) == [".claude", ".claude-work"])
-        #expect(ClaudeConfigFolders.find(in: URL(filePath: "/nowhere")).isEmpty)
+        let found = ClaudeConfigFolders(home: home).sessionFolders()
+        #expect(Set(found.map { $0.deletingLastPathComponent().lastPathComponent }) == [".claude", ".claude-work", ".claude-new"])
+        #expect(found.allSatisfy { $0.lastPathComponent == "sessions" })
+        #expect(ClaudeConfigFolders(home: URL(filePath: "/nowhere")).sessionFolders().isEmpty)
+    }
+
+    @Test(arguments: [
+        ("/Users/me/.claude", nil), ("/Users/me/.claude/", nil), ("", nil), ("/Users/me/x/../.claude", nil),
+        ("/Users/me/.claude-work", "work"), ("/Users/me/.claude-work/", "work"),
+        ("/Users/me/other", "/Users/me/other"), ("/Users/you/.claude", "/Users/you/.claude"), ("/srv/.claude-work", "/srv/.claude-work"),
+    ] as [(String, String?)])
+    func namesAProfile(folder: String, name: String?) {
+        #expect(ClaudeConfigFolders(home: URL(filePath: "/Users/me")).profile(of: folder) == name)
     }
 }

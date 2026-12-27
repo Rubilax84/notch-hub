@@ -1,0 +1,95 @@
+@testable import AgentsFeature
+import Core
+import Foundation
+@testable import NotchShell
+import SwiftUI
+import TestSupport
+
+/// A broker with cards of a test's own making, and the store that shows them. No socket.
+@MainActor
+final class Desk {
+    /// The time the store goes by, moved by hand.
+    final class Clock { var now = ContinuousClock.now }
+
+    let broker: RequestBroker
+    let clock = Clock()
+    let sessions: AgentsStore
+    let store: RequestStore
+    /// What the store asked to wait for; ends when the test says so.
+    private(set) var waits: [Duration] = []
+    private var wakers: [CheckedContinuation<Void, Never>] = []
+    var onChange: () -> Void = {}
+    /// Set it before the list is opened.
+    var isAnsweringOff = false
+    private var following: Task<Void, Never>?
+
+    init(lifetime: Duration = .seconds(60)) {
+        broker = RequestBroker(lifetime: lifetime)
+        let relay = Relay()
+        sessions = AgentsStore { relay.run() }
+        store = RequestStore(broker: broker, now: { [clock] in clock.now }, sleep: { await relay.sleep($0) }) { relay.run() }
+        relay.desk = self
+        following = Task { [store] in await store.follow() }
+    }
+
+    deinit { following?.cancel() }
+
+    @MainActor private final class Relay {
+        weak var desk: Desk?
+        func run() { desk?.onChange() }
+        func sleep(_ time: Duration) async {
+            desk?.waits.append(time)
+            await withCheckedContinuation { desk?.wakers.append($0) }
+        }
+    }
+
+    func wake() {
+        wakers.forEach { $0.resume() }
+        wakers = []
+    }
+
+    @discardableResult
+    func ask(
+        _ text: String = "swift test --filter Checkout", as label: String = "command", tool: String? = "Bash", session: String? = "s", agent: String? = nil,
+        profile: String? = nil, obstacle: NoticeReason? = nil, more: [PermissionRequest.Part] = [], reply: FakeReply = FakeReply()
+    ) async -> RequestID {
+        let request = PermissionRequest(
+            source: .test, sessionID: session, agentID: agent, profile: profile, folder: "/Users/me/work/shop", tool: tool,
+            parts: [.init(label: label, text: text)] + more
+        )
+        let id = RequestID()
+        await broker.admit(IncomingRequest(id: id, request: request, obstacle: obstacle, reply: reply))
+        return id
+    }
+
+    /// The front card is this one and its buttons are alive.
+    func isFront(_ id: RequestID?) async -> Bool { await eventually { store.front?.id == id } }
+
+    func pass(_ time: Duration = ClickGate.pause) { clock.now += time }
+
+    func know(_ activity: Session.Activity = .waiting, name: String = "Checkout tests") async {
+        await sessions.follow(ListSource(lists: [[Session(
+            id: SessionID(source: .test, value: "s"), name: name, folder: URL(filePath: "/Users/me/work/shop"), activity: activity, since: .now - 40, processID: 1
+        )]]))
+    }
+
+    /// As the mouse does it, down and up.
+    func press(_ action: CardAction, _ id: RequestID) {
+        store.pressed(on: id)
+        store.click(action, on: id)
+        store.pressEnded()
+    }
+
+    var signal: HubSignal { HubSignal(sessions: sessions, requests: store) }
+
+    func shell(_ surroundings: Surroundings, reduceMotion: Bool = false, open: @escaping (Session) -> Bool = { _ in true }) -> NotchShell<AnyView> {
+        let shell = NotchShell(title: "Sessions", signal: signal, surroundings: surroundings, onClose: {}) { [store, sessions, unowned self] page, dismiss -> AnyView in
+            switch page {
+            case .overview: return AnyView(SessionListView(store: sessions, isAnsweringOff: isAnsweringOff) { _ in dismiss() })
+            case .attention: return AnyView(RequestCardView(store: store, sessions: sessions, open: open).environment(\._accessibilityReduceMotion, reduceMotion))
+            }
+        }
+        onChange = { [unowned self] in shell.show(signal) }
+        return shell
+    }
+}

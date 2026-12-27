@@ -4,19 +4,28 @@ import SwiftUI
 
 public struct SessionListView: View {
     private let store: AgentsStore
+    private let isAnsweringOff: Bool
     private let open: (Session) -> Void
     private static let rowHeight: CGFloat = 46
     private static let visibleRows = 7
 
-    public init(store: AgentsStore, open: @escaping (Session) -> Void) {
+    public init(store: AgentsStore, isAnsweringOff: Bool, open: @escaping (Session) -> Void) {
         self.store = store
+        self.isAnsweringOff = isAnsweringOff
         self.open = open
     }
 
     public var body: some View {
-        let rows = store.rows
+        VStack(spacing: 0) {
+            list(store.rows)
+            ListNotes(failures: store.failures, isAnsweringOff: isAnsweringOff)
+        }
+    }
+
+    @ViewBuilder
+    private func list(_ rows: [SessionRow]) -> some View {
         if rows.isEmpty {
-            Text("No Claude sessions")
+            Text("No sessions running")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)

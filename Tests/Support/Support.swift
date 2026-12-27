@@ -30,7 +30,7 @@ public func ownRequirement() throws -> String {
 public let foreignRequirement = #"cdhash H"0000000000000000000000000000000000000000""#
 
 /// Waits for something that other threads bring about.
-public func eventually(_ condition: () async throws -> Bool) async rethrows -> Bool {
+public func eventually(isolation: isolated (any Actor)? = #isolation, _ condition: () async throws -> Bool) async rethrows -> Bool {
     for _ in 0..<2000 {
         if try await condition() { return true }
         try? await Task.sleep(for: .milliseconds(1))

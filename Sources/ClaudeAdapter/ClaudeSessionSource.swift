@@ -1,77 +1,117 @@
 import Core
 import Foundation
 
-/// Live Claude Code sessions from all given config folders.
+/// Live Claude Code sessions from every config folder in the home folder, also from one that is made later.
 public struct ClaudeSessionSource: SessionSource {
-    private let readers: [SessionFolderReader]
+    private let folders: ClaudeConfigFolders
+    private let processes: any ProcessInspecting
 
-    public init(configFolders: [URL], processes: any ProcessInspecting = SystemProcessInspector()) {
-        readers = configFolders.map {
-            SessionFolderReader(folder: $0.appending(path: "sessions", directoryHint: .isDirectory), processes: processes)
-        }
+    public init(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser, processes: any ProcessInspecting = SystemProcessInspector()
+    ) {
+        folders = ClaudeConfigFolders(home: home)
+        self.processes = processes
     }
 
-    public func snapshots() -> AsyncStream<[Session]> {
+    public var source: AgentSource { .claude }
+
+    public func reports() -> AsyncStream<SourceReport> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            let scan = LiveScan(readers: readers) { continuation.yield($0) }
+            let scan = LiveScan(folders: folders, processes: processes) { continuation.yield($0) }
             continuation.onTermination = { _ in scan.stop() }
             scan.start()
         }
     }
 }
 
-/// Rescans when a session file changes or a session's process ends. All state is confined to `queue`.
+extension SourceReport {
+    init(_ readings: [FolderReading]) {
+        let sessions = readings.flatMap(\.sessions.values).sorted { ($0.id.value, $0.processID) < ($1.id.value, $1.processID) }
+        self = if readings.contains(where: \.isClosed) {
+            .failing(.noAccess, showing: sessions)
+        } else if !sessions.isEmpty {
+            .sessions(sessions) // some entries may be unreadable: the rest are shown
+        } else if readings.contains(where: { !$0.unreadable.isEmpty }) {
+            .failing(.unreadable)
+        } else {
+            .nothing
+        }
+    }
+}
+
+/// Decides when to read which folder. All state is confined to `queue`. Nothing here runs unless something has changed.
 private final class LiveScan: @unchecked Sendable {
     private let queue = DispatchQueue(label: "NotchHub.LiveScan", qos: .utility)
-    private let readers: [SessionFolderReader]
-    private let deliver: @Sendable ([Session]) -> Void
-    private var watcher: FolderWatcher?
-    private var exits: [Int32: any DispatchSourceProcess] = [:]
-    private var known: [URL: Session] = [:]
-    private var delivered: [Session]?
+    private let folders: ClaudeConfigFolders
+    private let processes: any ProcessInspecting
+    private let deliver: @Sendable (SourceReport) -> Void
+    private var home: EntriesWatcher?
+    private var files: FolderWatcher?
+    private var exits: ExitWatcher?
+    private var readers: [URL: PacedReader] = [:]
+    private var isRetryDue = false
+    private var delivered: SourceReport?
 
-    init(readers: [SessionFolderReader], deliver: @escaping @Sendable ([Session]) -> Void) {
-        self.readers = readers
+    init(folders: ClaudeConfigFolders, processes: any ProcessInspecting, deliver: @escaping @Sendable (SourceReport) -> Void) {
+        self.folders = folders
+        self.processes = processes
         self.deliver = deliver
     }
 
     func start() {
         queue.async { [self] in
-            // Watching starts before the first scan, so that a change between the two is not lost.
-            watcher = FolderWatcher(folders: readers.map(\.folder), queue: queue) { [weak self] in self?.scan() }
+            exits = ExitWatcher(queue: queue) { [weak self] in self?.scan() }
+            // Watching starts before the first look, so that a change between the two is not lost.
+            home = EntriesWatcher(folder: folders.home, queue: queue) { [weak self] in self?.homeChanged() }
+            findFolders()
             scan()
         }
     }
 
     func stop() {
-        queue.async { [self] in
-            watcher = nil
-            exits.values.forEach { $0.cancel() }
-            exits = [:]
-        }
+        queue.async { [self] in (home, files, exits, readers) = (nil, nil, nil, [:]) }
+    }
+
+    /// Files come and go in the home folder all the time, Claude's own among them. Only its config folders matter here,
+    /// and a folder that could not be read, which may be open now: no event tells of that.
+    private func homeChanged() {
+        if findFolders() || readers.values.contains(where: \.reading.isFailing) { scan() }
+    }
+
+    /// `true` when there are other folders than before.
+    @discardableResult
+    private func findFolders() -> Bool {
+        let found = folders.sessionFolders()
+        guard found != Set(readers.keys) else { return false }
+        readers = Dictionary(uniqueKeysWithValues: found.map { folder in
+            (folder, readers[folder] ?? PacedReader(SessionFolderReader(folder: folder, processes: processes)))
+        })
+        files = found.isEmpty ? nil : FolderWatcher(folders: Array(found), queue: queue) { [weak self] in self?.scan() }
+        return true
     }
 
     private func scan() {
-        known = readers.reduce(into: [:]) { all, reader in
-            all.merge(reader.read(previous: known)) { first, _ in first }
+        let now = DispatchTime.now()
+        var next: DispatchTime?
+        for folder in readers.keys {
+            if let later = readers[folder]?.read(at: now) { next = min(next ?? later, later) }
         }
-        let sessions = known.values.sorted { $0.id < $1.id }
-        watchExits(of: Set(sessions.map(\.processID)))
-        guard sessions != delivered else { return }
-        delivered = sessions
-        deliver(sessions)
+        if let next { retry(at: next) }
+        let readings = readers.values.map(\.reading)
+        exits?.watch(readings.reduce(into: []) { $0.formUnion($1.sessions.values.map(\.processID) + $1.unreadable) })
+        let report = SourceReport(readings)
+        guard report != delivered else { return }
+        delivered = report
+        deliver(report)
     }
 
-    /// A killed session leaves its file behind, and no file event tells of it.
-    private func watchExits(of processes: Set<Int32>) {
-        for gone in Set(exits.keys).subtracting(processes) {
-            exits.removeValue(forKey: gone)?.cancel()
-        }
-        for process in processes where exits[process] == nil {
-            let source = DispatchSource.makeProcessSource(identifier: process, eventMask: .exit, queue: queue)
-            source.setEventHandler { [weak self] in self?.scan() }
-            source.activate()
-            exits[process] = source
+    /// Something changed while a folder was resting: one more look when its pause is over.
+    private func retry(at time: DispatchTime) {
+        guard !isRetryDue else { return }
+        isRetryDue = true
+        queue.asyncAfter(deadline: time) { [weak self] in
+            self?.isRetryDue = false
+            self?.scan()
         }
     }
 }

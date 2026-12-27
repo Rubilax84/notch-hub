@@ -1,0 +1,348 @@
+@testable import AgentsFeature
+import Core
+import AppKit
+import Foundation
+@testable import NotchShell
+import SwiftUI
+import Testing
+import TestSupport
+
+struct ClickGateTests {
+    private let a = RequestID(), b = RequestID()
+    private let start = ContinuousClock.now
+    private func at(_ milliseconds: Int) -> ContinuousClock.Instant { start + .milliseconds(milliseconds) }
+
+    @Test func aClickCountsWhenItBeganAndEndedOnOneCard() {
+        var gate = ClickGate()
+        gate.pressed(on: a, at: start)
+        let first = gate.takesClick(on: a, at: start), second = gate.takesClick(on: b, at: start)
+        #expect(first && second) // the second is without a mouse: the keyboard
+        gate.pressed(on: a, at: start)
+        let onAnother = gate.takesClick(on: b, at: start)
+        #expect(!onAnother)
+    }
+
+    @Test(arguments: [(0, false), (399, false), (400, true)])
+    func buttonsAreDeadAfterAChange(pressedAt: Int, counts: Bool) {
+        var gate = ClickGate()
+        gate.changed(at: start)
+        gate.pressed(on: a, at: at(pressedAt))
+        let taken = gate.takesClick(on: a, at: at(1000)) // however long it was held
+        #expect(taken == counts)
+    }
+
+    @Test(arguments: [(399, false), (400, true)])
+    func theKeyboardWaitsToo(time: Int, counts: Bool) {
+        var gate = ClickGate()
+        gate.changed(at: start)
+        let taken = gate.takesClick(on: a, at: at(time))
+        #expect(taken == counts)
+    }
+
+    @Test func aChangeUnderAHeldButtonSpoilsThePress() {
+        var gate = ClickGate()
+        gate.pressed(on: a, at: start)
+        gate.changed(at: at(10))
+        let taken = gate.takesClick(on: a, at: at(5000))
+        #expect(!taken)
+    }
+
+    @Test func aPressThatWasNoClickIsForgotten() {
+        var gate = ClickGate()
+        gate.pressed(on: a, at: start)
+        gate.pressEnded()
+        let taken = gate.takesClick(on: b, at: start)
+        #expect(taken)
+    }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1)))
+struct RequestStoreTests {
+    private let desk = Desk()
+    private var store: RequestStore { desk.store }
+
+    /// In front, read to the end, and its buttons alive.
+    private func ready(_ id: RequestID) async {
+        #expect(await desk.isFront(id))
+        store.reachedEnd(of: id)
+        desk.pass()
+    }
+
+    @Test(arguments: [(true, Decision.allow), (false, .deny)])
+    func anAnswerGoesOutAndTheCardGoes(allows: Bool, decision: Decision) async {
+        let reply = FakeReply(), id = await desk.ask(reply: reply)
+        await ready(id)
+        desk.press(allows ? .allow : .deny, id)
+        guard case .sending = store.front?.kind else { Issue.record("no card while the answer is on its way"); return }
+        #expect(await desk.isFront(nil))
+        #expect(reply.sent == [decision] && store.count == 0 && desk.waits.isEmpty)
+    }
+
+    @Test func nothingIsAllowedBeforeItsEndWasShown() async {
+        let reply = FakeReply(), id = await desk.ask(reply: reply)
+        #expect(await desk.isFront(id))
+        desk.pass()
+        store.reachedEnd(of: RequestID()) // of another one
+        desk.press(.allow, id)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(reply.sent.isEmpty && store.front?.id == id && !store.isRead)
+        desk.press(.deny, id) // to deny, a glance is enough
+        #expect(await desk.isFront(nil))
+        #expect(reply.sent == [.deny])
+    }
+
+    @Test func theNextCardHasToBeReadAnew() async {
+        let a = await desk.ask(), b = await desk.ask()
+        await ready(a)
+        #expect(store.isRead && store.count == 2)
+        desk.press(.leave, a)
+        #expect(store.front?.id == b && !store.isRead && store.count == 1)
+    }
+
+    @Test func aClickMeantForOneCardNeverAnswersAnother() async {
+        let first = FakeReply(), second = FakeReply()
+        let a = await desk.ask(reply: first), b = await desk.ask(reply: second)
+        await ready(a)
+        store.pressed(on: a)
+        await desk.broker.leaveToAgent(a) // ends while the button is held
+        #expect(await desk.isFront(b))
+        store.reachedEnd(of: b)
+        desk.pass(.seconds(5))
+        store.click(.allow, on: b)
+        store.click(.allow, on: a)
+        store.pressEnded()
+        // Pressed at once on the new card.
+        await desk.broker.leaveToAgent(b)
+        let c = await desk.ask(reply: second)
+        #expect(await desk.isFront(c))
+        store.reachedEnd(of: c)
+        desk.press(.allow, c)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(first.sent.isEmpty && second.sent.isEmpty && store.front?.id == c)
+    }
+
+    @Test func aMoveUnderThePointerMakesTheButtonsDead() async {
+        let reply = FakeReply(), id = await desk.ask(reply: reply)
+        await ready(id)
+        store.moved()
+        desk.press(.deny, id)
+        #expect(store.front?.id == id && reply.sent.isEmpty)
+        if case .sending = store.front?.kind { Issue.record("answered") }
+        desk.pass()
+        desk.press(.deny, id)
+        #expect(await desk.isFront(nil))
+        #expect(reply.sent == [.deny])
+    }
+
+    @Test func aCardThatTurnsIntoANoticeLosesItsButtonsAndMakesThemDead() async {
+        let reply = FakeReply(), id = await desk.ask(reply: reply)
+        await ready(id)
+        let session = { (activity: Session.Activity) in
+            Session(id: SessionID(source: .test, value: "s"), name: "", folder: URL(filePath: "/"), activity: activity, since: .now + 1, processID: 1)
+        }
+        await desk.broker.update([session(.waiting)])
+        await desk.broker.update([session(.working)])
+        #expect(await eventually { store.front?.kind == .notice(.checkInAgent) })
+        desk.press(.leave, id)
+        #expect(store.front != nil) // still dead
+        desk.pass()
+        desk.press(.allow, id)
+        desk.press(.deny, id)
+        #expect(store.front?.kind == .notice(.checkInAgent) && reply.sent.isEmpty)
+        desk.press(.leave, id)
+        #expect(store.front == nil)
+    }
+
+    @Test(arguments: [(Delivery.gone, true), (.uncertain, false)])
+    func anAnswerThatMayNotHaveArrivedIsNotPassedOverInSilence(delivery: Delivery, isCertain: Bool) async {
+        let id = await desk.ask(reply: FakeReply(delivery)), next = await desk.ask()
+        await ready(id)
+        desk.press(.allow, id)
+        #expect(await eventually { store.front?.kind == .unconfirmed(isCertain: isCertain) })
+        #expect(store.front?.id == id && store.count == 2)
+        #expect(await eventually { desk.waits == [RequestStore.aftermath] })
+        desk.press(.leave, id)
+        #expect(store.front?.id == id) // the card has changed under the pointer
+        desk.pass()
+        desk.press(.leave, id)
+        #expect(store.front?.id == next)
+        desk.wake()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(store.front?.id == next)
+    }
+
+    @Test func aWarningNobodyReadsGoesByItself() async {
+        let id = await desk.ask(reply: FakeReply(.uncertain))
+        await ready(id)
+        desk.press(.deny, id)
+        #expect(await eventually { desk.waits.count == 1 })
+        #expect(store.front?.kind == .unconfirmed(isCertain: false))
+        desk.wake()
+        #expect(await desk.isFront(nil))
+    }
+
+    @Test func aRequestThatEndedMeanwhileSaysSo() async {
+        let id = await desk.ask()
+        await ready(id)
+        store.pressed(on: id)
+        // Over at the broker, and the news of it is still on its way here.
+        async let over: Void = desk.broker.leaveToAgent(id)
+        store.click(.allow, on: id)
+        await over
+        #expect(await eventually { store.front == nil || store.front?.kind == .unconfirmed(isCertain: true) })
+    }
+
+    @Test(arguments: [true, false])
+    func openingASessionTakesTheCardAwayOnlyWhenItWorked(works: Bool) async {
+        let id = await desk.ask(obstacle: .needsMoreThanYesOrNo)
+        await ready(id)
+        desk.press(.open { works }, id)
+        #expect((store.front == nil) == works)
+        #expect(await eventually { await cards().isEmpty == works })
+    }
+
+    private func cards() async -> [RequestCard] {
+        var iterator = await desk.broker.snapshots().makeAsyncIterator()
+        return await iterator.next() ?? []
+    }
+
+    @Test func leavingItToTheAgentLetsItGo() async {
+        let reply = FakeReply(), id = await desk.ask(reply: reply)
+        #expect(await desk.isFront(id))
+        desk.pass()
+        desk.press(.leave, id)
+        #expect(store.front == nil) // at once
+        #expect(await eventually { reply.isReleased })
+        #expect(reply.sent.isEmpty)
+    }
+
+    /// A list the broker sent before it heard of the answer must not bring the card back.
+    @Test func anOldListDoesNotBringACardBack() async {
+        let id = await desk.ask()
+        await ready(id)
+        var fronts: [RequestID?] = []
+        desk.onChange = { [desk] in fronts.append(desk.store.front?.id) }
+        async let other = desk.ask()
+        desk.press(.leave, id)
+        let next = await other
+        #expect(await desk.isFront(next))
+        #expect(!fronts.contains(id))
+    }
+
+    @Test func theFrontCardStaysInFront() async {
+        let a = await desk.ask()
+        #expect(await desk.isFront(a))
+        store.reachedEnd(of: a)
+        desk.pass()
+        _ = await desk.ask()
+        _ = await desk.ask()
+        #expect(await eventually { store.count == 3 })
+        #expect(store.front?.id == a && store.isRead)
+        desk.press(.deny, a) // nothing has moved: the button is alive
+        #expect(await eventually { store.count == 2 })
+    }
+
+    @Test func tellsTheShellOnlyThatSomethingIsAsked() async throws {
+        await desk.know()
+        #expect(desk.signal.attention == nil && desk.signal.count == 1)
+        let a = await desk.ask("rm -rf secret", tool: "Bash")
+        #expect(await desk.isFront(a))
+        #expect(desk.signal == HubSignal(state: .waiting, count: 1, label: "Claude asks for permission", attention: Attention(id: a.value, title: "Permission")))
+        _ = await desk.ask()
+        #expect(await eventually { store.count == 2 })
+        #expect(desk.signal.attention?.detail == "1 of 2")
+    }
+}
+
+struct CardWordsTests {
+    private let kinds: [CardFace.Kind] = [
+        .request(deadline: .now), .sending(deadline: .now), .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong),
+        .notice(.unprovenClient), .notice(.checkInAgent), .unconfirmed(isCertain: true), .unconfirmed(isCertain: false),
+    ]
+
+    private func face(_ kind: CardFace.Kind, tool: String? = "Bash") -> CardFace {
+        CardFace(id: RequestID(), request: PermissionRequest(source: .test, sessionID: "s", folder: "/secret", tool: tool, parts: [.init(label: "command", text: "secret")]), kind: kind)
+    }
+
+    @Test func neverClaimsThatSomethingWasAllowed() {
+        for kind in kinds {
+            let face = face(kind)
+            for words in [face.heading, face.announcement, face.title, face.explanation ?? ""] {
+                #expect(!words.localizedCaseInsensitiveContains("allowed") && !words.contains("secret"), "\(words)")
+            }
+        }
+    }
+
+    @Test func onlyARequestHasNothingToExplain() {
+        #expect(kinds.map { face($0).explanation == nil } == [true, true] + Array(repeating: false, count: 7))
+        #expect(Set(kinds.compactMap { face($0).explanation }).count == 7)
+        #expect(kinds.map { face($0).announcement == "Check in Claude" } == Array(repeating: false, count: 6) + [true, true, true])
+    }
+
+    @Test func aToolsNameIsAlwaysShownInFull() {
+        let kind = CardFace.Kind.request(deadline: .now)
+        let long = String(repeating: "t", count: CardFace.longestTool + 1)
+        #expect(face(kind).title == "Claude asks to use Bash" && face(kind).parts.map(\.label) == ["command"])
+        #expect(face(kind, tool: String(long.dropLast())).title.contains(long.dropLast()))
+        #expect(face(kind, tool: long).title == "Claude asks for permission")
+        #expect(face(kind, tool: long).parts.first == .init(label: "tool", text: long) && face(kind, tool: long).parts.count == 2)
+        #expect(face(kind, tool: nil).title == "Claude asks for permission" && face(kind, tool: nil).parts.count == 1)
+    }
+
+    @Test func titlesTellWhatIsAskedOrWas() {
+        #expect(kinds.map { face($0).title } == [
+            "Claude asks to use Bash", "Claude asks to use Bash", "Claude has a question for you", "Claude asks to use Bash", "Claude asks to use Bash",
+            "Claude asks to use Bash", "Claude asked to use Bash", "Claude asked to use Bash", "Claude asked to use Bash",
+        ])
+        #expect(face(.notice(.checkInAgent), tool: nil).title == "Claude asked for permission")
+    }
+
+    @Test(arguments: [(0.0, 0), (-3, 0), (0.2, 1), (1, 1), (59.4, 60)])
+    func countsTheSecondsDown(left: Double, shown: Int) {
+        let now = ContinuousClock.now
+        #expect(TimeLeft.seconds(until: now + .seconds(left), from: now) == shown)
+    }
+}
+
+@MainActor
+struct WholeTextTests {
+    @Test func onlyALongRunMayBeBrokenAnywhere() {
+        let short = "swift test --filter Checkout\n\tls  -la "
+        #expect(WholeText.breakable(short) == short && WholeText.breakable("").isEmpty)
+        let long = String(repeating: "a", count: 21)
+        #expect(WholeText.breakable("x \(long)\ny") == "x a\(String(repeating: "\u{200B}a", count: 20))\ny")
+        #expect(WholeText.breakable("\(long)\t") != "\(long)\t" && WholeText.breakable("日本語日本語日本") == "日本語日本語日本") // 24 bytes, 8 characters
+        for text in [short, long, "e\u{301}🙂👨‍👩‍👧" + long] {
+            #expect(WholeText.breakable(text).unicodeScalars.filter { $0 != "\u{200B}" }.elementsEqual(text.unicodeScalars))
+        }
+    }
+
+    @Test func blocksAreTheWholeText() {
+        for text in ["", "a", "\n", "a\nb\n", String(repeating: "x\n", count: WholeText.blockLines), String(repeating: "\n", count: 1000) + "end"] {
+            let blocks = WholeText.blocks(of: text)
+            #expect(blocks.joined(separator: "\n") == text && !blocks.isEmpty)
+            #expect(blocks.allSatisfy { $0.count(where: { $0 == "\n" }) < WholeText.blockLines })
+        }
+    }
+
+    private func picture(_ view: some View) throws -> Data {
+        let renderer = ImageRenderer(content: view.font(.system(.callout, design: .monospaced)).foregroundStyle(.black).fixedSize(horizontal: false, vertical: true).frame(width: 356, alignment: .leading))
+        let image = try #require(renderer.cgImage)
+        return try #require(NSBitmapImageRep(cgImage: image).tiffRepresentation)
+    }
+
+    /// Broken by hand after so many characters, where the text would break by itself.
+    private func isBrokenCleanly(_ view: some View, _ text: String) throws -> Bool {
+        let drawn = try picture(view)
+        return try (40...52).contains { length in
+            let lines = stride(from: 0, to: text.count, by: length).map { String(text.dropFirst($0).prefix(length)) }
+            return try picture(Text(verbatim: lines.joined(separator: "\n"))) == drawn
+        }
+    }
+
+    @Test func aBrokenWordGetsNoHyphen() throws {
+        let text = String(repeating: "mcp__server__tool", count: 4)
+        #expect(try isBrokenCleanly(WholeText(text), text))
+        #expect(try !isBrokenCleanly(Text(verbatim: text), text), "plain text adds no hyphen any more: breakable() is not needed")
+    }
+}

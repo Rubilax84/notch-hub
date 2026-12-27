@@ -1,21 +1,69 @@
-import CoreGraphics
+import AppKit
 @testable import NotchShell
 import SwiftUI
 import Testing
+import TestSupport
 
 private let notch = CGSize(width: 185, height: 32)
 private let macBook = Screen(id: 1, frame: CGRect(x: 0, y: 0, width: 1512, height: 982), notch: notch)
 private let external = Screen(id: 2, frame: CGRect(x: -557, y: 982, width: 2560, height: 1440), notch: nil)
 
+private let attention = Attention(id: UUID(), title: "Look")
+private let quiet = HubSignal(state: .quiet, count: 0, label: "quiet")
+private let asking = HubSignal(state: .waiting, count: 1, label: "Someone asks", attention: attention)
+private let onMacBook = CGPoint(x: 700, y: 500), onExternal = CGPoint(x: 0, y: 1500)
+
+private func place(_ screens: [Screen], _ signal: HubSignal, pointer: CGPoint = onMacBook, current: Screen.ID? = nil) -> Placement {
+    PlacementPolicy.place(on: screens, signal: signal, pointer: pointer, current: current)
+}
+
 struct PlacementPolicyTests {
+    private let covered = Screen(id: 2, frame: external.frame, notch: nil, isCovered: true)
+    private let third = Screen(id: 3, frame: CGRect(x: 4000, y: 0, width: 1000, height: 800), notch: nil)
+
     @Test func aQuietHubIsOnlyInTheNotch() {
-        #expect(PlacementPolicy.place(on: [macBook, external], state: .quiet) == [1: .notch(notch)])
-        #expect(PlacementPolicy.place(on: [external], state: .quiet).isEmpty)
+        #expect(place([macBook, external], quiet) == Placement(surfaces: [1: .notch(notch)]))
+        #expect(place([external], quiet) == Placement())
     }
 
     @Test(arguments: [HubSignal.State.working, .finished, .waiting])
     func aBusyHubIsOnEveryDisplay(state: HubSignal.State) {
-        #expect(PlacementPolicy.place(on: [macBook, external], state: state) == [1: .notch(notch), 2: .capsule])
+        let signal = HubSignal(state: state, count: 1, label: "")
+        #expect(place([macBook, external], signal) == Placement(surfaces: [1: .notch(notch), 2: .capsule]))
+    }
+
+    @Test func attentionOpensTheDisplayWithThePointer() {
+        #expect(place([macBook, external], asking) == Placement(surfaces: [1: .notch(notch), 2: .capsule], attention: 1))
+        #expect(place([macBook, external], asking, pointer: onExternal).attention == 2)
+        #expect(place([macBook, external], asking, pointer: CGPoint(x: 700, y: 982)).attention == 1) // at the very top of the lower one
+        #expect(place([macBook, external], asking, pointer: CGPoint(x: 0, y: 2422)).attention == 2) // and of the upper one
+        #expect(place([macBook, external], asking, pointer: CGPoint(x: -557, y: 1500)).attention == 2) // at the left edge
+        #expect(place([external, third], asking, pointer: CGPoint(x: -900, y: -900)).attention == 2) // nowhere
+        #expect(place([external, macBook], asking, pointer: CGPoint(x: -900, y: -900)).attention == 1)
+    }
+
+    /// Also when the state itself says nothing.
+    @Test func attentionShowsTheHubEverywhere() {
+        #expect(place([macBook, external], HubSignal(state: .quiet, count: 0, label: "", attention: attention)).surfaces.count == 2)
+    }
+
+    @Test func attentionStaysWhereItIs() {
+        #expect(place([macBook, external], asking, pointer: onExternal, current: 1).attention == 1)
+        #expect(place([macBook, external], asking, pointer: onMacBook, current: 2).attention == 2)
+    }
+
+    @Test func attentionMovesWhenItsDisplayGoesAway() {
+        #expect(place([macBook], asking, pointer: onExternal, current: 2).attention == 1)
+        #expect(place([external, third], asking, pointer: CGPoint(x: 4100, y: 10), current: 1).attention == 3)
+    }
+
+    @Test func attentionKeepsOffAFullScreenApp() {
+        #expect(place([macBook, covered], asking, pointer: onExternal) == Placement(surfaces: [1: .notch(notch)], attention: 1))
+        #expect(place([macBook, covered], asking, pointer: onExternal, current: 2).attention == 1)
+        #expect(place([covered, third], asking, pointer: onExternal).attention == 3)
+        #expect(place([covered], asking, pointer: onExternal) == Placement()) // nowhere to go: the asker decides without us
+        let inner = Screen(id: 1, frame: macBook.frame, notch: notch, isCovered: true)
+        #expect(place([inner, external], asking).attention == 1) // the strip beside the camera is free even then
     }
 }
 
@@ -26,7 +74,7 @@ struct CoveredDisplaysTests {
         var (inner, outer) = (macBook, external)
         inner.isCovered = true
         outer.isCovered = true
-        #expect(PlacementPolicy.place(on: [inner, outer], state: .waiting) == [1: .notch(notch)])
+        #expect(place([inner, outer], HubSignal(state: .waiting, count: 1, label: "")).surfaces == [1: .notch(notch)])
     }
 
     @Test func onlyAWindowAtTheVeryTopCovers() {
@@ -50,23 +98,48 @@ struct NotchModeReducerTests {
     func reduces(mode: NotchMode, event: NotchEvent, expected: NotchMode) {
         #expect(NotchModeReducer.reduce(mode, event) == expected)
     }
+
+    @Test(arguments: [NotchMode.collapsed, .peeking, .pinned])
+    func attentionOpensOverWhatWasThereAndGivesItBack(mode: NotchMode) {
+        let called = NotchModeReducer.reduce(mode, .called)
+        #expect(called.isOpen && called.page == .attention)
+        #expect(NotchModeReducer.reduce(called, .called) == called)
+        #expect(NotchModeReducer.reduce(called, .released) == mode)
+        #expect(NotchModeReducer.reduce(mode, .released) == mode)
+        #expect(mode.page == .overview)
+    }
+
+    /// Nothing the pointer does closes it. What is underneath may close meanwhile, but not open.
+    @Test(arguments: [
+        (NotchMode.collapsed, NotchEvent.pointerRested, NotchMode.collapsed), (.collapsed, .pointerLeft, .collapsed), (.collapsed, .clicked, .collapsed),
+        (.collapsed, .clickedElsewhere, .collapsed), (.collapsed, .dismissed, .collapsed),
+        (.peeking, .pointerRested, .peeking), (.peeking, .pointerLeft, .collapsed), (.peeking, .clicked, .peeking), (.peeking, .clickedElsewhere, .collapsed),
+        (.pinned, .pointerRested, .pinned), (.pinned, .pointerLeft, .pinned), (.pinned, .clicked, .pinned),
+        (.pinned, .clickedElsewhere, .collapsed), (.pinned, .dismissed, .collapsed),
+    ])
+    func attentionIsNotClosedByThePointer(under: NotchMode, event: NotchEvent, left: NotchMode) {
+        let called = NotchModeReducer.reduce(under, .called)
+        let after = NotchModeReducer.reduce(called, event)
+        #expect(after.isOpen && after.page == .attention)
+        #expect(NotchModeReducer.reduce(after, .released) == left)
+    }
 }
 
 struct SurfaceLayoutTests {
     @Test func quietIsExactlyTheNotch() {
-        let layout = SurfaceLayout(surface: .notch(notch), isQuiet: true)
+        let layout = SurfaceLayout(surface: .notch(notch), compact: .nothing)
         #expect(layout.windowFrame(on: macBook.frame, isOpen: false) == CGRect(x: 663.5, y: 950, width: 185, height: 32))
     }
 
     /// The first menu bar icon stands 36 pt from the notch.
     @Test func busyLeavesTheMenuBarIconsFree() {
-        let frame = SurfaceLayout(surface: .notch(notch), isQuiet: false).windowFrame(on: macBook.frame, isOpen: false)
+        let frame = SurfaceLayout(surface: .notch(notch), compact: .count).windowFrame(on: macBook.frame, isOpen: false)
         #expect(frame.midX == 756 && frame.maxY == 982 && frame.height == 32)
         #expect(frame.maxX - (756 + notch.width / 2) <= 36)
     }
 
     @Test func theCapsuleStandsBelowTheTopOfItsDisplay() {
-        let layout = SurfaceLayout(surface: .capsule, isQuiet: false)
+        let layout = SurfaceLayout(surface: .capsule, compact: .count)
         #expect(layout.windowFrame(on: external.frame, isOpen: false) == CGRect(x: 695, y: 2394, width: 56, height: 26))
         #expect(layout.windowFrame(on: external.frame, isOpen: true).maxY == 2420)
         #expect(layout.flare(isOpen: true) == 0)
@@ -74,10 +147,26 @@ struct SurfaceLayoutTests {
         #expect(layout.rowHeight(isOpen: true) > layout.rowHeight(isOpen: false))
     }
 
-    @Test(arguments: [true, false])
-    func openIsWideEnoughWhateverTheState(isQuiet: Bool) {
-        let frame = SurfaceLayout(surface: .notch(notch), isQuiet: isQuiet).windowFrame(on: macBook.frame, isOpen: true)
+    @Test(arguments: [SurfaceLayout.Compact.nothing, .dot, .count])
+    func openIsWideEnoughWhateverTheState(compact: SurfaceLayout.Compact) {
+        let frame = SurfaceLayout(surface: .notch(notch), compact: compact).windowFrame(on: macBook.frame, isOpen: true)
         #expect(frame.width == SurfaceLayout.openWidth + 20 + 88 && frame.midX == 756 && frame.maxY == 982)
+    }
+}
+
+struct CompactTests {
+    @Test func attentionElsewhereIsADot() {
+        #expect(SurfaceLayout(surface: .capsule, signal: quiet).compact == .nothing)
+        #expect(SurfaceLayout(surface: .capsule, signal: HubSignal(state: .working, count: 1, label: "")).compact == .count)
+        #expect(SurfaceLayout(surface: .capsule, signal: asking).compact == .dot)
+    }
+
+    @Test func theDotTakesNoMoreRoomThanANumber() {
+        let capsule = SurfaceLayout(surface: .capsule, compact: .dot).windowFrame(on: external.frame, isOpen: false)
+        #expect(capsule.width == capsule.height)
+        #expect(SurfaceLayout(surface: .notch(notch), compact: .dot).compactWidth == SurfaceLayout(surface: .notch(notch), compact: .count).compactWidth)
+        #expect(SurfaceLayout(surface: .notch(notch), compact: .dot).flare(isOpen: false) == 6)
+        #expect(SurfaceLayout(surface: .notch(notch), compact: .nothing).flare(isOpen: false) == 0)
     }
 }
 
@@ -107,7 +196,7 @@ struct SurfaceControllerTests {
     private func make(_ closes: Counter = Counter()) -> SurfaceController {
         let delays = SurfaceController.Delays(rest: .milliseconds(40), leave: .milliseconds(40), shrink: .milliseconds(40))
         return SurfaceController(screen: away, surface: .notch(notch), signal: working, title: "T", delays: delays,
-                                 onClose: { closes.value += 1 }) { _ in Text("Content") }
+                                 onChange: { if $1.overview == .closed, $0.overview != .closed { closes.value += 1 } }) { _, _ in Text("Content") }
     }
 
     @Test func aRestingPointerOpensAndLeavingCloses() async throws {
@@ -163,10 +252,142 @@ struct SurfaceControllerTests {
         #expect(surface.model.mode == .collapsed)
     }
 
+    /// The window is never the one with the keyboard, and buttons would look switched off for it.
+    @Test func buttonsLookAlive() async throws {
+        struct Probe: View {
+            @Environment(\.appearsActive) private var isActive
+            let tell: (Bool) -> Void
+            var body: some View { Color.clear.onAppear { tell(isActive) } }
+        }
+        var seen: [Bool] = []
+        let surface = SurfaceController(screen: away, surface: .notch(notch), signal: working, title: "T", onChange: { _, _ in }) { _, _ in Probe { seen.append($0) } }
+        surface.handle(.clicked)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(seen == [true] && surface.panel?.isKeyWindow == false)
+        surface.remove()
+    }
+
     @Test func takesANewSignalAndSurface() {
         let surface = make()
         surface.update(screen: external, surface: .capsule, signal: HubSignal(state: .waiting, count: 2, label: ""))
-        #expect(surface.model.surface == .capsule && surface.model.signal.count == 2 && surface.screen == external)
+        #expect(surface.model.surface == .capsule && surface.model.signal.count == 2 && surface.model.place == DisplayPlace(external))
         surface.remove()
+    }
+}
+
+/// The whole shell on displays that are not there, so that a test run shows nothing.
+@MainActor @Suite(.timeLimit(.minutes(1)))
+struct NotchShellTests {
+    private final class World {
+        var screens: [Screen]
+        var pointer: CGPoint
+        var spoken: [String] = []
+        var closes = 0
+        init(_ screens: [Screen], pointer: CGPoint) { (self.screens, self.pointer) = (screens, pointer) }
+    }
+
+    private let inner = Screen(id: 1, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), notch: notch)
+    private let outer = Screen(id: 2, frame: CGRect(x: -20557, y: -19018, width: 2560, height: 1440), notch: nil)
+    private let onInner = CGPoint(x: -19500, y: -19500), onOuter = CGPoint(x: -20000, y: -18500)
+
+    private func shell(_ world: World, _ signal: HubSignal = quiet) -> NotchShell<Text> {
+        let surroundings = Surroundings(screens: { world.screens }, pointer: { world.pointer }, announce: { world.spoken.append($0) })
+        let shell = NotchShell(title: "T", signal: signal, surroundings: surroundings, onClose: { world.closes += 1 }) { page, _ in Text(page == .attention ? "attention" : "overview") }
+        shell.arrange()
+        return shell
+    }
+
+    private func modes(_ shell: NotchShell<Text>) -> [Screen.ID: NotchMode] { shell.surfaces.mapValues(\.model.mode) }
+    private func end(_ shell: NotchShell<Text>) { shell.surfaces.values.forEach { $0.remove() } }
+    private let called = NotchMode(overview: .closed, isAttending: true)
+
+    @Test func opensByItselfOnOneDisplayAndClosesAgain() {
+        let world = World([inner, outer], pointer: onOuter), shell = shell(world)
+        defer { end(shell) }
+        #expect(modes(shell) == [1: .collapsed])
+        shell.show(asking)
+        #expect(modes(shell) == [1: .collapsed, 2: called])
+        #expect(shell.surfaces[1]?.model.layout.compact == .dot)
+        world.pointer = onInner // it does not follow
+        shell.arrange()
+        #expect(modes(shell) == [1: .collapsed, 2: called])
+        shell.show(quiet)
+        #expect(modes(shell) == [1: .collapsed])
+        #expect(world.closes == 0) // nobody has looked at the overview
+    }
+
+    @Test func theNextAttentionGoesWhereThePointerIsThen() {
+        let world = World([inner, outer], pointer: onOuter), shell = shell(world)
+        defer { end(shell) }
+        shell.show(asking)
+        world.pointer = onInner
+        var other = asking
+        other.attention?.id = UUID()
+        shell.show(other) // the next in the queue stays
+        #expect(modes(shell)[2] == called)
+        shell.show(quiet)
+        shell.show(asking)
+        #expect(modes(shell) == [1: called, 2: .collapsed])
+        shell.show(quiet)
+        #expect(modes(shell) == [1: .collapsed] && world.closes == 0) // closed, and the overview was not seen
+    }
+
+    @Test func movesWhenItsDisplayGoesAwayOrIsCovered() {
+        let world = World([inner, outer], pointer: onOuter), shell = shell(world)
+        defer { end(shell) }
+        shell.show(asking)
+        world.screens = [inner]
+        shell.arrange()
+        #expect(modes(shell) == [1: called])
+        world.screens = [inner, outer]
+        shell.arrange() // and does not go back
+        #expect(modes(shell) == [1: called, 2: .collapsed])
+        world.screens = [outer] // the lid is closed
+        shell.arrange()
+        #expect(modes(shell) == [2: called])
+        world.screens = [inner, Screen(id: 2, frame: outer.frame, notch: nil, isCovered: true)]
+        shell.arrange()
+        #expect(modes(shell) == [1: called])
+    }
+
+    @Test func givesTheOverviewBack() {
+        let world = World([inner, outer], pointer: onInner), shell = shell(world, HubSignal(state: .working, count: 1, label: ""))
+        defer { end(shell) }
+        shell.surfaces[1]?.handle(.clicked)
+        shell.show(asking)
+        #expect(shell.surfaces[1]?.model.mode.page == .attention)
+        shell.show(quiet)
+        #expect(modes(shell)[1] == .pinned && world.closes == 0)
+        shell.surfaces[1]?.handle(.dismissed)
+        #expect(modes(shell)[1] == .collapsed && world.closes == 1)
+    }
+
+    @Test func anOpenOverviewStaysOnItsDisplayWhenAttentionLeavesIt() {
+        let world = World([inner, outer], pointer: onOuter), shell = shell(world, HubSignal(state: .working, count: 1, label: ""))
+        defer { end(shell) }
+        shell.surfaces[2]?.handle(.clicked)
+        shell.show(asking)
+        #expect(shell.surfaces[2]?.model.mode.page == .attention)
+        world.screens[1].isCovered = true
+        shell.arrange()
+        #expect(modes(shell) == [1: called, 2: .pinned]) // exactly one display has the buttons
+        shell.surfaces[2]?.handle(.dismissed)
+        #expect(modes(shell) == [1: called])
+    }
+
+    @Test func saysOnceThatSomethingIsAsked() {
+        let world = World([inner], pointer: onInner), shell = shell(world)
+        defer { end(shell) }
+        shell.show(asking)
+        var longer = asking
+        longer.count = 2
+        shell.show(longer) // more behind it: the same thing is in front
+        #expect(world.spoken == ["Someone asks"])
+        longer.attention?.id = UUID()
+        shell.show(longer)
+        longer.label = "It is over"
+        shell.show(longer)
+        shell.show(quiet)
+        #expect(world.spoken == ["Someone asks", "Someone asks", "It is over"])
     }
 }

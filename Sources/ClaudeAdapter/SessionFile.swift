@@ -21,8 +21,8 @@ struct SessionFile: Decodable {
         let title = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let milliseconds = statusUpdatedAt ?? updatedAt ?? startedAt ?? 0
         return Session(
-            id: sessionId,
-            name: title.isEmpty ? folder.lastPathComponent : title,
+            id: SessionID(source: .claude, value: sessionId),
+            name: (title.isEmpty ? folder.lastPathComponent : title).visible, // it stands on the card of a request too
             folder: folder,
             activity: activity,
             since: Date(timeIntervalSince1970: milliseconds / 1000),

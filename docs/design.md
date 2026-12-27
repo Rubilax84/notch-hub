@@ -10,6 +10,8 @@ The clickable prototype shows behaviour, not the look. Its eyes, orange glow, li
 - **Compact:** one symbol on the left, one number on the right, read as a single piece of information and snug around the camera. Each side is 28 pt wide, the limited width Live Activities ask for.
 - **Expanded:** only as tall as its content. Corners and margins are concentric with the outer edge.
 - **External display:** the same content in a capsule.
+- **Card of a request:** who asks and for what, then everything that will run in a box of its own, then the buttons. The box is as tall as its text, up to 216 pt; what goes on below fades out under a "More Below" button.
+- **Something asked on another display:** a single dot.
 
 ## Material and colour
 
@@ -22,29 +24,29 @@ The clickable prototype shows behaviour, not the look. Its eyes, orange glow, li
 
 - The system font through text styles, medium weight or heavier in the compact view. A command is in the monospaced system font.
 - SF Symbols only, no drawn icons or emoji.
-- Standard SwiftUI buttons. Titles of one or two words that are verbs: "Allow", "Deny". The button that lets a command run is not the default one: Return must not run it.
+- Standard SwiftUI buttons. Titles are verbs and short: "Allow", "Deny", "Leave to Claude". All of a card's buttons look alike: a prominent one would seem to be what Return presses. They are drawn as in an active window, since this one never becomes active and its buttons would look switched off. The button that lets a command run is not the default one: Return must not run it.
 - The title says what is asked, the command stands under it in full.
 
 ## Motion
 
 - Motion explains a change: the surface grows out of the notch and returns into it, its top never leaving the edge of the display.
 - One spring drives width, height, corners and the scale of the content, so all of it moves as one body. It can be turned back at any moment and keeps its speed. All curves are in `Motion`.
-- The old view dissolves first, the new one appears when there is room for it. Nothing is cut by a moving edge.
+- The old view dissolves first, the new one appears when there is room for it. Nothing is cut by a moving edge. One card in place of another, or of the list, dissolves in the same way while the surface takes its new height.
 - Symbols and numbers change in place, with the system's own symbol and number transitions. Rows light up under the pointer and give way under a press.
 - The window is given its open size, and laid out, before the animation starts. Otherwise the move inside the larger window joins the animation, and the surface flies to the notch from below.
-- Nothing moves for long at the edge of the view: no blinking, bouncing or endless pulse. A waiting request is a still symbol.
+- Nothing moves for long at the edge of the view: no blinking, bouncing or endless pulse. A waiting request is a still symbol, and the time left is a number that changes once a second.
 - With Reduce Motion the panel fades. Reduce Transparency and Increase Contrast are respected too.
 
 ## Attention
 
-- The panel opens by itself only for a request that needs an answer. "Finished" and "failed" change the compact view and do not open anything.
+- The panel opens by itself only for a request that needs an answer, here or, when it is a notice, in Claude. "Finished" and "failed" change the compact view and do not open anything.
 - It never takes the keyboard focus from the app in use.
 - Everything can be reached with VoiceOver and Full Keyboard Access.
 - Settings are an ordinary macOS settings window. An optional menu bar item opens a menu, not a popover.
 
 ## Check before a screen is accepted
 
-Record the real displays while `NOTCH_DEMO=1 swift test --filter Demo` runs, and go through the frames: glass cannot be seen in offscreen pictures.
+Record the real displays while `NOTCH_DEMO=1 swift test --filter Demo` runs, and go through the frames (`NOTCH_DEMO=<folder>` also keeps a still of each state, of the hub's own window only): glass cannot be seen in offscreen pictures (`NOTCH_PICTURES=<folder> swift test --filter Pictures`), and animated scrolling does not run in them.
 
 Light and dark wallpaper, both displays, Reduce Motion, Increase Contrast, VoiceOver, the longest command and the longest session name; a screenshot beside a system panel of macOS.
 

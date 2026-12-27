@@ -1,6 +1,6 @@
 # Notch Hub: architecture of version 1
 
-Status: the notch, the pill and the session list work (steps 3 and 4). The engine that answers requests (`Transport`, `notch-hook`, the broker) is built and tested, but the app does not start it yet: there is no card to show a request, so what is said about the card below is design.
+Status: the notch, the pill, the session list and the card that answers requests work. The app starts the engine (`Transport`, the broker) itself; the plugin with `notch-hook` is built, but not turned on anywhere, so no request reaches the app yet.
 
 ## Product
 
@@ -25,9 +25,9 @@ There is one hub and one state. Each display only shows a part of it.
 | A request arrives | The card opens on the display with the pointer; the others show a dot |
 | Lid closed | Everything is in the pill |
 | A display goes away with an open card | The card moves to a remaining display and its click guard restarts |
-| Full screen app on an external display | No pill there; a card goes to another display. The notch stays: the strip beside the camera is black and empty then |
+| Full screen app on an external display | No pill there; a card goes to another display. With no other display there is no card, and Claude asks alone. The notch stays: the strip beside the camera is black and empty then |
 
-The card does not follow the pointer once it is shown. Exactly one display has working buttons.
+The card does not follow the pointer once it is shown, and the next one in the queue comes up on the same display. Neither the pointer leaving nor a click elsewhere closes it: it ends as described in step 6 below. If the session list was open there, it comes back afterwards. Exactly one display has working buttons; the others still open the session list.
 
 ## Rule that everything else serves
 
@@ -68,7 +68,7 @@ Names may change in code; the split may not.
 
 ```swift
 // Core
-protocol SessionSource: Sendable { func snapshots() -> AsyncStream<[Session]> }
+protocol SessionSource: Sendable { var source: AgentSource { get }; func reports() -> AsyncStream<SourceReport> } // docs/integrations.md
 protocol RequestSource: Sendable { func events() -> AsyncStream<RequestEvent> }
 enum RequestEvent { case arrived(IncomingRequest), closed(RequestID) }
 /// One per connection. Used at most once.
@@ -97,10 +97,13 @@ actor RequestBroker {
 
 // NotchShell
 /// All that a feature tells the shell.
-struct HubSignal: Equatable { var state: HubState; var count: Int; var attention: AttentionID? }
+struct HubSignal: Equatable { var state: State; var count: Int; var label: String; var attention: Attention? }
+/// Something that cannot wait: the shell opens for it by itself and names it in the top row. The feature draws the rest.
+struct Attention: Equatable { var id: UUID; var title: String; var detail: String? }
+enum HubPage { case overview, attention }     // what an open surface asks the feature to draw
 
 /// Pure functions: every row of the display table is a test without a display.
-enum PlacementPolicy { static func place(_ screens: [Screen], pointer: Point, signal: HubSignal, current: Placement?) -> Placement }
+enum PlacementPolicy { static func place(on: [Screen], signal: HubSignal, pointer: CGPoint, current: Screen.ID?) -> Placement }
 enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEvent) -> NotchMode }
 ```
 
@@ -114,12 +117,13 @@ enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEven
 4. `RequestBroker` admits it under the id of its connection. Claude gives no `tool_use_id`, so session and command are never used to match an answer.
 5. On a click the broker checks the deadline and consumes the id, both before its first `await`, then writes once. No retry.
 6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice; news that began before the request came is about an earlier one and does not count. A notice ends when its session leaves `waiting`, or after the time of a card.
+7. An answer that was `sent` takes the card away. After `gone` or `uncertain` the card stays in front and says in one line to check in Claude, until it is dismissed or the time of a card is over.
 
 The deadline starts at 60 s. The hook waits 70 s for an answer, and Claude stops it after 90 s, so the app is the one to end a request. It is tuned per kind of client after step 1.
 
 ## SOLID
 
-- **S** Each target has one reason to change (the table above). Requests have one owner, the broker; the UI store mirrors its snapshots and forwards clicks.
+- **S** Each target has one reason to change (the table above). Requests have one owner, the broker; `RequestStore` mirrors its snapshots and forwards clicks, `CardQueue` keeps the order, `ClickGate` decides whether a click counts.
 - **O** Another agent is a new adapter behind `SessionSource` and `RequestSource`. Another feature is a new target that sends a `HubSignal`. Neither edits `Core` or `NotchShell`, apart from choosing which feature's signal wins, which is written when a second feature exists.
 - **L** A `ReplyChannel` that cannot deliver returns `gone` or `uncertain`, it does not throw or pretend. A source that cannot tell something leaves it out, it does not guess. One contract test suite runs against the real and the fake implementation.
 - **I** The list needs only sessions, the card only requests, the shell only the signal.
@@ -137,9 +141,10 @@ Left out on purpose (YAGNI): a plugin system, a registry of agents or features, 
 
 ## How sessions are read
 
-- `ClaudeConfigFolders` finds `.claude` and `.claude-<profile>` in the home folder at launch; a profile made later appears after a restart of the app.
+- `ClaudeConfigFolders` finds `.claude` and `.claude-<profile>` in the home folder. A watch on the home folder's own list of files (not on what is inside its folders) notices one that is made or removed later.
 - `ClaudeSessionSource` reads `sessions/<pid>.json` in each: name, folder, status, times. Transcripts and the keys beside these files are never opened.
 - A session counts as live when its process runs and started at the recorded time, since process ids are reused. The end of a process is watched too: a killed session leaves its file behind.
+- A folder that is closed to us, or whose files nobody understands while their processes run, is a failure, not an empty list ([integrations.md](integrations.md)). Reading it again waits for a change, and longer after each failure, up to 8 s; other folders are read as ever.
 - A file caught half-written keeps its last state. A status word we do not know is shown as "Unknown".
 - "Finished" is ours, not Claude's: work was seen to end, and the list has not been opened and closed since. A failed turn cannot be told from a finished one in these files.
 - A click on a session of the Claude app opens that session, by the link the app gives out for use outside it (`claude://claude.ai/epitaxy/<id>`). It only shows the session. It is not in the public documentation; if it stops working, the app still comes forward. For a terminal or an editor the app comes forward, not the tab. Inside `tmux` no app is found, and the Mac beeps.
@@ -150,8 +155,8 @@ macOS has no public way to ask whether a display is in full screen. `CoveredDisp
 
 - **Reading a request:** the socket is in a checked folder with mode 0700, and the hook checks the code of the listening app, by its audit token, against the requirement in `requirement.txt` beside it. There is no usable certificate yet, so `build-app.sh` writes the hash of the very build it has made (`cdhash`). Therefore the hook stands outside the app, in `dist/plugin`, and after every build of the app the plugin has to be updated too; until then the hook stays silent. With a certificate only the text of the requirement changes. No file or an unreadable one: nothing is sent.
 - **Answering:** the press and the release of the mouse must hit the same request. Buttons are dead for 0.4 s after the front card, its layout or its display changes. A new request never replaces the card in front.
-- **What is shown is what will run:** control, bidirectional and invisible characters are spelled out (`⟨U+202E⟩`), and nothing is cut silently: every field of a tool's input is in the request. What cannot be shown in full cannot be allowed.
-- **Traces:** commands and file contents stay out of logs, errors and the disk.
+- **What is shown is what will run:** control, bidirectional and invisible characters are spelled out (`⟨U+202E⟩`), and nothing is cut silently: every field of a tool's input is in the request. What cannot be shown in full cannot be allowed, and what does not fit into the card has to be scrolled to its end before "Allow" works. `WholeText` draws it: plain SwiftUI text puts hyphens into long words and draws nothing at all when it is very tall.
+- **Traces:** commands and file contents stay out of logs, errors and the disk. The closed notch and what VoiceOver says by itself tell only that something is asked.
 - **Limits:** frame size (1 MiB to start), 32 connections, 2 s to send a request. A second copy of the app is stopped by a lock taken before it touches the socket.
 - **Not offered:** "always allow" and global hotkeys. A hotkey can hit a card nobody has read.
 
@@ -160,7 +165,7 @@ Accepted risks: a process of the same user can forge a card or edit Claude's set
 ## Order of work
 
 1. **Prove the hook with a throwaway script.** In the desktop app and in a terminal: is the dialog usable while the hook waits; is a late "allow" ignored after a "deny" in Claude; is the hook stopped; can two identical requests be mixed up; what do subagents, a resumed session and two config folders do. A client gets buttons only if it passes; the others get notices. If none passes, stop and decide again.
-2. Signed hook, broker and a plain window. Tests: kill, freeze, second copy, wrong signature. Done, but for the window.
+2. Signed hook, broker and the card. Tests: kill, freeze, second copy, wrong signature. Done.
 3. The notch on the MacBook and the pill on other displays. Done, before step 2.
 4. The session list. Done.
 5. The plugin, turned on for one config folder at a time. Built by `build-app.sh`, not turned on anywhere.

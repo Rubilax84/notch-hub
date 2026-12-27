@@ -1,29 +1,51 @@
 import AgentsFeature
 import AppKit
 import ClaudeAdapter
+import Core
 import NotchShell
+import SwiftUI
+import Transport
 
 /// Creates the parts and connects them.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var shell: NotchShell<SessionListView>?
-    private var following: Task<Void, Never>?
-    /// Not started yet: nothing shows its cards. The feature that does calls `start()` and uses `broker`.
-    private let requests = RequestEngine()
+    private let socketFolder: SocketFolder
+    private let quit: () -> Void
+    private let engine = RequestEngine()
+    private var show: () -> Void = {}
+    private var following: [Task<Void, Never>] = []
+
+    init(socketFolder: SocketFolder = .standard, quit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }) {
+        self.socketFolder = socketFolder
+        self.quit = quit
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let store = AgentsStore { [weak self] in self?.shell?.show($0) }
+        // Before anything is on the screen, so that a copy that is not needed leaves unseen.
+        let start = AnsweringStart { try engine.start(in: socketFolder) }
+        if start == .notNeeded { return quit() }
+
+        let sessions = AgentsStore { [weak self] in self?.show() }
+        let requests = RequestStore(broker: engine.broker) { [weak self] in self?.show() }
+        let signal = { HubSignal(sessions: sessions, requests: requests) }
         let opener = SessionOpener()
-        let shell = NotchShell(title: "Sessions", signal: store.signal, onClose: { store.markSeen() }) { dismiss in
-            SessionListView(store: store) { session in
-                if opener.open(session) { dismiss() } else { NSSound.beep() }
+        let shell = NotchShell(title: "Sessions", signal: signal(), onClose: { sessions.markSeen() }) { page, dismiss in
+            let open = { (session: Session) in
+                let isOpen = opener.open(session)
+                if isOpen { dismiss() } else { NSSound.beep() }
+                return isOpen
+            }
+            switch page {
+            case .overview: SessionListView(store: sessions, isAnsweringOff: start == .off) { _ = open($0) }
+            case .attention: RequestCardView(store: requests, sessions: sessions, open: open)
             }
         }
-        self.shell = shell
+        show = { shell.show(signal()) }
         shell.start()
 
-        let folders = ClaudeConfigFolders.find(in: FileManager.default.homeDirectoryForCurrentUser)
-        let sessions = requests.watching(ClaudeSessionSource(configFolders: folders))
-        following = Task { await store.follow(sessions) }
+        let source = engine.watching(ClaudeSessionSource())
+        following = [Task { await sessions.follow(source) }, Task { await requests.follow() }]
     }
+
+    func applicationWillTerminate(_ notification: Notification) { engine.stop() }
 }
