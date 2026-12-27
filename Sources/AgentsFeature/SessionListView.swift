@@ -1,13 +1,12 @@
 import Core
-import NotchShell
 import SwiftUI
 
+/// As tall as its rows: the hub scrolls.
 public struct SessionListView: View {
     private let store: AgentsStore
     private let isAnsweringOff: Bool
     private let open: (Session) -> Void
     private static let rowHeight: CGFloat = 46
-    private static let visibleRows = 7
 
     public init(store: AgentsStore, isAnsweringOff: Bool, open: @escaping (Session) -> Void) {
         self.store = store
@@ -17,20 +16,8 @@ public struct SessionListView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            list(store.rows)
-            ListNotes(failures: store.failures, isAnsweringOff: isAnsweringOff)
-        }
-    }
-
-    @ViewBuilder
-    private func list(_ rows: [SessionRow]) -> some View {
-        if rows.isEmpty {
-            Text("No sessions running")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-        } else {
-            ScrollView {
+            let rows = store.rows
+            if !rows.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(rows) { row in
                         SessionRowView(row: row) { open(row.session) }
@@ -38,11 +25,9 @@ public struct SessionListView: View {
                             .transition(.opacity)
                     }
                 }
+                .padding(8)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollEdgeEffectStyle(.soft, for: .vertical)
-            .frame(height: Self.rowHeight * CGFloat(min(rows.count, Self.visibleRows)))
-            .padding(8)
+            ListNotes(failures: store.failures, isAnsweringOff: isAnsweringOff)
         }
     }
 }
@@ -130,16 +115,4 @@ extension SessionRow.Status {
         case .unknown: "Unknown"
         }
     }
-
-    private var hubState: HubSignal.State {
-        switch self {
-        case .waiting: .waiting
-        case .working: .working
-        case .finished: .finished
-        case .idle, .unknown: .quiet
-        }
-    }
-
-    var symbol: String { hubState.look?.symbol ?? (self == .unknown ? "questionmark.circle" : "circle") }
-    var color: Color { hubState.look?.color ?? .secondary }
 }

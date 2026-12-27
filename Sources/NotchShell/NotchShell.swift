@@ -4,7 +4,6 @@ import SwiftUI
 /// The hub on every display. Knows how it looks and where it stands, not what it shows.
 @MainActor
 public final class NotchShell<Content: View> {
-    private let title: String
     private let onClose: () -> Void
     private let content: (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     private let surroundings: Surroundings
@@ -16,17 +15,16 @@ public final class NotchShell<Content: View> {
 
     /// `onClose` tells that the user has looked at the overview and it is closed again.
     public convenience init(
-        title: String, signal: HubSignal, onClose: @escaping () -> Void,
+        signal: HubSignal, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
-        self.init(title: title, signal: signal, surroundings: Surroundings(), onClose: onClose, content: content)
+        self.init(signal: signal, surroundings: Surroundings(), onClose: onClose, content: content)
     }
 
     init(
-        title: String, signal: HubSignal, surroundings: Surroundings, onClose: @escaping () -> Void,
+        signal: HubSignal, surroundings: Surroundings, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
-        self.title = title
         self.signal = signal
         self.surroundings = surroundings
         self.onClose = onClose
@@ -50,10 +48,10 @@ public final class NotchShell<Content: View> {
 
     public func show(_ signal: HubSignal) {
         guard signal != self.signal else { return }
-        let isNew = signal.attention.map { $0.id != self.signal.attention?.id || signal.label != self.signal.label } ?? false
+        let isNew = signal.attention.map { $0.id != self.signal.attention?.id || $0.announcement != self.signal.attention?.announcement } ?? false
         self.signal = signal
         arrange()
-        if isNew { surroundings.announce(signal.label) }
+        if isNew, let attention = signal.attention { surroundings.announce(attention.announcement) }
     }
 
     private func modeChanged(from old: NotchMode, to new: NotchMode) {
@@ -81,7 +79,7 @@ public final class NotchShell<Content: View> {
         for screen in screens {
             guard let surface = placement.surfaces[screen.id] else { continue }
             let controller = surfaces[screen.id] ?? SurfaceController(
-                screen: screen, surface: surface, signal: signal, title: title,
+                screen: screen, surface: surface, signal: signal,
                 onChange: { [weak self] in self?.modeChanged(from: $0, to: $1) }, content: content
             )
             surfaces[screen.id] = controller

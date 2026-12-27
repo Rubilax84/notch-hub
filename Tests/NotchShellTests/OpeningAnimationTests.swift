@@ -12,12 +12,12 @@ struct OpeningAnimationTests {
     /// Also from a notch that stands and ends between two points.
     @Test(arguments: [Report.notches[0], Report(name: "halves", size: CGSize(width: 1710, height: 1107), gap: CGSize(width: 185, height: 33.5), shift: 0.5)])
     func growsOutOfTheNotchAndBackIntoIt(report: Report) async throws {
-        let shell = Shell(), signal = HubSignal(state: .working, count: 1, label: "")
+        let shell = Shell(), signal = HubSignal.busy(.ongoing, "1")
         let screen = report.screen, place = Surface.notch(report.hole)
         // The real shell brings every surface up to date the moment one closes.
         let update = { shell.surface?.update(screen: screen, surface: place, signal: signal) }
         let surface = SurfaceController(screen: screen, surface: place, signal: signal,
-                                        title: "T", onChange: { if !$1.isOpen { update() } }) { _, _ in Color.clear.frame(height: 200) }
+                                        onChange: { if !$1.isOpen { update() } }) { _, _ in Color.clear.frame(height: 200) }
         shell.surface = surface
         defer { surface.remove() }
         let panel = try #require(surface.panel)

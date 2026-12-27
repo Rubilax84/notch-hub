@@ -1,9 +1,6 @@
-import AgentsFeature
 import AppKit
-import ClaudeAdapter
-import Core
+import HubKit
 import NotchShell
-import SwiftUI
 import Transport
 
 /// Creates the parts and connects them.
@@ -12,8 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let socketFolder: SocketFolder
     private let quit: () -> Void
     private let engine = RequestEngine()
-    private var show: () -> Void = {}
-    private var following: [Task<Void, Never>] = []
+    private var hub: ModuleHub?
 
     init(socketFolder: SocketFolder = .standard, quit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }) {
         self.socketFolder = socketFolder
@@ -25,26 +21,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = AnsweringStart { try engine.start(in: socketFolder) }
         if start == .notNeeded { return quit() }
 
-        let sessions = AgentsStore { [weak self] in self?.show() }
-        let requests = RequestStore(broker: engine.broker) { [weak self] in self?.show() }
-        let signal = { HubSignal(sessions: sessions, requests: requests) }
-        let opener = SessionOpener()
-        let shell = NotchShell(title: "Sessions", signal: signal(), onClose: { sessions.markSeen() }) { page, dismiss in
-            let open = { (session: Session) in
-                let isOpen = opener.open(session)
-                if isOpen { dismiss() } else { NSSound.beep() }
-                return isOpen
-            }
-            switch page {
-            case .overview: SessionListView(store: sessions, isAnsweringOff: start == .off) { _ = open($0) }
-            case .attention: RequestCardView(store: requests, sessions: sessions, open: open)
-            }
+        // The order here is the order in the open hub. A new module is one more line.
+        let hub = ModuleHub([
+            .claude(answeredBy: engine, isAnsweringOff: start == .off),
+        ])
+        let shell = NotchShell(signal: hub.signal, onClose: { hub.seen() }) { page, dismiss in
+            HubView(hub: hub, page: page, dismiss: dismiss)
         }
-        show = { shell.show(signal()) }
         shell.start()
-
-        let source = engine.watching(ClaudeSessionSource())
-        following = [Task { await sessions.follow(source) }, Task { await requests.follow() }]
+        hub.start { shell.show($0) }
+        self.hub = hub
     }
 
     func applicationWillTerminate(_ notification: Notification) { engine.stop() }

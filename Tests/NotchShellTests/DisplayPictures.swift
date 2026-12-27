@@ -17,15 +17,15 @@ struct DisplayPictures {
         Report(name: "external", size: CGSize(width: 1920, height: 1080), menuBar: 30),
     ])
     func displays(report: Report) async throws {
-        let signal = HubSignal(state: .waiting, count: 12, label: "")
+        let signal = HubSignal.busy(.waiting, "12")
         let place = try #require(PlacementPolicy.place(on: [report.screen], signal: signal, pointer: .zero, current: nil).surfaces[9])
-        let surface = SurfaceController(screen: report.screen, surface: place, signal: signal, title: "Sessions", onChange: { _, _ in }) { _, _ in
+        let surface = SurfaceController(screen: report.screen, surface: place, signal: signal, onChange: { _, _ in }) { _, _ in
             Text("What the feature shows").frame(maxWidth: .infinity, minHeight: 90)
         }
         defer { surface.remove() }
         try await draw("closed", report, surface)
         var asking = signal
-        asking.attention = Attention(id: UUID(), title: "Permission", detail: "12 of 12")
+        asking.attention = Attention(id: UUID(), title: "Permission", detail: "12 of 12", announcement: "")
         surface.update(screen: report.screen, surface: place, signal: asking)
         surface.handle(.called)
         try await draw("open", report, surface)

@@ -10,6 +10,8 @@ public struct DisplayPlace: Equatable, Sendable {
 
 extension EnvironmentValues {
     @Entry public var displayPlace: DisplayPlace?
+    /// How tall the content of an open surface may be.
+    @Entry public var contentHeightLimit = SurfaceLayout.openHeightLimit
 }
 
 @MainActor @Observable
@@ -30,10 +32,9 @@ final class SurfaceModel {
     var layout: SurfaceLayout { SurfaceLayout(surface: surface, signal: signal) }
 }
 
-/// The black surface around the camera: a compact row, and the feature's content under it when open.
+/// The black surface around the camera: a compact row, and the content under it when open.
 struct SurfaceView<Content: View>: View {
     let model: SurfaceModel
-    let title: String
     let onHover: (Bool) -> Void
     let onClick: () -> Void
     @ViewBuilder let content: (HubPage) -> Content
@@ -88,12 +89,13 @@ struct SurfaceView<Content: View>: View {
                 .frame(height: model.layout.rowHeight(isOpen: true))
             content(page)
         }
+        .environment(\.contentHeightLimit, SurfaceLayout.openHeightLimit - model.layout.rowHeight(isOpen: true))
         .environment(\.appearsActive, true) // the window never takes the keyboard, and buttons in such a window look switched off
     }
 
     private func header(_ attention: Attention?) -> some View {
         HStack(spacing: 0) { // two equal halves, so that nothing stands behind the camera
-            Text(attention?.title ?? title)
+            Text(attention?.title ?? model.signal.title)
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.leading, 20)
@@ -135,7 +137,7 @@ struct SurfaceView<Content: View>: View {
     }
 }
 
-/// One symbol and one number, or only a dot, snug around the camera.
+/// A glance, or only a dot, snug around the camera.
 private struct CompactRow: View {
     let signal: HubSignal
     let layout: SurfaceLayout
@@ -150,15 +152,15 @@ private struct CompactRow: View {
                 if layout.cameraWidth > 0 { Color.clear.frame(width: layout.cameraWidth + SurfaceLayout.sideWidth) }
             }
             .transition(Motion.compact)
-        } else if let look = signal.state.look {
+        } else if let glance = signal.glance {
             HStack(spacing: 0) {
-                Image(systemName: look.symbol)
-                    .foregroundStyle(look.color)
+                Image(systemName: glance.symbol)
+                    .foregroundStyle(glance.color)
                     .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce, value: signal.state == .waiting) // once, when a session starts to wait
+                    .symbolEffect(.bounce, value: glance.urgency == .waiting) // once, when something starts to wait
                     .frame(width: SurfaceLayout.sideWidth)
                 Color.clear.frame(width: layout.cameraWidth)
-                Text(signal.count, format: .number)
+                Text(glance.text ?? "")
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .frame(width: SurfaceLayout.sideWidth)
@@ -168,18 +170,6 @@ private struct CompactRow: View {
             .transition(Motion.compact)
         } else {
             Color.clear
-        }
-    }
-}
-
-extension HubSignal.State {
-    /// `nil` for quiet: then nothing is drawn beside the camera.
-    public var look: (symbol: String, color: Color)? {
-        switch self {
-        case .quiet: nil
-        case .working: ("ellipsis.circle.fill", .blue)
-        case .finished: ("checkmark.circle.fill", .green)
-        case .waiting: ("exclamationmark.circle.fill", .orange)
         }
     }
 }

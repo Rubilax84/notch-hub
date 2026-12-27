@@ -18,7 +18,7 @@ final class SurfaceController {
     private var pointerTimer: Task<Void, Never>?
 
     init(
-        screen: Screen, surface: Surface, signal: HubSignal, title: String, delays: Delays = Delays(),
+        screen: Screen, surface: Surface, signal: HubSignal, delays: Delays = Delays(),
         onChange: @escaping (_ old: NotchMode, _ new: NotchMode) -> Void,
         content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> some View
     ) {
@@ -26,7 +26,7 @@ final class SurfaceController {
         self.onChange = onChange
         model = SurfaceModel(signal: signal, surface: surface, place: DisplayPlace(screen))
         let view = SurfaceView(
-            model: model, title: title,
+            model: model,
             onHover: { [weak self] in self?.pointer(isInside: $0) },
             onClick: { [weak self] in self?.handle(.clicked) },
             content: { [weak self] page in content(page) { self?.handle(.dismissed) } }

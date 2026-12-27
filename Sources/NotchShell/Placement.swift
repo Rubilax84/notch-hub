@@ -47,7 +47,7 @@ struct Placement: Equatable {
 enum PlacementPolicy {
     /// `current` is the display that is open for attention already: it stays that one while it can.
     static func place(on screens: [Screen], signal: HubSignal, pointer: CGPoint, current: Screen.ID?) -> Placement {
-        let isBusy = signal.state != .quiet || signal.attention != nil
+        let isBusy = signal.glance != nil || signal.attention != nil
         var placement = Placement()
         for screen in screens where screen.canShowTheHub {
             let surface = screen.surface

@@ -1,6 +1,7 @@
 @testable import AgentsFeature
 import Core
 import Foundation
+import HubKit
 @testable import NotchShell
 import SwiftUI
 import TestSupport
@@ -18,7 +19,7 @@ final class Desk {
     /// What the store asked to wait for; ends when the test says so.
     private(set) var waits: [Duration] = []
     private var wakers: [CheckedContinuation<Void, Never>] = []
-    var onChange: () -> Void = {}
+    let changes = ModuleChanges()
     /// Set it before the list is opened.
     var isAnsweringOff = false
     private var following: Task<Void, Never>?
@@ -26,8 +27,8 @@ final class Desk {
     init(lifetime: Duration = .seconds(60)) {
         broker = RequestBroker(lifetime: lifetime)
         let relay = Relay()
-        sessions = AgentsStore { relay.run() }
-        store = RequestStore(broker: broker, now: { [clock] in clock.now }, sleep: { await relay.sleep($0) }) { relay.run() }
+        sessions = AgentsStore { [changes] in changes.tell() }
+        store = RequestStore(broker: broker, now: { [clock] in clock.now }, sleep: { await relay.sleep($0) }) { [changes] in changes.tell() }
         relay.desk = self
         following = Task { [store] in await store.follow() }
     }
@@ -36,7 +37,6 @@ final class Desk {
 
     @MainActor private final class Relay {
         weak var desk: Desk?
-        func run() { desk?.onChange() }
         func sleep(_ time: Duration) async {
             desk?.waits.append(time)
             await withCheckedContinuation { desk?.wakers.append($0) }
@@ -80,16 +80,19 @@ final class Desk {
         store.pressEnded()
     }
 
-    var signal: HubSignal { HubSignal(sessions: sessions, requests: store) }
+    /// The hub of the app, with this module alone in it.
+    func hub(open: @escaping (Session) -> Bool = { _ in true }) -> ModuleHub { ModuleHub([module(open: open)]) }
+
+    func module(open: @escaping (Session) -> Bool = { _ in true }) -> HubModule {
+        .agents(sessions: sessions, requests: store, changes: changes, isAnsweringOff: isAnsweringOff, open: open, run: {})
+    }
 
     func shell(_ surroundings: Surroundings, reduceMotion: Bool = false, open: @escaping (Session) -> Bool = { _ in true }) -> NotchShell<AnyView> {
-        let shell = NotchShell(title: "Sessions", signal: signal, surroundings: surroundings, onClose: {}) { [store, sessions, unowned self] page, dismiss -> AnyView in
-            switch page {
-            case .overview: return AnyView(SessionListView(store: sessions, isAnsweringOff: isAnsweringOff) { _ in dismiss() })
-            case .attention: return AnyView(RequestCardView(store: store, sessions: sessions, open: open).environment(\._accessibilityReduceMotion, reduceMotion))
-            }
+        let hub = hub(open: open)
+        let shell = NotchShell(signal: hub.signal, surroundings: surroundings, onClose: { hub.seen() }) { page, dismiss in
+            AnyView(HubView(hub: hub, page: page, dismiss: dismiss).environment(\._accessibilityReduceMotion, reduceMotion))
         }
-        onChange = { [unowned self] in shell.show(signal) }
+        hub.start { shell.show($0) }
         return shell
     }
 }

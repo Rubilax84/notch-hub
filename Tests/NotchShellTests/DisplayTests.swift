@@ -4,7 +4,7 @@ import SwiftUI
 import Testing
 import TestSupport
 
-private let working = HubSignal(state: .working, count: 1, label: "")
+private let working = HubSignal.busy(.ongoing, "1")
 
 /// From what a Mac reports to where the hub stands, for every display we know the measures of.
 struct DisplayTests {
@@ -17,8 +17,8 @@ struct DisplayTests {
     @Test(arguments: Report.notches)
     func aNotchIsTakenAsItIs(report: Report) throws {
         #expect(surface(report) == .notch(report.hole))
-        #expect(surface(report, HubSignal(state: .quiet, count: 0, label: "")) == .notch(report.hole))
-        for compact in [SurfaceLayout.Compact.nothing, .dot, .count] {
+        #expect(surface(report, HubSignal.quiet) == .notch(report.hole))
+        for compact in [SurfaceLayout.Compact.nothing, .dot, .glance] {
             let layout = SurfaceLayout(surface: .notch(report.hole), compact: compact)
             let closed = layout.windowFrame(isOpen: false), open = layout.windowFrame(isOpen: true)
             #expect(layout.cameraWidth == report.gap.width && layout.rowHeight(isOpen: false) == report.gap.height)
@@ -39,11 +39,11 @@ struct DisplayTests {
         let surface = try #require(surface(report))
         #expect(surface == .capsule(below: CGPoint(x: report.hole.midX, y: report.frame.maxY - 45)))
         for isOpen in [false, true] {
-            let window = SurfaceLayout(surface: surface, compact: .count).windowFrame(isOpen: isOpen)
+            let window = SurfaceLayout(surface: surface, compact: .glance).windowFrame(isOpen: isOpen)
             #expect(window.maxY <= report.frame.maxY - 45 && !window.intersects(report.hole))
             #expect(isInWholePoints(window) && report.frame.contains(window))
         }
-        #expect(self.surface(report, HubSignal(state: .quiet, count: 0, label: "")) == nil)
+        #expect(self.surface(report, HubSignal.quiet) == nil)
     }
 
     /// Also on a Mac with a notch, at a scale that leaves the notch above the picture.
@@ -52,8 +52,8 @@ struct DisplayTests {
         #expect(report.camera == nil)
         let surface = try #require(surface(report))
         #expect(surface == .capsule(below: CGPoint(x: report.frame.midX, y: report.frame.maxY)))
-        #expect(report.frame.contains(SurfaceLayout(surface: surface, compact: .count).windowFrame(isOpen: true)))
-        #expect(self.surface(report, HubSignal(state: .quiet, count: 0, label: "")) == nil)
+        #expect(report.frame.contains(SurfaceLayout(surface: surface, compact: .glance).windowFrame(isOpen: true)))
+        #expect(self.surface(report, HubSignal.quiet) == nil)
     }
 
     @Test func aHiddenMenuBarLeavesTheIslandFree() {
@@ -74,14 +74,14 @@ struct DisplayTests {
 /// What is really drawn, point by point.
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct DrawnDisplayTests {
-    private func surface(_ report: Report, _ signal: HubSignal, title: String = "Permission") throws -> SurfaceController {
+    private func surface(_ report: Report, _ signal: HubSignal) throws -> SurfaceController {
         let place = try #require(PlacementPolicy.place(on: [report.screen], signal: signal, pointer: .zero, current: nil).surfaces[9])
-        return SurfaceController(screen: report.screen, surface: place, signal: signal, title: title, onChange: { _, _ in }) { _, _ in Color.clear.frame(height: 100) }
+        return SurfaceController(screen: report.screen, surface: place, signal: signal, onChange: { _, _ in }) { _, _ in Color.clear.frame(height: 100) }
     }
 
     @Test(arguments: Report.notches)
     func quietIsTheNotchToTheHalfPoint(report: Report) async throws {
-        let surface = try surface(report, HubSignal(state: .quiet, count: 0, label: ""))
+        let surface = try surface(report, HubSignal.quiet)
         defer { surface.remove() }
         let drawing = try Drawing(#require(surface.panel))
         #expect(drawing.bounds { $0.alphaComponent > 0.5 } == report.hole)
@@ -89,7 +89,7 @@ struct DrawnDisplayTests {
 
     @Test(arguments: Report.notches + Report.islands)
     func theWingsHoldTheirSymbolAndNumber(report: Report) async throws {
-        let surface = try surface(report, HubSignal(state: .finished, count: 12, label: ""))
+        let surface = try surface(report, HubSignal.busy(.news, "12"))
         defer { surface.remove() }
         let panel = try #require(surface.panel), layout = surface.model.layout
         try await Task.sleep(for: .milliseconds(400))
@@ -112,7 +112,7 @@ struct DrawnDisplayTests {
     @Test(arguments: Report.notches)
     func theOpenRowCutsNothing(report: Report) async throws {
         func row(_ report: Report) async throws -> (title: CGRect, menu: CGRect, row: CGRect) {
-            let signal = HubSignal(state: .waiting, count: 12, label: "", attention: Attention(id: UUID(), title: "Permission", detail: "12 of 12"))
+            let signal = HubSignal.busy(.waiting, "12", attention: Attention(id: UUID(), title: "Permission", detail: "12 of 12", announcement: ""))
             let surface = try surface(report, signal)
             defer { surface.remove() }
             surface.handle(.called)

@@ -33,6 +33,33 @@ The card does not follow the pointer once it is shown, and the next one in the q
 
 **The app may fail to answer, but it must never answer wrongly.** A missing app, an error, a timeout or a doubt all end the same way: the hook prints nothing and Claude's own dialog decides.
 
+## The frame
+
+**The hub is a place, not an app about agents.** Whatever it can do is a module; agents are the first one. The frame knows a module only by its interface:
+
+| A module may have | Asked by the hub | Without it |
+| --- | --- | --- |
+| `glance` | What would you put beside the camera now, and how urgent is it? | It is never beside the camera |
+| `section` | What do you show in the open hub? | It has no section; an empty one is left out as well |
+| `attention` | Is there something that cannot wait? | It never opens the hub |
+| `run` | Work until you are cancelled | Every module has it |
+
+A module says **what** it has, never **where** it goes or that it comes before another. `Arbiter` decides: beside the camera the most urgent, among equals the first in order; a page that wants attention stays until it is over. `ModuleHub` runs the modules and makes one `HubSignal` of them for the shell. The order of the modules is one list in `App`.
+
+**To add a module:** a target for its rules and views, a factory that returns a `HubModule`, one line in `App`. Nothing in `NotchShell`, `HubKit` or another module changes. When it seems that something must, the interface is wrong: that is mended first.
+
+What is expected to change, and where that stays:
+
+| Change | Touches |
+| --- | --- |
+| A new module, or one less | One line in `App` |
+| Another agent | An adapter, one line in its module |
+| A new form of glance (a picture, a ring) | `Glance` and the row that draws it |
+| Another rule of who comes first | `Arbiter` |
+| Order and choice of modules by the user | `App` makes the list from settings |
+| Another form of the hub, or a new kind of display | `NotchShell` |
+| Outside programs ([clients.md](clients.md)) | They become modules, made at run time |
+
 ## Modules
 
 One Swift package. Arrows are compile-time dependencies.
@@ -40,10 +67,13 @@ One Swift package. Arrows are compile-time dependencies.
 ```mermaid
 flowchart TD
   App[App: composition root] --> Shell[NotchShell]
+  App --> Kit[HubKit]
   App --> Agents[AgentsFeature]
   App --> Adapter[ClaudeAdapter]
   App --> Transport
   Agents --> Core
+  Agents --> Kit
+  Kit --> Shell
   Agents --> Shell
   Adapter --> Core
   Adapter --> Transport
@@ -56,7 +86,8 @@ flowchart TD
 | `ClaudeAdapter` | Translate Claude's hook JSON and session files | Claude changes a format | windows, views |
 | `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
-| `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | agents, requests |
+| `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | modules, agents |
+| `HubKit` | The interface of a module, and one hub made of many | a module needs another way to speak | any module by name, displays |
 | `AgentsFeature` | Session list and request card | the agents screen changes | sockets, files, Claude's formats |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
 
@@ -96,11 +127,19 @@ actor RequestBroker {
 }
 
 // NotchShell
-/// All that a feature tells the shell.
-struct HubSignal: Equatable { var state: State; var count: Int; var label: String; var attention: Attention? }
-/// Something that cannot wait: the shell opens for it by itself and names it in the top row. The feature draws the rest.
-struct Attention: Equatable { var id: UUID; var title: String; var detail: String? }
-enum HubPage { case overview, attention }     // what an open surface asks the feature to draw
+/// All that the shell is told. It does not know who says so.
+struct HubSignal { var title: String; var glance: Glance?; var attention: Attention? }
+/// One symbol and a few characters. Urgency: news, ongoing, warning, waiting.
+struct Glance { var urgency: Urgency; var symbol: String; var color: Color; var text: String?; var label: String }
+/// Something that cannot wait: the shell opens for it by itself and names it in the top row. Its owner draws the rest.
+struct Attention { var id: UUID; var title: String; var detail: String?; var announcement: String }
+enum HubPage { case overview, attention }
+
+// HubKit. A part a module does not have is nil.
+struct HubModule { let id: ID; let name: String; let changes: ModuleChanges; let run: () async -> Void
+  let glance: () -> Glance?; let section: ModuleSection?; let attention: ModuleAttention? }
+struct ModuleSection { let isEmpty: () -> Bool; let seen: () -> Void; let content: (_ dismiss: () -> Void) -> AnyView }
+struct ModuleAttention { let current: () -> Attention?; let content: (_ dismiss: () -> Void) -> AnyView }
 
 /// Pure functions: every row of the display table is a test without a display.
 enum PlacementPolicy { static func place(on: [Screen], signal: HubSignal, pointer: CGPoint, current: Screen.ID?) -> Placement }
@@ -124,12 +163,12 @@ The deadline starts at 60 s. The hook waits 70 s for an answer, and Claude stops
 ## SOLID
 
 - **S** Each target has one reason to change (the table above). Requests have one owner, the broker; `RequestStore` mirrors its snapshots and forwards clicks, `CardQueue` keeps the order, `ClickGate` decides whether a click counts.
-- **O** Another agent is a new adapter behind `SessionSource` and `RequestSource`. Another feature is a new target that sends a `HubSignal`. Neither edits `Core` or `NotchShell`, apart from choosing which feature's signal wins, which is written when a second feature exists.
+- **O** Another agent is a new adapter behind `SessionSource` and `RequestSource`. Another module is a new target and one line in `App`. Neither edits `Core`, `HubKit` or `NotchShell`.
 - **L** A `ReplyChannel` that cannot deliver returns `gone` or `uncertain`, it does not throw or pretend. A source that cannot tell something leaves it out, it does not guess. One contract test suite runs against the real and the fake implementation.
-- **I** The list needs only sessions, the card only requests, the shell only the signal.
-- **D** `Core` declares the ports, outer targets implement them, `App` alone names concrete types.
+- **I** The list needs only sessions, the card only requests, the shell only the signal. A module gives only the parts it has.
+- **D** The frame depends on the interface of a module, and so do the modules. `Core` declares the ports, outer targets implement them, `App` alone names concrete types.
 
-Left out on purpose (YAGNI): a plugin system, a registry of agents or features, settings for things nobody has asked to change.
+Left out on purpose (YAGNI): modules loaded at run time, settings for things nobody has asked to change.
 
 ## Performance
 

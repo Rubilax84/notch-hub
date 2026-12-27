@@ -1,0 +1,40 @@
+@testable import HubKit
+import NotchShell
+
+/// What every module owes the hub. Each module's tests ask this in each of its states; an empty answer means it keeps its word.
+@MainActor
+public enum ModuleContract {
+    /// Beside the camera there is room for this many characters.
+    static let room = 3
+
+    public static func breaches(of module: HubModule) -> [String] {
+        var breaches: [String] = []
+        if module.name.isEmpty { breaches.append("it has no name") }
+        if let glance = module.glance() {
+            if glance.symbol.isEmpty { breaches.append("its glance has no symbol") }
+            if glance.label.isEmpty { breaches.append("its glance says nothing to VoiceOver") }
+            if (glance.text ?? "").count > room { breaches.append("“\(glance.text ?? "")” does not fit beside the camera") }
+        }
+        if let attention = module.attention?.current() {
+            if attention.title.isEmpty { breaches.append("its page has no title") }
+            if attention.announcement.isEmpty { breaches.append("its page says nothing to VoiceOver") }
+        }
+        if module.glance() != module.glance() || module.attention?.current() != module.attention?.current() {
+            breaches.append("asked twice it answers differently, so the hub would never come to rest")
+        }
+        return breaches
+    }
+
+    /// A module that is turned off has to let go: its `run` ends soon after it is cancelled.
+    public static func endsWhenCancelled(_ module: HubModule, within limit: Duration = .seconds(2)) async -> Bool {
+        let run = Task { await module.run() }
+        try? await Task.sleep(for: .milliseconds(20))
+        run.cancel()
+        return await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await run.value; return true }
+            group.addTask { try? await Task.sleep(for: limit); return false }
+            defer { group.cancelAll() }
+            return await group.next() ?? false
+        }
+    }
+}

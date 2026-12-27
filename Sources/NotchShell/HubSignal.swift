@@ -1,36 +1,72 @@
 import Foundation
+import SwiftUI
 
-/// All that a feature tells the shell about itself.
+/// All that the shell is told: what stands beside the camera, and what it opens for by itself.
+/// It does not know who says so.
 public struct HubSignal: Equatable, Sendable {
-    public enum State: Equatable, Sendable {
-        case quiet, working, finished, waiting
-    }
-
-    public var state: State
-    public var count: Int
-    /// The same in words, for VoiceOver. Spoken aloud when `attention` begins, so nothing private belongs here.
-    public var label: String
+    /// Names the overview in the top row.
+    public var title: String
+    /// `nil` while there is nothing worth a place beside the camera.
+    public var glance: Glance?
     /// Set while something cannot wait: the hub opens for it by itself, on one display.
     public var attention: Attention?
 
-    public init(state: State, count: Int, label: String, attention: Attention? = nil) {
-        self.state = state
-        self.count = count
-        self.label = label
+    public init(title: String, glance: Glance? = nil, attention: Attention? = nil) {
+        self.title = title
+        self.glance = glance
         self.attention = attention
+    }
+
+    /// The closed surface in words, for VoiceOver.
+    var label: String { attention?.announcement ?? glance?.label ?? title }
+}
+
+/// One symbol and a few characters, one on each side of the camera.
+public struct Glance: Equatable, Sendable {
+    /// How much it matters, the least first. Of several glances the shell is given the one that matters most.
+    public enum Urgency: Int, Comparable, CaseIterable, Sendable {
+        /// Something is over, and has not been looked at.
+        case news
+        /// Something is going on.
+        case ongoing
+        /// Something is about to go wrong.
+        case warning
+        /// Something waits for the user.
+        case waiting
+
+        public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    public var urgency: Urgency
+    public var symbol: String
+    public var color: Color
+    /// Three characters at most have room.
+    public var text: String?
+    /// The same in words, for VoiceOver.
+    public var label: String
+
+    public init(urgency: Urgency, symbol: String, color: Color, text: String? = nil, label: String) {
+        self.urgency = urgency
+        self.symbol = symbol
+        self.color = color
+        self.text = text
+        self.label = label
     }
 }
 
-/// Something that wants the user now. The feature draws it; the shell opens for it and names it in the top row.
+/// Something that wants the user now. Its owner draws it; the shell opens for it and names it in the top row.
 public struct Attention: Equatable, Sendable {
     public var id: UUID
     public var title: String
     /// Beside the title, on the other side of the camera.
     public var detail: String?
+    /// Spoken aloud when it begins, so nothing private belongs here.
+    public var announcement: String
 
-    public init(id: UUID, title: String, detail: String? = nil) {
+    public init(id: UUID, title: String, detail: String? = nil, announcement: String) {
         self.id = id
         self.title = title
         self.detail = detail
+        self.announcement = announcement
     }
 }

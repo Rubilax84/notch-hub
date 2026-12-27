@@ -18,8 +18,8 @@ struct SurfaceLayout: Equatable {
         case nothing
         /// Something wants attention and is shown on another display.
         case dot
-        /// A symbol and a number.
-        case count
+        /// A symbol and a few characters.
+        case glance
     }
 
     let surface: Surface
@@ -31,7 +31,7 @@ struct SurfaceLayout: Equatable {
     }
 
     init(surface: Surface, signal: HubSignal) {
-        self.init(surface: surface, compact: signal.attention != nil ? .dot : signal.state == .quiet ? .nothing : .count)
+        self.init(surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance)
     }
 
     /// The height of the top row, which stands beside the camera where there is one.
@@ -49,7 +49,7 @@ struct SurfaceLayout: Equatable {
         switch (compact, surface) {
         case (.nothing, _): cameraWidth
         case (.dot, .capsule): Self.capsuleHeight // a circle
-        case (.dot, .notch), (.count, _): cameraWidth + 2 * Self.sideWidth
+        case (.dot, .notch), (.glance, _): cameraWidth + 2 * Self.sideWidth
         }
     }
 

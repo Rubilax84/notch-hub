@@ -2,6 +2,7 @@
 import Core
 import AppKit
 import Foundation
+@testable import HubKit
 @testable import NotchShell
 import SwiftUI
 import Testing
@@ -221,7 +222,7 @@ struct RequestStoreTests {
         let id = await desk.ask()
         await ready(id)
         var fronts: [RequestID?] = []
-        desk.onChange = { [desk] in fronts.append(desk.store.front?.id) }
+        desk.changes.listener = { [desk] in fronts.append(desk.store.front?.id) }
         async let other = desk.ask()
         desk.press(.leave, id)
         let next = await other
@@ -244,13 +245,24 @@ struct RequestStoreTests {
 
     @Test func tellsTheShellOnlyThatSomethingIsAsked() async throws {
         await desk.know()
-        #expect(desk.signal.attention == nil && desk.signal.count == 1)
+        let hub = desk.hub()
+        #expect(hub.signal.attention == nil && hub.signal.glance?.text == "1")
         let a = await desk.ask("rm -rf secret", tool: "Bash")
         #expect(await desk.isFront(a))
-        #expect(desk.signal == HubSignal(state: .waiting, count: 1, label: "Claude asks for permission", attention: Attention(id: a.value, title: "Permission")))
+        #expect(hub.signal.attention == Attention(id: a.value, title: "Permission", announcement: "Claude asks for permission"))
         _ = await desk.ask()
         #expect(await eventually { store.count == 2 })
-        #expect(desk.signal.attention?.detail == "1 of 2")
+        #expect(hub.signal.attention?.detail == "1 of 2")
+    }
+
+    @Test(arguments: [Session.Activity.waiting, .working, .idle, .unknown])
+    func isAModuleTheHubCanRelyOn(activity: Session.Activity) async {
+        let module = desk.module()
+        #expect(ModuleContract.breaches(of: module).isEmpty)
+        await desk.know(activity)
+        #expect(ModuleContract.breaches(of: module).isEmpty)
+        #expect(await desk.isFront(await desk.ask()))
+        #expect(ModuleContract.breaches(of: module).isEmpty)
     }
 }
 

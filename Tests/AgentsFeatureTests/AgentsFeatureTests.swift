@@ -10,14 +10,9 @@ private func session(_ id: String, _ activity: Session.Activity, since: Double =
     Session(id: SessionID(source: .test, value: id), name: name ?? id, folder: URL(filePath: "/work/\(id)"), activity: activity, since: Date(timeIntervalSince1970: since), processID: 1)
 }
 
-@MainActor private let noRequests = RequestStore(broker: RequestBroker()) {}
-
-@MainActor
-private func signal(_ store: AgentsStore) -> HubSignal { HubSignal(sessions: store, requests: noRequests) }
-
 @MainActor
 struct AgentsStoreTests {
-    private final class Log { var signals: [HubSignal] = []; var record: () -> Void = {} }
+    private final class Log { var glances: [Glance?] = []; var record: () -> Void = {} }
 
     @Test func putsTheMostUrgentFirstThenTheLatest() async {
         let store = AgentsStore {}
@@ -33,21 +28,21 @@ struct AgentsStoreTests {
     @Test func tellsTheShellOfEveryChange() async {
         let log = Log()
         let store = AgentsStore { log.record() }
-        log.record = { log.signals.append(signal(store)) }
+        log.record = { log.glances.append(Glance(store.rows.map(\.status))) }
         await store.follow(ListSource(lists: [
             [session("a", .working), session("b", .working)],
             [session("a", .waiting), session("b", .working)],
             [session("a", .idle), session("b", .idle)],
         ]))
         store.markSeen()
-        #expect(log.signals.map(\.state) == [.working, .waiting, .finished, .quiet])
-        #expect(log.signals.map(\.count) == [2, 1, 1, 0])
-        #expect(log.signals.map(\.label) == ["2 sessions working", "1 session waiting for you", "1 session finished", "Notch Hub, nothing is running"])
+        #expect(log.glances.map(\.?.urgency) == [.ongoing, .waiting, .news, nil])
+        #expect(log.glances.map(\.?.text) == ["2", "1", "1", nil])
+        #expect(log.glances.map(\.?.label) == ["2 sessions working", "1 session waiting for you", "1 session finished", nil])
     }
 
     @Test(arguments: [[SessionRow.Status.idle], [.unknown], []])
     func isQuietWithNothingToTell(statuses: [SessionRow.Status]) {
-        #expect(HubSignal(statuses).state == .quiet)
+        #expect(Glance(statuses) == nil)
     }
 
     @Test(arguments: [
