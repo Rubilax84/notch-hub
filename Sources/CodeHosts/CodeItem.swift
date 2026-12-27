@@ -65,11 +65,14 @@ public struct CodeRequest: Equatable, Sendable {
     public let role: Role
     public let isDraft: Bool
     public let standing: Standing
+    /// When the review was asked of a reviewer, and for an author when it came to stand so. `nil` where the host does not tell.
+    public let since: Date?
 
-    public init(role: Role, isDraft: Bool, standing: Standing) {
+    public init(role: Role, isDraft: Bool, standing: Standing, since: Date? = nil) {
         self.role = role
         self.isDraft = isDraft
         self.standing = standing
+        self.since = since
     }
 }
 
@@ -87,11 +90,17 @@ public struct CodeBuild: Equatable, Sendable {
     private let told: State
     /// When it last moved.
     public let since: Date
+    private let isCertain: Bool
 
-    public init(_ state: State, since: Date) {
+    /// `isCertain`: the host has told that moment. Otherwise it is only the earliest there can be.
+    public init(_ state: State, since: Date, isCertain: Bool = true) {
         told = state
         self.since = since
+        self.isCertain = isCertain
     }
+
+    /// When it ended as it did, `nil` where that is not known. One that runs moves as well, and that is not its beginning.
+    var ended: Date? { isCertain && [.passed, .failed, .stopped].contains(told) ? since : nil }
 
     public func state(at now: Date) -> State { told == .running && now.timeIntervalSince(since) >= Self.longest ? .unknown : told }
 }

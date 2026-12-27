@@ -26,11 +26,17 @@ public struct CodePace: Sendable {
     /// `isRunning`: something the user waits for is being built there.
     public mutating func hear(_ answer: CodeAnswer, from login: CodeLogin, isRunning: Bool, at now: Date) {
         switch answer {
-        case .told: turns[login]?.rest = isRunning ? Self.near : Self.far
+        case .told(let report):
+            turns[login]?.rest = isRunning ? Self.near : Self.far
+            if let refusal = report.refusal { hold(login, until: refusal.until, at: now) }
         case .silent: turns[login]?.rest = Self.far
         case .signedOut: turns[login]?.rest = Self.absent
-        case .refused(let until): turns[login]?.opens = max(until ?? now + Self.blind, now + Self.near)
+        case .refused(let until): hold(login, until: until, at: now)
         }
+    }
+
+    private mutating func hold(_ login: CodeLogin, until: Date?, at now: Date) {
+        turns[login]?.opens = max(until ?? now + Self.blind, now + Self.near)
     }
 
     /// All are asked as soon as may be.

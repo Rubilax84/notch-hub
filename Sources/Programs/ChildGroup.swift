@@ -1,7 +1,8 @@
 import Darwin
 import Foundation
 
-/// A program that was started at the head of a process group of its own, so that all it starts can be ended with it.
+/// A program that was started at the head of a process group of its own, so that all it starts can be ended with it,
+/// whether it stays in the group or not.
 /// `Process` cannot do that. Used by one thread at a time.
 final class ChildGroup {
     let id: pid_t
@@ -9,6 +10,7 @@ final class ChildGroup {
     private let input: Int32?
     private(set) var printed = Data()
     private var status: Int32?
+    private var descendants: Descendants
 
     /// `nil` when it cannot be started.
     init?(_ program: URL, _ arguments: [String], environment: [String: String], folder: URL, input text: Data?) {
@@ -52,6 +54,7 @@ final class ChildGroup {
             return nil
         }
         id = child
+        descendants = Descendants(of: child, in: folder)
         output = out.read
         input = into?.write
         _ = fcntl(output, F_SETFL, O_NONBLOCK)
@@ -78,20 +81,31 @@ final class ChildGroup {
         }
     }
 
-    /// Kills whatever is left of the group and tells how its head ended: 0 when all was well.
+    /// Kills whatever is left of all that it has started and tells how its head ended: 0 when all was well.
     @discardableResult
     func end() -> Int32 {
         if let status { return status }
+        killDescendants() // while whoever is over in between is still known
         killpg(id, SIGKILL)
         // Whatever it was just about to start has escaped that, and is in the group now that its head is dead for certain.
         // The head is not yet let go: until then no other process can be given its id.
         var dead = siginfo_t()
         while waitid(P_PID, id_t(id), &dead, WEXITED | WNOWAIT) < 0, errno == EINTR {}
         killpg(id, SIGKILL)
+        killDescendants()
         var ended: Int32 = 0
         while waitpid(id, &ended, 0) < 0, errno == EINTR {}
         status = ended
         return ended
+    }
+
+    /// Until there is nobody new among them. One that starts others faster than they are killed is given up at last.
+    private func killDescendants() {
+        for _ in 0..<100 {
+            let more = descendants.more()
+            if more.isEmpty { return }
+            more.forEach { kill($0, SIGKILL) }
+        }
     }
 
     /// Neither end is handed on to another program that is started meanwhile.

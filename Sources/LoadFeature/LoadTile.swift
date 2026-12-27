@@ -22,7 +22,7 @@ struct LoadTile: View {
                 }
                 .frame(height: 21)
                 if dials.contains(where: { $0.kind == .processor }) { PercentText(share: sample.processor.value) }
-                if dials.isEmpty, sample.jobs == .missing { Text("It tells no figures").font(.system(size: 11.5)).foregroundStyle(.quiet) }
+                if let silence = sample.silence { Text(silence).font(.system(size: 11.5)).foregroundStyle(.quiet) }
                 Spacer(minLength: 0)
                 if let job = sample.jobs.value?.first { Culprit(job: job) }
             }

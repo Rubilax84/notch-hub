@@ -255,7 +255,14 @@ struct LoadWordsTests {
         #expect(LoadSample.working.spoken(strain: nil, locale: locale)
             == "Mac, Processor 38%, Heat 74°, Memory 21 GB, Power 16 W, swift-test, notch-hub, 2.4 cores")
         #expect(LoadSample.expected.spoken(strain: .heat, locale: locale) == Strain.heat.title)
-        #expect(LoadSample().spoken(strain: nil, locale: locale) == "Mac")
+        #expect(LoadSample().spoken(strain: nil, locale: locale) == "Mac, It tells no figures")
+    }
+
+    @Test func onlyAMacThatTellsNothingAtAllIsSaidToBeSilent() {
+        #expect(LoadSample().silence != nil)
+        var graphics = LoadSample(), fan = LoadSample(), jobs = LoadSample()
+        (graphics.graphics, fan.fans, jobs.jobs) = (.known(0.1), .pending, .known([]))
+        for sample in [.expected, .publicOnly, graphics, fan, jobs] { #expect(sample.silence == nil) }
     }
 
     @Test func thePeakOfTheLastMinute() {
@@ -361,6 +368,25 @@ struct LoadViewTests {
         surface.handle(.dismissed)
         #expect(await eventually { bench.load.told.listening == 0 })
         #expect(bench.strain.told.listening == 1, "the closed notch goes on watching")
+    }
+
+    @Test func aPageWithoutAnyFigureSaysSo() async throws {
+        let bench = Bench()
+        let shell = bench.shell(Surroundings(screens: { [screen] }, pointer: { .zero }, announce: { _ in }))
+        shell.arrange()
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
+        surface.handle(.clicked)
+        #expect(await eventually { bench.load.told.listening == 1 })
+        bench.load.told.say(LoadSample())
+        #expect(await eventually { bench.loadStore.sample == LoadSample() })
+        func tile() -> NSObject? { AccessibleTree(panel).elements.first { ($0.value(forKey: "accessibilityLabel") as? String)?.hasPrefix("Mac") == true && $0.value(forKey: "accessibilityRole") as? String == "AXButton" } }
+        #expect(await eventually { tile() != nil })
+        tile()?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        #expect(await eventually { AccessibleTree(panel).button("Back") != nil })
+        #expect(await eventually { AccessibleTree(panel).words.contains("It tells no figures") })
+        bench.load.told.say(.working)
+        #expect(await eventually { !AccessibleTree(panel).words.contains("It tells no figures") })
     }
 
     @Test func saysWhyItChokesAndLeavesOutJobsNobodyTells() async throws {

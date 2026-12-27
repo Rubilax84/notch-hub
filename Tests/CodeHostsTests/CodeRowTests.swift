@@ -49,11 +49,30 @@ struct CodeRowTests {
         #expect(state(branch(build(.failed, 500))) == .failed)
     }
 
-    @Test func tellsSinceWhen() {
-        func since(_ item: CodeItem) -> Double { start.timeIntervalSince(CodeRow(item, at: start).since) / 60 }
-        #expect(since(request(1, build(.failed, 5), ago: 30)) == 5 && since(request(1, build(.passed, 5), .open, ago: 30)) == 30)
-        #expect(since(request(1, build(.failed, 5), role: .reviewer, ago: 30)) == 30)
-        #expect(since(branch(build(.passed, 7))) == 7)
+    /// In minutes. The last change of a request is not when its state began: a word written there changes it too.
+    @Test func tellsSinceWhenOnlyWhereThatIsKnown() {
+        func began(_ item: CodeItem) -> Double? { CodeRow(item, at: start).began.map { start.timeIntervalSince($0) / 60 } }
+        for state in [CodeBuild.State.failed, .passed, .stopped] { #expect(began(branch(build(state, 7))) == 7) }
+        #expect(began(request(1, build(.failed, 5), .conflict, ago: 1, since: 3)) == 5 && began(request(1, build(.stopped, 5), ago: 1)) == 5)
+        #expect(began(request(1, build(.failed, 5), role: .reviewer, ago: 1, since: 90)) == 90 && began(request(1, nil, .changesRequested, ago: 1, since: 50)) == 50)
+        #expect(began(request(1, role: .reviewer, ago: 1)) == nil && began(request(1, nil, .changesRequested, ago: 1)) == nil)
+        for item in [
+            request(1, build(.passed), .conflict, ago: 1, since: 3), request(1, build(.passed), .ready, ago: 1, since: 3), request(1, build(.passed), .inReview, ago: 1),
+            request(1, build(.passed), .open, ago: 1), request(1, build(.passed), isDraft: true, ago: 1), branch(build(.unknown)), branch(nil),
+        ] { #expect(began(item) == nil, "\(CodeRow(item, at: start).state)") }
+        #expect(began(branch(build(.running))) == nil, "it moves as it goes on")
+        #expect(began(branch(CodeBuild(.failed, since: start, isCertain: false))) == nil)
+    }
+
+    @Test func onlyABuildThatIsOverHasEnded() {
+        for state in [CodeBuild.State.passed, .failed, .stopped] { #expect(build(state).ended == build(state).since) }
+        for state in [CodeBuild.State.running, .unknown] { #expect(build(state).ended == nil) }
+    }
+
+    @Test func orElseWhenAnythingChanged() {
+        func latest(_ item: CodeItem) -> Double { start.timeIntervalSince(CodeRow(item, at: start).latest) / 60 }
+        #expect(latest(request(1, build(.passed, 5), .conflict, ago: 30)) == 30 && latest(request(1, build(.running, 5), ago: 30)) == 5)
+        #expect(latest(request(1, build(.failed, 5), ago: 1)) == 5 && latest(request(1, role: .reviewer, ago: 1, since: 90)) == 90)
     }
 
     @Test func aTitleIsShownWithoutWhatIsNotToBeSeen() {
@@ -89,6 +108,11 @@ struct CodeListTests {
             asked: [request(7, role: .reviewer)], builds: [branch(build(.failed, 15), "main"), branch(build(.running, 1), "next")]
         ))
         #expect(names(rows) == ["#5", "main", "#6", "#4", "#7", "#3", "next", "#2", "#1"])
+    }
+
+    @Test func aWordWrittenInARequestDoesNotBringItForward() {
+        let rows = rows(report(asked: [request(1, role: .reviewer, ago: 1, since: 9000), request(2, role: .reviewer, ago: 60, since: 60)]))
+        #expect(names(rows) == ["#2", "#1"])
     }
 
     @Test func aListIsEmptyOnlyWithoutRows() {
@@ -142,6 +166,7 @@ struct CodeBookTests {
     @Test func aReportWithoutAPartIsPartial() {
         #expect(!report().isPartial && report(mine: nil).isPartial && report(asked: nil).isPartial && report(builds: nil).isPartial)
         #expect(CodeReport(mine: [], asked: [], builds: [], isPartial: true).isPartial)
+        #expect(CodeReport(mine: [], asked: [], builds: [], refusal: CodeRefusal(until: nil)).isPartial)
     }
 
     @Test func aBuildOfABranchIsForgottenAfterAWeek() {

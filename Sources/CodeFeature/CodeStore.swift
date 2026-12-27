@@ -91,7 +91,7 @@ enum CodeTrouble: Equatable {
         switch answer {
         case .told(let report):
             guard report.isPartial else { return nil }
-            self = .partial
+            self = report.refusal == nil ? .partial : .refused
         case .signedOut: return nil
         case .refused: self = .refused
         case .silent: self = .silent

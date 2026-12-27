@@ -16,7 +16,7 @@ struct LimitsPage: View {
                     .onTile(LimitsPage.tint)
             } else {
                 TimelineView(.periodic(from: .now, by: 30)) { context in // the age goes on
-                    VStack(spacing: 8) {
+                    VStack(spacing: TileSurface.spacing) {
                         ForEach(store.lines) { line in
                             OwnerTile(words: LimitWords(line: line, now: context.date), windows: store.windows[line.owner] ?? []).transition(.opacity)
                         }

@@ -78,10 +78,13 @@ extension LoadSample {
     /// Of the most they can. The faster one is the one that is heard.
     private static func share(of fans: [Fan]) -> Double? { fans.compactMap { fan in fan.most.map { fan.turns / $0 } }.max() }
 
+    /// What stands in place of the figures when this Mac tells none at all.
+    var silence: String? { dials().isEmpty && innerDials().isEmpty && jobs == .missing ? "It tells no figures" : nil }
+
     /// The tile in words, for VoiceOver.
     func spoken(strain: Strain?, locale: Locale = .current) -> String {
         let figures = dials(locale: locale).filter { $0.line.text != Line.awaited }.map { "\($0.line.title) \($0.line.text)" }
-        return ([strain?.title ?? "Mac"] + figures + [jobs.value?.first?.spoken(locale: locale)].compactMap { $0 }).joined(separator: ", ")
+        return ([strain?.title ?? "Mac"] + figures + [jobs.value?.first?.spoken(locale: locale), silence].compactMap { $0 }).joined(separator: ", ")
     }
 
     private func line<Value>(_ title: String, _ figure: Figure<Value>, _ words: (Value) -> String?) -> Line? {

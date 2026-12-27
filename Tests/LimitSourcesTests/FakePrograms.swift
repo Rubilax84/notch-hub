@@ -22,6 +22,12 @@ struct FakeHome {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.file("\(place)/\(name)").path)
     }
 
+    /// A question to another program than the one a test asks.
+    func sibling(_ script: String) throws -> ProgramCall {
+        try program("sibling", script)
+        return ProgramCall(folder.file("bin/sibling"), [], environment: ["HOME": url.path, "PATH": "/usr/bin:/bin"], within: .seconds(20))
+    }
+
     func programs(_ environment: [String: String] = [:]) -> LocalPrograms {
         LocalPrograms(home: url, environment: ["PATH": folder.file("bin").path].merging(environment) { $1 }, places: [])
     }

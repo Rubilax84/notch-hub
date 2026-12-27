@@ -18,11 +18,12 @@ struct SessionLine: View {
 
 /// A session in two lines with its state in words, for the page.
 struct SessionEntry: View {
+    static let height: CGFloat = 46
     let row: SessionRow
     let action: () -> Void
 
     var body: some View {
-        SessionButton(row: row, height: 46, action: action) { now in
+        SessionButton(row: row, height: Self.height, action: action) { now in
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.session.name).font(.system(size: 13.5, weight: .semibold))
                 Text(row.project).foregroundStyle(.quiet)

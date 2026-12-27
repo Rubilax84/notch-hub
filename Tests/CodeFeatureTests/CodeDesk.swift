@@ -119,12 +119,12 @@ final class CodeDesk {
 
     static func item(
         _ number: Int, _ title: String = "Paint the rocket", _ state: CodeBuild.State? = .passed, _ standing: CodeRequest.Standing = .open, role: CodeRequest.Role = .author,
-        isDraft: Bool = false, host: String = "GitHub", project: String = "acme/rocket", commit: String = "c1", ago minutes: Double = 5, from now: Date = start
+        isDraft: Bool = false, host: String = "GitHub", project: String = "acme/rocket", commit: String = "c1", ago minutes: Double = 5, since began: Double? = nil, from now: Date = start
     ) -> CodeItem {
         let mark = host == "GitHub" ? "#" : "!"
         return CodeItem(
             id: .init(host: host, project: project, name: "\(mark)\(number)"), title: title, link: CodeLink("https://example.org/\(number)", on: "example.org"), commit: commit,
-            changed: now - minutes * 60, build: state.map { CodeBuild($0, since: now - minutes * 60) }, request: CodeRequest(role: role, isDraft: isDraft, standing: standing)
+            changed: now - minutes * 60, build: state.map { CodeBuild($0, since: now - minutes * 60) }, request: CodeRequest(role: role, isDraft: isDraft, standing: standing, since: began.map { now - $0 * 60 })
         )
     }
 

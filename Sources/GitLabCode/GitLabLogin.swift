@@ -20,13 +20,12 @@ public struct GitLabLogin: CodeHost {
         case .declined, .silent: return .silent
         case .told(let body, _):
             guard let answer = HostJSON.decode(GitLabAnswer.self, from: body), let user = answer.data?.currentUser else { return .silent }
-            do {
-                return .told(user.report(builds: try await builds, isPartial: answer.errors != nil))
-            } catch let refusal as GitLabBuilds.Refusal {
-                return .refused(until: refusal.until)
-            } catch {
-                return .told(user.report(builds: nil, isPartial: true))
-            }
+            // The requests are told also without the builds.
+            var told: [CodeItem]?, refusal: CodeRefusal?
+            do { told = try await builds } catch { refusal = (error as? GitLabBuilds.Refusal).map { CodeRefusal(until: $0.until) } }
+            var report = user.report(builds: told, isPartial: answer.errors != nil)
+            report.refusal = refusal
+            return .told(report)
         }
     }
 

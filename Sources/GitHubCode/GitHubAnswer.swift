@@ -25,8 +25,8 @@ struct GitHubAnswer: Decodable {
         /// `merges` is what GitHub said of each candidate.
         func report(isPartial: Bool, merges: [String: String]) -> CodeReport {
             CodeReport(
-                mine: mine?.nodes.entries.map { $0.item(.author, merge: merges[$0.id]) },
-                asked: asked?.nodes.entries.map { $0.item(.reviewer, merge: nil) },
+                mine: mine?.nodes.entries.map { $0.item(ofMine: merges[$0.id]) },
+                asked: asked?.nodes.entries.map { $0.item(askedOf: viewer?.login) },
                 builds: viewer?.builds,
                 isPartial: isPartial || ![mine?.nodes.isWhole, asked?.nodes.isWhole, viewer?.isWhole].allSatisfy { $0 == true }
             )
@@ -94,7 +94,9 @@ struct GitHubCommit: Decodable {
         default: .unknown
         }
         // The state has no time of its own. A commit may be old and its build started again.
-        return CodeBuild(state, since: (checkSuites?.nodes.entries.map(\.updatedAt) ?? []).reduce(committedDate, max))
+        // Who builds elsewhere and only reports the state has no suite: the time of that is not told.
+        let moves = checkSuites?.nodes.entries.map(\.updatedAt) ?? []
+        return CodeBuild(state, since: moves.reduce(committedDate, max), isCertain: !moves.isEmpty)
     }
 }
 

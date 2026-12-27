@@ -20,12 +20,12 @@ struct GitHubTests {
     }
 
     private static func request(
-        _ number: Int = 12, build: String? = "SUCCESS", mergeable: String = "MERGEABLE", review: String? = nil, isDraft: Bool = false
+        _ number: Int = 12, build: String? = "SUCCESS", mergeable: String = "MERGEABLE", review: String? = nil, isDraft: Bool = false, more: String = ""
     ) -> String {
         """
         {"id":"PR_\(number)","number":\(number),"title":"Paint the rocket","url":"https://github.com/acme/rocket/pull/\(number)","isDraft":\(isDraft),
         "mergeable":"\(mergeable)","reviewDecision":\(review.map { "\"\($0)\"" } ?? "null"),"updatedAt":"2026-12-27T17:12:00Z",
-        "repository":{"nameWithOwner":"acme/rocket"},"commits":{"nodes":[{"commit":\(commit(build))}]}}
+        "repository":{"nameWithOwner":"acme/rocket"},"commits":{"nodes":[{"commit":\(commit(build))}]}\(more)}
         """
     }
 
@@ -39,9 +39,9 @@ struct GitHubTests {
         return #"{"data":{"mine":\#(nodes(mine)),"asked":\#(nodes(asked)),"viewer":{"login":"me","repositoriesContributedTo":\#(nodes(projects))}}\#(more)}"#
     }
 
-    private func look(_ body: String, status: Int = 200, headers: [String] = [], merge: String? = nil) async throws -> CodeAnswer {
+    private func look(_ body: String, status: Int = 200, headers: [String] = [], merge: String? = nil, merging: String? = nil) async throws -> CodeAnswer {
         try hosts.program("gh", answers: [
-            ("mergeStateStatus", reply(merge.map { #"{"data":{"nodes":[{"id":"PR_12","mergeStateStatus":"\#($0)"}]}}"# } ?? "{}")),
+            ("mergeStateStatus", merging ?? reply(merge.map { #"{"data":{"nodes":[{"id":"PR_12","mergeStateStatus":"\#($0)"}]}}"# } ?? "{}")),
             ("review-requested:@me", reply(body, status: status, headers: headers)),
         ])
         return await (try #require(GitHubLogins(programs: hosts.programs, limit: .seconds(20)).all().first)).look()
@@ -98,6 +98,51 @@ struct GitHubTests {
         ] { #expect(try await mine(request, merge: "CLEAN")?.request?.standing == standing, "\(request)") }
         #expect(hosts.asked.count == 10)
         #expect(try await mine(Self.request(isDraft: true))?.request?.isDraft == true)
+    }
+
+    @Test func whetherARequestIsReadyMayBeRefusedOrNotTold() async throws {
+        let one = Self.all(mine: [Self.request()])
+        let refused = try #require(try await look(one, merging: reply("{}", status: 429, headers: ["Retry-After: 1000"])).report)
+        #expect(refused.mine?.count == 1 && refused.isPartial && refused.refusal?.until.map { abs($0.timeIntervalSinceNow - 1000) < 30 } == true)
+        for silence in [reply("{}", status: 502), reply("junk"), "nothing"] {
+            let report = try #require(try await look(one, merging: silence).report)
+            #expect(report.mine?.first?.request?.standing == .unknown && report.isPartial && report.refusal == nil)
+        }
+        #expect(try await look(one, merge: "CLEAN").report?.isPartial == false)
+    }
+
+    /// A request is changed by every word that is written in it, so that is not when the review was asked.
+    @Test func tellsWhenAReviewWasAsked() async throws {
+        func asked(_ events: String...) async throws -> Date? {
+            let request = Self.request(more: #","timelineItems":{"nodes":[\#(events.joined(separator: ","))]}"#)
+            return try #require(try await look(Self.all(asked: [request])).report?.asked?.first).request?.since
+        }
+        func event(_ day: Int, _ who: String) -> String { #"{"createdAt":"2026-12-\#(day)T10:00:00Z","requestedReviewer":\#(who)}"# }
+        let me = #"{"__typename":"User","login":"me"}"#, ann = #"{"__typename":"User","login":"ann"}"#, team = #"{"__typename":"Team"}"#
+        #expect(try await asked(event(10, me), event(12, me), event(13, ann), event(14, team)) == at("2026-12-12T10:00:00Z"), "the last time, and not somebody else")
+        #expect(try await asked(event(10, ann), event(11, team)) == at("2026-12-11T10:00:00Z"))
+        #expect(try await asked(event(11, "null")) == at("2026-12-11T10:00:00Z"), "a team that may not be seen")
+        let bot = #"{"__typename":"Bot"}"#
+        #expect(try await asked(event(10, bot)) == nil, "it has no login either, and is no team")
+        #expect(try await asked(event(10, team), event(11, bot)) == at("2026-12-10T10:00:00Z"))
+        #expect(try await asked(event(10, team), event(11, team)) == nil, "which of the two is the user's is not known")
+        #expect(try await asked(event(10, ann)) == nil)
+        #expect(try await asked("{}") == nil)
+        #expect(try await look(Self.all(asked: [Self.request()])).report?.asked?.first?.request?.since == nil)
+        let nobody = Self.all(asked: [Self.request(more: #","timelineItems":{"nodes":[\#(event(10, team))]}"#)]).replacing(#""viewer":{"login":"me","#, with: #""viewer":{"#)
+        #expect(try await look(nobody).report?.asked?.first?.request?.since == nil, "who the user is was not told")
+    }
+
+    @Test func tellsWhenChangesWereRequested() async throws {
+        let reviews = #","latestOpinionatedReviews":{"nodes":[{"state":"CHANGES_REQUESTED","submittedAt":"2026-12-10T10:00:00Z"},{"state":"CHANGES_REQUESTED","submittedAt":"2026-12-12T10:00:00Z"},{"state":"APPROVED","submittedAt":"2026-12-14T10:00:00Z"},{"state":"CHANGES_REQUESTED","submittedAt":null}]}"#
+        #expect(try await mine(Self.request(review: "CHANGES_REQUESTED", more: reviews))?.request?.since == at("2026-12-12T10:00:00Z"))
+        #expect(try await mine(Self.request(mergeable: "CONFLICTING", review: "CHANGES_REQUESTED", more: reviews))?.request?.since == nil, "it stands in conflict, and since when is not told")
+        #expect(try await mine(Self.request(review: "CHANGES_REQUESTED"))?.request?.since == nil)
+    }
+
+    @Test func aBuildElsewhereHasNoTimeOfItsOwn() async throws {
+        let bare = Self.request(build: "FAILURE").replacing(#"{"updatedAt":"2026-12-27T17:10:00Z"},{"updatedAt":"2026-12-27T17:05:00Z"}"#, with: "")
+        #expect(try await mine(bare)?.build == CodeBuild(.failed, since: at("2026-12-27T17:00:00Z"), isCertain: false))
     }
 
     @Test func halfAnAnswerIsTakenAndSaidToBeHalf() async throws {

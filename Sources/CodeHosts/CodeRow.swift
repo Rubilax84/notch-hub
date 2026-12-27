@@ -65,17 +65,21 @@ public enum CodeState: CaseIterable, Sendable {
 public struct CodeRow: Identifiable, Equatable, Sendable {
     public let item: CodeItem
     public let state: CodeState
-    /// When that began.
-    public let since: Date
+    /// When that began. `nil` where the host does not tell: most of them keep only the time of the last change of any kind.
+    public let began: Date?
+    /// Of all that is known the last: the beginning of the state, or else any change.
+    public let latest: Date
     public var id: CodeItem.ID { item.id }
 
     init(_ item: CodeItem, at now: Date) {
         self.item = item
         state = CodeState(item, at: now)
-        since = switch state {
-        case .failed, .running, .passed, .stopped: item.build?.since ?? item.changed
-        default: item.changed
+        began = switch state {
+        case .failed, .passed, .stopped: item.build?.ended
+        case .reviewAsked, .changesRequested: item.request?.since
+        case .conflict, .ready, .running, .inReview, .open, .draft, .unknown: nil
         }
+        latest = began ?? (state == .running ? item.build?.since : nil) ?? item.changed
     }
 }
 

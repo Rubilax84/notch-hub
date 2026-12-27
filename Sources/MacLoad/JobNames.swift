@@ -3,13 +3,25 @@ import Foundation
 
 /// What a job is called. Its arguments are never read: they may hold secrets.
 enum JobNames {
-    /// The app's name for an app, the file's for anything else. A file that is only called after its version tells nothing.
+    /// Where an app keeps what works for it alone. Elsewhere in it lie tools for everybody, such as the compilers in Xcode.
+    private static let helpers: Set<Substring> = ["Frameworks", "Helpers", "XPCServices", "PlugIns", "Extensions", "Library"]
+    /// Where tools lie, wherever that is.
+    private static let tools: Set<Substring> = ["bin", "libexec"]
+
+    /// The app's name for an app and its helpers, the file's for anything else. A file that is only called after its version tells nothing.
     static func name(path: String?, command: String) -> String {
         guard let path else { return command }
         let parts = path.split(separator: "/")
-        if let app = parts.first(where: { $0.hasSuffix(".app") }) { return String(app.dropLast(4)) }
+        if let app = parts.indices.first(where: { parts[$0].hasSuffix(".app") && isOfTheApp(parts[($0 + 1)...]) }) { return String(parts[app].dropLast(4)) }
         guard let file = parts.last, file.contains(where: \.isLetter) else { return command }
         return String(file)
+    }
+
+    /// `place` is that of the file inside the app.
+    private static func isOfTheApp(_ place: ArraySlice<Substring>) -> Bool {
+        let place = place.first == "Contents" ? place.dropFirst() : place // apps of iOS have no such folder
+        if place.count == 1 { return true }
+        return place.first == "MacOS" ? place.count == 2 : place.first.map(helpers.contains) == true && tools.isDisjoint(with: place)
     }
 }
 

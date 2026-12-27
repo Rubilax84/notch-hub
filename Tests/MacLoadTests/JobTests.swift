@@ -133,8 +133,27 @@ struct JobNameTests {
     @Test(arguments: [
         ("/Applications/Google Chrome.app/Contents/Frameworks/X.framework/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper", "Google Chrome"),
         ("/usr/bin/swift-test", "swift-test"), ("/Users/me/.local/share/claude/versions/2.1.358", "claude"), (nil, "claude"), ("", "claude"),
+        ("/Applications/Xcode.app/Contents/MacOS/Xcode", "Xcode"), ("/Applications/iTerm.app/Contents/XPCServices/pidinfo.xpc/Contents/MacOS/pidinfo", "iTerm"),
+        ("/Applications/Mail.app/Contents/PlugIns/Share.appex/Contents/MacOS/Share", "Mail"), ("/Applications/Notes.app/Contents/Library/LoginItems/Agent.app/Contents/MacOS/Agent", "Notes"),
+        ("/opt/homebrew/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python", "Python"),
+        ("/private/var/containers/Bundle/Application/1/Rocket.app/Rocket", "Rocket"),
     ])
     func aJobIsCalledAsPeopleCallIt(path: String?, expected: String) { #expect(JobNames.name(path: path, command: "claude") == expected) }
+
+    /// To blame the app would be wrong: it may not even run.
+    @Test(arguments: [
+        ("Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-build", "swift-build"), ("Xcode.app/Contents/Developer/usr/bin/git", "git"),
+        ("Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec/swift/pm/swiftpm-testing-helper", "swiftpm-testing-helper"),
+        ("Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest", "xctest"),
+        ("Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/Service.bundle/Contents/MacOS/Service", "Service"),
+        ("Visual Studio Code.app/Contents/Resources/app/node_modules/@vscode/ripgrep/bin/rg", "rg"), ("WebStorm.app/Contents/jbr/Contents/Home/bin/java", "java"),
+        ("Docker.app/Contents/Resources/bin/docker", "docker"), ("OrbStack.app/Contents/MacOS/xbin/docker", "docker"), ("Postgres.app/Contents/Versions/18/bin/postgres", "postgres"),
+        ("Studio.app/Contents/Frameworks/Python.framework/Versions/3.15/bin/python3.15", "python3.15"), ("iTerm.app/Contents/Resources/utilities/it2git", "it2git"),
+        ("Xcode.app/Contents/Developer/Applications/Simulator.app/Contents/MacOS/Simulator", "Simulator"),
+    ])
+    func aToolThatLiesInsideAnAppIsCalledByItsOwnName(path: String, expected: String) {
+        #expect(JobNames.name(path: "/Applications/" + path, command: "x") == expected)
+    }
 
     @Test func theProjectIsTheNearestRepository() {
         var asked: [String] = []
