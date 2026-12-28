@@ -16,14 +16,12 @@ private struct SessionsPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: Binding { answering.isOn } set: { answering.turn(on: $0) }) {
-                    Text("Answer Requests from the Notch")
-                    Text(answering.hasFailed ? "This could not start. Quit Notch Hub and open it again." : "When this is off, Claude asks by itself.")
-                }
-                Toggle(isOn: $preferences.showsBackground) {
-                    Text("Show Background Sessions")
-                    Text("Those a program has started for itself. One that waits for you is always shown.")
-                }
+                SwitchRow(
+                    "Answer Requests from the Notch",
+                    answering.hasFailed ? "This could not start. Quit Notch Hub and open it again." : "When this is off, Claude asks by itself.",
+                    isOn: Binding { answering.isOn } set: { answering.turn(on: $0) }
+                )
+                SwitchRow("Show Background Sessions", "Those a program has started. One that waits for you is always shown.", isOn: $preferences.showsBackground)
             } footer: {
                 if !isRunning() { Text("Sessions is off in Plugins.").foregroundStyle(.secondary) }
             }

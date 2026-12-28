@@ -14,11 +14,11 @@ extension [Plugin] {
                 make: { .claude(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences) },
                 willEnd: { engine.gate.set(.drawn, false) } // before the cards are gone from the screen
             ),
-            Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory, and what takes them.") {
+            Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory.") {
                 .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource())
             },
             Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much Claude, Codex and Antigravity have left.") { .limits() },
-            Plugin(id: "code", name: "Code", symbol: "arrow.triangle.pull", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code() },
+            Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code() },
         ]
     }
 }

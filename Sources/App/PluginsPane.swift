@@ -14,17 +14,12 @@ private struct PluginsPane: View {
         Form {
             Section {
                 ForEach(plugins.all) { plugin in
-                    Toggle(isOn: Binding { plugins.isOn(plugin.id) } set: { plugins.turn(plugin, on: $0) }) {
-                        Label {
-                            Text(plugin.name)
-                            Text(plugin.summary)
-                        } icon: {
-                            Image(systemName: plugin.symbol)
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(.white)
-                                .frame(width: 28, height: 28)
-                                .background(plugin.color.gradient, in: .rect(cornerRadius: 7, style: .continuous))
-                        }
+                    SwitchRow(plugin.name, plugin.summary, isOn: Binding { plugins.isOn(plugin.id) } set: { plugins.turn(plugin, on: $0) }) {
+                        Image(systemName: plugin.symbol)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(plugin.color.gradient, in: .rect(cornerRadius: 8, style: .continuous))
                     }
                 }
             } footer: {
