@@ -184,15 +184,14 @@ struct CodeStoreTests {
     @Test func whatHappenedIsNewUntilTheHubWasOpen() async {
         host.say(mine: [CodeDesk.item(1, "x", .failed)])
         let desk = await start()
-        #expect(desk.store.tidings.failures.isEmpty)
         host.say(mine: [CodeDesk.item(1, "x", .failed), CodeDesk.item(2, "x", .failed)], asked: [CodeDesk.item(3, role: .reviewer)])
         await pass(300, desk)
-        #expect(desk.store.tidings.failures.count == 1 && desk.store.tidings.reviews.count == 1)
+        #expect(desk.store.tidings.reviews.count == 1)
         let told = desk.told
         desk.store.markSeen()
-        #expect(desk.store.tidings.failures.isEmpty && desk.store.tidings.reviews.isEmpty && desk.told == told + 1)
+        #expect(desk.store.tidings.reviews.isEmpty && desk.told == told + 1)
         await pass(300, desk)
-        #expect(desk.store.tidings.failures.isEmpty)
+        #expect(desk.store.tidings.reviews.isEmpty)
         await desk.stop()
     }
 

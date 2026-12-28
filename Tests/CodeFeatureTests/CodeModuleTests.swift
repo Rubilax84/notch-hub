@@ -42,7 +42,7 @@ struct CodeModuleTests {
             #expect(ModuleContract.breaches(of: desk.module).isEmpty && isEmpty(desk), "while it asks for the first time")
             host.hold(false)
             #expect(await eventually { !desk.waited.isEmpty })
-            #expect(ModuleContract.breaches(of: desk.module).isEmpty && isEmpty(desk) == expected && Glance(desk.store.tidings) == nil, "\(answer)")
+            #expect(ModuleContract.breaches(of: desk.module).isEmpty && isEmpty(desk) == expected && desk.store.tidings.reviews.isEmpty, "\(answer)")
             await desk.stop()
         }
 
@@ -54,7 +54,7 @@ struct CodeModuleTests {
             let waits = news.waited.count
             news.pass(300)
             #expect(await eventually { news.waited.count > waits })
-            #expect(news.store.tidings.failures.count == count)
+            #expect(news.module.glance()?.text == "\(min(count, 99))")
             #expect(ModuleContract.breaches(of: news.module).isEmpty && !isEmpty(news))
         }
         await news.stop()
@@ -68,20 +68,32 @@ struct CodeModuleTests {
         #expect(await ModuleContract.endsWhenCancelled(asking.module))
     }
 
-    @Test func theGlanceSaysHowManyAndNeverWhat() throws {
-        func glance(failed: Int, asked: Int) -> Glance? {
-            var tidings = CodeTidings()
-            let items = (0..<failed).map { CodeDesk.item($0, "secret", .failed) } + (0..<asked).map { CodeDesk.item(100 + $0, "secret", role: .reviewer) }
-            tidings.hear(items, of: items, isOld: false, at: CodeDesk.start)
-            return Glance(tidings)
+    @Test func theGlanceSaysHowManyAndNeverWhat() async throws {
+        host.say(.told(CodeReport(mine: [], asked: [], builds: [])))
+        let desk = CodeDesk(host)
+        await asked(desk)
+        func glance(_ mine: [CodeItem], asked: Int = 0) async -> Glance? {
+            host.say(mine: mine, asked: (0..<asked).map { CodeDesk.item(1000 + $0, "secret", role: .reviewer) })
+            let waits = desk.waited.count
+            desk.pass(300)
+            #expect(await eventually { desk.waited.count > waits })
+            return desk.module.glance()
         }
-        #expect(glance(failed: 0, asked: 0) == nil)
-        let failed = try #require(glance(failed: 1, asked: 0)), asked = try #require(glance(failed: 0, asked: 2)), both = try #require(glance(failed: 2, asked: 1))
-        #expect(failed.urgency == .news && failed.color == Palette.rose && failed.text == "1" && failed.label == "1 build failed")
+        let conflict = CodeItem(
+            id: .init(host: "GitHub", project: "acme/rocket", name: "#3"), title: "secret", link: nil, commit: "c", changed: desk.now, build: nil,
+            request: CodeRequest(role: .author, isDraft: false, standing: .conflict)
+        )
+        #expect(await glance([CodeDesk.item(1)]) == nil)
+        let asked = try #require(await glance([], asked: 2)), one = try #require(await glance([conflict], asked: 2))
         #expect(asked.urgency == .news && asked.color == Palette.lilac && asked.text == "2" && asked.label == "2 reviews requested")
-        #expect(both.symbol == failed.symbol && both.text == "3" && both.label == "2 builds failed, 1 review requested")
-        #expect(glance(failed: 100, asked: 0)?.text == "99")
-        for glance in [failed, asked] { #expect(NSImage(systemSymbolName: glance.symbol, accessibilityDescription: nil) != nil) }
+        #expect(one.urgency == .warning && one.color == Palette.rose && one.text == "1" && one.label == "1 request or build needs fixing")
+        desk.store.markSeen()
+        #expect(desk.module.glance() == one, "it still has to be fixed")
+        #expect(await glance([conflict, CodeDesk.item(1, "secret", .failed)])?.label == "2 requests or builds need fixing")
+        #expect(await glance((0..<120).map { CodeDesk.item($0, "secret", .failed) })?.text == "99")
+        #expect(await glance([CodeDesk.item(1)]) == nil)
+        for glance in [asked, one] { #expect(NSImage(systemSymbolName: glance.symbol, accessibilityDescription: nil) != nil) }
+        await desk.stop()
     }
 
     @Test func toOpenTheHubKeepsItFreshAndToCloseItIsToHaveSeenIt() async throws {
@@ -89,7 +101,7 @@ struct CodeModuleTests {
         let shell = desk.shell()
         defer { shell.surfaces.values.forEach { $0.remove() } }
         #expect(await eventually { desk.waited == [300] })
-        host.say(mine: [CodeDesk.item(1, "x", .failed)])
+        host.say(mine: [], asked: [CodeDesk.item(1, role: .reviewer)])
         desk.pass(300)
         #expect(await eventually { shell.surfaces[9]?.model.signal.glance?.text == "1" })
         shell.surfaces.values.forEach { $0.handle(.clicked) } // on both displays

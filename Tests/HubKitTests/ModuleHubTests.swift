@@ -100,6 +100,16 @@ struct ModuleHubTests {
         first.set { $0.tiles = [.plain("a")] }
         #expect(hub.tiles.map { "\($0.module.name) \($0.tile.id)" } == ["Agents a", "Music a", "Music b"])
         #expect(Set(hub.tiles.map(\.id)).count == 3, "two modules may call their tiles alike")
+        func order(_ urgency: Glance.Urgency?) -> [String] {
+            second.set {
+                $0.tiles = [ModuleTile(id: "half", width: .half, tint: Tint(.blue, .blue, strength: 0)) { _ in Text("") }, .plain("full")]
+                $0.glance = urgency.map { glance($0, "bell") }
+            }
+            return hub.tiles.map { "\($0.module.name) \($0.tile.id)" }
+        }
+        let usual = ["Agents a", "Music half", "Music full"]
+        #expect(order(.warning) == ["Music full", "Agents a", "Music half"], "what is wrong comes first, and a half stays")
+        for urgency in [nil, .news, .ongoing, .waiting] as [Glance.Urgency?] { #expect(order(urgency) == usual) }
         second.set { $0.isEmpty = true }
         #expect(hub.tiles.map(\.module.name) == ["Agents"] && hub.signal.title == "Notch Hub")
     }

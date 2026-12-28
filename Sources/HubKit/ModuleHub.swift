@@ -78,10 +78,13 @@ public final class ModuleHub {
         let front = Arbiter.attending(voices, current: attending.flatMap { now in modules.firstIndex { $0.instance == now.instance } })
         if let front, modules[front].instance != attending?.instance { attending = modules[front] }
 
-        let filled = modules.flatMap { module in module.section?.tiles().map { HubTile(module: module, tile: $0) } ?? [] }
+        let filled = zip(modules, voices).flatMap { module, voice in
+            (module.section?.tiles() ?? []).map { (tile: HubTile(module: module, tile: $0), isAlert: $0.width == .full && voice.glance?.urgency == .warning) }
+        }
         withAnimation(Motion.change) { // a tile that grows or goes moves all below it
-            tiles = filled
-            pages.keep(Set(filled.map(\.module.id)))
+            // What is wrong comes first. A half stays with the one beside it.
+            tiles = (filled.filter(\.isAlert) + filled.filter { !$0.isAlert }).map(\.tile)
+            pages.keep(Set(tiles.map(\.module.id)))
         }
 
         let next = HubSignal(title: Self.name, glance: Arbiter.glance(voices), attention: front.flatMap { voices[$0].attention })

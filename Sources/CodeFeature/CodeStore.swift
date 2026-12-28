@@ -51,7 +51,7 @@ public final class CodeStore {
         case .told(let report):
             let isOld = !book.knowsAll(of: login)
             book.hear(report, from: login)
-            tidings.hear(book.items(of: login, at: now()), of: book.items(at: now()), isOld: isOld, at: now())
+            tidings.hear(book.items(of: login, at: now()), of: book.items(at: now()), isOld: isOld)
         case .signedOut: forget(login)
         case .refused, .silent: break
         }
@@ -70,7 +70,7 @@ public final class CodeStore {
     private func forget(_ login: CodeLogin) {
         book.forget(login)
         troubles[login] = nil
-        tidings.settle(book.items(at: now()), at: now())
+        tidings.settle(book.items(at: now()))
     }
 
     private func show() {

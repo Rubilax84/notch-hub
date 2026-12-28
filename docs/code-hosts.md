@@ -37,7 +37,7 @@ The newest comes first in each group, by the time that its row shows. A row: a b
 | Changes requested | GitHub: the last review that did so and still stands. GitLab does not tell |
 | Building, conflict, ready to merge, in review, open, draft | No host tells: "Updated" |
 
-**Closed notch:** `news` with the number of my builds that failed and of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
+**Closed notch:** `warning` with the number of my requests and builds that need fixing (a failed build, a conflict, changes requested), for as long as they do: it stands before agents at work, and only somebody who waits for the user stands before it. Else `news` with the number of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
 
 **Empty:** no section without a host the user is signed in to, and none when there is nothing to show. A host that does not answer, asks to wait or tells only a part is a quiet line at the end of the page, and only if it has told something before; its rows stay. The tile tells of it only when there is nothing else to tell.
 

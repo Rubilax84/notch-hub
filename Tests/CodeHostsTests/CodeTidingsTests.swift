@@ -9,81 +9,56 @@ struct CodeTidingsTests {
         mutating func hear(_ report: CodeReport, from login: CodeLogin = hub) {
             let isOld = !book.knowsAll(of: login)
             book.hear(report, from: login)
-            tidings.hear(book.items(of: login, at: start), of: book.items(at: start), isOld: isOld, at: start)
+            tidings.hear(book.items(of: login, at: start), of: book.items(at: start), isOld: isOld)
         }
-        var news: [String] { (tidings.failures.map { "failed \($0.name)" } + tidings.reviews.map { "asked \($0.name)" }).sorted() }
+        var news: [String] { tidings.reviews.map(\.name).sorted() }
     }
 
     private var desk = Desk()
 
-    private func failed(_ number: Int = 1, commit: String = "c1") -> CodeReport { report(mine: [request(number, build(.failed), commit: commit)]) }
-    private let running = report(mine: [request(1, build(.running))])
-    private let asked = report(asked: [request(7, build(.failed), role: .reviewer)])
+    private func asked(_ numbers: Int...) -> CodeReport { report(mine: [request(1, build(.failed))], asked: numbers.map { request($0, role: .reviewer) }) }
 
     @Test mutating func whatWasThereBeforeIsNoNews() {
-        desk.hear(report(mine: [request(1, build(.failed))], asked: [request(7, role: .reviewer)]))
+        desk.hear(asked(7))
         #expect(desk.news.isEmpty)
-        desk.hear(report(mine: [request(1, build(.failed)), request(2, build(.failed))], asked: [request(7, role: .reviewer), request(8, role: .reviewer)]))
-        #expect(desk.news == ["asked #8", "failed #2"])
-        desk.hear(failed(9), from: work)
-        #expect(!desk.news.contains("failed #9"), "nor from a login that is asked for the first time")
+        desk.hear(asked(7, 8))
+        #expect(desk.news == ["#8"], "and what is mine is no review")
+        desk.hear(asked(9), from: work)
+        #expect(desk.news == ["#8"], "nor from a login that is asked for the first time")
     }
 
-    @Test mutating func aPartThatIsToldLateIsNoNewsEither() {
-        desk.hear(report(builds: nil))
-        desk.hear(report(builds: [branch(build(.failed))]))
-        #expect(desk.news.isEmpty)
-        desk.hear(report(builds: [branch(build(.failed), commit: "b2")]))
-        #expect(desk.news == ["failed main"])
-    }
-
-    @Test mutating func aFailureIsToldOnceForItsCommit() {
-        desk.hear(running)
-        desk.hear(failed())
-        #expect(desk.news == ["failed #1"])
-        desk.hear(failed())
-        #expect(desk.news == ["failed #1"], "and stays until it was seen")
+    @Test mutating func itStaysUntilItWasSeenOrIsOver() {
+        desk.hear(report())
+        desk.hear(asked(7))
+        desk.hear(asked(7))
+        #expect(desk.news == ["#7"])
         desk.tidings.markSeen()
-        desk.hear(failed())
-        desk.hear(running)
-        desk.hear(failed())
-        #expect(desk.news.isEmpty, "started again, it failed again")
-        desk.hear(failed(commit: "c2"))
-        #expect(desk.news == ["failed #1"])
-    }
-
-    @Test mutating func whatIsOverIsNoNews() {
-        desk.hear(running)
-        desk.hear(failed())
-        desk.hear(running)
+        desk.hear(asked(7))
         #expect(desk.news.isEmpty)
-        desk.hear(asked)
-        #expect(desk.news == ["asked #7"], "and one to review does not count as failed")
+        desk.hear(report())
+        desk.hear(asked(7))
+        #expect(desk.news == ["#7"], "asked once more")
         desk.hear(report())
         #expect(desk.news.isEmpty)
-        desk.hear(asked)
-        #expect(desk.news == ["asked #7"], "asked once more")
     }
 
     @Test mutating func whatTwoLoginsTellIsNewOnce() {
         desk.hear(report())
         desk.hear(report(), from: work)
-        desk.hear(failed())
-        desk.hear(failed(), from: work)
-        #expect(desk.tidings.failures.count == 1)
+        desk.hear(asked(7))
+        desk.hear(asked(7), from: work)
+        #expect(desk.news == ["#7"])
         desk.tidings.markSeen()
-        desk.hear(failed(), from: work)
-        #expect(desk.news.isEmpty)
         desk.hear(report())
-        desk.hear(failed())
+        desk.hear(asked(7))
         #expect(desk.news.isEmpty, "it was there all the time for the other")
     }
 
     @Test mutating func aLoginThatLeavesTakesItsNewsAlong() {
         desk.hear(report())
-        desk.hear(failed())
+        desk.hear(asked(7))
         desk.book.forget(hub)
-        desk.tidings.settle(desk.book.items(at: start), at: start)
+        desk.tidings.settle(desk.book.items(at: start))
         #expect(desk.news.isEmpty)
     }
 }

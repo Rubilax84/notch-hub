@@ -18,10 +18,10 @@ extension [Plugin] {
                 .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource())
             },
             Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much Claude, Codex and Antigravity have left.") { .limits() },
-            Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code() },
             Plugin(id: "envai", name: "envai", symbol: "shield.lefthalf.filled", color: Palette.yellow, summary: "What envai keeps away from your agents.") {
                 .envai { [gate = engine.gate] in gate.has(.shown) }
             },
+            Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code() },
         ]
     }
 }

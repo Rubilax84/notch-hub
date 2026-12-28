@@ -53,6 +53,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 
 - **`glance`** only for what is worth a look now. A figure that is always there is not: people stop seeing it. `nil` most of the time.
 - **Urgency:** `waiting` when the user must do something, `warning` before something goes wrong, `ongoing` while something runs, `news` when it is over. Never raise it to be seen sooner. A `warning` is yellow, and red when it is too late; its symbol belongs to one module only, for it is all that a closed notch tells.
+- **What is wrong comes first in the open hub too:** a tile of full width goes before all others while its module has a `warning`.
 - **`tiles`**, asked again after each `tell()`. None when there is nothing: an app that is not on this Mac leaves no trace, and an open page of it closes. An `id` stays the same for as long as the tile is about the same thing. The hub draws the surface and the hover, and gives the tile its place.
 - **Which tile for what:**
   - *half*: one figure or a few that are always there (Mac, limits). It has 150 pt of height and stands beside another half.
@@ -79,7 +80,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 | Sessions (built) | Waiting, working, finished | One for each that waits, one with rows; all of them | Permission request | Session files | - |
 | Limits (built) | `warning` from 90% | Half with rings; every window | - | One wait, until a known reset | Asked if older than 5 min |
 | Mac load (built) | `warning` when it chokes | Half with the last minute; dials and culprits | - | The system's notices, a look at the load every 30 s, the use of the processor every 2 s | A sample every 2 s |
-| [Code](code-hosts.md) (built) | `news`, builds that failed and reviews asked | One full line, the most urgent; all in groups | - | Asked every 5 min, each minute while a build of mine runs | Asked every minute |
+| [Code](code-hosts.md) (built) | `warning` while something of mine needs fixing, `news` for reviews asked | One full line, the most urgent; all in groups | - | Asked every 5 min, each minute while a build of mine runs | Asked every minute |
 | [envai](envai.md) (built) | `warning` when something was moved away, `waiting` while a start is held back | One full line; all of it with the reasons | Something was moved to quarantine; an agent waits to start | The change of its folder | - |
 | Mail | `news`, with the number | Rows; the latest few | - | The source's notices | - |
 | Music, timer | `ongoing` | Full, with buttons | - | The source's notices | - |
