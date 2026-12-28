@@ -30,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .limits(),
             .code(),
         ])
-        let shell = NotchShell(signal: hub.signal, onClose: { hub.seen() }) { page, dismiss in
+        let shell = NotchShell(signal: hub.signal, switches: [OpenAtLogin()], onClose: { hub.seen() }) { page, dismiss in
             HubView(hub: hub, page: page, dismiss: dismiss)
         }
         shell.start()

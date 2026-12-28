@@ -40,6 +40,7 @@ final class SurfaceModel {
 /// The black surface around the camera: a compact row, and the content under it when open.
 struct SurfaceView<Content: View>: View {
     let model: SurfaceModel
+    let switches: [any MenuSwitch]
     let onHover: (Bool) -> Void
     let onClick: () -> Void
     @ViewBuilder let content: (HubPage) -> Content
@@ -78,7 +79,7 @@ struct SurfaceView<Content: View>: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { model.drawnSize = $0 }
         .onHover(perform: onHover)
         .onTapGesture(perform: onClick)
-        .contextMenu { quitButton }
+        .contextMenu { SurfaceMenu(switches: switches) }
         .animation(isOpen ? Motion.opening : Motion.closing, value: model.mode)
         .animation(Motion.change, value: model.signal)
         .transaction { if reduceMotion { $0.animation = nil } }
@@ -106,7 +107,7 @@ struct SurfaceView<Content: View>: View {
         return SurfaceHeader(
             title: attention.map { HubTitle(text: $0.title) } ?? title ?? HubTitle(text: model.signal.title),
             detail: attention?.detail, cameraWidth: model.layout.cameraWidth
-        ) { quitButton }
+        ) { SurfaceMenu(switches: switches) }
     }
 
     private var compactRow: some View {
@@ -115,9 +116,5 @@ struct SurfaceView<Content: View>: View {
             .accessibilityLabel(model.signal.label)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, onClick)
-    }
-
-    private var quitButton: some View {
-        Button("Quit Notch Hub") { NSApplication.shared.terminate(nil) }
     }
 }
