@@ -1,4 +1,5 @@
 @testable import ClaudeLimits
+import ClaudeProgram
 import Foundation
 import Limits
 import Testing
@@ -103,7 +104,7 @@ struct ClaudeLimitSourceTests {
 
     private func readings(_ script: String, profile name: String? = "work", limit: Duration = .seconds(20), environment: [String: String] = [:]) async throws -> [LimitReading] {
         try home.program("claude", script)
-        let profile = ClaudeLimitSource.Profile(folder: home.folder.file(name.map { ".claude-\($0)" } ?? ".claude"), name: name)
+        let profile = ClaudeProfile(folder: home.folder.file(name.map { ".claude-\($0)" } ?? ".claude"), name: name)
         var all: [LimitReading] = []
         for question in ClaudeLimitSource(profiles: { [profile] }, programs: home.programs(environment), limit: limit).questions() { all += await question.ask() }
         return all
@@ -151,7 +152,7 @@ struct ClaudeLimitSourceTests {
     }
 
     @Test func onlyProfilesWithAnAccountAreAsked() throws {
-        let profiles = ["work", "key", "broken", "none"].map { (name: String) in ClaudeLimitSource.Profile(folder: home.folder.file(".claude-\(name)"), name: name) }
+        let profiles = ["work", "key", "broken", "none"].map { (name: String) in ClaudeProfile(folder: home.folder.file(".claude-\(name)"), name: name) }
         for name in ["key", "broken"] { try home.make(".claude-\(name)") }
         try home.write(".claude-key/.claude.json", #"{"oauthAccount":null,"cachedUsageUtilization":{}}"#)
         try home.write(".claude-broken/.claude.json", "{")

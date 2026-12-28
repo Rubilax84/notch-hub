@@ -1,5 +1,6 @@
 import HubKit
 import HubStyle
+import LinkFeature
 import LoadFeature
 import MacLoad
 import SettingsWindow
@@ -27,10 +28,13 @@ extension [Plugin] {
 }
 
 extension SettingsWindow {
-    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ answering: Answering) -> SettingsWindow {
+    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ claude: LinkStore, _ answering: Answering) -> SettingsWindow {
         let login = OpenAtLogin()
         return SettingsWindow([
-            .general(login, preferences), .plugins(plugins), .sessions(preferences, answering) { plugins.isOn("agents") },
-        ]) { login.refresh() }
+            .general(login, preferences), .plugins(plugins), .sessions(preferences, answering, claude) { plugins.isOn("agents") },
+        ]) {
+            login.refresh()
+            Task { await claude.look() }
+        }
     }
 }

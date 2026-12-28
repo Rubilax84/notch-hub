@@ -27,7 +27,11 @@ let package = Package(
         .target(name: "LoadFeature", dependencies: ["LoadCore", "HubKit", "HubStyle", "NotchShell"]),
         .target(name: "Limits", dependencies: ["VisibleText"]),
         .target(name: "Programs"),
-        .target(name: "ClaudeLimits", dependencies: ["Limits", "Programs"]),
+        .target(name: "ClaudeProgram", dependencies: ["Programs"]),
+        .target(name: "ClaudeLimits", dependencies: ["ClaudeProgram", "Limits", "Programs"]),
+        .target(name: "AgentLink"),
+        .target(name: "ClaudeLink", dependencies: ["AgentLink", "ClaudeProgram", "Programs"]),
+        .target(name: "LinkFeature", dependencies: ["AgentLink", "HubKit", "HubStyle", "NotchShell"]),
         .target(name: "CodexLimits", dependencies: ["Limits", "Programs"]),
         .target(name: "AntigravityLimits", dependencies: ["Limits", "Programs"]),
         .target(name: "LimitsFeature", dependencies: ["Limits", "HubKit", "HubStyle", "NotchShell"]),
@@ -47,6 +51,7 @@ let package = Package(
                 "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature", "MacLoad", "LoadFeature",
                 "CodeHosts", "GitHubCode", "GitLabCode", "MacNews", "CodeFeature",
                 "EnvaiAdapter", "QuarantineFeature",
+                "AgentLink", "ClaudeProgram", "ClaudeLink", "LinkFeature",
             ],
             path: "Sources/App"
         ),
@@ -62,7 +67,7 @@ let package = Package(
         .testTarget(name: "AntigravityAdapterTests", dependencies: ["AntigravityAdapter", "SystemWatch", "Core", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature",
+            "NotchHub", "notch-hook", "AgentLink", "LinkFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow", "TestSupport"]),
@@ -74,7 +79,7 @@ let package = Package(
         .testTarget(name: "LoadFeatureTests", dependencies: ["LoadFeature", "LoadCore", "MacLoad", "TestSupport"]),
         .testTarget(name: "LimitsTests", dependencies: ["Limits"]),
         .testTarget(name: "LimitSourcesTests", dependencies: [
-            "Limits", "Programs", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "TestSupport",
+            "Limits", "Programs", "ClaudeProgram", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "TestSupport",
         ]),
         .testTarget(name: "CodeHostsTests", dependencies: ["CodeHosts"]),
         .testTarget(name: "CodeSourcesTests", dependencies: [
@@ -83,6 +88,8 @@ let package = Package(
         .testTarget(name: "CodeFeatureTests", dependencies: ["CodeFeature", "CodeHosts", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "EnvaiAdapterTests", dependencies: ["EnvaiAdapter", "Quarantine", "Programs", "Transport", "notch-envai", "TestSupport"]),
         .testTarget(name: "QuarantineFeatureTests", dependencies: ["QuarantineFeature", "Quarantine", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
+        .testTarget(name: "ClaudeLinkTests", dependencies: ["AgentLink", "ClaudeLink", "ClaudeProgram", "Programs", "TestSupport"]),
+        .testTarget(name: "LinkFeatureTests", dependencies: ["AgentLink", "LinkFeature", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "LimitsFeatureTests", dependencies: ["LimitsFeature", "Limits", "HubKit", "NotchShell", "TestSupport"]),
     ]
 )

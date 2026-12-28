@@ -1,5 +1,6 @@
 import AntigravityLimits
 import ClaudeLimits
+import ClaudeProgram
 import CodexLimits
 import Foundation
 import Limits

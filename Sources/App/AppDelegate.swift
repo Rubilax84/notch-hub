@@ -1,5 +1,6 @@
 import AppKit
 import HubKit
+import LinkFeature
 import NotchShell
 import Observation
 import SettingsWindow
@@ -28,10 +29,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if start == .notNeeded { return quit() }
 
         let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences), preferences)
-        let hub = ModuleHub(plugins.modules)
-        plugins.onChange = { hub.set($0) }
+        let claude = LinkStore.claude(), offer = HubModule.claudeOffer(claude, plugins, preferences)
+        let hub = ModuleHub([offer] + plugins.modules)
+        plugins.onChange = { hub.set([offer] + $0) }
 
-        let settings = SettingsWindow.hub(plugins, preferences, Answering(preferences, gate: engine.gate, hasFailed: start == .off))
+        let settings = SettingsWindow.hub(plugins, preferences, claude, Answering(preferences, gate: engine.gate, hasFailed: start == .off))
         NSApplication.shared.mainMenu = MainMenu.make { settings.show() }
         let shell = NotchShell(
             signal: hub.signal, commands: [MenuCommand("Settings…") { settings.show() }],

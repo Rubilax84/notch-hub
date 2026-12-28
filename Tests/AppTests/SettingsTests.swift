@@ -1,4 +1,6 @@
+import AgentLink
 import AppKit
+import LinkFeature
 @testable import NotchHub
 @testable import SettingsWindow
 import Testing
@@ -10,6 +12,13 @@ struct SettingsTests {
         func enable() { isEnabled = true }
         func disable() { isEnabled = false }
         func openSettings() {}
+    }
+
+    private struct Logins: AgentLinker {
+        let isLinked: Bool
+        func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: isLinked), AgentLogin(id: "work", name: "work", isLinked: false)] }
+        func link(_ id: String) async -> Bool { true }
+        func unlink(_ id: String) async -> Bool { true }
     }
 
     @Test func theMenuBarHasTheUsualKeys() throws {
@@ -24,7 +33,7 @@ struct SettingsTests {
 
     /// Pictures to look at, where asked for: `NOTCH_PICTURES=<folder>`.
     @Test(arguments: [0, 1, 2], [true, false])
-    func eachPaneFitsItsWindow(index: Int, isOn: Bool) throws {
+    func eachPaneFitsItsWindow(index: Int, isOn: Bool) async throws {
         let name = "NotchHubTests-" + UUID().uuidString, defaults = try #require(UserDefaults(suiteName: name))
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let preferences = Preferences(defaults), engine = RequestEngine(), login = OpenAtLogin(Item())
@@ -32,13 +41,15 @@ struct SettingsTests {
         login.turn(on: isOn)
         let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences), preferences)
         let answering = Answering(preferences, gate: engine.gate, hasFailed: false)
+        let claude = LinkStore(Logins(isLinked: isOn))
+        await claude.look()
         let settings = SettingsWindow([
-            .general(login, preferences, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering) { plugins.isOn("agents") },
+            .general(login, preferences, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, claude) { plugins.isOn("agents") },
         ], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)
         (window.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = index
-        RunLoop.main.run(until: .now + 0.4)
+        try await Task.sleep(for: .milliseconds(400))
         #expect(window.title == ["General", "Plugins", "Sessions"][index])
         #expect(window.contentLayoutRect.height > 100 && window.contentLayoutRect.height < 500)
         guard let folder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"] else { return }

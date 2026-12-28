@@ -1,7 +1,9 @@
+import AgentLink
 import AgentsFeature
 import Core
 import Foundation
-import HubKit
+@testable import HubKit
+import LinkFeature
 @testable import NotchHub
 import NotchShell
 import SwiftUI
@@ -66,20 +68,21 @@ struct PreferencesTests {
 
     @Test func beginsWithTheUsual() {
         let preferences = Preferences(shelf.defaults)
-        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty)
+        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersClaude)
     }
 
     @Test func remembersWhatWasChosen() {
         let first = Preferences(shelf.defaults)
         (first.answers, first.showsBackground, first.capsule, first.pluginsOff) = (false, true, .whenNeeded, ["code", "one of tomorrow"])
+        first.offersClaude = false
         let second = Preferences(shelf.defaults)
-        #expect(!second.answers && second.showsBackground && second.capsule == .whenNeeded && second.pluginsOff == ["code", "one of tomorrow"])
+        #expect(!second.answers && second.showsBackground && second.capsule == .whenNeeded && second.pluginsOff == ["code", "one of tomorrow"] && !second.offersClaude)
     }
 
     @Test func whatMakesNoSenseIsTheUsual() {
-        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff"] { shelf.defaults.set(["a": 1], forKey: key) }
+        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersClaude"] { shelf.defaults.set(["a": 1], forKey: key) }
         let preferences = Preferences(shelf.defaults)
-        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty)
+        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersClaude)
         shelf.defaults.set("sideways", forKey: "capsule")
         #expect(Preferences(shelf.defaults).capsule == .whenBusy)
     }
@@ -125,6 +128,27 @@ struct PreferencesTests {
         #expect(!answering.isOn && !Preferences(shelf.defaults).answers)
     }
     private actor Orders { var all: [Bool] = []; func add(_ order: Bool) { all.append(order) } }
+
+    @Test func claudeIsOfferedOnlyWhereItsRequestsWouldBeShown() async {
+        struct One: AgentLinker {
+            func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false)] }
+            func link(_ id: String) async -> Bool { true }
+            func unlink(_ id: String) async -> Bool { true }
+        }
+        let preferences = Preferences(shelf.defaults), store = LinkStore(One())
+        let agents = plugin("agents") { _ in }, plugins = Plugins([agents], preferences)
+        let offer = HubModule.claudeOffer(store, plugins, preferences)
+        await store.look()
+        #expect(offer.glance() != nil)
+        preferences.answers = false
+        #expect(offer.glance() == nil)
+        preferences.answers = true
+        plugins.turn(agents, on: false)
+        #expect(offer.glance() == nil)
+        plugins.turn(agents, on: true)
+        preferences.offersClaude = false
+        #expect(offer.glance() == nil)
+    }
 
     /// The ids are what the settings remember, so each module has to be the one it is called.
     @Test func everyPluginMakesTheModuleOfItsName() {

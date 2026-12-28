@@ -1,0 +1,69 @@
+import AgentLink
+import HubStyle
+import NotchShell
+import Observation
+import SwiftUI
+
+/// Which logins bring their requests to the notch, and the way of a click to whoever changes that.
+@MainActor @Observable
+public final class LinkStore {
+    /// What has become of a click.
+    public enum Step: Equatable { case working, failed }
+
+    public private(set) var logins: [AgentLogin] = []
+    public private(set) var steps: [AgentLogin.ID: Step] = [:]
+    /// Linked by the offer just now: that is said until the hub is closed.
+    private(set) var isFresh = false
+    /// The hub has been open with the offer in it.
+    private(set) var isSeen = false
+
+    @ObservationIgnored private let linker: (any AgentLinker)?
+    /// Counts what may change the answer to a look, so that an older answer does not undo a newer one.
+    @ObservationIgnored private var turn = 0
+    /// The turn of the look that is under way.
+    @ObservationIgnored private var looking: Int?
+
+    /// `linker` is `nil` where there is nothing to link with.
+    public init(_ linker: (any AgentLinker)?) { self.linker = linker }
+
+    /// Whose requests could come here and do not. `nil` as soon as those of one login do: whoever has several has chosen.
+    var offered: AgentLogin? { logins.contains(where: \.isLinked) ? nil : logins.first }
+
+    public func look() async {
+        guard let linker, !steps.values.contains(.working), looking != turn else { return }
+        turn += 1
+        let mine = turn
+        looking = mine
+        let latest = await linker.logins()
+        if looking == mine { looking = nil }
+        guard mine == turn, !Task.isCancelled, latest != logins else { return }
+        withAnimation(Motion.change) { logins = latest }
+    }
+
+    public func turn(_ login: AgentLogin, on: Bool) {
+        guard let linker, steps[login.id] != .working else { return }
+        turn += 1
+        steps[login.id] = .working
+        Task {
+            let isDone = on ? await linker.link(login.id) : await linker.unlink(login.id)
+            withAnimation(Motion.change) {
+                steps[login.id] = isDone ? nil : .failed
+                if isDone { logins = logins.map { $0.id == login.id ? AgentLogin(id: $0.id, name: $0.name, isLinked: on) : $0 } }
+            }
+            if !isDone { await look() } // half of it may be done
+        }
+    }
+
+    /// The same from the offer, which then says how it went.
+    func accept() {
+        guard let offered else { return }
+        isFresh = true
+        turn(offered, on: true)
+    }
+
+    /// The hub was open with it, and is closed.
+    func closed() {
+        if !steps.values.contains(.working), offered == nil { isFresh = false }
+        isSeen = true
+    }
+}

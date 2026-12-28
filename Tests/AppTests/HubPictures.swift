@@ -1,3 +1,4 @@
+import AgentLink
 import AgentsFeature
 import AppKit
 @testable import CodeFeature
@@ -6,6 +7,7 @@ import Core
 @testable import HubKit
 import HubStyle
 import Limits
+@testable import LinkFeature
 import LimitsFeature
 import LoadCore
 @testable import LoadFeature
@@ -26,7 +28,7 @@ private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct HubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule
+        case calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link"
 
         /// The words its tile begins with.
         var page: String? {
@@ -36,6 +38,7 @@ struct HubPictures {
             case .limits: "Limits."
             case .code: "Build failed, "
             case .envai: "2 things in quarantine"
+            case .link: "Connect Claude"
             default: nil
             }
         }
@@ -123,6 +126,14 @@ private final class Cast {
     /// Runs ahead, so that a minute is over in a second.
     private let clock = Clock()
     let modules: [HubModule]
+    private var link: LinkStore?
+
+    private struct DrawnLinker: AgentLinker {
+        let works: Bool
+        func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false)] }
+        func link(_ id: String) async -> Bool { works }
+        func unlink(_ id: String) async -> Bool { works }
+    }
 
     private final class Clock { var now = ContinuousClock.now }
 
@@ -145,6 +156,11 @@ private final class Cast {
             let near = Glance(urgency: .warning, symbol: "gauge.with.needle.fill", color: Palette.rose, text: "100", words: "Claude work 100%", label: "Near")
             all = [HubModule(id: .init("limits"), name: "Limits", changes: limitChanges, run: {}, glance: { near })]
         }
+        if [.offer, .link, .failed, .linked].contains(kind) {
+            let store = LinkStore(DrawnLinker(works: kind != .failed))
+            link = store
+            all.insert(.link(store, agent: "Claude", isWanted: { true }) {}, at: 0)
+        }
         modules = all
     }
 
@@ -164,6 +180,10 @@ private final class Cast {
         case .everything: await sessions.follow(ListSource([.sessions(usual + more), .failing(.noAccess, showing: ended + more)]))
         case .sessions: await sessions.follow(ListSource(lists: [usual + more, ended + more]))
         default: await sessions.follow(ListSource(lists: [usual, Array(ended)]))
+        }
+        if let link, kind == .failed || kind == .linked {
+            await link.look()
+            link.accept()
         }
         if kind == .moved || kind == .stopped { try? await Task.sleep(for: .milliseconds(500)) }
         guard kind == .card else { return }
