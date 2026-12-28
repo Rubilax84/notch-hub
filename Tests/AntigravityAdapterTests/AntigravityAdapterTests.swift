@@ -61,6 +61,9 @@ struct AntigravityTests {
         #expect(look().report == .nothing && look().processes == [6])
         try open("a")
         #expect(try only().processID == 7)
+        list.put("b", status: "RUNNING")
+        programs.start("agy", RunningProgram(id: 8, hasTerminal: true, started: .now), holding: [try home.write(".gemini/antigravity-cli/presence/b.txt")])
+        #expect(try only().id.value == "a", "only a lock tells of an open one")
     }
 
     @Test func tellsWhatTheListKnows() throws {

@@ -84,10 +84,35 @@ struct RolloutTests {
     func anotherFormatHasNoHead(text: String) throws {
         var rollout = Rollout(try home.write("rollout-c.jsonl", text))
         rollout.readOn()
-        #expect(rollout.head == nil)
+        #expect(rollout.head == nil && rollout.isJustBegun == !text.contains("\n"))
         var gone = Rollout(home.url.appending(path: "none"))
         gone.readOn()
-        #expect(gone.head == nil)
+        #expect(gone.head == nil && !gone.isJustBegun)
+    }
+
+    @Test func aFirstLineWithoutAnEndIsAnotherFormat() throws {
+        var rollout = Rollout(try home.write("rollout-d.jsonl", String(repeating: "x", count: 1_048_576)))
+        rollout.readOn()
+        #expect(rollout.head == nil && !rollout.isJustBegun)
+    }
+
+    @Test func withoutATimeItIsAsOldAsCanBe() throws {
+        var rollout = Rollout(try home.write("rollout-e.jsonl", #"{"type":"session_meta","payload":{"id":"a","cwd":"/"}}"# + "\n"))
+        rollout.readOn()
+        #expect(rollout.head != nil && rollout.since == .distantPast)
+    }
+
+    /// Read at once a file takes at least its own size, until the queue has a rest.
+    @Test func aLongSessionIsReadInPieces() throws {
+        let part = Data(repeating: 0x61, count: 1_048_576), handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        for _ in 0..<96 { try handle.write(contentsOf: part) }
+        try handle.close()
+        let before = footprint()
+        var rollout = Rollout(file)
+        rollout.readOn()
+        #expect(footprint() - before < 48 * 1_048_576)
+        #expect(rollout.head != nil)
     }
 }
 
@@ -169,8 +194,20 @@ struct CodexLookTests {
         let junk = try rollout("a", "junk\n")
         programs.start("codex", terminal(7), holding: [junk])
         #expect(look().report == .failing(.unreadable))
+        programs.start("codex", terminal(6), holding: [try rollout("0", "")])
+        #expect(look().report == .failing(.unreadable))
         programs.start("codex", terminal(8), holding: [try rollout("b", head())])
         #expect(look().report.sessions.count == 1)
+    }
+
+    @Test func aSessionJustBegunIsNoFailure() throws {
+        let file = try rollout("a", "")
+        programs.start("codex", terminal(7), holding: [file])
+        var watching = CodexLook(programs: programs)
+        let first = watching.look()
+        #expect(first.report == .nothing && first.files == [file], "its next write is waited for")
+        try home.append(head(), to: file)
+        #expect(watching.look().report.sessions.count == 1)
     }
 
     @Test func theSourceTellsWhenASessionBeginsWorksAndEnds() async throws {
@@ -198,6 +235,15 @@ struct CodexLookTests {
         try home.append(line("token_count", at: 10), to: file)
         #expect(await eventually { await last.report == .nothing })
     }
+}
+
+/// The memory this process has to itself.
+private func footprint() -> Int {
+    var usage = rusage_info_v4()
+    let result = withUnsafeMutablePointer(to: &usage) { pointer in
+        pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
+    }
+    return result == 0 ? Int(usage.ri_phys_footprint) : 0
 }
 
 private actor Last {

@@ -17,6 +17,8 @@ struct Rollout {
     private static let beginning = 256
 
     private(set) var head: Head?
+    /// The first line is still being written.
+    private(set) var isJustBegun = false
     private(set) var isWorking = false
     /// Since when it works or rests.
     private(set) var since = Date.distantPast
@@ -36,15 +38,24 @@ struct Rollout {
         guard let end = try? handle.seekToEnd() else { return }
         if end < offset { (offset, line, isWorking) = (0, [], false) } // written anew
         guard end > offset, (try? handle.seek(toOffset: offset)) != nil else { return }
-        while let data = try? handle.read(upToCount: Self.chunk), !data.isEmpty {
-            offset += UInt64(data.count)
-            take(data)
-        }
+        // Each piece is given back before the next: a long session has hundreds of megabytes.
+        while autoreleasepool(invoking: { takeNext(handle) }) {}
+    }
+
+    /// `false` at the end of the file.
+    private mutating func takeNext(_ handle: FileHandle) -> Bool {
+        guard let data = try? handle.read(upToCount: Self.chunk), !data.isEmpty else { return false }
+        offset += UInt64(data.count)
+        take(data)
+        return true
     }
 
     private mutating func readHead(_ handle: FileHandle) {
-        guard (try? handle.seek(toOffset: 0)) != nil, let data = try? handle.read(upToCount: Self.headLimit), let end = data.firstIndex(of: 0x0A),
-              let first = try? JSONDecoder().decode(FirstLine.self, from: data[..<end]), first.type == "session_meta" else { return }
+        guard (try? handle.seek(toOffset: 0)) != nil else { return }
+        let data = (try? handle.read(upToCount: Self.headLimit)) ?? Data() // nothing at all in an empty file
+        let end = data.firstIndex(of: 0x0A)
+        isJustBegun = end == nil && data.count < Self.headLimit
+        guard let end, let first = try? JSONDecoder().decode(FirstLine.self, from: data[..<end]), first.type == "session_meta" else { return }
         head = Head(id: first.payload.id, folder: first.payload.cwd, isForTheUser: ["cli", "vscode"].contains(first.payload.source?.word))
         since = Self.time(first.timestamp) ?? since
     }

@@ -21,8 +21,9 @@ struct CodexLook: SessionLooking {
         var sessions: [String: Session] = [:], unreadable = false
         for (file, holder) in held {
             rollouts[file, default: Rollout(file)].readOn()
-            guard let rollout = rollouts[file], let head = rollout.head else {
-                unreadable = true
+            guard let rollout = rollouts[file] else { continue }
+            guard let head = rollout.head else {
+                unreadable = unreadable || !rollout.isJustBegun
                 continue
             }
             let isWorking = rollout.isWorking && rollout.since >= holder.started // a turn from before was cut off with its process
