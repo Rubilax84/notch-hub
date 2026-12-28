@@ -33,14 +33,16 @@ private actor Linker: AgentLinker {
 @MainActor @Observable
 private final class Wish { var isWanted = true }
 
+private let words = LinkWords(agent: "Claude", afterwards: "Later", note: "Later.")
+
 @MainActor
 struct LinkTests {
     private let wish = Wish()
 
     private func module(_ store: LinkStore, refuse: @escaping () -> Void = {}) -> HubModule {
-        .link(store, agent: "Claude", isWanted: { [wish] in wish.isWanted }, refuse: refuse)
+        .link(store, words, isWanted: { [wish] in wish.isWanted }, refuse: refuse)
     }
-    private func offer(_ store: LinkStore) -> LinkOffer? { LinkOffer(store, agent: "Claude", isWanted: wish.isWanted) }
+    private func offer(_ store: LinkStore) -> LinkOffer? { LinkOffer(store, words, isWanted: wish.isWanted) }
 
     @Test func offersTheUsualLoginAndSaysHowItWent() async {
         let linker = Linker(["usual", "work"]), store = LinkStore(linker), module = module(store)

@@ -63,7 +63,9 @@ public actor RequestBroker {
 
     public func admit(_ incoming: IncomingRequest) {
         guard isAccepting, index(of: incoming.id) == nil else { return incoming.reply.release() }
-        let deadline = now().advanced(by: lifetime)
+        // A notice keeps nobody waiting.
+        let stands = incoming.obstacle == nil ? min(incoming.patience ?? lifetime, lifetime) : lifetime
+        let deadline = now().advanced(by: stands)
         var sighting = SessionSighting(session: incoming.request.session, arrived: incoming.arrived)
         _ = sighting.see(sessions)
         let kind: CardKind = incoming.obstacle.map { .notice($0) } ?? .answerable(deadline: deadline)

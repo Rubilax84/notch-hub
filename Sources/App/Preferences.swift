@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 final class Preferences {
     private enum Key {
-        static let answers = "answersFromNotch", background = "showsBackgroundSessions", capsule = "capsule", off = "pluginsOff", offersClaude = "offersClaude"
+        static let answers = "answersFromNotch", background = "showsBackgroundSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff"
     }
 
     var answers: Bool { didSet { defaults.set(answers, forKey: Key.answers) } }
@@ -14,8 +14,8 @@ final class Preferences {
     var capsule: CapsuleRule { didSet { defaults.set(capsule.rawValue, forKey: Key.capsule) } }
     /// Those that are off, so that a new plugin is on. One that this version does not know keeps its place for another that does.
     var pluginsOff: Set<String> { didSet { defaults.set(pluginsOff.sorted(), forKey: Key.off) } }
-    /// Until the user has said no to it.
-    var offersClaude: Bool { didSet { defaults.set(offersClaude, forKey: Key.offersClaude) } }
+    /// The agents that the user does not want to be asked about again.
+    var offersOff: Set<String> { didSet { defaults.set(offersOff.sorted(), forKey: Key.offersOff) } }
     @ObservationIgnored private let defaults: UserDefaults
 
     init(_ defaults: UserDefaults = .standard) {
@@ -23,7 +23,7 @@ final class Preferences {
         answers = defaults.object(forKey: Key.answers) as? Bool ?? true
         showsBackground = defaults.object(forKey: Key.background) as? Bool ?? false
         capsule = (defaults.object(forKey: Key.capsule) as? String).flatMap(CapsuleRule.init) ?? .whenBusy
-        offersClaude = defaults.object(forKey: Key.offersClaude) as? Bool ?? true
+        offersOff = Set(defaults.object(forKey: Key.offersOff) as? [String] ?? [])
         pluginsOff = Set(defaults.object(forKey: Key.off) as? [String] ?? [])
     }
 }

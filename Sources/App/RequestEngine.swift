@@ -1,9 +1,11 @@
 import AppKit
 import ClaudeAdapter
+import CodexAdapter
 import Core
+import HookRequests
 import Transport
 
-/// The parts that answer requests, connected: socket, Claude's format, broker, and the signs that nobody is looking.
+/// The parts that answer requests, connected: socket, the agents' formats, broker, and the signs that nobody is looking.
 @MainActor
 final class RequestEngine {
     let broker: RequestBroker
@@ -23,7 +25,7 @@ final class RequestEngine {
     func start(in folder: SocketFolder = .standard) throws {
         let server = try SocketServer(in: folder)
         self.server = server
-        following = Task { [broker] in await broker.follow(ClaudeRequestSource(connections: server.events)) }
+        following = Task { [broker] in await broker.follow(HookRequestSource(connections: server.events, dialects: [ClaudeDialect(), CodexDialect()])) }
         let workspace = NSWorkspace.shared.notificationCenter
         absences = [
             tell(.awake, false, at: NSWorkspace.willSleepNotification, from: workspace),

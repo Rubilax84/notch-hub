@@ -14,7 +14,7 @@ public struct CardFace: Identifiable, Equatable {
 
     let request: PermissionRequest
     let kind: Kind
-    /// Claude waits for a word from here.
+    /// The agent waits for a word from here.
     var isAnswerable: Bool { if case .request = kind { true } else { false } }
     public let id: RequestID
 
@@ -54,7 +54,7 @@ extension CardFace {
     /// Said aloud to everyone in the room: that something is asked, never what.
     var announcement: String {
         switch kind {
-        case .request, .sending, .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient):
+        case .request, .sending, .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient), .notice(.notAllTold):
             "\(agent) asks for permission"
         case .notice(.checkInAgent), .unconfirmed: "Check in \(agent)"
         }
@@ -89,6 +89,7 @@ extension CardFace {
         case .notice(.unreadable): "Notch Hub cannot make out this request. Answer in \(agent)."
         case .notice(.tooLong): "It is too long to show in full. Read it and answer in \(agent)."
         case .notice(.unprovenClient): "Notch Hub cannot answer this kind of session yet. Answer in \(agent)."
+        case .notice(.notAllTold): "\(agent) does not tell Notch Hub all that this would allow. Answer in \(agent)."
         case .notice(.checkInAgent): "The session went on without an answer from here. Check in \(agent)."
         case .unconfirmed(isCertain: true): "This request was already over. Check in \(agent)."
         case .unconfirmed(isCertain: false): "The answer may not have arrived. Check in \(agent)."

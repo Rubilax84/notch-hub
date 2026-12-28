@@ -11,6 +11,7 @@ import Limits
 import LimitsFeature
 import LoadCore
 @testable import LoadFeature
+@testable import NotchHub
 @testable import NotchShell
 import Quarantine
 import QuarantineFeature
@@ -159,7 +160,7 @@ private final class Cast {
         if [.offer, .link, .failed, .linked].contains(kind) {
             let store = LinkStore(DrawnLinker(works: kind != .failed))
             link = store
-            all.insert(.link(store, agent: "Claude", isWanted: { true }) {}, at: 0)
+            all.insert(.link(store, .claude, isWanted: { true }) {}, at: 0)
         }
         modules = all
     }

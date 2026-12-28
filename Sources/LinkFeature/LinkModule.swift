@@ -5,14 +5,30 @@ import NotchShell
 import Observation
 import SwiftUI
 
+/// What the offer says of one agent.
+public struct LinkWords: Equatable, Sendable {
+    public let agent: String
+    /// What the user has to know once it is connected, on one line.
+    public let afterwards: String
+    /// The same at length, before they say yes.
+    public let note: String
+
+    public init(agent: String, afterwards: String, note: String) {
+        self.agent = agent
+        self.afterwards = afterwards
+        self.note = note
+    }
+
+    public var title: String { "Connect \(agent)" }
+}
+
 extension HubModule {
-    /// Offers to bring an agent's requests to the notch, for as long as none come and `isWanted`. `agent` is what it is called, `refuse` ends
-    /// the offer for good.
-    public static func link(_ store: LinkStore, agent: String, isWanted: @escaping @MainActor @Sendable () -> Bool, refuse: @escaping () -> Void) -> HubModule {
+    /// Offers to bring an agent's requests to the notch, for as long as none come and `isWanted`. `refuse` ends the offer for good.
+    public static func link(_ store: LinkStore, _ words: LinkWords, isWanted: @escaping @MainActor @Sendable () -> Bool, refuse: @escaping () -> Void) -> HubModule {
         let changes = ModuleChanges()
-        let offer: @MainActor @Sendable () -> LinkOffer? = { LinkOffer(store, agent: agent, isWanted: isWanted()) }
+        let offer: @MainActor @Sendable () -> LinkOffer? = { LinkOffer(store, words, isWanted: isWanted()) }
         return HubModule(
-            id: ID("link"), name: agent, changes: changes,
+            id: ID("link \(words.agent)"), name: words.agent, changes: changes,
             run: {
                 async let look: Void = store.look()
                 async let telling: Void = follow(offer, store, changes)
@@ -34,13 +50,14 @@ extension HubModule {
 struct LinkOffer: Equatable, Sendable {
     enum State: Equatable { case open, working, failed, done }
 
-    let agent: String
+    let words: LinkWords
     let state: State
+    var agent: String { words.agent }
 
     /// `nil` when there is nothing to offer.
     @MainActor
-    init?(_ store: LinkStore, agent: String, isWanted: Bool) {
-        self.agent = agent
+    init?(_ store: LinkStore, _ words: LinkWords, isWanted: Bool) {
+        self.words = words
         if let login = store.offered {
             guard isWanted else { return nil }
             state = switch store.steps[login.id] {
@@ -56,7 +73,7 @@ struct LinkOffer: Equatable, Sendable {
 
     var title: String {
         switch state {
-        case .open, .failed: "Connect \(agent)"
+        case .open, .failed: words.title
         case .working: "Connecting \(agent)…"
         case .done: "\(agent) is connected"
         }
@@ -66,7 +83,7 @@ struct LinkOffer: Equatable, Sendable {
         switch state {
         case .open, .working: "Allow or deny its requests right here"
         case .failed: "It did not work. Try again"
-        case .done: "In sessions you start from now on"
+        case .done: words.afterwards
         }
     }
 

@@ -16,7 +16,8 @@ struct SettingsTests {
 
     private struct Logins: AgentLinker {
         let isLinked: Bool
-        func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: isLinked), AgentLogin(id: "work", name: "work", isLinked: false)] }
+        var names: [String?] = [nil, "work"]
+        func logins() async -> [AgentLogin] { names.map { AgentLogin(id: $0 ?? "usual", name: $0, isLinked: isLinked && $0 == nil) } }
         func link(_ id: String) async -> Bool { true }
         func unlink(_ id: String) async -> Bool { true }
     }
@@ -41,10 +42,10 @@ struct SettingsTests {
         login.turn(on: isOn)
         let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences), preferences)
         let answering = Answering(preferences, gate: engine.gate, hasFailed: false)
-        let claude = LinkStore(Logins(isLinked: isOn))
-        await claude.look()
+        let connections = [AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: isOn))), AgentConnection(id: "codex", words: .codex, store: LinkStore(Logins(isLinked: isOn, names: [nil])))]
+        for connection in connections { await connection.store.look() }
         let settings = SettingsWindow([
-            .general(login, preferences, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, claude) { plugins.isOn("agents") },
+            .general(login, preferences, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
         ], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)

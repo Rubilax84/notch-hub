@@ -1,4 +1,5 @@
 @testable import ClaudeAdapter
+@testable import HookRequests
 import Core
 import Foundation
 import Testing
@@ -22,7 +23,7 @@ struct ReplyChannelContractTests {
         _ = asker.write(try Frame(.request, Data("ask".utf8)).bytes)
         var events = server.events.makeAsyncIterator()
         guard case .received(let connection, _) = await events.next() else { Issue.record("no request"); return }
-        try await check(ClaudeReplyChannel(connection: connection))
+        try await check(HookReplyChannel(connection: connection, dialect: ClaudeDialect()))
     }
 
     @Test(arguments: Kind.allCases)

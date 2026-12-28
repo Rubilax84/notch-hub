@@ -1,0 +1,81 @@
+@testable import CodexAdapter
+import Core
+import Foundation
+import HookRequests
+import Testing
+import Transport
+
+/// The inputs are those that Codex 0.180 was seen to hand to a hook on 2026-12-28, with invented contents.
+struct CodexRequestTests {
+    private func read(_ tool: String, _ input: String, more: String = "", event: String = "PermissionRequest") -> HookRequest {
+        let json = #"""
+            {"session_id":"s","turn_id":"t","transcript_path":"/x.jsonl","cwd":"/Users/me/shop","hook_event_name":"\#(event)","model":"m","permission_mode":"default","tool_name":"\#(tool)","tool_input":\#(input)\#(more)}
+            """#
+        return CodexHookInput(Data(json.utf8), home: URL(filePath: "/Users/me")).read
+    }
+    private func texts(_ read: HookRequest) -> [String] { read.request.parts.map { "\($0.label): \($0.text)" } }
+
+    @Test func aCommandOutsideTheSandboxCanBeAnswered() {
+        let read = read("Bash", #"{"command":"git push","description":"May I?","sandbox_permissions":"require_escalated"}"#)
+        #expect(read.obstacle == nil && texts(read) == ["command: git push", "sandbox: Runs outside Codex’s sandbox", "description: May I?"])
+        #expect(read.request.source == .codex && read.request.sessionID == "s" && read.request.folder == "~/shop" && read.request.tool == "Bash" && read.request.agentID == nil)
+        #expect(self.read("Bash", #"{"command":"ls","sandbox_permissions":"require_escalated"}"#, more: #","agent_id":"helper""#).request.agentID == "helper")
+    }
+
+    /// Rights that only Codex’s own dialog names: the network, a folder to write to.
+    @Test(arguments: [#"{"command":"touch x","description":"j"}"#, #"{"command":"touch x","sandbox_permissions":"with_additional_permissions"}"#, #"{"command":"touch x","sandbox_permissions":true}"#])
+    func aCommandWithRightsThatAreNotToldCannot(input: String) {
+        let read = read("Bash", input)
+        #expect(read.obstacle == .notAllTold && texts(read).first == "command: touch x")
+    }
+
+    @Test func whatIsNewInARequestIsShown() {
+        let read = read("Bash", #"{"command":"ls","sandbox_permissions":"require_escalated","more":{"network":true}}"#)
+        #expect(read.obstacle == nil && texts(read).last == "more: {\n  \"network\" : true\n}")
+    }
+
+    @Test func changesToFilesAndToolsOfServersCanBeAnswered() {
+        let patch = read("apply_patch", #"{"command":"*** Begin Patch\n*** Add File: /a\n+hi\n*** End Patch"}"#)
+        #expect(patch.obstacle == nil && texts(patch) == ["changes: *** Begin Patch\n*** Add File: /a\n+hi\n*** End Patch"])
+        let server = read("mcp__files__wipe", #"{"path":"/a"}"#)
+        #expect(server.obstacle == nil && texts(server) == ["input: {\n  \"path\" : \"/a\"\n}"] && server.request.tool == "mcp__files__wipe")
+    }
+
+    @Test func aToolThatIsNotKnownCannot() {
+        #expect(read("network", #"{"host":"example.com"}"#).obstacle == .notAllTold)
+    }
+
+    @Test func whatCannotBeMadeOutIsUnreadable() {
+        let good = #"{"command":"ls","sandbox_permissions":"require_escalated"}"#
+        #expect(read("Bash", good, event: "PreToolUse").obstacle == .unreadable)
+        for input in ["{}", #"{"command":""}"#, #"{"command":["ls"],"sandbox_permissions":"require_escalated"}"#, "[]", "7"] {
+            #expect(read("Bash", input).obstacle == .unreadable)
+        }
+        #expect(read("apply_patch", #"{"patch":"x"}"#).obstacle == .unreadable)
+        #expect(CodexHookInput(Data("junk".utf8)).read.obstacle == .unreadable)
+        for field in ["session_id", "cwd", "tool_name"] {
+            var fields: [String: Any] = ["session_id": "s", "cwd": "/w", "tool_name": "Bash", "hook_event_name": "PermissionRequest", "tool_input": ["command": "ls", "sandbox_permissions": "require_escalated"]]
+            #expect(CodexHookInput(try! JSONSerialization.data(withJSONObject: fields)).read.obstacle == nil)
+            fields[field] = nil
+            #expect(CodexHookInput(try! JSONSerialization.data(withJSONObject: fields)).read.obstacle == .unreadable)
+        }
+    }
+
+    @Test func aVeryLongOneCannot() {
+        let long = String(repeating: "x", count: HookRequest.textLimit)
+        let read = read("apply_patch", #"{"command":"\#(long)"}"#)
+        #expect(read.obstacle == .tooLong && read.request.parts.isEmpty)
+        #expect(self.read("Bash", #"{"command":"\#(long)"}"#).obstacle == .tooLong)
+    }
+
+    @Test func whatCannotBeSeenIsMadeVisible() {
+        #expect(!texts(read("Bash", #"{"command":"ls \u202e x","sandbox_permissions":"require_escalated"}"#))[0].contains("\u{202E}"))
+    }
+
+    @Test func codexIsNotKeptWaitingForLong() {
+        let dialect = CodexDialect()
+        #expect(dialect.agent == "codex" && dialect.patience == .seconds(20))
+        #expect(dialect.read(Envelope(body: Data("{}".utf8), labels: [:])).obstacle == .unreadable)
+        #expect(String(decoding: dialect.answer(.allow), as: UTF8.self) == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#)
+    }
+}

@@ -16,7 +16,7 @@ struct HookRunTests {
     }
 
     /// Runs with `input` on a pipe, while a server answers "yes" to all. Gives the answer and what the server got.
-    private func run(input: Data, requirement: String? = nil, environment: [String: String] = [:]) async throws -> (answer: Data?, got: [Envelope]) {
+    private func run(input: Data, requirement: String? = nil, environment: [String: String] = [:], agent: String? = nil) async throws -> (answer: Data?, got: [Envelope]) {
         try (requirement ?? ownRequirement()).write(to: scratch.file("requirement.txt"), atomically: true, encoding: .utf8)
         let server = try SocketServer(in: folder)
         let answering = Task {
@@ -34,7 +34,7 @@ struct HookRunTests {
             try? pipe.fileHandleForWriting.write(contentsOf: input)
             try? pipe.fileHandleForWriting.close()
         }
-        let hook = HookRun(folder: folder, requirementFile: scratch.file("requirement.txt"), environment: environment)
+        let hook = HookRun(folder: folder, requirementFile: scratch.file("requirement.txt"), environment: environment, agent: agent)
         let answer = await withCheckedContinuation { continuation in
             Thread.detachNewThread { continuation.resume(returning: hook.answer(to: pipe.fileHandleForReading.fileDescriptor)) }
         }
@@ -49,6 +49,13 @@ struct HookRunTests {
         let result = try await run(input: input, environment: environment)
         #expect(result.answer == Data("yes".utf8))
         #expect(result.got == [Envelope(body: input, labels: ["CLAUDE_CONFIG_DIR": "/x", "CLAUDE_CODE_ENTRYPOINT": "cli"])])
+    }
+
+    /// It comes from the command line alone: a project could set the variable.
+    @Test(arguments: [nil, "codex"])
+    func tellsWhoAsks(agent: String?) async throws {
+        let labels = try await run(input: Data("{}".utf8), environment: ["NOTCH_AGENT": "forged"], agent: agent).got.map(\.labels)
+        #expect(labels == [agent.map { ["NOTCH_AGENT": $0] } ?? [:]])
     }
 
     @Test func leavesOutAVariableThatIsNotSet() async throws {

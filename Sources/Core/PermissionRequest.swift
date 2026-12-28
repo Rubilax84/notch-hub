@@ -75,6 +75,8 @@ public enum NoticeReason: Equatable, Sendable {
     case tooLong
     /// Answering has not been proven safe with this kind of client.
     case unprovenClient
+    /// The source is known to leave out a part of what would be allowed.
+    case notAllTold
     /// The session went on without us: the answer may have been given there.
     case checkInAgent
 }
@@ -85,13 +87,16 @@ public struct IncomingRequest: Sendable {
     /// Set when the request must not be answered here.
     public let obstacle: NoticeReason?
     public let arrived: Date
+    /// The longest the asker can be kept waiting, `nil` for as long as any.
+    public let patience: Duration?
     public let reply: any ReplyChannel
 
-    public init(id: RequestID, request: PermissionRequest, obstacle: NoticeReason? = nil, arrived: Date = .now, reply: any ReplyChannel) {
+    public init(id: RequestID, request: PermissionRequest, obstacle: NoticeReason? = nil, arrived: Date = .now, patience: Duration? = nil, reply: any ReplyChannel) {
         self.id = id
         self.request = request
         self.obstacle = obstacle
         self.arrived = arrived
+        self.patience = patience
         self.reply = reply
     }
 }

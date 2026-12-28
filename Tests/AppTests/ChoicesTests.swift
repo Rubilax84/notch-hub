@@ -68,21 +68,21 @@ struct PreferencesTests {
 
     @Test func beginsWithTheUsual() {
         let preferences = Preferences(shelf.defaults)
-        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersClaude)
+        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
     }
 
     @Test func remembersWhatWasChosen() {
         let first = Preferences(shelf.defaults)
         (first.answers, first.showsBackground, first.capsule, first.pluginsOff) = (false, true, .whenNeeded, ["code", "one of tomorrow"])
-        first.offersClaude = false
+        first.offersOff = ["codex"]
         let second = Preferences(shelf.defaults)
-        #expect(!second.answers && second.showsBackground && second.capsule == .whenNeeded && second.pluginsOff == ["code", "one of tomorrow"] && !second.offersClaude)
+        #expect(!second.answers && second.showsBackground && second.capsule == .whenNeeded && second.pluginsOff == ["code", "one of tomorrow"] && second.offersOff == ["codex"])
     }
 
     @Test func whatMakesNoSenseIsTheUsual() {
-        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersClaude"] { shelf.defaults.set(["a": 1], forKey: key) }
+        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff"] { shelf.defaults.set(["a": 1], forKey: key) }
         let preferences = Preferences(shelf.defaults)
-        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersClaude)
+        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
         shelf.defaults.set("sideways", forKey: "capsule")
         #expect(Preferences(shelf.defaults).capsule == .whenBusy)
     }
@@ -129,7 +129,7 @@ struct PreferencesTests {
     }
     private actor Orders { var all: [Bool] = []; func add(_ order: Bool) { all.append(order) } }
 
-    @Test func claudeIsOfferedOnlyWhereItsRequestsWouldBeShown() async {
+    @Test func anAgentIsOfferedOnlyWhereItsRequestsWouldBeShown() async {
         struct One: AgentLinker {
             func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false)] }
             func link(_ id: String) async -> Bool { true }
@@ -137,7 +137,7 @@ struct PreferencesTests {
         }
         let preferences = Preferences(shelf.defaults), store = LinkStore(One())
         let agents = plugin("agents") { _ in }, plugins = Plugins([agents], preferences)
-        let offer = HubModule.claudeOffer(store, plugins, preferences)
+        let offer = AgentConnection(id: "one", words: .claude, store: store).offer(plugins, preferences)
         await store.look()
         #expect(offer.glance() != nil)
         preferences.answers = false
@@ -146,7 +146,9 @@ struct PreferencesTests {
         plugins.turn(agents, on: false)
         #expect(offer.glance() == nil)
         plugins.turn(agents, on: true)
-        preferences.offersClaude = false
+        preferences.offersOff = ["another"]
+        #expect(offer.glance() != nil)
+        preferences.offersOff = ["one"]
         #expect(offer.glance() == nil)
     }
 

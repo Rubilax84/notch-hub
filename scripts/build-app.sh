@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds NotchHub.app and the Claude Code plugin into dist, or into the folder given.
+# Builds NotchHub.app and the plugins for Claude Code and Codex into dist, or into the folder given.
 # Signed with the certificate named by `git config notchhub.identity` (its SHA-1), kept out of the repository. Without one the signature is
 # ad hoc. Both are good for this Mac, not for giving away: TO_GIVE_AWAY=1, set by build-installer.sh, leaves out the certificate and all that
 # names the folders of this Mac, and with them its user.
@@ -112,6 +112,51 @@ cat > "$dist/.claude-plugin/marketplace.json" <<'P'
   ]
 }
 P
+
+# The same helper for Codex, which has a catalogue and a manifest of its own.
+codex=$dist/codex
+rm -rf "$codex"
+mkdir -p "$codex/.agents/plugins" "$codex/plugin/.codex-plugin" "$codex/plugin/hooks"
+cp -R "$plugin/helper" "$codex/plugin/"
+# Codex asks by itself only after the hook. The card stands 20 s; should the app hang, Codex goes on after 30.
+cat > "$codex/plugin/hooks/hooks.json" <<'P'
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"${PLUGIN_ROOT}/helper/notch-hook\" --agent codex", "timeout": 30, "statusMessage": "Asking in the notch" }
+        ]
+      }
+    ]
+  }
+}
+P
+# Codex keeps its copy until the version changes, and asks the user to trust a new one.
+content=$(cat "$codex/plugin/helper/notch-hook" "$codex/plugin/helper/requirement.txt" "$codex/plugin/hooks/hooks.json" | shasum -a 256)
+cat > "$codex/plugin/.codex-plugin/plugin.json" <<P
+{
+  "name": "notch-hub",
+  "version": "0.1.0+${content:0:12}",
+  "description": "Shows permission requests in the MacBook notch, where they can be allowed or denied",
+  "author": { "name": "Notch Hub" },
+  "hooks": "./hooks/hooks.json"
+}
+P
+cat > "$codex/.agents/plugins/marketplace.json" <<'P'
+{
+  "name": "notch-hub-local",
+  "plugins": [
+    {
+      "name": "notch-hub",
+      "source": { "source": "local", "path": "./plugin" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}
+P
 echo "$app"
 echo "$plugin"
+echo "$codex"
 echo "$dist/envai/notch-envai"

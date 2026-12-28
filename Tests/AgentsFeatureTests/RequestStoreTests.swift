@@ -275,7 +275,7 @@ struct RequestStoreTests {
 struct CardWordsTests {
     private let kinds: [CardFace.Kind] = [
         .request(deadline: .now), .sending(deadline: .now), .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong),
-        .notice(.unprovenClient), .notice(.checkInAgent), .unconfirmed(isCertain: true), .unconfirmed(isCertain: false),
+        .notice(.unprovenClient), .notice(.notAllTold), .notice(.checkInAgent), .unconfirmed(isCertain: true), .unconfirmed(isCertain: false),
     ]
 
     private func face(_ kind: CardFace.Kind, tool: String? = "Bash") -> CardFace {
@@ -292,9 +292,9 @@ struct CardWordsTests {
     }
 
     @Test func onlyARequestHasNothingToExplain() {
-        #expect(kinds.map { face($0).explanation == nil } == [true, true] + Array(repeating: false, count: 7))
-        #expect(Set(kinds.compactMap { face($0).explanation }).count == 7)
-        #expect(kinds.map { face($0).announcement == "Check in Claude" } == Array(repeating: false, count: 6) + [true, true, true])
+        #expect(kinds.map { face($0).explanation == nil } == [true, true] + Array(repeating: false, count: 8))
+        #expect(Set(kinds.compactMap { face($0).explanation }).count == 8)
+        #expect(kinds.map { face($0).announcement == "Check in Claude" } == Array(repeating: false, count: 7) + [true, true, true])
     }
 
     @Test func aToolsNameIsAlwaysShownInFull() {
@@ -329,7 +329,7 @@ struct CardWordsTests {
     @Test func titlesTellWhatIsAskedOrWas() {
         #expect(kinds.map { face($0).title } == [
             "Claude asks to use Bash", "Claude asks to use Bash", "Claude has a question for you", "Claude asks to use Bash", "Claude asks to use Bash",
-            "Claude asks to use Bash", "Claude asked to use Bash", "Claude asked to use Bash", "Claude asked to use Bash",
+            "Claude asks to use Bash", "Claude asks to use Bash", "Claude asked to use Bash", "Claude asked to use Bash", "Claude asked to use Bash",
         ])
         #expect(face(.notice(.checkInAgent), tool: nil).title == "Claude asked for permission")
     }

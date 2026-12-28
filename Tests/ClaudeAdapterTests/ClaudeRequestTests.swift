@@ -1,6 +1,7 @@
 @testable import ClaudeAdapter
 import Core
 import Foundation
+@testable import HookRequests
 import Synchronization
 import Testing
 import Transport
@@ -44,8 +45,8 @@ struct ClaudeHookInputTests {
     }
 
     @Test func aNameTooLongToReadIsANoticeToo() {
-        #expect(input(tool: String(repeating: "t", count: ClaudeHookInput.textLimit), input: "{}").obstacle == .tooLong)
-        let json = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/\#(String(repeating: "f", count: ClaudeHookInput.textLimit))","tool_name":"Bash","tool_input":{"command":"ls"}}"#.utf8)
+        #expect(input(tool: String(repeating: "t", count: HookRequest.textLimit), input: "{}").obstacle == .tooLong)
+        let json = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/\#(String(repeating: "f", count: HookRequest.textLimit))","tool_name":"Bash","tool_input":{"command":"ls"}}"#.utf8)
         #expect(ClaudeHookInput(json, client: "cli", configFolder: nil).obstacle == .tooLong)
     }
 
@@ -149,7 +150,7 @@ struct ClaudeHookInputTests {
         #expect(ClaudeHookInput(try #require(json.data(using: encoding)), client: "cli", configFolder: nil).obstacle == .unreadable)
     }
 
-    @Test(arguments: [(ClaudeHookInput.textLimit - 16, nil), (ClaudeHookInput.textLimit - 15, .tooLong)] as [(Int, NoticeReason?)])
+    @Test(arguments: [(HookRequest.textLimit - 16, nil), (HookRequest.textLimit - 15, .tooLong)] as [(Int, NoticeReason?)])
     func whatIsTooLongToReadIsANoticeWithoutAnExcerpt(length: Int, obstacle: NoticeReason?) {
         // "command", "Bash" and "/work" take 16 bytes themselves.
         let request = input(input: #"{"command":"\#(String(repeating: "a", count: length))"}"#)
@@ -188,12 +189,30 @@ struct ClaudeRequestSourceTests {
         func close() { state.withLock { $0.closed += 1 } }
     }
 
+    /// Another agent, which cannot wait for long.
+    private struct Slow: HookDialect {
+        let agent: String? = "slow", patience: Duration? = .seconds(3)
+        func read(_ envelope: Envelope) -> HookRequest {
+            HookRequest(PermissionRequest(source: AgentSource(name: "Slow"), sessionID: nil, folder: nil, tool: nil, parts: []), obstacle: nil)
+        }
+    }
+
+    @Test func eachAgentIsReadInItsOwnWay() async throws {
+        let stranger = FakeConnection()
+        let events = await events([
+            .received(FakeConnection(), try message()), .received(FakeConnection(), try message(["NOTCH_AGENT": "slow"])), .received(stranger, try message(["NOTCH_AGENT": "other"])),
+        ])
+        let requests = events.compactMap { if case .arrived(let request) = $0 { request } else { nil } }
+        #expect(requests.map(\.request.source.name) == ["Claude", "Slow"] && requests.map(\.patience) == [nil, .seconds(3)])
+        #expect(stranger.closed == 1)
+    }
+
     private func events(_ given: [ServerEvent]) async -> [RequestEvent] {
         let stream = AsyncStream<ServerEvent> { continuation in
             given.forEach { continuation.yield($0) }
             continuation.finish()
         }
-        return await ClaudeRequestSource(connections: stream).events().reduce(into: []) { $0.append($1) }
+        return await HookRequestSource(connections: stream, dialects: [ClaudeDialect(), Slow()]).events().reduce(into: []) { $0.append($1) }
     }
 
     private func message(_ labels: [String: String] = ["CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CONFIG_DIR": "/c"]) throws -> Data {
@@ -228,15 +247,15 @@ struct ClaudeRequestSourceTests {
     @Test(arguments: [(WriteOutcome.complete, Delivery.sent), (.partial, .uncertain), (.nothing, .gone)])
     func tellsWhatBecameOfAnAnswer(outcome: WriteOutcome, delivery: Delivery) async {
         let connection = FakeConnection(outcome)
-        #expect(await ClaudeReplyChannel(connection: connection).send(.allow) == delivery)
+        #expect(await HookReplyChannel(connection: connection, dialect: ClaudeDialect()).send(.allow) == delivery)
         #expect(connection.written.count == 1)
     }
 
     /// Word for word what Claude Code reads: an answer in other words would be no answer.
     @Test func writesADecisionAsClaudeReadsIt() throws {
-        #expect(String(decoding: ClaudeHookOutput.bytes(for: .allow), as: UTF8.self)
+        #expect(String(decoding: HookAnswer.bytes(for: .allow), as: UTF8.self)
             == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#)
-        #expect(String(decoding: ClaudeHookOutput.bytes(for: .deny), as: UTF8.self)
+        #expect(String(decoding: HookAnswer.bytes(for: .deny), as: UTF8.self)
             == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user denied this in Notch Hub."}}}"#)
     }
 }

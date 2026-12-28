@@ -207,6 +207,21 @@ struct RequestBrokerTests {
         #expect(await cards().isEmpty)
     }
 
+    /// An asker that cannot wait for long gets a shorter card, never a longer one, and a notice stands as long as any.
+    @Test(arguments: [(Duration.seconds(20), nil, 20.0), (.seconds(90), nil, 60), (nil, nil, 60), (.seconds(20), .tooLong, 60)] as [(Duration?, NoticeReason?, Double)])
+    func aCardStandsNoLongerThanItsAskerWaits(patience: Duration?, obstacle: NoticeReason?, seconds: Double) async {
+        let start = clock.now
+        await broker.admit(IncomingRequest(
+            id: RequestID(), request: PermissionRequest(source: .test, sessionID: nil, folder: nil, tool: nil, parts: []), obstacle: obstacle, patience: patience, reply: FakeReply()
+        ))
+        if obstacle == nil { #expect(await cards().first?.kind == .answerable(deadline: start.advanced(by: .seconds(seconds)))) }
+        await clock.advance(by: .seconds(seconds - 1))
+        #expect(await cards().count == 1)
+        await clock.advance(by: .seconds(2))
+        await waitUntil { await cards().isEmpty }
+        #expect(await cards().isEmpty)
+    }
+
     @Test func aNoticeEndsWithTheWaitAndWithTheDeadline() async {
         _ = await admitted(FakeReply(), obstacle: .unreadable)
         await broker.update([session(.waiting)])

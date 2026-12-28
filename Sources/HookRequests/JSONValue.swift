@@ -1,7 +1,7 @@
 import Foundation
 
 /// Any JSON, kept as it came.
-enum JSONValue: Encodable, Equatable {
+public enum JSONValue: Encodable, Equatable {
     case null
     case bool(Bool)
     case number(Double)
@@ -14,7 +14,7 @@ enum JSONValue: Encodable, Equatable {
 
     /// Only what every reader understands alike. Of a name that stands twice in an object the system keeps the first and drops
     /// the other without a word, while JavaScript takes the last: then there are more names in the text than in the result.
-    init?(parsing data: Data) {
+    public init?(parsing data: Data) {
         guard let outline = JSONOutline(data), outline.depth <= Self.deepest, let parsed = try? JSONSerialization.jsonObject(with: data) else { return nil }
         self.init(parsed)
         guard nameCount == outline.names else { return nil }
@@ -54,7 +54,7 @@ enum JSONValue: Encodable, Equatable {
         }
     }
 
-    func encode(to encoder: any Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
         case .null: try container.encodeNil()
@@ -66,11 +66,11 @@ enum JSONValue: Encodable, Equatable {
         }
     }
 
-    var string: String? { if case .string(let value) = self { value } else { nil } }
-    var object: [String: JSONValue]? { if case .object(let value) = self { value } else { nil } }
+    public var string: String? { if case .string(let value) = self { value } else { nil } }
+    public var object: [String: JSONValue]? { if case .object(let value) = self { value } else { nil } }
 
     /// The whole value, laid out for reading.
-    var written: String? {
+    public var written: String? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) }
