@@ -1,8 +1,8 @@
 import AppKit
 import HubKit
-import LoadFeature
-import MacLoad
 import NotchShell
+import Observation
+import SettingsWindow
 import Transport
 
 /// Creates the parts and connects them.
@@ -10,11 +10,15 @@ import Transport
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let socketFolder: SocketFolder
     private let quit: () -> Void
+    private let preferences: Preferences
     private let engine = RequestEngine()
     private var hub: ModuleHub?
+    private var settings: SettingsWindow?
+    private var choosing: Task<Void, Never>?
 
-    init(socketFolder: SocketFolder = .standard, quit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }) {
+    init(socketFolder: SocketFolder = .standard, preferences: Preferences = Preferences(), quit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }) {
         self.socketFolder = socketFolder
+        self.preferences = preferences
         self.quit = quit
     }
 
@@ -23,19 +27,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = AnsweringStart { try engine.start(in: socketFolder) }
         if start == .notNeeded { return quit() }
 
-        // The order here is the order in the open hub. A new module is one more line.
-        let hub = ModuleHub([
-            .claude(answeredBy: engine, isAnsweringOff: start == .off),
-            .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource()),
-            .limits(),
-            .code(),
-        ])
-        let shell = NotchShell(signal: hub.signal, switches: [OpenAtLogin()], onClose: { hub.seen() }) { page, dismiss in
+        let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences), preferences)
+        let hub = ModuleHub(plugins.modules)
+        plugins.onChange = { hub.set($0) }
+
+        let settings = SettingsWindow.hub(plugins, preferences, Answering(preferences, gate: engine.gate, hasFailed: start == .off))
+        NSApplication.shared.mainMenu = MainMenu.make { settings.show() }
+        let shell = NotchShell(
+            signal: hub.signal, commands: [MenuCommand("Settings…") { settings.show() }],
+            onRoom: { [engine] in engine.gate.set(.shown, $0) }, onClose: { hub.seen() }
+        ) { page, dismiss in
             HubView(hub: hub, page: page, dismiss: dismiss)
         }
+        choosing = Task { [preferences] in for await rule in Observations({ preferences.capsule }) { shell.capsule = rule } }
         shell.start()
         hub.start { shell.show($0) }
         self.hub = hub
+        self.settings = settings
+    }
+
+    /// The app was opened again, as from Finder. With no notch and no capsule on the screen there is no other way in.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        settings?.show()
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) { engine.stop() }

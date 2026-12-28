@@ -21,7 +21,7 @@ public struct HubView: View {
             let open = hub.page(in: visit)
             ZStack(alignment: .top) {
                 if let open, let content = open.section?.page {
-                    Scrolling { content(dismiss) }.id(open.id).transition(Motion.swap)
+                    Scrolling { content(dismiss) }.id(open.instance).transition(Motion.swap)
                 } else {
                     Overview(tiles: hub.tiles, open: { hub.open($0, in: visit) }, dismiss: dismiss).transition(Motion.swap)
                 }
@@ -29,7 +29,7 @@ public struct HubView: View {
             .modifier(PageTitle(module: open, back: { hub.goBack(in: visit) }))
         case .attention:
             if let module = hub.attending, let attention = module.attention {
-                attention.content(dismiss).id(module.id)
+                attention.content(dismiss).id(module.instance)
             }
         }
     }

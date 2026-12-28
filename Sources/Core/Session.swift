@@ -37,8 +37,10 @@ public struct Session: Identifiable, Equatable, Sendable {
     public let processID: Int32
     /// Opens this very session in the app it runs in, where that app has such a link.
     public let link: URL?
+    /// Started by a program to have something done, and by nobody to talk to.
+    public let isBackground: Bool
 
-    public init(id: SessionID, name: String, folder: URL, activity: Activity, since: Date, processID: Int32, link: URL? = nil) {
+    public init(id: SessionID, name: String, folder: URL, activity: Activity, since: Date, processID: Int32, link: URL? = nil, isBackground: Bool = false) {
         self.id = id
         self.name = name
         self.folder = folder
@@ -46,5 +48,6 @@ public struct Session: Identifiable, Equatable, Sendable {
         self.since = since
         self.processID = processID
         self.link = link
+        self.isBackground = isBackground
     }
 }

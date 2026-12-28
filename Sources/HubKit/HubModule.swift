@@ -8,13 +8,15 @@ import SwiftUI
 @MainActor
 public struct HubModule: Identifiable {
     public struct ID: Hashable, Sendable {
-        let value: String
+        public let value: String
         public init(_ value: String) { self.value = value }
     }
 
     public let id: ID
     public let name: String
     let changes: ModuleChanges
+    /// A module that is switched on again is made anew. It has the id of the old one and nothing else of it.
+    var instance: ObjectIdentifier { ObjectIdentifier(changes) }
     /// Works until it is cancelled. Then the module has let go of everything it held.
     let run: () async -> Void
     /// What it would put beside the camera now.

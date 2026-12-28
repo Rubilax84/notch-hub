@@ -15,13 +15,17 @@ public actor RequestBroker {
     private var sessions: [Session] = []
     private var watchers: [Int: AsyncStream<[RequestCard]>.Continuation] = [:]
     private var nextWatcher = 0
+    public private(set) var isAccepting: Bool
     private let lifetime: Duration
     private let now: @Sendable () -> ContinuousClock.Instant
     private let sleep: @Sendable (ContinuousClock.Instant) async throws -> Void
 
     /// `lifetime` is how long a card stands; it has to be shorter than the time the asker is ready to wait.
-    public init<C: Clock>(lifetime: Duration = .seconds(60), clock: C = ContinuousClock()) where C.Instant == ContinuousClock.Instant {
+    public init<C: Clock>(
+        lifetime: Duration = .seconds(60), isAccepting: Bool = true, clock: C = ContinuousClock()
+    ) where C.Instant == ContinuousClock.Instant {
         self.lifetime = lifetime
+        self.isAccepting = isAccepting
         now = { clock.now }
         sleep = { try await clock.sleep(until: $0, tolerance: nil) }
     }
@@ -48,8 +52,17 @@ public actor RequestBroker {
         releaseAll()
     }
 
+    /// While it does not accept, every request goes back to its agent at once, those that are open as well. In one step, so that none slips in
+    /// between. The sessions known so far are forgotten: they may be old by the time it accepts again.
+    public func setAccepting(_ isAccepting: Bool) {
+        self.isAccepting = isAccepting
+        guard !isAccepting else { return }
+        sessions = []
+        releaseAll()
+    }
+
     public func admit(_ incoming: IncomingRequest) {
-        guard index(of: incoming.id) == nil else { return incoming.reply.release() }
+        guard isAccepting, index(of: incoming.id) == nil else { return incoming.reply.release() }
         let deadline = now().advanced(by: lifetime)
         var sighting = SessionSighting(session: incoming.request.session, arrived: incoming.arrived)
         _ = sighting.see(sessions)

@@ -1,0 +1,33 @@
+import HubKit
+import HubStyle
+import LoadFeature
+import MacLoad
+import SettingsWindow
+
+extension [Plugin] {
+    /// The order here is the order in the open hub. A new module is one more entry.
+    @MainActor
+    static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences) -> [Plugin] {
+        [
+            Plugin(
+                id: "agents", name: "Sessions", symbol: "sparkles", color: Palette.blue, summary: "Claude Code sessions, and answers to what they ask.",
+                make: { .claude(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences) },
+                willEnd: { engine.gate.set(.drawn, false) } // before the cards are gone from the screen
+            ),
+            Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory.") {
+                .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource())
+            },
+            Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much Claude, Codex and Antigravity have left.") { .limits() },
+            Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code() },
+        ]
+    }
+}
+
+extension SettingsWindow {
+    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ answering: Answering) -> SettingsWindow {
+        let login = OpenAtLogin()
+        return SettingsWindow([
+            .general(login, preferences), .plugins(plugins), .sessions(preferences, answering) { plugins.isOn("agents") },
+        ]) { login.refresh() }
+    }
+}

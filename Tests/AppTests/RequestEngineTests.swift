@@ -20,7 +20,10 @@ struct RequestEngineTests {
     private let scratch: ScratchFolder
     private let engine = RequestEngine()
 
-    init() throws { scratch = try ScratchFolder() }
+    init() throws {
+        scratch = try ScratchFolder()
+        for need in [AnsweringGate.Need.wanted, .drawn, .shown] { engine.gate.set(need, true) }
+    }
 
     private func ask(tool: String = "Bash", session: String = "s", command: String = "touch a") throws -> HelperRun {
         let helper = try HelperRun(in: scratch, requirement: ownRequirement(), environment: ["CLAUDE_CODE_ENTRYPOINT": "cli"])
@@ -28,6 +31,12 @@ struct RequestEngineTests {
             {"hook_event_name":"PermissionRequest","session_id":"\(session)","cwd":"/tmp","tool_name":"\(tool)","tool_input":{"command":"\(command)"}}
             """.utf8))
         return helper
+    }
+
+    /// The gate opens a moment after it was told to; whoever asks sooner is sent back.
+    private func start() async throws {
+        try engine.start(in: SocketFolder(scratch.url))
+        #expect(await eventually { await engine.broker.isAccepting })
     }
 
     private func cards(until condition: ([RequestCard]) -> Bool) async -> [RequestCard] {
@@ -40,7 +49,7 @@ struct RequestEngineTests {
         (.deny, #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user denied this in Notch Hub."}}}"#),
     ])
     func carriesADecisionBack(decision: Decision, printed: String) async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask()
         let card = try #require(await cards { !$0.isEmpty }.first)
@@ -52,7 +61,7 @@ struct RequestEngineTests {
     }
 
     @Test func twoIdenticalRequestsAtOnceGetTheirOwnAnswers() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let first = try ask()
         let a = try #require(await cards { $0.count == 1 }.first)
@@ -65,7 +74,7 @@ struct RequestEngineTests {
     }
 
     @Test func aNoticeLetsTheHookGo() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let result = await (try ask(tool: "ExitPlanMode")).result()
         #expect(result.printed.isEmpty && result.status == 0)
@@ -73,7 +82,7 @@ struct RequestEngineTests {
     }
 
     @Test func aHookThatIsStoppedTakesItsCardAway() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask()
         let card = try #require(await cards { !$0.isEmpty }.first)
@@ -85,7 +94,7 @@ struct RequestEngineTests {
 
     @Test(arguments: [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification])
     func aMacNobodyLooksAtLetsTheHookGo(sign: Notification.Name) async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask()
         _ = await cards { !$0.isEmpty }
@@ -95,6 +104,29 @@ struct RequestEngineTests {
         #expect(await helper.result().printed.isEmpty)
     }
 
+    /// A request that comes in the meantime goes straight back, and one that comes afterwards is taken in again.
+    @Test(arguments: [
+        (NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification),
+        (NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification),
+    ])
+    func takesNoRequestUntilSomebodyIsBack(away: Notification.Name, back: Notification.Name) async throws {
+        try await start()
+        defer { engine.stop() }
+        let first = try ask()
+        _ = await cards { !$0.isEmpty }
+        let center = NSWorkspace.shared.notificationCenter
+        center.post(name: away, object: nil)
+        #expect(await first.result().printed.isEmpty)
+        #expect(await (try ask()).result().printed.isEmpty)
+        #expect(await cards { _ in true }.isEmpty)
+        center.post(name: back, object: nil)
+        #expect(await eventually { await engine.broker.isAccepting })
+        let last = try ask()
+        #expect(await cards { !$0.isEmpty }.count == 1)
+        engine.stop()
+        #expect(await last.result().printed.isEmpty)
+    }
+
     /// That sign goes to the whole Mac, so here its centre is one that only this process has.
     @Test func aLockedScreenLetsTheHookGo() async throws {
         let centre = OwnCentre()
@@ -102,7 +134,7 @@ struct RequestEngineTests {
         let own: @convention(block) (AnyObject) -> NotificationCenter = { _ in centre }
         let usual = method_setImplementation(method, imp_implementationWithBlock(own))
         defer { method_setImplementation(method, usual) }
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask()
         _ = await cards { !$0.isEmpty }
@@ -112,13 +144,17 @@ struct RequestEngineTests {
     }
 
     @Test func stoppingLetsTheHookGo() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         let helper = try ask()
         _ = await cards { !$0.isEmpty }
         engine.stop()
         let result = await helper.result()
         #expect(result.printed.isEmpty && result.status == 0)
         #expect(await cards { $0.isEmpty }.isEmpty)
+    }
+
+    @Test func takesNothingInBeforeItIsToldThatSomebodyIsThere() async {
+        #expect(await !RequestEngine().broker.isAccepting)
     }
 
     @Test func aSecondCopyDoesNotStart() throws {
@@ -128,7 +164,7 @@ struct RequestEngineTests {
     }
 
     @Test func theBrokerSeesTheSessions() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask(session: "gone")
         _ = await cards { !$0.isEmpty }

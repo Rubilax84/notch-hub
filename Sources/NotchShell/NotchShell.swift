@@ -4,8 +4,12 @@ import SwiftUI
 /// The hub on every display. Knows how it looks and where it stands, not what it shows.
 @MainActor
 public final class NotchShell<Content: View> {
-    private let switches: [any MenuSwitch]
+    private let commands: [MenuCommand]
     private let onClose: () -> Void
+    private let onRoom: (Bool) -> Void
+    private var hasRoom = false
+    /// When the hub shows itself on displays without a notch.
+    public var capsule = CapsuleRule.whenBusy { didSet { if capsule != oldValue { arrange() } } }
     private let content: (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     private let surroundings: Surroundings
     private var signal: HubSignal
@@ -14,22 +18,23 @@ public final class NotchShell<Content: View> {
     private var observers: [any NSObjectProtocol] = []
     private var clickMonitors: [Any] = []
 
-    /// `switches` stand in the menu of the hub. `onClose` tells that the user has looked at the overview and it is closed again.
+    /// `commands` stand in the menu of the hub. `onRoom` tells whether any display could show it now; until it does, none can. `onClose` tells that the user has looked at the overview and it is closed again.
     public convenience init(
-        signal: HubSignal, switches: [any MenuSwitch] = [], onClose: @escaping () -> Void,
+        signal: HubSignal, commands: [MenuCommand] = [], onRoom: @escaping (Bool) -> Void = { _ in }, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
-        self.init(signal: signal, switches: switches, surroundings: Surroundings(), onClose: onClose, content: content)
+        self.init(signal: signal, commands: commands, surroundings: Surroundings(), onRoom: onRoom, onClose: onClose, content: content)
     }
 
     init(
-        signal: HubSignal, switches: [any MenuSwitch] = [], surroundings: Surroundings, onClose: @escaping () -> Void,
+        signal: HubSignal, commands: [MenuCommand] = [], surroundings: Surroundings, onRoom: @escaping (Bool) -> Void = { _ in }, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
         self.signal = signal
-        self.switches = switches
+        self.commands = commands
         self.surroundings = surroundings
         self.onClose = onClose
+        self.onRoom = onRoom
         self.content = content
     }
 
@@ -67,14 +72,21 @@ public final class NotchShell<Content: View> {
         if !new.isOpen { arrange() }
     }
 
+    private func tellRoom(_ hasRoom: Bool) {
+        guard hasRoom != self.hasRoom else { return }
+        self.hasRoom = hasRoom
+        onRoom(hasRoom)
+    }
+
     func arrange() {
         // A surface that closes while it is being arranged has its place already.
         guard !isArranging else { return }
         isArranging = true
         defer { isArranging = false }
         let screens = surroundings.screens()
+        tellRoom(PlacementPolicy.hasRoom(on: screens))
         let current = surfaces.first { $0.value.model.mode.isAttending }?.key
-        let placement = PlacementPolicy.place(on: screens, signal: signal, pointer: surroundings.pointer(), current: current)
+        let placement = PlacementPolicy.place(on: screens, signal: signal, capsule: capsule, pointer: surroundings.pointer(), current: current)
         for (id, surface) in surfaces where placement.surfaces[id] == nil {
             // An overview is never taken away from someone reading it; closing it brings us back here.
             if surface.model.mode.overview != .closed, screens.contains(where: { $0.id == id }) {
@@ -87,7 +99,7 @@ public final class NotchShell<Content: View> {
         for screen in screens {
             guard let surface = placement.surfaces[screen.id] else { continue }
             let controller = surfaces[screen.id] ?? SurfaceController(
-                screen: screen, surface: surface, signal: signal, switches: switches,
+                screen: screen, surface: surface, signal: signal, commands: commands,
                 onChange: { [weak self] in self?.modeChanged(from: $0, to: $1) }, content: content
             )
             surfaces[screen.id] = controller

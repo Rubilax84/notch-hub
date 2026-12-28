@@ -30,7 +30,20 @@ struct CardQueueTests {
         #expect(queue.faces.map(\.id) == [a.id, b.id, c.id])
         queue.receive([b, c])
         queue.keep(face, as: .unconfirmed(isCertain: false))
-        #expect(queue.faces.map(\.id) == [a.id, b.id, c.id] && queue.faces[0].kind == .unconfirmed(isCertain: false))
+        #expect(queue.faces.map(\.id) == [b.id, c.id, a.id] && queue.faces[2].kind == .unconfirmed(isCertain: false))
+    }
+
+    /// In front it would hide a request until that one's time is up.
+    @Test func whatOnlyTellsSomethingStandsBehindWhatCanBeAnswered() {
+        var notice = a
+        notice.kind = .notice(.checkInAgent)
+        var queue = queue([notice, b])
+        #expect(queue.faces.map(\.id) == [b.id, a.id])
+        queue.keep(CardFace(b), as: .unconfirmed(isCertain: true))
+        queue.receive([notice, c])
+        #expect(queue.faces.map(\.id) == [c.id, a.id, b.id])
+        queue.keep(CardFace(c), as: .unconfirmed(isCertain: true)) // the first doubt is not lost to the second
+        #expect(queue.faces.map(\.id) == [a.id, b.id, c.id])
     }
 
     @Test func aDroppedCardDoesNotComeBackWithAnOldList() {
@@ -46,8 +59,8 @@ struct CardQueueTests {
         var queue = queue([a, b])
         queue.keep(CardFace(a), as: .unconfirmed(isCertain: true))
         queue.drop(b.id)
-        #expect(queue.faces.map(\.id) == [a.id] && queue.answered != nil)
+        #expect(queue.faces.map(\.id) == [a.id])
         queue.drop(a.id)
-        #expect(queue.faces.isEmpty && queue.answered == nil)
+        #expect(queue.faces.isEmpty)
     }
 }

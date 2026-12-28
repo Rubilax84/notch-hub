@@ -8,6 +8,8 @@ import SwiftUI
 public final class AgentsStore {
     private var tracker = SessionTracker()
     private var reports: [AgentSource: SourceReport] = [:]
+    /// Whether the list has the sessions too that a program has started for itself.
+    public var showsBackground = false { didSet { if showsBackground != oldValue { onChange() } } }
     @ObservationIgnored private let onChange: () -> Void
 
     public init(onChange: @escaping () -> Void) {
@@ -16,6 +18,7 @@ public final class AgentsStore {
 
     public var rows: [SessionRow] {
         tracker.sessions
+            .filter { showsBackground || !$0.isBackground || $0.activity == .waiting } // whoever waits for the user is never hidden
             .map { SessionRow(session: $0, isFinished: tracker.finished.contains($0.id)) }
             .sorted { ($0.status.rank, $1.session.since, $0.session.id.value) < ($1.status.rank, $0.session.since, $1.session.id.value) }
     }

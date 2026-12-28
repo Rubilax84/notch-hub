@@ -214,3 +214,116 @@ struct ModuleContractTests {
         #expect(await !ModuleContract.endsWhenCancelled(stubborn, within: .milliseconds(100)))
     }
 }
+
+/// Modules that come and go while the hub runs.
+@MainActor @Suite(.timeLimit(.minutes(1)))
+struct ChangingModulesTests {
+    /// Runs until it is cancelled, and then until it is let go.
+    @MainActor
+    private final class Part {
+        let name: String
+        let changes = ModuleChanges()
+        var attention: Attention?, glance: Glance?
+        private(set) var log: Log
+        private var waiter: CheckedContinuation<Void, Never>?
+        var holdsOn = false
+        init(_ name: String, _ log: Log) { (self.name, self.log) = (name, log) }
+
+        func module(_ id: String) -> HubModule {
+            HubModule(
+                id: .init(id), name: name, changes: changes, run: { await self.run() }, glance: { self.glance },
+                section: ModuleSection(tiles: { [.plain("tile")] }) { _ in Text(self.name) },
+                attention: ModuleAttention(current: { self.attention }) { _ in Text(self.name) }
+            )
+        }
+
+        private func run() async {
+            log.lines.append("\(name) runs")
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(30)) }
+            if holdsOn { await withCheckedContinuation { waiter = $0 } }
+            log.lines.append("\(name) ended")
+        }
+
+        func letGo() { waiter?.resume(); waiter = nil }
+        var isHolding: Bool { waiter != nil }
+    }
+    @MainActor private final class Log { var lines: [String] = [] }
+
+    private let log = Log()
+    private let visit = HubVisit(on: 1)
+
+    @Test func theOthersGoOnUndisturbedAndTheNewOneWaitsForTheOldOne() async {
+        let a = Part("a", log), old = Part("old", log), new = Part("new", log)
+        old.holdsOn = true
+        let hub = ModuleHub([a.module("a")]), kept = a.module("a")
+        hub.start { _ in }
+        #expect(await eventually { log.lines == ["a runs"] })
+        hub.set([kept, old.module("b")])
+        #expect(await eventually { log.lines == ["a runs", "old runs"] })
+        hub.set([kept])
+        #expect(await eventually { old.isHolding })
+        hub.set([kept, new.module("b")])
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(log.lines == ["a runs", "old runs"]) // the old one still holds what both want
+        old.letGo()
+        #expect(await eventually { log.lines == ["a runs", "old runs", "old ended", "new runs"] })
+        hub.set([])
+        #expect(await eventually { log.lines.suffix(2).sorted() == ["a ended", "new ended"] })
+    }
+
+    @Test func oneThatWasTakenOutBeforeItsTurnNeverRuns() async {
+        let old = Part("old", log), never = Part("never", log)
+        old.holdsOn = true
+        let hub = ModuleHub([old.module("b")])
+        hub.start { _ in }
+        #expect(await eventually { log.lines == ["old runs"] })
+        hub.set([])
+        #expect(await eventually { old.isHolding })
+        hub.set([never.module("b")])
+        hub.set([])
+        old.letGo()
+        #expect(await eventually { log.lines == ["old runs", "old ended"] })
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(log.lines.count == 2)
+    }
+
+    @Test func nothingRunsBeforeTheHubDoes() async {
+        let late = Part("late", log), hub = ModuleHub([])
+        hub.set([late.module("a")])
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(log.lines.isEmpty)
+        hub.start { _ in }
+        #expect(await eventually { log.lines == ["late runs"] })
+        hub.set([])
+    }
+
+    @Test func whatWasTakenOutIsNotSeenNorHeard() {
+        let part = Part("a", log), module = part.module("a")
+        part.glance = glance(.waiting, "ask")
+        part.attention = attention("old")
+        let hub = ModuleHub([module])
+        hub.open(module, in: visit)
+        #expect(hub.page(in: visit)?.name == "a" && hub.signal.attention?.title == "old")
+        hub.set([])
+        #expect(hub.tiles.isEmpty && hub.page(in: visit) == nil && hub.signal.attention == nil && hub.signal.glance == nil)
+        var signals = 0
+        hub.start { _ in signals += 1 }
+        part.attention = attention("late")
+        part.changes.tell()
+        #expect(signals == 1 && hub.signal.attention == nil)
+        hub.open(module, in: visit) // a click on the tile that is just fading away
+        hub.set([Part("new", log).module("a")])
+        #expect(!hub.tiles.isEmpty && hub.page(in: visit) == nil) // and does not open the page of the one that comes after it
+    }
+
+    /// The card of the new one must not be announced while that of the old one is drawn.
+    @Test func theNewOneOfAnIdTakesThePlaceOfTheOldOne() {
+        let old = Part("old", log), new = Part("new", log)
+        (old.attention, new.attention) = (attention("first"), attention("second"))
+        let hub = ModuleHub([old.module("a")])
+        #expect(hub.attending?.name == "old")
+        hub.set([new.module("a")])
+        #expect(hub.attending?.name == "new" && hub.signal.attention?.title == "second")
+        #expect(hub.tiles.map(\.module.name) == ["new"])
+    }
+}

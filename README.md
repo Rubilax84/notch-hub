@@ -27,7 +27,7 @@ git config notchhub.identity <SHA-1 of the certificate>
 
 To take it out: `claude plugin uninstall notch-hub@notch-hub-local`.
 
-Rest the pointer on the notch to open it, click to keep it open. The menu behind "…", or a right click, has "Open at Login" and "Quit". Tests: `swift test`.
+Rest the pointer on the notch to open it, click to keep it open. The menu behind "…", or a right click, has "Settings…" and "Quit". Opening the app once more shows the settings too. Tests: `swift test`.
 
 ## In the first version
 

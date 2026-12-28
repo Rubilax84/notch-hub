@@ -75,4 +75,20 @@ struct SessionHubTests {
         panel.scrollToEnd()
         #expect(await eventually { words(panel, "Session 999,") }, "down to the last by name")
     }
+
+    @Test func aBackgroundSessionIsShownOnlyWhenAskedForOrWhenItWaits() async {
+        func background(_ name: String, _ activity: Session.Activity) -> Session {
+            Session(id: SessionID(source: .test, value: name), name: name, folder: URL(filePath: "/"), activity: activity, since: began, processID: 1, isBackground: true)
+        }
+        var changes = 0
+        let store = AgentsStore { changes += 1 }
+        await store.follow(ListSource(lists: [[session("mine", .working), background("job", .working), background("asks", .waiting)]]))
+        #expect(store.rows.map(\.session.name) == ["asks", "mine"])
+        #expect(store.session(SessionID(source: .test, value: "job")) != nil) // the card of its request still knows it
+        #expect(changes == 1)
+        store.showsBackground = true
+        #expect(Set(store.rows.map(\.session.name)) == ["asks", "mine", "job"] && changes == 2)
+        store.showsBackground = true
+        #expect(changes == 2)
+    }
 }

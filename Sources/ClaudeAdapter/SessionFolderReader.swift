@@ -18,6 +18,7 @@ struct SessionFolderReader: Sendable {
     let processes: any ProcessInspecting
     /// This app. A Claude that it has started itself, or through another program, is asked something and is nobody's session.
     var hub = ProcessInfo.processInfo.processIdentifier
+    private static let printing: Set = ["-p", "--print"]
     private static let sizeLimit = 1_048_576
 
     /// `previous` fills in for a file caught halfway through being written.
@@ -33,7 +34,7 @@ struct SessionFolderReader: Sendable {
             guard let owner = Self.owner(of: file), !isStartedByHub(owner) else { continue }
             if let decoded = decode(file) {
                 if let start = processes.startTime(of: decoded.pid), decoded.belongs(toProcessStartedAt: start) {
-                    reading.sessions[file] = decoded.session
+                    reading.sessions[file] = decoded.session(isPrinting: processes.wasStarted(decoded.pid, withAnyOf: Self.printing))
                 }
             } else if let last = previous[file] {
                 if processes.startTime(of: last.processID) != nil { reading.sessions[file] = last }

@@ -14,6 +14,8 @@ public struct CardFace: Identifiable, Equatable {
 
     let request: PermissionRequest
     let kind: Kind
+    /// Claude waits for a word from here.
+    var isAnswerable: Bool { if case .request = kind { true } else { false } }
     public let id: RequestID
 
     init(id: RequestID, request: PermissionRequest, kind: Kind) {

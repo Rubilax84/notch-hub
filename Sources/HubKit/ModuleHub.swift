@@ -13,22 +13,43 @@ public final class ModuleHub {
     private(set) var attending: HubModule?
     private var pages = OpenPages()
 
-    @ObservationIgnored private let modules: [HubModule]
+    @ObservationIgnored private var modules: [HubModule] = []
+    /// What runs, and what was told to end and may not have yet.
+    @ObservationIgnored private var runs: [HubModule.ID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var onSignal: (HubSignal) -> Void = { _ in }
     @ObservationIgnored public private(set) var signal = HubSignal(title: ModuleHub.name)
 
-    public init(_ modules: [HubModule]) {
-        precondition(Set(modules.map(\.id)).count == modules.count, "two modules with one id")
-        self.modules = modules
-        for module in modules { module.changes.listener = { [weak self] in self?.refresh() } }
+    public init(_ modules: [HubModule]) { set(modules) }
+
+    /// From now on these are the modules of the hub, in this order. One that was there already goes on undisturbed. One that is not among them
+    /// any more is ended, and nothing of it is shown.
+    public func set(_ next: [HubModule]) {
+        precondition(Set(next.map(\.id)).count == next.count, "two modules with one id")
+        let old = Set(modules.map(\.instance)), kept = Set(next.map(\.instance))
+        for module in modules where !kept.contains(module.instance) { runs[module.id]?.cancel() }
+        modules = next
+        for module in next where !old.contains(module.instance) {
+            module.changes.listener = { [weak self] in self?.refresh() }
+            if hasStarted { run(module) }
+        }
         refresh()
+    }
+
+    /// The one before it with this id lets go first of all it holds: both may want the same.
+    private func run(_ module: HubModule) {
+        runs[module.id] = Task { [before = runs[module.id]] in
+            await before?.value
+            if !Task.isCancelled { await module.run() }
+        }
     }
 
     /// `onSignal` is called with every change, before the change is drawn.
     public func start(onSignal: @escaping (HubSignal) -> Void) {
         self.onSignal = onSignal
         onSignal(signal)
-        for module in modules { Task { await module.run() } }
+        hasStarted = true
+        modules.forEach(run)
     }
 
     /// The overview has been looked at and is closed again.
@@ -39,7 +60,11 @@ public final class ModuleHub {
         pages[visit].flatMap { id in modules.first { $0.id == id } }
     }
 
-    func open(_ module: HubModule, in visit: HubVisit) { withAnimation(Motion.change) { pages.open(module.id, in: visit) } }
+    func open(_ module: HubModule, in visit: HubVisit) {
+        guard shown.contains(where: { $0.instance == module.instance }) else { return } // a click on a tile that is just going away
+        withAnimation(Motion.change) { pages.open(module.id, in: visit) }
+    }
+
     func goBack(in visit: HubVisit) { withAnimation(Motion.change) { pages.close(in: visit) } }
 
     /// Those with a tile in the overview.
@@ -50,8 +75,8 @@ public final class ModuleHub {
 
     private func refresh() {
         let voices = modules.map { Voice(glance: $0.glance(), attention: $0.attention?.current()) }
-        let front = Arbiter.attending(voices, current: attending.flatMap { now in modules.firstIndex { $0.id == now.id } })
-        if let front, modules[front].id != attending?.id { attending = modules[front] }
+        let front = Arbiter.attending(voices, current: attending.flatMap { now in modules.firstIndex { $0.instance == now.instance } })
+        if let front, modules[front].instance != attending?.instance { attending = modules[front] }
 
         let filled = modules.flatMap { module in module.section?.tiles().map { HubTile(module: module, tile: $0) } ?? [] }
         withAnimation(Motion.change) { // a tile that grows or goes moves all below it
@@ -70,7 +95,7 @@ public final class ModuleHub {
 @MainActor
 struct HubTile: Identifiable {
     struct ID: Hashable {
-        let module: HubModule.ID
+        let module: ObjectIdentifier
         let tile: String
     }
 
@@ -81,7 +106,7 @@ struct HubTile: Identifiable {
     init(module: HubModule, tile: ModuleTile) {
         self.module = module
         self.tile = tile
-        id = ID(module: module.id, tile: tile.id)
+        id = ID(module: module.instance, tile: tile.id)
     }
 
     /// Where there is no page, nothing leads to one.
