@@ -27,6 +27,10 @@ git config notchhub.identity <SHA-1 of the certificate>
 
 To take it out: `claude plugin uninstall notch-hub@notch-hub-local`.
 
+## Give it to somebody
+
+`./scripts/build-installer.sh` makes `dist-installer/notchHubSetup_<version>.pkg` for Macs with Apple silicon and macOS 26. It holds no certificate and nothing that names whoever built it, and it is not notarized: macOS stops it once, until it is let through under "Privacy & Security" in System Settings. It puts the app, the plugin for Claude Code and the helper for envai into `/Applications/Notch Hub`, starts the app and says how to connect Claude.
+
 With a recent [envai](https://github.com/Rubilax84/envai), the hub also shows what envai has put in quarantine and why, and puts it back by a click: [docs/envai.md](docs/envai.md).
 
 Rest the pointer on the notch to open it, click to keep it open. The menu behind "…", or a right click, has "Settings…" and "Quit". Opening the app once more shows the settings too. Tests: `swift test`.

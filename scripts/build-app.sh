@@ -1,11 +1,17 @@
 #!/bin/bash
 # Builds NotchHub.app and the Claude Code plugin into dist, or into the folder given.
 # Signed with the certificate named by `git config notchhub.identity` (its SHA-1), kept out of the repository. Without one the signature is
-# ad hoc. Both are good for this Mac, not for giving away.
+# ad hoc. Both are good for this Mac, not for giving away: TO_GIVE_AWAY=1, set by build-installer.sh, leaves out the certificate and all that
+# names the folders of this Mac, and with them its user.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dist=${1:-dist}
 identity=$(git config --get notchhub.identity || echo -)
+bare() { :; }
+if [ -n "${TO_GIVE_AWAY:-}" ]; then
+  identity=-
+  bare() { strip -S "$1" 2> /dev/null; } # before it is signed
+fi
 swift build -c release --product NotchHub
 swift build -c release --product notch-hook
 products=$(swift build -c release --show-bin-path)
@@ -14,6 +20,7 @@ app=$dist/NotchHub.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$products/NotchHub" "$app/Contents/MacOS/"
+bare "$app/Contents/MacOS/NotchHub"
 cat > "$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -53,12 +60,14 @@ swift build -c release --product notch-envai -Xlinker -sectcreate -Xlinker __TEX
 rm -rf "$dist/envai"
 mkdir -p "$dist/envai"
 cp "$products/notch-envai" "$dist/envai/"
+bare "$dist/envai/notch-envai"
 codesign --force --options runtime --sign - "$dist/envai/notch-envai"
 
 plugin=$dist/plugin
 rm -rf "$plugin"
 mkdir -p "$plugin/.claude-plugin" "$plugin/hooks" "$plugin/helper"
 cp "$products/notch-hook" "$plugin/helper/"
+bare "$plugin/helper/notch-hook"
 # Ad hoc in any case: a certificate would add the time, and make other bytes of the same helper each time.
 codesign --force --options runtime --sign - "$plugin/helper/notch-hook"
 echo "$requirement" > "$plugin/helper/requirement.txt"
