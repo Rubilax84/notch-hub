@@ -2,9 +2,12 @@
 
 1. Raise the number in `VERSION`.
 2. Write what is new for the people who use the app in `docs/news/<version>.md`: in English only, a line or two, each beginning with `- `. Anything else is refused.
-3. Commit, then `scripts/release.sh --rehearse`. It runs all tests, builds and signs the app, makes the disk image `notchHubMac_<version>.dmg`, tries updates with it on this Mac, and signs the list of versions. The files are in `.build/release-files`.
+3. Commit. `scripts/release.sh --rehearse` does everything but the site and leaves the files in `.build/release-files`.
+4. `scripts/release.sh`
 
-**The last step is missing:** nothing puts the files where people get them, because that place is not chosen yet.
+It runs all tests, builds and signs the app, makes the disk image `notchHubMac_<version>.dmg`, tries updates with it on this Mac, signs the image and the list of versions, and hands both to `scripts/publish.py`. That one uploads the image, fetches it from the site and compares it, and only then puts up the list the apps look at. In the end it deletes all but the newest three versions. When a step fails, the later ones do not happen, and people keep the version they have. A version that is on the site already is refused.
+
+The image is then at `https://notch.layerflow3d.com/mac/notchHubMac_<version>.dmg`.
 
 There is no way back to an older version: an app never installs one. A bad version is mended by a newer one.
 
@@ -13,9 +16,11 @@ There is no way back to an older version: an app never installs one. A bad versi
 - **The certificate** of the app: `scripts/signing.sh make`. It lies in a keychain of its own, `notch-hub-signing`, whose password is in the login keychain. It names nobody.
 - **The key for updates**: `.build/artifacts/sparkle/Sparkle/bin/generate_keys --account notch-hub`. It lies in the login keychain. Its public half and the address of the list go into `scripts/updates.conf`.
 
-Neither belongs in the repository or in a chat. Without both nobody can update the apps that are already given out, so a copy belongs in a safe place outside of this Mac.
+- **The storage** behind `notch.layerflow3d.com`: the bucket `notch-hub-updates` in Cloudflare R2, with this address as its custom domain. The key for it is a token with "Object Read & Write" for this bucket only, entered with `aws configure --profile notch-hub`. The region is `auto`, and `endpoint_url` of the profile is the address of the storage.
 
-A rehearsal needs neither: `NOTCHHUB_KEYCHAIN` and `NOTCHHUB_KEYCHAIN_PASSWORD` name a certificate for the occasion, `NOTCHHUB_KEY_FILE` and `NOTCHHUB_KEY` a key, `NOTCHHUB_FEED` a list.
+None of them belongs in the repository or in a chat. Without the first two nobody can update the apps that are already given out, so a copy of both belongs in a safe place outside of this Mac. The third can be made anew at any time.
+
+A rehearsal can do without the first two: `NOTCHHUB_KEYCHAIN` and `NOTCHHUB_KEYCHAIN_PASSWORD` name a certificate for the occasion, `NOTCHHUB_KEY_FILE` and `NOTCHHUB_KEY` a key, `NOTCHHUB_FEED` a list.
 
 ## The icon
 

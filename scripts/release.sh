@@ -1,9 +1,15 @@
 #!/bin/zsh
-# Makes the version in VERSION ready to be given to everybody who has the app: scripts/release.sh --rehearse
-# What it needs once, and how to write the news: docs/release.md. The files end up in .build/release-files; nothing leaves this Mac.
+# Gives the version in VERSION to everybody who has the app: scripts/release.sh. With --rehearse it does all but the site.
+# What it needs once, and how to write the news: docs/release.md. The files end up in .build/release-files.
 set -euo pipefail
 cd "${0:a:h}/.."
-[[ "${1:-}" == --rehearse ]] || { echo "only --rehearse so far: where versions are given out is not decided, see docs/release.md" >&2; exit 1; }
+rehearses=${1:-}
+[[ -z "$rehearses" || "$rehearses" == --rehearse ]] || { echo "release.sh [--rehearse]" >&2; exit 1; }
+if [[ -z "$rehearses" ]]; then
+  [[ -z $(git status --porcelain) ]] || { echo "commit first: a release is made of what is committed" >&2; exit 1; }
+  # What a rehearsal may be given would make an app that nobody could update.
+  [[ -z "${NOTCHHUB_KEYCHAIN:-}${NOTCHHUB_KEY_FILE:-}${NOTCHHUB_KEY:-}${NOTCHHUB_FEED:-}" ]] || { echo "keys of a rehearsal are set" >&2; exit 1; }
+fi
 
 tools=.build/artifacts/sparkle/Sparkle/bin
 version=$(<VERSION)
@@ -16,6 +22,7 @@ feed=${NOTCHHUB_FEED:-$feed}
 signer=(--account notch-hub)
 [[ -z "${NOTCHHUB_KEY_FILE:-}" ]] || signer=(--ed-key-file "$NOTCHHUB_KEY_FILE")
 
+python3 scripts/test_publish.py
 swift test
 place="$PWD/.build/release-files"
 rm -rf "$place"; mkdir -p "$place"
@@ -31,4 +38,5 @@ cp "$news" "$place/${image:t:r}.md"
 "$tools/generate_appcast" $signer --embed-release-notes --maximum-deltas 0 --download-url-prefix "${feed:h}/" "$place"
 "$tools/sign_update" $signer --verify "$place/appcast.xml"
 rm "$place/${image:t:r}.md"
-echo "Rehearsed, nothing was given out: $place"
+if [[ -n "$rehearses" ]]; then echo "Rehearsed, nothing is on the site: $place"; exit; fi
+python3 scripts/publish.py "$image" "$place/appcast.xml"

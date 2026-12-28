@@ -8,7 +8,7 @@ The settings, under General, have a switch for the daily look and "Check Now". T
 
 A build made with `build-app.sh` for one's own Mac has none of this: it knows no place for updates.
 
-**Not given out yet.** Where versions will lie is not decided, so `scripts/updates.conf` is empty and no image for others can be built but in a rehearsal: [release.md](release.md).
+Versions lie at `notch.layerflow3d.com`. How one is given out: [release.md](release.md). None has been yet.
 
 ## How it is built
 
