@@ -33,7 +33,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 ## Version 1.2: tools for developers
 
 20. [Code](code-hosts.md) (built): pull requests, merge requests and builds from GitHub and GitLab.
-21. [Sessions on other computers over SSH](remote-sessions.md) (next, the way of an answer is proved): what Claude Code does on a server in the same list, and its requests answered from the notch.. Each request names the computer it comes from, and no other computer can pass for this Mac.
+21. [Sessions on other computers over SSH](remote-sessions.md) (next, the way of an answer is proved): what Claude Code does on a server in the same list, and its requests answered from the notch. Each request names the computer it comes from, and no other computer can pass for this Mac.
 22. Long commands: a build or a test run in the terminal is over, or has failed. A client of the layer for outside programs.
 23. Local servers: what listens on which port, for which project, and stopping it.
 24. Containers: what runs, what fell over.
