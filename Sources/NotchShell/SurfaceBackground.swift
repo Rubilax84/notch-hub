@@ -34,13 +34,13 @@ struct SurfaceBackground: View {
     private var cover: Double { reduceTransparency ? 1 : isOpen ? Self.openCover : Self.capsuleCover }
 
     /// Light caught by the lower edge. It fades out upwards, where the surface joins the housing.
+    /// One colour under a mask, not a line of many colours: that one is painted anew for each frame of the opening, and each frame waits for it.
     private var rim: some View {
-        shape
-            .stroke(
-                LinearGradient(colors: [.white.opacity(housingHeight > 0 ? 0 : 0.12), .white.opacity(contrast == .increased ? 0.7 : 0.3)], startPoint: .top, endPoint: .bottom),
-                lineWidth: 1.5 // the outer half is clipped away
-            )
+        let light = contrast == .increased ? 0.7 : 0.3
+        return shape
+            .stroke(.white.opacity(light), lineWidth: 1.5) // the outer half is clipped away
             .clipShape(shape)
+            .mask { LinearGradient(colors: [.black.opacity(housingHeight > 0 ? 0 : 0.12 / light), .black], startPoint: .top, endPoint: .bottom) }
             .opacity(isGlass ? 1 : 0)
     }
 
