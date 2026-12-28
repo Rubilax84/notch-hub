@@ -22,8 +22,9 @@ struct ShelfTests {
 
     /// The system's own volume can only be read, as a disk image can.
     @Test func nobodyIsToldOfAPlaceThatGoesAway() throws {
-        let system = try #require(Bundle(path: "/System/Library/CoreServices/Finder.app"))
+        let home = try ScratchHome(), here = try app(home, []), system = try #require(Bundle(path: "/System/Library/CoreServices/Finder.app"))
         #expect(!Shelf(of: system).stays && AgentConnection.all(Shelf(of: system)).isEmpty)
-        #expect(AgentConnection.all(Shelf(of: try app(try ScratchHome(), []))).map(\.id) == ["claude", "codex"])
+        #expect(AgentConnection.all(Shelf(of: here)).map(\.id) == ["claude", "codex"])
+        withExtendedLifetime(home) {}
     }
 }
