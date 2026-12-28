@@ -22,9 +22,10 @@ rm -rf "$place"; mkdir -p "$place"
 image=$(scripts/dmg.sh "$place" | tail -1)
 swift build --product UpdateProbe
 volume=$(mktemp -d)
-trap 'hdiutil detach -quiet "$volume" 2>/dev/null; rmdir "$volume"' EXIT
+trap 'hdiutil detach -quiet "$volume" 2>/dev/null || true; rmdir "$volume"' EXIT
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$volume" "$image"
 python3 scripts/check-update.py "$volume/Notch Hub.app"
+hdiutil detach -quiet "$volume" # Sparkle opens the image itself, and cannot while it is open here
 
 cp "$news" "$place/${image:t:r}.md"
 "$tools/generate_appcast" $signer --embed-release-notes --maximum-deltas 0 --download-url-prefix "${feed:h}/" "$place"
