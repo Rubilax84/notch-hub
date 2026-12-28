@@ -17,7 +17,7 @@ There is no way back to an older version: an app never installs one. A bad versi
 - **The certificate** of the app: `scripts/signing.sh make`. It lies in a keychain of its own, `notch-hub-signing`, whose password is in the login keychain. It names nobody.
 - **The key for updates**: `.build/artifacts/sparkle/Sparkle/bin/generate_keys --account notch-hub`. It lies in the login keychain. Its public half and the address of the list go into `scripts/updates.conf`.
 
-- **The storage** behind `notch.layerflow3d.com`: the bucket `notch-hub-updates` in Cloudflare R2, with this address as its custom domain. The key for it is a token with "Object Read & Write" for this bucket only, entered with `aws configure --profile notch-hub`. The region is `auto`, and `endpoint_url` of the profile is the address of the storage.
+- **The storage** behind `notch.layerflow3d.com`: the bucket `notch-hub-updates` in Cloudflare R2, with this address as its custom domain. The key for it is a token with "Object Read & Write" for this bucket only, entered with `aws configure --profile notch-hub`. The region is `auto`, and `endpoint_url` of the profile is the address of the storage. A redirect rule of the domain, "Notch Hub: http to https", sends plain `http://` addresses to `https://`.
 
 None of them belongs in the repository or in a chat. Without the first two nobody can update the apps that are already given out, so a copy of both belongs in a safe place outside of this Mac: `scripts/backup-keys.sh <folder>` makes an encrypted image of them, with a password you choose. The third can be made anew at any time.
 
