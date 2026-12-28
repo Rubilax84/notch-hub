@@ -6,12 +6,19 @@ import Transport
 /// The parts that answer requests, connected: socket, Claude's format, broker, and the signs that nobody is looking.
 @MainActor
 final class RequestEngine {
-    let broker = RequestBroker()
+    let broker: RequestBroker
+    let gate: AnsweringGate
     private var server: SocketServer?
     private var following: Task<Void, Never>?
     private var absences: [Task<Void, Never>] = []
 
-    /// From here on requests come in and wait for a screen that shows the broker's cards.
+    init() {
+        let broker = RequestBroker(isAccepting: false)
+        self.broker = broker
+        gate = AnsweringGate { await broker.setAccepting($0) }
+    }
+
+    /// From here on requests come in. They wait for an answer while the gate is open, and go straight back while it is not.
     /// Throws `SocketFolder.Failure.inUse` when another copy of the app is running.
     func start(in folder: SocketFolder = .standard) throws {
         let server = try SocketServer(in: folder)
@@ -19,9 +26,12 @@ final class RequestEngine {
         following = Task { [broker] in await broker.follow(ClaudeRequestSource(connections: server.events)) }
         let workspace = NSWorkspace.shared.notificationCenter
         absences = [
-            letGo(at: NSWorkspace.willSleepNotification, from: workspace),
-            letGo(at: NSWorkspace.sessionDidResignActiveNotification, from: workspace),
-            // Not in the public documentation; without it the deadline still ends the cards.
+            tell(.awake, false, at: NSWorkspace.willSleepNotification, from: workspace),
+            tell(.awake, true, at: NSWorkspace.didWakeNotification, from: workspace),
+            tell(.present, false, at: NSWorkspace.sessionDidResignActiveNotification, from: workspace),
+            tell(.present, true, at: NSWorkspace.sessionDidBecomeActiveNotification, from: workspace),
+            // Not in the public documentation; without it the deadline still ends the cards. It lets go once and does not shut the gate:
+            // an unlocking that is never told would keep it shut for good.
             letGo(at: Notification.Name("com.apple.screenIsLocked"), from: DistributedNotificationCenter.default()),
         ]
     }
@@ -34,6 +44,12 @@ final class RequestEngine {
     /// The same sessions, with the broker looking on.
     func watching(_ source: some SessionSource) -> some SessionSource {
         ObservedSessionSource(source) { [broker] in await broker.update($0) }
+    }
+
+    private func tell(_ need: AnsweringGate.Need, _ isMet: Bool, at name: Notification.Name, from center: NotificationCenter) -> Task<Void, Never> {
+        Task { [gate] in
+            for await _ in center.notifications(named: name).map({ _ in () }) { gate.set(need, isMet) }
+        }
     }
 
     private func letGo(at name: Notification.Name, from center: NotificationCenter) -> Task<Void, Never> {

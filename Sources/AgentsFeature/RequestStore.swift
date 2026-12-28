@@ -94,10 +94,12 @@ public final class RequestStore {
         queue.keep(face, as: .unconfirmed(isCertain: isCertain))
         refresh()
         Task {
-            try? await sleep(Self.aftermath)
+            repeat { try? await sleep(Self.aftermath) } while isBehind(face.id) // nobody can have read it there
             drop(face.id)
         }
     }
+
+    private func isBehind(_ id: RequestID) -> Bool { front?.id != id && queue.faces.contains { $0.id == id } }
 
     private func letGo(_ face: CardFace) {
         drop(face.id)

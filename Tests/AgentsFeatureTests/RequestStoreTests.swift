@@ -165,17 +165,17 @@ struct RequestStoreTests {
         await waiting(2)
         await ready(id)
         desk.press(.allow, id)
-        #expect(await eventually { store.front?.kind == .unconfirmed(isCertain: isCertain) })
-        #expect(store.front?.id == id && store.count == 2)
         #expect(await eventually { desk.waits == [RequestStore.aftermath] })
-        desk.press(.leave, id)
-        #expect(store.front?.id == id) // the card has changed under the pointer
+        #expect(store.front?.id == next && store.count == 2) // it hides nobody who can still be answered
+        desk.press(.leave, next)
+        #expect(store.front?.id == next) // the card has changed under the pointer
+        desk.wake() // nobody can have read it there: it stands for as long again
+        #expect(await eventually { desk.waits.count == 2 })
         desk.pass()
-        desk.press(.leave, id)
-        #expect(store.front?.id == next)
+        desk.press(.leave, next)
+        #expect(store.front?.id == id && store.front?.kind == .unconfirmed(isCertain: isCertain))
         desk.wake()
-        try? await Task.sleep(for: .milliseconds(50))
-        #expect(store.front?.id == next)
+        #expect(await desk.isFront(nil))
     }
 
     @Test func aWarningNobodyReadsGoesByItself() async {

@@ -43,15 +43,29 @@ struct Placement: Equatable {
     var attention: Screen.ID?
 }
 
+/// When the hub shows itself on a display without a notch. In a notch it always is.
+public enum CapsuleRule: String, CaseIterable, Sendable {
+    case whenBusy
+    /// Only for what waits for the user.
+    case whenNeeded
+
+    fileprivate func shows(_ signal: HubSignal) -> Bool {
+        signal.attention != nil || (self == .whenBusy ? signal.glance != nil : signal.glance?.urgency == .waiting)
+    }
+}
+
 /// Decides which displays show the hub, and which of them opens by itself.
 enum PlacementPolicy {
+    /// Whether there is a display that could show the hub, if it had something to show.
+    static func hasRoom(on screens: [Screen]) -> Bool { screens.contains(where: \.canShowTheHub) }
+
     /// `current` is the display that is open for attention already: it stays that one while it can.
-    static func place(on screens: [Screen], signal: HubSignal, pointer: CGPoint, current: Screen.ID?) -> Placement {
-        let isBusy = signal.glance != nil || signal.attention != nil
+    static func place(on screens: [Screen], signal: HubSignal, capsule: CapsuleRule = .whenBusy, pointer: CGPoint, current: Screen.ID?) -> Placement {
+        let showsCapsules = capsule.shows(signal)
         var placement = Placement()
         for screen in screens where screen.canShowTheHub {
             let surface = screen.surface
-            if isBusy || surface.housing != nil { placement.surfaces[screen.id] = surface }
+            if showsCapsules || surface.housing != nil { placement.surfaces[screen.id] = surface }
         }
         if signal.attention != nil {
             let able = screens.filter(\.canShowTheHub)

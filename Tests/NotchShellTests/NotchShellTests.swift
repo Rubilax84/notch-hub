@@ -36,6 +36,22 @@ struct PlacementPolicyTests {
         #expect(place([macBook, external], signal) == Placement(surfaces: [1: .notch(notch), 2: capsule]))
     }
 
+    @Test(arguments: Glance.Urgency.allCases)
+    func aCapsuleMayWaitUntilTheUserIsNeeded(urgency: Glance.Urgency) {
+        func shown(_ signal: HubSignal) -> [Screen.ID: Surface] {
+            PlacementPolicy.place(on: [macBook, external], signal: signal, capsule: .whenNeeded, pointer: onMacBook, current: nil).surfaces
+        }
+        #expect(shown(.busy(urgency)).keys.contains(2) == (urgency == .waiting))
+        #expect(shown(.busy(urgency)).keys.contains(1)) // the notch is always there
+        #expect(!shown(quiet).keys.contains(2) && shown(.busy(.news, attention: attention)).keys.contains(2))
+    }
+
+    @Test func thereIsRoomInANotchAndWhereNoAppHasTheWholeDisplay() {
+        let coveredNotch = Screen(id: 1, frame: macBook.frame, camera: .notch(notch), isCovered: true)
+        #expect(PlacementPolicy.hasRoom(on: [covered, coveredNotch]) && PlacementPolicy.hasRoom(on: [external]))
+        #expect(!PlacementPolicy.hasRoom(on: [covered]) && !PlacementPolicy.hasRoom(on: []))
+    }
+
     @Test func attentionOpensTheDisplayWithThePointer() {
         #expect(place([macBook, external], asking) == Placement(surfaces: [1: .notch(notch), 2: capsule], attention: 1))
         #expect(place([macBook, external], asking, pointer: onExternal).attention == 2)
@@ -413,6 +429,32 @@ struct NotchShellTests {
         shell.show(quiet)
         #expect(modes(shell) == [1: .collapsed])
         #expect(world.closes == 0) // nobody has looked at the overview
+    }
+
+    @Test func tellsWhenThereIsRoomForItAndWhenThereIsNoMore() {
+        let world = World([], pointer: onOuter), surroundings = Surroundings(screens: { world.screens }, pointer: { world.pointer }, announce: { _ in })
+        var told: [Bool] = []
+        let shell = NotchShell(signal: quiet, surroundings: surroundings, onRoom: { told.append($0) }, onClose: {}) { _, _ in Text("page") }
+        defer { end(shell) }
+        shell.arrange()
+        #expect(told.isEmpty) // none is what everybody goes by until told
+        world.screens = [outer]
+        shell.arrange()
+        shell.arrange()
+        #expect(told == [true])
+        world.screens[0].isCovered = true
+        shell.arrange()
+        #expect(told == [true, false])
+    }
+
+    @Test func aNewRuleForCapsulesHoldsAtOnce() {
+        let world = World([outer], pointer: onOuter), shell = shell(world, .busy(.ongoing))
+        defer { end(shell) }
+        #expect(modes(shell) == [2: .collapsed])
+        shell.capsule = .whenNeeded
+        #expect(modes(shell).isEmpty)
+        shell.capsule = .whenBusy
+        #expect(modes(shell) == [2: .collapsed])
     }
 
     /// Nobody sees it then, and what moves in it would take a whole core. A request is another matter.

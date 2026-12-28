@@ -20,7 +20,10 @@ struct RequestEngineTests {
     private let scratch: ScratchFolder
     private let engine = RequestEngine()
 
-    init() throws { scratch = try ScratchFolder() }
+    init() throws {
+        scratch = try ScratchFolder()
+        for need in [AnsweringGate.Need.wanted, .drawn, .shown] { engine.gate.set(need, true) }
+    }
 
     private func ask(tool: String = "Bash", session: String = "s", command: String = "touch a") throws -> HelperRun {
         let helper = try HelperRun(in: scratch, requirement: ownRequirement(), environment: ["CLAUDE_CODE_ENTRYPOINT": "cli"])
@@ -93,6 +96,29 @@ struct RequestEngineTests {
         NSWorkspace.shared.notificationCenter.post(name: sign, object: nil)
         #expect(await cards { $0.isEmpty }.isEmpty)
         #expect(await helper.result().printed.isEmpty)
+    }
+
+    /// A request that comes in the meantime goes straight back, and one that comes afterwards is taken in again.
+    @Test(arguments: [
+        (NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification),
+        (NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification),
+    ])
+    func takesNoRequestUntilSomebodyIsBack(away: Notification.Name, back: Notification.Name) async throws {
+        try engine.start(in: SocketFolder(scratch.url))
+        defer { engine.stop() }
+        let first = try ask()
+        _ = await cards { !$0.isEmpty }
+        let center = NSWorkspace.shared.notificationCenter
+        center.post(name: away, object: nil)
+        #expect(await first.result().printed.isEmpty)
+        #expect(await (try ask()).result().printed.isEmpty)
+        #expect(await cards { _ in true }.isEmpty)
+        center.post(name: back, object: nil)
+        try await Task.sleep(for: .milliseconds(100))
+        let last = try ask()
+        #expect(await cards { !$0.isEmpty }.count == 1)
+        engine.stop()
+        #expect(await last.result().printed.isEmpty)
     }
 
     /// That sign goes to the whole Mac, so here its centre is one that only this process has.

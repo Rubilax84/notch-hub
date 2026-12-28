@@ -36,7 +36,7 @@ let package = Package(
         .executableTarget(
             name: "NotchHub",
             dependencies: [
-                "Core", "ClaudeAdapter", "Transport", "NotchShell", "HubKit", "SettingsWindow", "AgentsFeature",
+                "Core", "ClaudeAdapter", "Transport", "NotchShell", "HubKit", "HubStyle", "SettingsWindow", "AgentsFeature",
                 "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature", "MacLoad", "LoadFeature",
                 "CodeHosts", "GitHubCode", "GitLabCode", "MacNews", "CodeFeature",
             ],

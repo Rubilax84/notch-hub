@@ -6,6 +6,10 @@ import SwiftUI
 public final class NotchShell<Content: View> {
     private let commands: [MenuCommand]
     private let onClose: () -> Void
+    private let onRoom: (Bool) -> Void
+    private var hasRoom = false
+    /// When the hub shows itself on displays without a notch.
+    public var capsule = CapsuleRule.whenBusy { didSet { if capsule != oldValue { arrange() } } }
     private let content: (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     private let surroundings: Surroundings
     private var signal: HubSignal
@@ -14,22 +18,23 @@ public final class NotchShell<Content: View> {
     private var observers: [any NSObjectProtocol] = []
     private var clickMonitors: [Any] = []
 
-    /// `commands` stand in the menu of the hub. `onClose` tells that the user has looked at the overview and it is closed again.
+    /// `commands` stand in the menu of the hub. `onRoom` tells whether any display could show it now; until it does, none can. `onClose` tells that the user has looked at the overview and it is closed again.
     public convenience init(
-        signal: HubSignal, commands: [MenuCommand] = [], onClose: @escaping () -> Void,
+        signal: HubSignal, commands: [MenuCommand] = [], onRoom: @escaping (Bool) -> Void = { _ in }, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
-        self.init(signal: signal, commands: commands, surroundings: Surroundings(), onClose: onClose, content: content)
+        self.init(signal: signal, commands: commands, surroundings: Surroundings(), onRoom: onRoom, onClose: onClose, content: content)
     }
 
     init(
-        signal: HubSignal, commands: [MenuCommand] = [], surroundings: Surroundings, onClose: @escaping () -> Void,
+        signal: HubSignal, commands: [MenuCommand] = [], surroundings: Surroundings, onRoom: @escaping (Bool) -> Void = { _ in }, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
         self.signal = signal
         self.commands = commands
         self.surroundings = surroundings
         self.onClose = onClose
+        self.onRoom = onRoom
         self.content = content
     }
 
@@ -67,14 +72,21 @@ public final class NotchShell<Content: View> {
         if !new.isOpen { arrange() }
     }
 
+    private func tellRoom(_ hasRoom: Bool) {
+        guard hasRoom != self.hasRoom else { return }
+        self.hasRoom = hasRoom
+        onRoom(hasRoom)
+    }
+
     func arrange() {
         // A surface that closes while it is being arranged has its place already.
         guard !isArranging else { return }
         isArranging = true
         defer { isArranging = false }
         let screens = surroundings.screens()
+        tellRoom(PlacementPolicy.hasRoom(on: screens))
         let current = surfaces.first { $0.value.model.mode.isAttending }?.key
-        let placement = PlacementPolicy.place(on: screens, signal: signal, pointer: surroundings.pointer(), current: current)
+        let placement = PlacementPolicy.place(on: screens, signal: signal, capsule: capsule, pointer: surroundings.pointer(), current: current)
         for (id, surface) in surfaces where placement.surfaces[id] == nil {
             // An overview is never taken away from someone reading it; closing it brings us back here.
             if surface.model.mode.overview != .closed, screens.contains(where: { $0.id == id }) {

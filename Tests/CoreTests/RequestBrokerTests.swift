@@ -247,6 +247,36 @@ struct RequestBrokerTests {
         await waitUntil { await cards().isEmpty }
     }
 
+    @Test func shutItSendsEveryRequestBackAtOnce() async {
+        let open = FakeReply(), notice = FakeReply(), late = FakeReply(), lateNotice = FakeReply(), after = FakeReply(), id = RequestID()
+        await broker.admit(incoming(open, id: id))
+        await broker.admit(incoming(notice, obstacle: .needsMoreThanYesOrNo))
+        await broker.setAccepting(false)
+        #expect(open.isReleased && open.sent.isEmpty)
+        #expect(await broker.decide(id, .allow) == .gone)
+        await broker.admit(incoming(late))
+        await broker.admit(incoming(lateNotice, obstacle: .needsMoreThanYesOrNo))
+        #expect(late.isReleased && lateNotice.isReleased)
+        var cards = await broker.snapshots().makeAsyncIterator()
+        #expect(await cards.next() == [])
+        await broker.setAccepting(true)
+        let next = RequestID()
+        await broker.admit(incoming(after, id: next))
+        #expect(await cards.next()?.map(\.id) == [next])
+        #expect(!after.isReleased)
+    }
+
+    /// The list may be old by then: a session on it that is gone from the next one has not ended, it was only never seen.
+    @Test func shutItForgetsTheSessions() async {
+        let reply = FakeReply()
+        await broker.update([session(.working)])
+        await broker.setAccepting(false)
+        await broker.setAccepting(true)
+        await broker.admit(incoming(reply))
+        await broker.update([])
+        #expect(!reply.isReleased)
+    }
+
     @Test func aTimerThatWentOffTooLateDoesNotEndTheNotice() async {
         let clock = TestClock(hearsCancellation: false)
         let broker = RequestBroker(lifetime: .seconds(60), clock: clock)

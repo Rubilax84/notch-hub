@@ -16,8 +16,11 @@ struct SessionFile: Decodable {
     let statusUpdatedAt: Double?
     /// The Claude app's own id of the session; absent in a terminal.
     let hostSessionId: String?
+    /// What started this Claude. One that was started by another has the word of that one.
+    let entrypoint: String?
 
-    var session: Session {
+    /// `isPrinting`: it was started to print one answer and end (`claude -p`).
+    func session(isPrinting: Bool) -> Session {
         let folder = URL(filePath: cwd, directoryHint: .isDirectory)
         let title = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         // A time beyond all reason would end the app when it is put into words.
@@ -29,7 +32,8 @@ struct SessionFile: Decodable {
             activity: activity,
             since: Date(timeIntervalSince1970: milliseconds / 1000),
             processID: pid,
-            link: link
+            link: link,
+            isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true
         )
     }
 
