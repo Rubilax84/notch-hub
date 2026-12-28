@@ -101,6 +101,7 @@ Tried on 2026-12-28 with Codex 0.180.0 in a folder of its own, with a small prog
 - **The card stands 20 s**, not 60: until it is gone the terminal says nothing. "Leave to Codex" ends it at once. Should the hub hang, Codex goes on after 30 s.
 - **Only what Codex tells in full can be answered.** A command can be asked for with more rights, such as the network or a folder to write to. Codex's own question names them; the hook is **not** told. Only `sandbox_permissions: require_escalated`, outside the sandbox altogether, is told. So a command without that is a notice: "Codex does not tell Notch Hub all that this would allow". So is every tool that is not a command, a change to files (`apply_patch`) or a tool of an MCP server.
 - **The folder** is the one the command runs in, also when that is not the session's. A shell that the model asks for is not told, by Codex's own question neither; one at a made-up path was not used.
+- **Used for real on 2026-12-28** with Codex 0.180 and its own model: the card of `echo` outside the sandbox came, and "Allow" ran it. "Deny" was tried only with the small program. A question that the model asks in the conversation is no request for a permission, and does not come to the notch.
 - **"Waiting" in the list:** not shown for Codex. Its file has no trace of the question nor of the answer, so after the card is gone nobody could say when the waiting ends.
 
 Not tried: the desktop app and the editors, a request of a subagent, a question about the network alone (it would be a notice).
