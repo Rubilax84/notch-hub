@@ -20,5 +20,5 @@ If macOS does not do as asked, the switch shows what is true and System Settings
 
 ## Known gaps
 
-- The app lies in `dist`, which each build makes anew. Whether macOS keeps the entry over a new build is not known: look at the switch after a build. If the folder is moved or deleted, nothing opens at login.
+- The app lies in `dist`, which each build makes anew. The switch was turned on by a person on 2026-12-28, macOS confirmed it, and it stayed on over a new build of the same code. A real login and a build of other code are not yet seen: look at the switch after a build. If the folder is moved or deleted, nothing opens at login.
 - The tests use a stand-in for macOS and register nothing. That "…" shows the same menu as a right click is seen by eye only.
