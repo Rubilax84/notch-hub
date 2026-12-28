@@ -13,19 +13,19 @@ private struct GeneralPane: View {
     private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("Open at Login", isOn: Binding { login.isOn } set: { login.turn(on: $0) })
-            }
-            Section {
-                if let version { LabeledContent("Version", value: version) }
-            } footer: {
-                // Where neither the notch nor a capsule is seen, this is the only way out.
-                HStack {
-                    Spacer()
-                    Button("Quit Notch Hub") { NSApplication.shared.terminate(nil) }
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    Toggle("Open at Login", isOn: Binding { login.isOn } set: { login.turn(on: $0) })
+                }
+                if let version {
+                    Section { LabeledContent("Version", value: version) }
                 }
             }
+            // Where neither the notch nor a capsule is seen, this is the only way out. It ends where the groups above end.
+            Button("Quit Notch Hub") { NSApplication.shared.terminate(nil) }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding([.horizontal, .bottom], 20)
         }
     }
 }

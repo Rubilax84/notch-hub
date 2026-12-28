@@ -120,6 +120,7 @@ flowchart TD
 | `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
 | `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | modules, agents |
+| `SettingsWindow` | The window of the settings and its tabs ([settings.md](settings.md)) | the way settings are shown changes | what is set in a tab |
 | `HubStyle` | The parts every module draws with: palette, tile, badge, ring, wave, bar | the look changes | anybody: it has only SwiftUI |
 | `HubKit` | The interface of a module, and one hub made of many | a module needs another way to speak | any module by name, how a display is shaped |
 | `AgentsFeature` | Tiles and page of the sessions, and the request card | the agents screen changes | sockets, files, Claude's formats |
@@ -180,8 +181,8 @@ struct Attention { var id: UUID; var title: String; var detail: String?; var ann
 enum HubPage { case overview, attention }
 /// The content names itself in the top row and may offer a way back, as in a navigation stack. Attention keeps its own title.
 extension View { func hubTitle(_ text: String?, back: (() -> Void)?) -> some View }
-/// Something of the whole app that is on or off, in the menu of the hub. `App` hands them over: open-at-login.md.
-protocol MenuSwitch { var title: String { get }; var isOn: Bool { get }; func turn(on: Bool); func refresh() }
+/// A line in the menu of the hub, handed over by `App`. The hub closes before it runs.
+struct MenuCommand { init(_ title: String, action: @escaping () -> Void) }
 /// From the opening of the overview on one display to its closing, in the environment. An open page belongs to one visit.
 struct HubVisit { let display: CGDirectDisplayID }
 
