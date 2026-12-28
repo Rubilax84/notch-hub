@@ -46,4 +46,4 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 ## If it is given to others
 
-28. An icon, a disk image and [updates](updates.md) (built); the first version on `notch.layerflow3d.com` (next). An Apple certificate, a Russian interface.
+28. An icon, a disk image and [updates](updates.md) (built, the first version is 0.2.0). An Apple certificate, a Russian interface.

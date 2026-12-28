@@ -29,7 +29,7 @@ To take it out, turn the switch off, or: `claude plugin uninstall notch-hub@notc
 
 ## Give it to somebody
 
-The app for others is one disk image, `notchHubMac_<version>.dmg`, for Macs with Apple silicon and macOS 26. It names nobody who built it and it updates itself: [docs/updates.md](docs/updates.md). It is not notarized, so macOS stops it once, until it is let through under "Privacy & Security" in System Settings. How a version is made: [docs/release.md](docs/release.md).
+The app for others is one disk image, `notchHubMac_<version>.dmg` ([0.2.0](https://notch.layerflow3d.com/mac/notchHubMac_0.2.0.dmg)), for Macs with Apple silicon and macOS 26. It names nobody who built it and it updates itself: [docs/updates.md](docs/updates.md). It is not notarized, so macOS stops it once, until it is let through under "Privacy & Security" in System Settings. How a version is made: [docs/release.md](docs/release.md).
 
 With a recent [envai](https://github.com/Rubilax84/envai), the hub also shows what envai has put in quarantine and why, and puts it back by a click: [docs/envai.md](docs/envai.md).
 
