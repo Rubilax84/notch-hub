@@ -9,7 +9,7 @@ Status: built. The Swift package is not.
 | Where it lives | Inside the hub, as modules of its own | In the outside program |
 | Who knows whom | It knows the app deeply: formats, folders, actions | The program knows the hub, the hub does not know the program |
 | What it can do | Its own screens, answering requests, opening a session | Show activities made of the hub's blocks, get presses back |
-| Example | Claude, Codex, Antigravity | envai, 3MF Gallery, LayerFlow3D, any script |
+| Example | Claude, Codex, Antigravity | envai, an app for print jobs, any script |
 | Described in | [integrations.md](integrations.md) | here |
 
 **An integration is built in only for a reason:** it takes decisions that must be safe, needs a screen of its own, or the app cannot be taught to know the hub. Everything else is a client.
@@ -96,4 +96,4 @@ The socket `~/Library/Application Support/NotchHub/clients/hub.sock` is there wh
 
 ## First users
 
-A build script, 3MF Gallery and LayerFlow3D (print progress, new orders). The messages stay marked as unstable until two of them are served well.
+A build script and an app for print jobs (progress, new orders). The messages stay marked as unstable until two of them are served well.

@@ -61,4 +61,29 @@ struct VisibleTextTests {
     @Test func aReturnBeforeALineBreakShows() {
         #expect("rm -rf x\r\nls".visible == "rm -rf x⟨U+000D⟩\nls")
     }
+
+    /// Escaped, since the point is that nobody could tell them apart here either.
+    @Test(arguments: [
+        ("curl g\u{456}thub.com", "curl g⟨U+0456⟩thub.com"), ("\u{441}url x", "⟨U+0441⟩url x"),          // one letter of a plain word
+        ("git\u{445}аб", "git⟨U+0445⟩⟨U+0430⟩б"), ("é\u{441}", "é⟨U+0441⟩"),                             // beside Latin, though another letter tells
+        ("\u{441}\u{440} a b", "⟨U+0441⟩⟨U+0440⟩ a b"), ("/tmp/\u{430}", "/tmp/⟨U+0430⟩"),              // nothing but doubles
+        ("x=\u{417}0", "x=⟨U+0417⟩0"), ("\u{FF52}\u{FF4D} x", "⟨U+FF52⟩⟨U+FF4D⟩ x"), ("\u{39F}", "⟨U+039F⟩"),
+        ("\u{441}\u{440} привіт b", "⟨U+0441⟩⟨U+0440⟩ привіт b"),                                       // the first word is what runs
+        ("A=привіт \u{441}\u{440} b", "A=привіт ⟨U+0441⟩⟨U+0440⟩ b"), ("привіт; \u{441}\u{440}", "привіт; ⟨U+0441⟩⟨U+0440⟩"),
+        ("привіт\n\u{441}\u{440}", "привіт\n⟨U+0441⟩⟨U+0440⟩"), ("кт\u{78} \u{441}", "кт\u{78} ⟨U+0441⟩"), ("12 \u{441}", "12 ⟨U+0441⟩"),
+    ])
+    func aLetterOfAnotherAlphabetShowsInAPlainWord(text: String, shown: String) {
+        #expect(text.visible == shown)
+    }
+
+    @Test(arguments: ["Видалити усі файли", "правка и с тестом", "Так, а не", "вступ до НАТО", "το ποτάμι", "ılık þing café", "його", "файл2 і"])
+    func aTextInAnotherLanguageStaysReadable(text: String) {
+        #expect(text.visible == text && text.visibleInLine == text && "ls\n\(text)".visible == "ls\n\(text)")
+    }
+
+    /// Nothing runs by a name, so there the word after it tells as well. A name of one such word is still spelled out.
+    @Test func aNameMayBeginWithSuchAWord() {
+        #expect("А що далі".visibleInLine == "А що далі" && "А що далі".visible == "⟨U+0410⟩ що далі")
+        #expect("\u{430}".visibleInLine == "⟨U+0430⟩" && "\u{430} b".visibleInLine == "⟨U+0430⟩ b" && "\u{430}/що".visibleInLine == "⟨U+0430⟩/що" && "b, \u{430} що".visibleInLine == "b, ⟨U+0430⟩ що")
+    }
 }

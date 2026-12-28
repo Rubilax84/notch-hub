@@ -29,7 +29,7 @@ To take it out, turn the switch off, or: `claude plugin uninstall notch-hub@notc
 
 ## Give it to somebody
 
-The app for others is one disk image, `notchHubMac_<version>.dmg` ([0.2.0](https://notch.layerflow3d.com/mac/notchHubMac_0.2.0.dmg)), for Macs with Apple silicon and macOS 26. It names nobody who built it and it updates itself: [docs/updates.md](docs/updates.md). It is not notarized, so macOS stops it once, until it is let through under "Privacy & Security" in System Settings. How a version is made: [docs/release.md](docs/release.md).
+The app for others is one disk image, `notchHubMac_<version>.dmg` ([0.3.0](https://notch.layerflow3d.com/mac/notchHubMac_0.3.0.dmg)), for Macs with Apple silicon and macOS 26. It updates itself: [docs/updates.md](docs/updates.md). It is not notarized, so macOS stops it once, until it is let through under "Privacy & Security" in System Settings. How a version is made: [docs/release.md](docs/release.md).
 
 With a recent [envai](https://github.com/Rubilax84/envai), the hub also shows what envai has put in quarantine and why, and puts it back by a click: [docs/envai.md](docs/envai.md).
 
@@ -49,3 +49,15 @@ Scripts show what they do with `notch-hub show --from backup --id 1 --title "Bac
 Two layers: deep [built-in integrations](docs/integrations.md), Claude first, and a layer through which [outside programs](docs/clients.md) show what they want.
 
 What comes next: [docs/roadmap.md](docs/roadmap.md).
+
+## Your own build
+
+Everything above works from a fork: name your certificate with `git config notchhub.identity`, run `./scripts/build-app.sh`, and `dist/NotchHub.app` is signed with it. Such a build knows no place for updates: fetch the changes and build again. The helpers beside the app are signed ad hoc, and a disk image signed with a certificate of Apple's is not built yet.
+
+`scripts/release.sh` is for those who give out the versions on the site: it needs keys that are not in the repository.
+
+## Licence
+
+[GPL-3.0](LICENSE): use it, change it, pass it on; whoever passes on a changed version gives its source under the same licence. The app carries [Sparkle](https://sparkle-project.org), under a licence of its own that lies in the app.
+
+Found a way to make the hub answer wrongly, or to show something other than what will run? Tell it privately, by "Report a vulnerability" under Security, not in an issue.

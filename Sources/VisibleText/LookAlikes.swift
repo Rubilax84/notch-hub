@@ -3,7 +3,7 @@ extension Unicode.Scalar {
     ///
     /// From Unicode's own list of what is mistaken for what (UTS 39), drawn in the font of the card at 12 pt beside the plain sign: those of
     /// which less than 0.37 of the ink lies elsewhere. Curly quotes stand just above that, are told apart, and are common in
-    /// plain writing, as is the long dash, which that list does not take for a short one. Letters of other alphabets are not here: spelled out, no text in those languages could be read.
+    /// plain writing, as is the long dash, which that list does not take for a short one. Letters of other alphabets are in `LetterDoubles`.
     var looksPlain: Bool { Self.lookAlikes.contains(self) || Self.mathematical.contains(self) }
 
     private static let lookAlikes: Set<Unicode.Scalar> = [

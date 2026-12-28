@@ -12,11 +12,12 @@ extension String {
         guard !utf8.allSatisfy({ (0x20..<0x7F).contains($0) || keepsLines && ($0 == 0x0A || $0 == 0x09) }) else { return self }
         var marks = MarkCount(), text = String.UnicodeScalarView()
         text.reserveCapacity(utf8.count)
-        for scalar in unicodeScalars {
+        let scalars = Array(unicodeScalars), doubles = LetterDoubles.places(in: scalars, isName: !keepsLines)
+        for (place, scalar) in scalars.enumerated() {
             let isBreak = scalar == "\n" || scalar == "\t"
             // Asked for once: to look it up takes longer than all the rest.
             let category = scalar.properties.generalCategory
-            let isSpelled = isBreak ? !keepsLines : scalar.isHidden(category) || scalar.looksPlain || marks.isTooMuch(category)
+            let isSpelled = isBreak ? !keepsLines : scalar.isHidden(category) || scalar.looksPlain || doubles.contains(place) || marks.isTooMuch(category)
             marks.follow(category, isSpelled: isSpelled)
             if isSpelled { text.append(contentsOf: scalar.spelled.unicodeScalars) } else { text.append(scalar) }
         }
@@ -43,7 +44,7 @@ extension Unicode.Scalar {
     }
 }
 
-private extension Unicode.GeneralCategory {
+extension Unicode.GeneralCategory {
     var isMark: Bool {
         switch self {
         case .nonspacingMark, .spacingMark, .enclosingMark: true
