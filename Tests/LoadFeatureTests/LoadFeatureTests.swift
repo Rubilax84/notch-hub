@@ -71,7 +71,7 @@ struct StrainStoreTests {
 
     @Test func endsWithItsSource() async {
         let run = await start()
-        #expect(await eventually { bench.use.told.listening == 1 })
+        #expect(await eventually { bench.use.told.listening == 1 && bench.load.told.listening == 1 })
         bench.strain.told.finish()
         bench.use.told.finish()
         bench.load.told.finish()
