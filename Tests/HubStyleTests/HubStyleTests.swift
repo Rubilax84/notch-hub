@@ -50,6 +50,26 @@ struct WaveTests {
     private let rect = CGRect(x: 10, y: 0, width: 100, height: 20)
     private func line(_ points: (Double, Double)...) -> [Wave.Point] { points.map { Wave.Point(place: $0, value: $1) } }
 
+    @Test func theGridCutsTheGraphIntoEqualPartsAndGoesOnAboveAndBelow() {
+        let rect = CGRect(x: 0, y: 40, width: 120, height: 40)
+        func lines(_ shape: GridShape) -> [CGRect] {
+            var lines: [CGRect] = [], from = CGPoint.zero
+            shape.path(in: rect).forEach { element in
+                switch element {
+                case .move(let point): from = point
+                case .line(let to): lines.append(CGRect(x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y))
+                default: Issue.record("nothing else is drawn")
+                }
+            }
+            return lines
+        }
+        let all = lines(GridShape(columns: 4, rows: 2, above: 25, below: 10))
+        #expect(all.filter { $0.width == 0 }.map(\.minX) == [30, 60, 90] && all.filter { $0.width == 0 }.allSatisfy { $0.minY == 15 && $0.maxY == 90 })
+        #expect(all.filter { $0.width > 0 }.map(\.minY) == [80, 60, 40, 20] && all.filter { $0.width > 0 }.allSatisfy { $0.width == 120 })
+        #expect(lines(GridShape(columns: 0, rows: 2, above: 0, below: 0)).isEmpty && lines(GridShape(columns: 1, rows: 0, above: 0, below: 0)).isEmpty)
+        #expect(lines(GridShape(columns: 1, rows: 1, above: 0, below: 0)).count == 2)
+    }
+
     @Test func staysInItsFrame() {
         let line = line((0, 0), (0.5, 1.4), (1, -0.5))
         #expect(WaveShape(lines: [line], isFilled: false).path(in: rect).boundingRect == rect)

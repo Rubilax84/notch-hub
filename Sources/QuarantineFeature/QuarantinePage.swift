@@ -43,8 +43,8 @@ private struct ThingRow: View {
                         .foregroundStyle(.quiet)
                         .rotationEffect(.degrees(isUnfolded ? 90 : 0))
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10) // inside the button, so that its light fills the tile
             }
             .buttonStyle(RowButtonStyle())
             .accessibilityValue(isUnfolded ? "Expanded" : "Collapsed")
@@ -53,11 +53,11 @@ private struct ThingRow: View {
                     ThingDetails(thing: thing)
                     ThingActions(thing: thing, store: store, isRead: true, copy: copy)
                 }
-                .padding(8)
+                .padding([.horizontal, .bottom], 12)
+                .padding(.top, 2)
                 .transition(.opacity)
             }
         }
-        .padding(4)
     }
 }
 

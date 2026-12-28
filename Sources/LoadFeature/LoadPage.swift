@@ -86,6 +86,7 @@ private struct DialRow: View {
 }
 
 private struct MinuteGraph: View {
+    private static let head: CGFloat = 16
     let lastMinute: LastMinute
 
     var body: some View {
@@ -98,8 +99,10 @@ private struct MinuteGraph: View {
                     Text("peak \(peak)").font(.system(size: 11, weight: .medium)).figure().foregroundStyle(.quiet)
                 }
             }
+            .frame(height: Self.head)
             .padding(.horizontal, 12)
             Wave(lastMinute.wave, colors: [Palette.red, Palette.yellow, Palette.green, Palette.cyan])
+                .background { GraphGrid(columns: 24, rows: 4, above: Self.head + 20, below: 12) } // a quarter of the processor, 2.5 s
         }
         .padding(.vertical, 12)
         .frame(height: 112)
