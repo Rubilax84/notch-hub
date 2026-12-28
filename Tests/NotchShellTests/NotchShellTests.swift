@@ -259,6 +259,18 @@ struct NotchShapeTests {
         }
     }
 
+    /// The glass has to end where the surface ends, everywhere but in the flares.
+    @Test(arguments: [false, true]) func itsBodyIsTheSameWithoutFlares(roundsTop: Bool) {
+        let shape = NotchShape(flare: roundsTop ? 0 : 10, bottomRadius: 16, roundsTop: roundsTop)
+        let rect = CGRect(x: 0, y: 0, width: 480, height: 200), whole = shape.path(in: rect), body = shape.body.path(in: rect.insetBy(dx: shape.flare, dy: 0))
+        for y in stride(from: 0.5, to: 200, by: 1) {
+            for x in stride(from: shape.flare + 0.5, to: 60, by: 1) where roundsTop || y > shape.flare {
+                #expect(whole.contains(CGPoint(x: x, y: y)) == body.contains(CGPoint(x: x, y: y)))
+            }
+        }
+        #expect(body.boundingRect == rect.insetBy(dx: shape.flare, dy: 0))
+    }
+
     /// Lower than its corners while it closes.
     @Test func aLowOneStaysInItsPlace() {
         let low = CGRect(x: 0, y: 0, width: 100, height: 12)

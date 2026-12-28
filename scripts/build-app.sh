@@ -15,7 +15,10 @@ if [ -n "${TO_GIVE_AWAY:-}" ]; then
   [ -n "$feed" ] && [ -n "$key" ] || { echo "no place or no key for updates: scripts/updates.conf" >&2; exit 1; }
   own=($(scripts/signing.sh open)) # the certificate and its keychain
   signed_by=(--sign "${own[0]}" --keychain "${own[1]}")
-  bare() { strip -S "$1" 2> /dev/null; } # before it is signed
+  # Before it is signed. The names of functions are half of each program; a copy with them stays here, for whoever has to read a report of a crash.
+  names=.build/names/$version
+  mkdir -p "$names"
+  bare() { cp "$1" "$names/" && strip -x "$1" 2> /dev/null; }
 else
   identity=$(git config --get notchhub.identity || echo -)
   signed_by=(--sign "$identity")

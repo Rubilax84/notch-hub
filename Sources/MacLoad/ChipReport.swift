@@ -24,37 +24,31 @@ struct ChipReport {
 /// Reads them through `libIOReport`, a private library, as `powermetrics` does.
 final class ChipReporter {
     static let library = "/usr/lib/libIOReport.dylib"
-    /// The only groups that are asked for, each with the parts of it.
-    private static let groups = [("Energy Model", nil), ("CPU Stats", "CPU Core Performance States"), ("GPU Stats", "GPU Performance States")]
-
-    private static let channelsKey = "IOReportChannels"
-
     private let functions: Functions
     private let subscription: CFTypeRef
     private let channels: CFMutableDictionary
     /// They stay the same, and to ask for them takes longer than for the figures.
     private var stateNames: [String: [String]] = [:]
 
-    /// Only channels that are wanted are sampled: there are some 170 for energy alone, and each costs time.
-    init?(library: String = ChipReporter.library, isWanted: (String) -> Bool) {
-        guard let functions = try? Functions(library: library) else { return nil }
-        let parts = Self.groups.compactMap { functions.channels($0 as CFString, $1 as CFString?, 0, 0, 0)?.takeRetainedValue() }
-        guard let all = parts.first else { return nil }
-        parts.dropFirst().forEach { functions.merge(all, $0, nil) }
-        let wanted = ((all as NSDictionary)[Self.channelsKey] as? [NSDictionary] ?? []).filter { functions.name($0).map { isWanted($0.takeUnretainedValue() as String) } == true }
-        guard !wanted.isEmpty else { return nil }
-        (all as NSMutableDictionary)[Self.channelsKey] = wanted
+    convenience init?(library: String = ChipReporter.library, isWanted: (String) -> Bool) {
+        guard let channels = Channels(library: library, isWanted: isWanted) else { return nil }
+        self.init(channels)
+    }
+
+    /// `nil` also when some of the channels are not there any more: they have to be found anew.
+    init?(_ wanted: Channels) {
+        functions = wanted.functions
         var subscribed: Unmanaged<CFMutableDictionary>?
-        guard let subscription = functions.subscribe(nil, all, &subscribed, 0, nil)?.takeRetainedValue() else { return nil }
-        guard let channels = subscribed?.takeRetainedValue() else { return nil }
-        self.functions = functions
+        guard let copy = CFDictionaryCreateMutableCopy(nil, 0, wanted.all),
+              let subscription = functions.subscribe(nil, copy, &subscribed, 0, nil)?.takeRetainedValue(),
+              let channels = subscribed?.takeRetainedValue(), Channels.count(in: channels) == Channels.count(in: wanted.all) else { return nil }
         self.subscription = subscription
         self.channels = channels
     }
 
     func read() -> ChipReport? {
         guard let sample = functions.sample(subscription, channels, nil)?.takeRetainedValue() as NSDictionary?,
-              let channels = sample[Self.channelsKey] as? [NSDictionary] else { return nil }
+              let channels = sample[Channels.key] as? [NSDictionary] else { return nil }
         var report = ChipReport()
         for channel in channels {
             guard let name = functions.name(channel)?.takeUnretainedValue() as String? else { continue }
@@ -79,7 +73,33 @@ final class ChipReporter {
         return time > 0 && time <= awakeTime() + 1 ? time : nil
     }
 
-    private struct Functions {
+    /// What there is to ask for. To find it takes about 0.1 s of the processor, and it stays the same for as long as the Mac runs.
+    struct Channels: @unchecked Sendable { // nothing in it changes after it is made
+        /// The only groups that are asked for, each with the parts of it.
+        private static let groups = [("Energy Model", nil), ("CPU Stats", "CPU Core Performance States"), ("GPU Stats", "GPU Performance States")]
+        static let key = "IOReportChannels"
+
+        fileprivate let functions: Functions
+        var all: CFDictionary
+
+        /// Only channels that are wanted are sampled: there are some 170 for energy alone, and each costs time.
+        init?(library: String = ChipReporter.library, isWanted: (String) -> Bool) {
+            guard let functions = try? Functions(library: library) else { return nil }
+            let parts = Self.groups.compactMap { functions.channels($0 as CFString, $1 as CFString?, 0, 0, 0)?.takeRetainedValue() }
+            guard let all = parts.first else { return nil }
+            parts.dropFirst().forEach { functions.merge(all, $0, nil) }
+            let wanted = Self.list(in: all).filter { functions.name($0).map { isWanted($0.takeUnretainedValue() as String) } == true }
+            guard !wanted.isEmpty else { return nil }
+            (all as NSMutableDictionary)[Self.key] = wanted
+            self.functions = functions
+            self.all = all
+        }
+
+        private static func list(in channels: CFDictionary) -> [NSDictionary] { (channels as NSDictionary)[key] as? [NSDictionary] ?? [] }
+        fileprivate static func count(in channels: CFDictionary) -> Int { list(in: channels).count }
+    }
+
+    fileprivate struct Functions {
         let channels: @convention(c) (CFString?, CFString?, UInt64, UInt64, UInt64) -> Unmanaged<CFMutableDictionary>?
         let merge: @convention(c) (CFMutableDictionary, CFMutableDictionary, CFTypeRef?) -> Void
         let subscribe: @convention(c) (UnsafeRawPointer?, CFMutableDictionary, UnsafeMutablePointer<Unmanaged<CFMutableDictionary>?>, UInt64, CFTypeRef?) -> Unmanaged<CFTypeRef>?

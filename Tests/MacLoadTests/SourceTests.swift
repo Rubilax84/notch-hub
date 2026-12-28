@@ -1,6 +1,7 @@
 import Foundation
 import LoadCore
 @testable import MacLoad
+import Synchronization
 import Testing
 import TestSupport
 
@@ -97,6 +98,62 @@ struct MacLoadSourceTests {
         #expect(last.cores.allSatisfy { ($0.frequency.value ?? 1e9) > 1e8 && ($0.frequency.value ?? 1e9) < 1e10 })
         #expect((0...300).contains(last.power.value?.total ?? 0) && (0...1).contains(last.graphics.value ?? 0))
         #expect((5...130).contains(last.temperature.value?.celsius ?? 50))
+    }
+}
+
+struct KeptTests {
+    /// `answers` in turn, and how often it was asked.
+    private func kept(_ answers: Int?...) -> (Kept<Int>, count: () -> Int) {
+        let asked = Mutex(0)
+        let kept = Kept<Int> { asked.withLock { asked in defer { asked += 1 }; return answers[asked] } }
+        return (kept, { asked.withLock { $0 } })
+    }
+
+    @Test func isFoundWhenItIsNeededAndOnlyOnce() {
+        let (kept, count) = kept(7, 8)
+        #expect(count() == 0)
+        #expect(kept.use { $0 } == 7 && kept.use { "\($0)" } == "7")
+        #expect(count() == 1)
+    }
+
+    @Test func isFoundAnewWhenItIsOfNoUseAnyMore() {
+        let (kept, count) = kept(7, 8)
+        _ = kept.use { $0 }
+        #expect(kept.use { $0 == 7 ? nil : $0 } == 8 && kept.use { $0 } == 8)
+        #expect(count() == 2)
+    }
+
+    @Test func whatIsNotThereIsLookedForAgain() {
+        let (kept, count) = kept(nil, 7)
+        #expect(kept.use { $0 } == nil && kept.use { $0 } == 7)
+        #expect(count() == 2)
+    }
+}
+
+/// On this Mac: a virtual one has no such counters.
+struct ChannelsTests {
+    @Test func servesOneReporterAfterTheOther() throws {
+        guard let channels = ChipReporter.Channels(isWanted: { $0 == "GPUPH" }) else { return }
+        for _ in 0..<2 { #expect(try #require(ChipReporter(channels)?.read()).states.map(\.name) == ["GPUPH"]) }
+    }
+
+    @Test func thoseThatAreGoneAreOfNoUse() throws {
+        guard var channels = ChipReporter.Channels(isWanted: { $0 == "GPUPH" }) else { return }
+        channels.lose()
+        #expect(ChipReporter(channels) == nil)
+    }
+}
+
+private extension ChipReporter.Channels {
+    /// As if the driver had been started anew: its channels are another's now.
+    mutating func lose() {
+        let all = NSMutableDictionary(dictionary: self.all as NSDictionary)
+        all[Self.key] = (all[Self.key] as? [NSDictionary] ?? []).map { channel in
+            let channel = NSMutableDictionary(dictionary: channel)
+            channel["DriverID"] = 1
+            return channel
+        }
+        self.all = all
     }
 }
 

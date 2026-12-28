@@ -61,13 +61,15 @@ struct Rollout {
     }
 
     private mutating func take(_ data: Data) {
-        var rest = data[...]
-        while let end = rest.firstIndex(of: 0x0A) {
-            line += rest[..<end].prefix(Self.beginning - line.count)
-            finishLine()
-            rest = rest[(end + 1)...]
+        data.withUnsafeBytes { bytes in
+            var rest = bytes[...]
+            while let end = rest.firstNewline {
+                line += rest[..<end].prefix(Self.beginning - line.count)
+                finishLine()
+                rest = rest[(end + 1)...]
+            }
+            line += rest.prefix(Self.beginning - line.count)
         }
-        line += rest.prefix(Self.beginning - line.count)
     }
 
     /// Within a text every quotation mark has a backslash before it, so nothing that was said can look like this.
@@ -85,6 +87,15 @@ struct Rollout {
 
     private static func time(_ text: String?) -> Date? {
         text.flatMap { try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }
+    }
+}
+
+private extension Slice<UnsafeRawBufferPointer> {
+    /// `firstIndex(of:)` looks at one byte after the other, and a session has millions of them.
+    var firstNewline: Int? {
+        let bytes = UnsafeRawBufferPointer(rebasing: self)
+        guard let start = bytes.baseAddress, let found = memchr(start, 0x0A, bytes.count) else { return nil }
+        return startIndex + (UnsafeRawPointer(found) - start)
     }
 }
 

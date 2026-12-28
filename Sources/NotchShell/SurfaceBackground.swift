@@ -21,7 +21,7 @@ struct SurfaceBackground: View {
     var body: some View {
         ZStack {
             shadow
-            Color.clear.glassEffect(isGlass ? .regular : .identity, in: shape)
+            Color.clear.glassEffect(isGlass ? .regular : .identity, in: shape.body).padding(.horizontal, shape.flare)
             VStack(spacing: 0) {
                 Color.black.frame(height: housingHeight)
                 LinearGradient(colors: [.black.opacity(housingHeight > 0 ? 1 : cover), (isOpen ? Self.openColor : .black).opacity(isGlass ? cover : 1)], startPoint: .top, endPoint: .bottom)

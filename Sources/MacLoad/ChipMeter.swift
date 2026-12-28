@@ -10,12 +10,25 @@ struct ChipMeter: Instrument {
     private var energies: [String: EnergyCounter] = [:]
     private var states: (last: [String: [String: Int64]], time: Double)?
 
-    init?() {
+    /// What of this chip stays the same for as long as the Mac runs.
+    private struct Facts: Sendable {
+        let kinds: [CoreLayout.Kind]
+        let clocks: ClockTable
+        let channels: ChipReporter.Channels
+    }
+
+    private static let facts = Kept<Facts> {
         let kinds = CoreLayout.kinds()
-        guard let reporter = ChipReporter(isWanted: { name in
-            ChipPart(channel: name) != nil || name == Self.graphics || kinds.contains { StateChange.isCore(name, of: $0.letter) }
+        return ChipReporter.Channels(isWanted: { name in
+            ChipPart(channel: name) != nil || name == graphics || kinds.contains { StateChange.isCore(name, of: $0.letter) }
+        }).map { Facts(kinds: kinds, clocks: .ofThisMac(), channels: $0) }
+    }
+
+    init?() {
+        guard let meter = Self.facts.use({ facts in
+            ChipReporter(facts.channels).map { Self(clocks: facts.clocks, kinds: facts.kinds, report: $0.read) }
         }) else { return nil }
-        self.init(clocks: .ofThisMac(), kinds: kinds, report: reporter.read)
+        self = meter
     }
 
     init(clocks: ClockTable, kinds: [CoreLayout.Kind], report: @escaping () -> ChipReport?) {

@@ -11,6 +11,15 @@ struct NotchShape: Shape {
         set { (flare, bottomRadius) = (newValue.first, newValue.second) }
     }
 
+    /// The surface without its flares, as a shape of the system. Glass in one of those is drawn by the window server; in a path of our own
+    /// it is painted anew for each frame of the opening, which took 300 MB. Nothing is missing: the flares lie in the black of the housing.
+    var body: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            topLeadingRadius: roundsTop ? bottomRadius : 0, bottomLeadingRadius: bottomRadius, bottomTrailingRadius: bottomRadius,
+            topTrailingRadius: roundsTop ? bottomRadius : 0, style: .continuous
+        )
+    }
+
     func path(in rect: CGRect) -> Path {
         if roundsTop {
             return Path(roundedRect: rect, cornerRadius: min(bottomRadius, rect.height / 2), style: .continuous)
