@@ -288,6 +288,8 @@ struct StartStoreTests {
     @Test func itGoesWhenNobodyWaitsForTheAnswer() async {
         let start = stopped(), desk = await desk(asking: start)
         desk.gatekeeper.say(.over(UUID()))
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(desk.attention != nil, "that was another one")
         desk.gatekeeper.say(.over(start.id))
         #expect(await eventually { desk.attention == nil })
         desk.armed()

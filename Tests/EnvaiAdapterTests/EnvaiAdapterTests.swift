@@ -53,12 +53,12 @@ struct AskingDoorTests {
         #expect(!door.isOpen)
     }
 
-    private func ask(_ text: String) async -> String? {
+    private func ask(_ text: String, for patience: Duration = .seconds(5)) async -> String? {
         guard let own = try? ownRequirement(), let requirement = CodeRequirement(own) else { Issue.record("no signature"); return nil }
         let folder = folder
         return await withCheckedContinuation { continuation in
             Thread.detachNewThread {
-                let limits = SocketClient.Limits(acknowledgement: .seconds(2), reply: .seconds(5))
+                let limits = SocketClient.Limits(acknowledgement: .seconds(2), reply: patience)
                 let answer = try? SocketClient(in: folder, trusting: requirement, limits: limits).ask(Data(text.utf8))
                 continuation.resume(returning: answer.map { String(decoding: $0, as: UTF8.self) })
             }
@@ -127,6 +127,16 @@ struct AskingDoorTests {
         }
     }
 
+    @Test func theCardGoesWhenEnvaiHangsUp() async throws {
+        try await with { door in
+            let heard = Heard(), listening = heard.listen(to: door.desk)
+            defer { listening.cancel() }
+            #expect(await ask(start, for: .milliseconds(300)) == nil)
+            let id = try #require(heard.asked.first).id
+            #expect(await eventually { heard.events.last == .over(id) })
+        }
+    }
+
     @Test func aStartIsAskedAboutOnlyWhileSomebodyListens() async throws {
         await with { door in
             #expect(await ask(start) == nil, "nobody listens")
@@ -134,7 +144,9 @@ struct AskingDoorTests {
             async let answer = ask(start)
             #expect(await eventually { heard.asked.count == 1 })
             listening.cancel()
+            let since = ContinuousClock.now
             #expect(await answer == nil, "the one who asked the user has gone")
+            #expect(.now - since < .seconds(2), "envai is told at once")
         }
     }
 
@@ -292,6 +304,7 @@ struct EnvaiHelperTests {
         shell.standardOutput = FileHandle.nullDevice
         try shell.run()
         #expect(await eventually { received.count == 1 })
+        try await Task.sleep(for: .milliseconds(600)) // longer than it waits for a first word
         #expect(closed.count == 0)
         kill(shell.processIdentifier, SIGKILL)
         #expect(await eventually { closed.count == 1 })
