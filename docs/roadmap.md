@@ -33,17 +33,18 @@ In the order of development. Work after version 1 is a proposal: its order can c
 ## Version 1.2: tools for developers
 
 20. [Code](code-hosts.md) (built): pull requests, merge requests and builds from GitHub and GitLab.
-21. Long commands: a build or a test run in the terminal is over, or has failed. A client of the layer for outside programs.
-22. Local servers: what listens on which port, for which project, and stopping it.
-23. Containers: what runs, what fell over.
+21. Sessions on other computers over SSH (next, asked for by the first person to try the app): what Claude Code does on a server in the same list, and its requests answered from the notch. To prove first: an answer reaches the server for certain, and where the connection is lost Claude asks in its terminal as usual. Each request names the computer it comes from, and no other computer can pass for this Mac.
+22. Long commands: a build or a test run in the terminal is over, or has failed. A client of the layer for outside programs.
+23. Local servers: what listens on which port, for which project, and stopping it.
+24. Containers: what runs, what fell over.
 
 ## Later: a hub
 
-24. A file shelf with previews of `.3mf` and `.stl`.
-25. Print farm: print progress and new orders from LayerFlow3D.
-26. Quick input: a task for an agent or a note, by a hotkey.
-27. Everyday modules: music and timer, the next meeting, mail. Each after a check of what macOS lets an app read.
+25. A file shelf with previews of `.3mf` and `.stl`.
+26. Print farm: print progress and new orders from LayerFlow3D.
+27. Quick input: a task for an agent or a note, by a hotkey.
+28. Everyday modules: music and timer, the next meeting, mail. Each after a check of what macOS lets an app read.
 
 ## If it is given to others
 
-28. An icon, a disk image and [updates](updates.md) (built, the first version is 0.2.0). An Apple certificate, a Russian interface.
+29. An icon, a disk image and [updates](updates.md) (built, the first version is 0.2.0). An Apple certificate, a Russian interface.
