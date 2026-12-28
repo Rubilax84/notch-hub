@@ -6,7 +6,7 @@ import UpdateFeature
 /// signature is in Info.plist, written by build-app.sh into a build to give away only.
 @MainActor
 public final class SparkleUpdater: NSObject, Updater, @preconcurrency SPUStandardUserDriverDelegate {
-    private var tell: @MainActor (String?) -> Void = { _ in }
+    var tell: @MainActor (String?) -> Void = { _ in }
     private lazy var controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: self)
 
     /// `nil` for a build that knows no place for updates.

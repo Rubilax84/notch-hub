@@ -29,4 +29,15 @@ struct SparkleUpdaterTests {
         #expect(updater.supportsGentleScheduledUpdateReminders)
         #expect(updater.standardUserDriverShouldHandleShowingScheduledUpdate(SUAppcastItem.empty(), andInImmediateFocus: isInFocus) == isInFocus)
     }
+
+    @Test func onlyAVersionWithoutAWindowWaitsUntilItIsAnswered() throws {
+        let updater = try #require(try SparkleUpdater(for: bundle(["SUFeedURL", "SUPublicEDKey"])))
+        var told: [String?] = []
+        updater.tell = { told.append($0) }
+        updater.found("0.3.0", hasWindow: false)
+        updater.found("0.3.0", hasWindow: true)
+        updater.found("0.4.0", hasWindow: false)
+        updater.standardUserDriverWillFinishUpdateSession()
+        #expect(told == ["0.3.0", nil, "0.4.0", nil])
+    }
 }
