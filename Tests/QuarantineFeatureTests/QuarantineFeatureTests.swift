@@ -190,7 +190,16 @@ struct QuarantineStoreTests {
         await desk.store.look()
         desk.armed()
         desk.store.putBack(thing("a"))
-        #expect(desk.keeper.asked.isEmpty)
+        #expect(desk.store.steps.isEmpty)
+    }
+
+    @Test func aCardThatChangesIsTheSameCard() async {
+        let desk = await Desk(QuarantineShelf())
+        await desk.moves([thing("a")])
+        let before = desk.attention
+        desk.keeper.set(QuarantineShelf(things: [thing("a", digest: "other")]), .changed)
+        #expect(await eventually { desk.store.card?.thing.digest == "other" })
+        #expect(desk.attention == before, "the hub does not open anew for it")
     }
 
     @Test(arguments: [PuttingBack.impossible, .needs(command: "c")])
@@ -199,8 +208,9 @@ struct QuarantineStoreTests {
         #expect(!desk.store.canPutBack(desk.store.shelf!.things[0]))
         desk.armed()
         desk.store.putBack(desk.store.shelf!.things[0])
-        #expect(desk.keeper.asked.isEmpty)
-        #expect(!(await Desk(QuarantineShelf(things: [thing("a", isTaken: true)])).store.canPutBack(thing("a", isTaken: true))))
+        #expect(desk.store.steps.isEmpty)
+        let taken = thing("a", isTaken: true)
+        #expect(await !Desk(QuarantineShelf(things: [taken])).store.canPutBack(taken))
     }
 
     @Test func aClickOnACardThatHasJustComeDoesNothing() async throws {
@@ -209,8 +219,9 @@ struct QuarantineStoreTests {
         #expect(await eventually { desk.store.card != nil })
         let shown = try #require(desk.store.card).thing
         desk.store.putBack(shown)
+        #expect(desk.store.steps.isEmpty)
         desk.store.leave(shown)
-        #expect(desk.keeper.asked.isEmpty && desk.attention != nil)
+        #expect(desk.attention != nil)
         desk.armed()
         desk.store.moved()
         desk.store.leave(shown)

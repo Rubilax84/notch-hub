@@ -83,7 +83,7 @@ struct AskingDoorTests {
         }
     }
 
-    @Test(arguments: ["", "junk", #"{"version":2,"kind":"restore"}"#, #"{"version":1,"kind":"restore"}"#, #"{"version":1,"kind":"trust"}"#])
+    @Test(arguments: ["", "junk", #"{"version":2,"kind":"restore","item":\#(item())}"#, #"{"version":2,"kind":"restore"}"#, #"{"version":1,"kind":"restore"}"#, #"{"version":1,"kind":"trust"}"#])
     func whatIsNotUnderstoodGetsNoAnswer(text: String) async throws {
         try await with { door in
             let thing = try thing()
