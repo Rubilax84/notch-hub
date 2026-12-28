@@ -6,7 +6,7 @@ A small gauge of the Mac in the notch: how hard it works, how hot it is, and **w
 
 ## What is shown
 
-- **Tile, half as wide as the hub:** the use of the processor, large, with its last minute as a wave, the temperature, and the heaviest job: "swift-test, 2.4 cores". While the Mac chokes the tile is yellow, or red when it is hot, and says why in place of its name: "Mac is overloaded", "Mac lacks memory", "Mac is too hot".
+- **Tile, half as wide as the hub:** the use of the processor, large, with its last minute as a wave over the same grid as on the page, the temperature, and the heaviest job: "swift-test, 2.4 cores". While the Mac chokes the tile is yellow, or red when it is hot, and says why in place of its name: "Mac is overloaded", "Mac lacks memory", "Mac is too hot".
 - **Page:** four dials (processor, heat, memory, power of the whole Mac), the last minute with its peak, a second row of dials (each kind of core with its frequency, graphics with its power, the fan as a share of the most it can), and at the end the three heaviest jobs with a bar each.
 - **What a full ring is:** all cores, 100 °C, all memory. For power there is no figure for the most a chip can draw: the ring is full at 2.5 W for each core, as measured on an M5, and stays full beyond.
 - **A job is counted in cores**, 1.0 is one in full use. Its bar is compared with the heaviest one. A hammer marks a job in a project, a window an app, the apple what remains.

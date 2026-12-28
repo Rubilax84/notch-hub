@@ -17,13 +17,14 @@ It works in sessions started afterwards. Only the usual login is connected from 
 
 ## How it is built
 
-`LinkFeature` (offer, tile, page) and the settings know only the port `AgentLink`. `ClaudeLink` answers it with Claude Code's own commands: `plugin list --json`, `plugin marketplace add`, `plugin install`, `plugin update`, `plugin uninstall`, `plugin marketplace remove`. `CodexLink` does the same by `codex plugin list --json`, `marketplace add`, `add`, `remove` and `marketplace remove`. `AgentConnection` in `App` holds what belongs to one agent: its words, its store, and the name under which a "no" is remembered. A further agent is one more entry there. `ClaudeProgram` starts Claude for a login, for this and for the limits.
+`LinkFeature` (offer, tile, page) and the settings know only the port `AgentLink`. `ClaudeLink` answers it with Claude Code's own commands: `plugin list --json`, `plugin marketplace add`, `plugin install`, `plugin update`, `plugin uninstall`, `plugin marketplace remove`. `CodexLink` does the same by `codex plugin list --json --marketplace notch-hub-local`, `marketplace add`, `add`, `remove` and `marketplace remove`. `AgentConnection` in `App` holds what belongs to one agent: its words, its store, and the name under which a "no" is remembered. A further agent is one more entry there. `ClaudeProgram` starts Claude for a login, for this and for the limits.
 
 - **The hub never writes or reads the settings of either.** Each does it itself, by its commands, and tells how it stands.
 - **Connected** means: on for the whole login, without an error, and of the version that lies beside this app. A command that ended well is no proof; the list is asked again afterwards.
 - **Where the plugin lies:** Claude Code 2.1.358 reads it in place, from the folder of the app. A new version of the app needs nothing more. A Claude that keeps a copy is told to update it. When the app has moved, or its folder is gone, it is offered again, and connecting leads the old catalogue to the new place.
 - **Codex keeps a copy** and is told to take a newer one, which then has to be trusted anew. Where it knows the catalogue from another folder, that is taken out first. With a certificate the plugin changes only when the hook does; without one, with every build.
 - **Only folders with Claude's `.claude.json` count as logins.** Claude would make any other folder its own by being asked about it.
+- **Codex is asked for the hub's own catalogue only.** For a list of all plugins Codex 0.180 asks its server when somebody is signed in. On 2026-12-28 that did not answer for minutes, and the hub took it that there was no Codex.
 - One change at a time for each login. A look that began before a change does not undo it.
 
 ## Cost and safety

@@ -47,7 +47,8 @@ public struct CodexLinker: AgentLinker {
         return await list()?.has(Self.plugin) == false
     }
 
-    private func list() async -> PluginList? { await call(["list", "--json"]).flatMap(PluginList.init) }
+    /// Of our own catalogue only: for the others Codex 0.180 asks its server, and where that does not answer it waits for minutes.
+    private func list() async -> PluginList? { await call(["list", "--json", "--marketplace", Self.catalogue]).flatMap(PluginList.init) }
     private func run(_ arguments: [String]) async -> Bool { await call(arguments) != nil }
 
     /// `nil` also where there is no Codex, or it has never been used: it would make its folder by being asked.

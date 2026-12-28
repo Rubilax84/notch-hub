@@ -20,6 +20,7 @@ struct CodexLinkerTests {
             cd "$HOME/.codex"
             echo "$*" >> "$HOME/log"
             grep -qxF "$2 $3" "$HOME/fails" 2>/dev/null && exit 1
+            [ "$2" != list ] || [ "$4 $5" = "--marketplace notch-hub-local" ] || sleep 60 # its server does not answer
             case "$2 $3" in
               "list --json") cat "$HOME/says" 2>/dev/null || { [ -f on ] && echo '{"installed":[{"pluginId":"notch-hub@notch-hub-local","version":"'$(cat on)'","enabled":'$(cat enabled 2>/dev/null || echo true)'}]}' || echo '{"installed":[]}'; } ;;
               "marketplace add") [ ! -f from ] || [ "$(cat from)" = "$4" ] || exit 1; echo "$4" > from ;;
@@ -41,7 +42,8 @@ struct CodexLinkerTests {
         let linker = try linker()
         #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false)])
         #expect(await linker.link("codex"))
-        #expect(log == ["plugin list --json", "plugin marketplace add \(hub)", "plugin add notch-hub@notch-hub-local", "plugin list --json"])
+        let list = "plugin list --json --marketplace notch-hub-local"
+        #expect(log == [list, "plugin marketplace add \(hub)", "plugin add notch-hub@notch-hub-local", list])
         #expect(await linker.logins().map(\.isLinked) == [true])
         #expect(await linker.unlink("codex"))
         #expect(await linker.logins().map(\.isLinked) == [false])

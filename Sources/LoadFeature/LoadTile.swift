@@ -6,14 +6,23 @@ import SwiftUI
 struct LoadTile: View {
     let store: LoadStore
     let strain: StrainStore
+    private static let wave: CGFloat = 50, foot: CGFloat = 31, height: CGFloat = 150
+
+    /// Its squares are as large as those on the page, also where the tile has a row to itself.
+    private var grid: some View {
+        GeometryReader { place in
+            GraphGrid(columns: max(Int((place.size.width / 18).rounded()), 1), rows: 3, above: Self.height - Self.wave - Self.foot, below: Self.foot)
+        }
+    }
 
     var body: some View {
         // Until the first sample is there, in a few hundredths of a second, the places are kept as on most Macs.
         let sample = store.sample ?? .expected, dials = sample.dials(), colors = strain.shown?.colors ?? Dial.Kind.processor.colors
         ZStack(alignment: .bottom) {
             Wave(store.lastMinute.wave, colors: colors)
-                .frame(height: 50)
-                .padding(.bottom, 31)
+                .frame(height: Self.wave)
+                .background { grid }
+                .padding(.bottom, Self.foot)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 4) {
                     TileHead(strain.shown?.symbol ?? "cpu.fill", strain.shown?.name ?? "Mac", colors[0])
@@ -28,7 +37,7 @@ struct LoadTile: View {
             }
             .padding(12)
         }
-        .frame(minHeight: 150, maxHeight: .infinity)
+        .frame(minHeight: Self.height, maxHeight: .infinity)
         .accessibilityHidden(true) // the tile is one button, and says it all
         .task { await store.look() }
     }
