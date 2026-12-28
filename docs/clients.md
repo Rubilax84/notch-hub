@@ -89,4 +89,4 @@ A request, then `waiting`, `failed`, `working`, `finished`; among equals the lat
 
 ## First users
 
-envai (limits), a build script, 3MF Gallery and LayerFlow3D (print progress, new orders). The contract stays marked as unstable until two of them are served well.
+A build script, 3MF Gallery and LayerFlow3D (print progress, new orders). The contract stays marked as unstable until two of them are served well.

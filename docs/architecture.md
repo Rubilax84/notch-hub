@@ -113,6 +113,18 @@ flowchart TD
   Adapter --> Core
   Adapter --> Transport
   Hook[notch-hook] --> Transport
+  App --> QuarF[QuarantineFeature]
+  App --> Envai[EnvaiAdapter]
+  QuarF --> Quarantine
+  QuarF --> Kit
+  QuarF --> Shell
+  QuarF --> Style
+  Envai --> Quarantine
+  Envai --> Programs
+  Envai --> SystemWatch
+  Envai --> Transport
+  Envai --> VisibleText
+  EnvaiHelper[notch-envai] --> Transport
 ```
 
 | Target | Its one job | It changes when | Must not know |
@@ -139,6 +151,10 @@ flowchart TD
 | `GitHubCode`, `GitLabCode` | Ask one host and translate its answer | that host changes | each other, views |
 | `MacNews` | Tell when asking is of use: display and network | the Mac tells it in another way | hosts, views |
 | `CodeFeature` | Asking in time, the tile, the page and the glance | the code screen changes | programs, formats |
+| `Quarantine` | What a thing in quarantine is, and the port to whoever keeps it ([envai.md](envai.md)) | what is told of it changes | envai, views |
+| `EnvaiAdapter` | Ask envai, translate its answer, and answer what it asks | envai changes a format | views, requests of agents |
+| `notch-envai` | Carry envai's question to the app and the answer back | almost never | what the bytes mean |
+| `QuarantineFeature` | The card, the tile and the page of the quarantine | that screen changes | envai's formats, programs |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
 
 The Claude plugin that registers the hook is packaging, not a module.
