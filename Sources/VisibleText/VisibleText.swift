@@ -10,13 +10,17 @@ extension String {
     private func spelled(keepsLines: Bool) -> String {
         // Most text is done with here.
         guard !utf8.allSatisfy({ (0x20..<0x7F).contains($0) || keepsLines && ($0 == 0x0A || $0 == 0x09) }) else { return self }
-        var marks = MarkCount()
-        return unicodeScalars.reduce(into: "") { text, scalar in
+        var marks = MarkCount(), text = String.UnicodeScalarView()
+        text.reserveCapacity(utf8.count)
+        for scalar in unicodeScalars {
             let isBreak = scalar == "\n" || scalar == "\t"
-            let isSpelled = isBreak ? !keepsLines : scalar.isHidden || scalar.looksPlain || marks.isTooMuch(scalar)
-            marks.follow(scalar, isSpelled: isSpelled)
-            text += isSpelled ? scalar.spelled : String(scalar)
+            // Asked for once: to look it up takes longer than all the rest.
+            let category = scalar.properties.generalCategory
+            let isSpelled = isBreak ? !keepsLines : scalar.isHidden(category) || scalar.looksPlain || marks.isTooMuch(category)
+            marks.follow(category, isSpelled: isSpelled)
+            if isSpelled { text.append(contentsOf: scalar.spelled.unicodeScalars) } else { text.append(scalar) }
         }
+        return String(text)
     }
 }
 
@@ -27,8 +31,8 @@ extension Unicode.Scalar {
         return "\u{27E8}U+" + String(repeating: "0", count: max(0, 4 - number.count)) + number + "\u{27E9}"
     }
 
-    fileprivate var isHidden: Bool {
-        switch properties.generalCategory {
+    fileprivate func isHidden(_ category: Unicode.GeneralCategory) -> Bool {
+        switch category {
         case .control, .format, .lineSeparator, .paragraphSeparator, .privateUse, .surrogate, .unassigned: true
         // Another space than the usual one is another character to a shell.
         case .spaceSeparator: self != " "
@@ -37,16 +41,18 @@ extension Unicode.Scalar {
         default: properties.isDefaultIgnorableCodePoint || self == "\u{2800}" || self == "\u{FFFC}" || self == "\u{27E8}"
         }
     }
+}
 
-    fileprivate var isMark: Bool {
-        switch properties.generalCategory {
+private extension Unicode.GeneralCategory {
+    var isMark: Bool {
+        switch self {
         case .nonspacingMark, .spacingMark, .enclosingMark: true
         default: false
         }
     }
 
-    fileprivate var isLetter: Bool {
-        switch properties.generalCategory {
+    var isLetter: Bool {
+        switch self {
         case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter: true
         default: false
         }
@@ -60,11 +66,9 @@ private struct MarkCount {
     /// How many more there is room for on what came last.
     private var room = 0
 
-    func isTooMuch(_ scalar: Unicode.Scalar) -> Bool {
-        scalar.isMark && (room == 0 || scalar.properties.generalCategory == .enclosingMark)
-    }
+    func isTooMuch(_ category: Unicode.GeneralCategory) -> Bool { category.isMark && (room == 0 || category == .enclosingMark) }
 
-    mutating func follow(_ scalar: Unicode.Scalar, isSpelled: Bool) {
-        if isSpelled { room = 0 } else if scalar.isMark { room -= 1 } else { room = scalar.isLetter ? Self.most : 0 }
+    mutating func follow(_ category: Unicode.GeneralCategory, isSpelled: Bool) {
+        if isSpelled { room = 0 } else if category.isMark { room -= 1 } else { room = category.isLetter ? Self.most : 0 }
     }
 }
