@@ -10,7 +10,7 @@ For whoever builds the next module, a person or an agent. The why is in [archite
 2. **Port.** If it takes data from outside, declare what it needs as a protocol beside its rules, in the feature or, when an adapter must see it too, in a small target of its own. Not in `Core`: that belongs to the agents. Views and rules know only the protocol.
 3. **Adapter.** A target of its own that knows the app, the system call or the file format. Only this one knows it.
 4. **Feature target** `<Name>Feature`, depending on `HubKit`, `HubStyle` and `NotchShell`: a store, a tile, a page, and a factory that returns a `HubModule`. Draw with the parts of `HubStyle`; what two modules need belongs there.
-5. **Wiring in `App`:** a file that puts the concrete parts together, as `ClaudeModule.swift` does, and one line in `AppDelegate`, in the place where the module is to stand.
+5. **Wiring in `App`:** a file that puts the concrete parts together, as `ClaudeModule.swift` does, and one `Plugin` in `Wiring.swift`, in the place where the module is to stand: its id (the same as the module's, and never changed, for the settings remember it), name, picture, one short line and how to make it. The user can switch it off; then it is ended, and switching it on makes a new one. So nothing may outlive `run`.
 6. **Tests**, with `ModuleContract` among them.
 
 ## The smallest module

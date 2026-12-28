@@ -26,7 +26,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 14. [Open at login](open-at-login.md) (built): a switch in the settings, off until the user turns it on.
 15. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. Some of the later items become its clients.
 16. Built-in integrations for Codex (sessions and answers) and Antigravity (sessions only), in the same list.
-17. Settings: which config folders to show, when external displays get the capsule.
+17. [Settings](settings.md) (built): plugins on and off, answering on and off, background sessions, when external displays get the capsule.
 18. A fallback for reading sessions, in case Claude changes its file format.
 
 ## Version 1.2: tools for developers

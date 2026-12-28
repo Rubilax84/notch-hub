@@ -42,7 +42,7 @@ The card does not follow the pointer once it is shown, and the next one in the q
 | `glance` | What would you put beside the camera now, and how urgent is it? | It is never beside the camera |
 | `section` | Which tiles do you have for the overview, and what is on the page behind them? | It is not in the open hub; one without tiles at the moment is left out as well |
 | `attention` | Is there something that cannot wait? | It never opens the hub |
-| `run` | Work until you are cancelled | Every module has it |
+| `run` | Work until you are cancelled; the user can switch a module off at any time | Every module has it |
 
 A module says **what** it has, never **where** it goes or that it comes before another. `Arbiter` decides: beside the camera the most urgent, among equals the first in order; a page that wants attention stays until it is over. `TileGrid` lays the tiles out, two halves in a row. `ModuleHub` runs the modules, knows which page is open on which display (`OpenPages`), and makes one `HubSignal` of them for the shell. The order of the modules is one list in `App`.
 
@@ -166,7 +166,8 @@ actor RequestBroker {
   func follow(_ source: some RequestSource) async
   func decide(_ id: RequestID, _ decision: Decision) async -> Delivery
   func leaveToAgent(_ id: RequestID)
-  func releaseAll()                            // sleep, screen lock
+  func releaseAll()                            // screen lock
+  func setAccepting(_ isAccepting: Bool)       // shut, every request goes back at once
   func update(_ sessions: [Session])
   func snapshots() -> AsyncStream<[RequestCard]>
 }
@@ -208,7 +209,7 @@ enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEven
 4. `RequestBroker` admits it under the id of its connection. Claude gives no `tool_use_id`, so session and command are never used to match an answer.
 5. On a click the broker checks the deadline and consumes the id, both before its first `await`, then writes once. No retry.
 6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice; news that began before the request came is about an earlier one and does not count. A notice ends when its session leaves `waiting`, or after the time of a card.
-7. An answer that was `sent` takes the card away. After `gone` or `uncertain` the card stays in front and says in one line to check in Claude, until it is dismissed or the time of a card is over.
+7. An answer that was `sent` takes the card away. After `gone` or `uncertain` the card says in one line to check in Claude, behind any request that can still be answered, until it is dismissed or the time of a card is over.
 
 The deadline starts at 60 s. The hook waits 70 s for an answer, and Claude stops it after 90 s, so the app is the one to end a request. It is tuned per kind of client after step 1.
 
@@ -234,6 +235,7 @@ Left out on purpose (YAGNI): modules loaded at run time, settings for things nob
 
 - `ClaudeConfigFolders` finds `.claude` and `.claude-<profile>` in the home folder. A watch on the home folder's own list of files (not on what is inside its folders) notices one that is made or removed later.
 - `ClaudeSessionSource` reads `sessions/<pid>.json` in each: name, folder, status, times. Transcripts and the keys beside these files are never opened.
+- A session started to print one answer (`claude -p`, or an SDK) is a background session and is left out of the list, unless it waits for the user or the settings ask for all. Its file does not tell: started from another session it carries that one's `entrypoint`. So the arguments of its process are looked through for `-p` and go no further. The broker and the cards know it all the same.
 - A Claude that the hub has started itself, directly or through another program, is not a session: it is only asked something ([limits.md](limits.md)). Its ancestors are looked up at each scan, about 0.04 ms for a session.
 - A session counts as live when its process runs and started at the recorded time, since process ids are reused. The end of a process is watched too: a killed session leaves its file behind.
 - A folder that is closed to us, or whose files nobody understands while their processes run, is a failure, not an empty list ([integrations.md](integrations.md)). Reading it again waits for a change, and longer after each failure, up to 8 s; other folders are read as ever.
@@ -246,13 +248,14 @@ macOS has no public way to ask whether a display is in full screen. `CoveredDisp
 ## Security
 
 - **Reading a request:** the socket is in a checked folder with mode 0700, and the hook checks the code of the listening app, by its audit token, against the requirement in `requirement.txt` beside it. With a certificate (`git config notchhub.identity <SHA-1>`, a free Apple Development one is enough) `build-app.sh` writes the hub's identifier and the team: any build of that team passes, and the plugin stays the same, byte for byte, until the hook itself changes. Without one it writes the hash of the very build it has made (`cdhash`); then the plugin has to be updated after every build of the app, and until then the hook stays silent. A named certificate that cannot be used ends the build, it never falls back. The helper is signed ad hoc in both cases, since a certificate would add the time of signing. No file or an unreadable one: nothing is sent.
-- **Answering:** the press and the release of the mouse must hit the same request. Buttons are dead for 0.4 s after the front card, its layout or its display changes. A new request never replaces the card in front.
+- **Answering:** the press and the release of the mouse must hit the same request. Buttons are dead for 0.4 s after the front card, its layout or its display changes. A new request never replaces another one in front. It does go before a card that only tells something, which would hide it until its time is up; the buttons are dead then as after any change.
 - **What is shown is what will run.** Nothing is cut silently: every field of a tool's input is in the request, and the folder it runs in stands on the card the whole way, with `~` for the home folder. What cannot be shown in full cannot be allowed, and what does not fit into the card has to be scrolled to its end before "Allow" works. Two steps see to it that two different texts never look the same:
   - `visible` in `VisibleText` spells out by number (`⟨U+202E⟩`) what is not seen or changes how others are seen: control, direction and invisible characters, other spaces than the usual one, more than two marks on a letter, any mark on something else, and the bracket `⟨` itself. In a name (`visibleInLine`) line breaks and tabs too. Every name that comes from outside goes through it, on the card and in the lists: of sessions in their adapter, of jobs, logins and models in the types that carry them.
   - It spells out as well what passes for a plain sign or digit and is none, such as the minus sign in `−−dry-run` or a Greek question mark for `;`. Which these are was measured (`LookAlikes.swift`): Unicode's list of what is mistaken for what, drawn beside the plain sign in the font of the card. The short dash "–" is among them, so it stands spelled out in the name of a session too.
   - `ExactText` in `AgentsFeature` draws commands, field names and the folder. Each character is drawn by itself in its stored order from left to right, so that letters written from the right turn nothing around; each row is as tall as its tallest sign. What this Mac has no picture of is spelled out there. What counts as one character but goes on without end, as letters of some languages do, is drawn in parts, so that nothing runs out of the box. Beside the text a line that begins has its number, when there are several, and a row that only goes on has an arrow; a space at the end of a row is a faint dot, a tab an arrow. These marks are drawn, not written: VoiceOver reads the text alone, and no text can stand in their margin.
   - A request nested more than 32 levels deep is a notice. That is found out before it is read (`JSONOutline`), since reading some 170 levels ended the whole app.
   - Not told apart: letters of different alphabets that look alike (Latin and Cyrillic "a").
+- **The gate:** requests are taken in only while all of this holds: the user wants to answer from the notch, the module that draws the cards runs, a display has room for the hub, the Mac is awake, and the user's session is on the screen (`AnsweringGate`). When one of these ends, every open request goes back to Claude at once and new ones are not held for a moment. The socket stays open, since it is also the lock against a second copy. Changes are carried out one after the other and none is left out, so that off and on again still lets go. A locked screen lets go once and does not shut the gate: that sign is undocumented, and an unlocking never told would shut it for good.
 - **Traces:** commands and file contents stay out of logs, errors and the disk. The closed notch and what VoiceOver says by itself tell only that something is asked.
 - **Limits:** frame size (1 MiB to start), 32 connections, 2 s to send a request. When a client cannot be taken in, as with no file handles left, the server leaves its door for 1 s and tries again, for as long as it takes; open requests go on meanwhile, and whoever comes then is asked by Claude itself. Nothing on the screen says so. A second copy of the app is stopped by a lock taken before it touches the socket.
 - **Not offered:** "always allow" and global hotkeys. A hotkey can hit a card nobody has read.

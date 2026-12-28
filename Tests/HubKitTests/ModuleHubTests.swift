@@ -312,7 +312,8 @@ struct ChangingModulesTests {
         part.changes.tell()
         #expect(signals == 1 && hub.signal.attention == nil)
         hub.open(module, in: visit) // a click on the tile that is just fading away
-        #expect(hub.page(in: visit) == nil)
+        hub.set([Part("new", log).module("a")])
+        #expect(!hub.tiles.isEmpty && hub.page(in: visit) == nil) // and does not open the page of the one that comes after it
     }
 
     /// The card of the new one must not be announced while that of the old one is drawn.

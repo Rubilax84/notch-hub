@@ -23,14 +23,11 @@ public final class ModuleHub {
     public init(_ modules: [HubModule]) { set(modules) }
 
     /// From now on these are the modules of the hub, in this order. One that was there already goes on undisturbed. One that is not among them
-    /// any more is ended, and nothing it says is heard.
+    /// any more is ended, and nothing of it is shown.
     public func set(_ next: [HubModule]) {
         precondition(Set(next.map(\.id)).count == next.count, "two modules with one id")
         let old = Set(modules.map(\.instance)), kept = Set(next.map(\.instance))
-        for module in modules where !kept.contains(module.instance) {
-            module.changes.listener = {}
-            runs[module.id]?.cancel()
-        }
+        for module in modules where !kept.contains(module.instance) { runs[module.id]?.cancel() }
         modules = next
         for module in next where !old.contains(module.instance) {
             module.changes.listener = { [weak self] in self?.refresh() }

@@ -153,6 +153,10 @@ struct RequestEngineTests {
         #expect(await cards { $0.isEmpty }.isEmpty)
     }
 
+    @Test func takesNothingInBeforeItIsToldThatSomebodyIsThere() async {
+        #expect(await !RequestEngine().broker.isAccepting)
+    }
+
     @Test func aSecondCopyDoesNotStart() throws {
         try engine.start(in: SocketFolder(scratch.url))
         defer { engine.stop() }
