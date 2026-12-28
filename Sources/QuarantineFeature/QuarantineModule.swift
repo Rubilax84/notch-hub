@@ -2,21 +2,48 @@ import HubKit
 import HubStyle
 import NotchShell
 import Quarantine
+import SwiftUI
 
 extension HubModule {
-    /// What envai has moved away, with a card for each when it happens. `copy` puts a text on the clipboard.
-    public static func quarantine(_ store: QuarantineStore, changes: ModuleChanges, copy: @escaping (String) -> Void) -> HubModule {
+    /// What envai has moved away, with a card for each when it happens, and the agent it holds back. `copy` puts a text on the clipboard.
+    public static func quarantine(_ store: QuarantineStore, starts: StartStore, changes: ModuleChanges, copy: @escaping (String) -> Void) -> HubModule {
         HubModule(
-            id: ID("envai"), name: "envai", changes: changes, run: { await store.follow() }, glance: { Glance(store) },
+            id: ID("envai"), name: "envai", changes: changes, run: { await follow(store, starts) }, glance: { Glance(starts) ?? Glance(store) },
             section: ModuleSection(tiles: { ModuleTile.quarantine(store).map { [$0] } ?? [] }, seen: { store.closed() }) { _ in
                 QuarantinePage(store: store, copy: copy)
             },
-            attention: ModuleAttention(current: { Attention(store.card) }) { _ in QuarantineCard(store: store, copy: copy) }
+            // Somebody waits for the one, nobody for the other.
+            attention: ModuleAttention(current: { Attention(starts.start) ?? Attention(store.card) }) { _ in
+                EnvaiCard(starts: starts, store: store, copy: copy)
+            }
         )
+    }
+
+    private static func follow(_ store: QuarantineStore, _ starts: StartStore) async {
+        async let quarantine: Void = store.follow()
+        async let waiting: Void = starts.follow()
+        _ = await (quarantine, waiting)
+    }
+}
+
+private struct EnvaiCard: View {
+    let starts: StartStore
+    let store: QuarantineStore
+    let copy: (String) -> Void
+
+    var body: some View {
+        if starts.start != nil { StartCard(store: starts) } else { QuarantineCard(store: store, copy: copy) }
     }
 }
 
 extension Glance {
+    /// As long as an agent waits.
+    @MainActor
+    init?(_ store: StartStore) {
+        guard store.start != nil else { return nil }
+        self.init(urgency: .waiting, symbol: QuarantineWords.symbol, color: Palette.yellow, label: "An agent waits for you to let it start")
+    }
+
     /// Until the user has looked. It says how many, and nothing of what they are called.
     @MainActor
     init?(_ store: QuarantineStore) {
@@ -30,6 +57,11 @@ extension Glance {
 }
 
 extension Attention {
+    init?(_ start: StoppedStart?) {
+        guard let start else { return nil }
+        self.init(id: start.id, title: "Trust This?", announcement: "An agent waits for you to let it start")
+    }
+
     init?(_ card: QuarantineStore.Card?) {
         guard let card else { return nil }
         self.init(id: card.id, title: "Quarantine", announcement: "envai moved something to quarantine")

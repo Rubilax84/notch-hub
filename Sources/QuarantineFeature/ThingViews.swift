@@ -36,7 +36,7 @@ struct ThingDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Reason.all(of: thing)) { ReasonView(reason: $0) }
+            ForEach(Reason.all(of: thing.findings)) { ReasonView(reason: $0) }
             if thing.timesBefore > 0 {
                 Text("It was moved \(thing.timesBefore == 1 ? "once" : "\(thing.timesBefore) times") before. Something on this Mac installs it again.")
                     .font(.system(size: 12))
@@ -68,11 +68,11 @@ struct Reason: Identifiable, Equatable {
     var id: String { says }
 
     /// In the order they were found.
-    static func all(of thing: QuarantinedThing) -> [Reason] {
+    static func all(of findings: [QuarantinedThing.Finding]) -> [Reason] {
         var order: [String] = []
-        for finding in thing.findings where !order.contains(finding.says) { order.append(finding.says) }
+        for finding in findings where !order.contains(finding.says) { order.append(finding.says) }
         return order.map { says in
-            let places = thing.findings.filter { $0.says == says }
+            let places = findings.filter { $0.says == says }
             return Reason(says: says, means: places.lazy.compactMap(\.means).first, places: places)
         }
     }
@@ -81,7 +81,7 @@ struct Reason: Identifiable, Equatable {
     var title: String { "It " + says }
 }
 
-private struct ReasonView: View {
+struct ReasonView: View {
     let reason: Reason
 
     var body: some View {
@@ -102,7 +102,7 @@ private struct ReasonView: View {
     }
 }
 
-private struct AdviceStyle: LabelStyle {
+struct AdviceStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             configuration.icon.font(.system(size: 11)).foregroundStyle(Palette.yellow).accessibilityHidden(true)
@@ -115,7 +115,7 @@ extension QuarantinedThing.Finding {
     var place: String { line.map { "\(file), line \($0)" } ?? file }
 }
 
-private struct Part<Content: View>: View {
+struct Part<Content: View>: View {
     let title: String
     let content: Content
 

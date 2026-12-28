@@ -3,13 +3,20 @@ import Quarantine
 import Synchronization
 import Transport
 
-/// Where envai asks back before it puts something back, and leaves its notices. Any program of the user can have envai ask, so only what
-/// the user has just clicked on is allowed, exactly as it was shown; everything else is denied at once.
+/// Where envai asks back before it puts something back, asks about a start it has stopped, and leaves its notices. Any program of the user can have envai ask, so only what
+/// the user has just clicked on is put back, exactly as it was shown; everything else is denied at once.
 final class AskingDoor: Sendable {
     private struct Question: Decodable {
         let version: Int
         let kind: String
         let item: EnvaiListing.Item?
+        let start: EnvaiStart?
+    }
+
+    private enum Answer {
+        case now(String)
+        /// By the desk, once the user has clicked.
+        case later
     }
 
     private struct State {
@@ -22,6 +29,8 @@ final class AskingDoor: Sendable {
     private let home: String
     /// Whether the hub is anywhere on the screen.
     private let canShow: @Sendable () async -> Bool
+    /// For the starts that wait for the user.
+    let desk = StartDesk()
     private let state = Mutex(State())
 
     init(in folder: SocketFolder, home: String, canShow: @escaping @Sendable () async -> Bool) {
@@ -38,8 +47,15 @@ final class AskingDoor: Sendable {
         state.withLock { $0.isOpen = true }
         await withTaskCancellationHandler {
             for await event in server.events {
-                guard case .received(let connection, let payload) = event else { continue }
-                if let answer = await answer(to: payload, onNotice) { _ = await connection.reply(Data(answer.utf8)) } else { connection.close() }
+                switch event {
+                case .closed(let id): desk.closed(id)
+                case .received(let connection, let payload):
+                    switch await answer(to: payload, from: connection, onNotice) {
+                    case .now(let answer): _ = await connection.reply(Data(answer.utf8))
+                    case .later: break
+                    case .none: connection.close()
+                    }
+                }
             }
         } onCancel: {
             server.stop()
@@ -54,17 +70,22 @@ final class AskingDoor: Sendable {
         return await work()
     }
 
+    static func answer(_ isAllowed: Bool) -> String { isAllowed ? #"{"version":1,"answer":"allow"}"# : #"{"version":1,"answer":"deny"}"# }
+
     /// `nil` for what is not understood: no answer is no yes, and envai tells its notice in another way.
-    private func answer(to payload: Data, _ onNotice: () -> Void) async -> String? {
+    private func answer(to payload: Data, from connection: any Connection, _ onNotice: () -> Void) async -> Answer? {
         guard let question = try? JSONDecoder().decode(Question.self, from: payload), question.version == EnvaiListing.version else { return nil }
         switch question.kind {
         case "restore":
             guard let item = question.item else { return nil }
-            return takes(QuarantinedThing(item, home: home)) ? #"{"version":1,"answer":"allow"}"# : #"{"version":1,"answer":"deny"}"#
+            return .now(Self.answer(takes(QuarantinedThing(item, home: home))))
+        case "start":
+            guard let start = question.start, await canShow() else { return nil }
+            return desk.takes(StoppedStart(start, id: connection.id, home: home), on: connection) ? .later : nil
         case "notice":
             guard await canShow() else { return nil }
             onNotice()
-            return #"{"version":1,"shown":true}"#
+            return .now(#"{"version":1,"shown":true}"#)
         default: return nil
         }
     }

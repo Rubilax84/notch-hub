@@ -6,6 +6,11 @@ import Transport
 // by build-app.sh. Without that it asks nobody.
 signal(SIGPIPE, SIG_IGN)
 
+// Without envai nobody waits for the answer, and what the user is shown has to go: Ctrl+C at a start ends envai alone.
+let envai = DispatchSource.makeProcessSource(identifier: getppid(), eventMask: .exit, queue: .global())
+envai.setEventHandler { exit(0) }
+envai.activate()
+
 let arguments = CommandLine.arguments.dropFirst()
 let run = AskRun(
     // envai gives no arguments. Only a test names another folder and another app.

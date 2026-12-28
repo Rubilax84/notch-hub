@@ -15,7 +15,8 @@ extension HubModule {
             meetingIn: SocketFolder(.applicationSupportDirectory.appending(path: "NotchHub/envai", directoryHint: .isDirectory)),
             canShow: { await isShown() }
         )
-        return .quarantine(QuarantineStore(keeper: keeper) { changes.tell() }, changes: changes) { text in
+        let starts = StartStore(keeper: keeper) { changes.tell() }
+        return .quarantine(QuarantineStore(keeper: keeper) { changes.tell() }, starts: starts, changes: changes) { text in
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }

@@ -61,6 +61,11 @@ public struct EnvaiKeeper: QuarantineKeeper {
     }
 }
 
+extension EnvaiKeeper: StartKeeper {
+    public func starts() -> AsyncStream<StartEvent> { door.desk.starts() }
+    public func answer(_ id: StoppedStart.ID, isTrusted: Bool) async { await door.desk.answer(id, with: AskingDoor.answer(isTrusted)) }
+}
+
 /// `FolderWatcher` belongs to one queue; this one can be let go of from anywhere.
 private final class Watcher: @unchecked Sendable { // `watcher` is touched on `queue` only
     private let queue = DispatchQueue(label: "NotchHub.EnvaiKeeper", qos: .utility)

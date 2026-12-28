@@ -1,6 +1,7 @@
 import Foundation
 import Programs
 import Quarantine
+import Synchronization
 import SystemWatch
 import Testing
 import TestSupport
@@ -80,6 +81,60 @@ struct AskingDoorTests {
             }
             await door.wanting(thing) {}
             #expect(await ask(restore()) == deny, "the click is over")
+        }
+    }
+
+    private let start = #"{"version":1,"kind":"start","start":{"agent":"Claude","folder":"/h/shop","files":[{"path":"/h/shop/CLAUDE.md","digest":"d","findings":[{"file":"/h/shop/CLAUDE.md","line":3,"rule":"fetch-run","says":"downloads code","means":"m","text":"curl\u202E"}]}]}}"#
+
+    /// What the desk has said so far.
+    private final class Heard: Sendable {
+        private let all = Mutex<[StartEvent]>([])
+        var events: [StartEvent] { all.withLock { $0 } }
+        var asked: [StoppedStart] { events.compactMap { if case .asks(let start) = $0 { start } else { nil } } }
+        func listen(to desk: StartDesk) -> Task<Void, Never> {
+            let starts = desk.starts()
+            return Task { for await event in starts { all.withLock { $0.append(event) } } }
+        }
+    }
+
+    @Test(arguments: [true, false]) func aStartWaitsForItsAnswerAndHoldsUpNothingElse(isTrusted: Bool) async throws {
+        try await with { door in
+            let heard = Heard(), listening = heard.listen(to: door.desk)
+            defer { listening.cancel() }
+            async let answer = ask(start)
+            #expect(await eventually { heard.asked.count == 1 })
+            let asked = try #require(heard.asked.first)
+            #expect(asked.agent == "Claude" && asked.folder == "~/shop")
+            #expect(asked.files == [.init(place: "~/shop/CLAUDE.md", findings: [.init(file: "CLAUDE.md", line: 3, says: "downloads code", means: "m", text: "curl⟨U+202E⟩")])])
+            #expect(await ask(start) == nil, "one at a time")
+            #expect(await ask(restore()) == deny, "the door goes on answering")
+            await door.desk.answer(UUID(), with: AskingDoor.answer(true))
+            await door.desk.answer(asked.id, with: AskingDoor.answer(isTrusted))
+            #expect(await answer == (isTrusted ? allow : deny))
+            #expect(heard.asked.count == 1)
+            async let next = ask(start)
+            #expect(await eventually { heard.asked.count == 2 }, "then the next can be asked about")
+            await door.desk.answer(try #require(heard.asked.last).id, with: AskingDoor.answer(false))
+            #expect(await next == deny)
+        }
+    }
+
+    @Test func aStartIsNotAskedAboutWhereNobodyCanSeeIt() async throws {
+        await with(canShow: false) { door in
+            let heard = Heard(), listening = heard.listen(to: door.desk)
+            defer { listening.cancel() }
+            #expect(await ask(start) == nil && heard.events.isEmpty)
+        }
+    }
+
+    @Test func aStartIsAskedAboutOnlyWhileSomebodyListens() async throws {
+        await with { door in
+            #expect(await ask(start) == nil, "nobody listens")
+            let heard = Heard(), listening = heard.listen(to: door.desk)
+            async let answer = ask(start)
+            #expect(await eventually { heard.asked.count == 1 })
+            listening.cancel()
+            #expect(await answer == nil, "the one who asked the user has gone")
         }
     }
 
@@ -221,6 +276,27 @@ struct EnvaiHelperTests {
                 continuation.resume(returning: (String(decoding: printed, as: UTF8.self), process.terminationStatus))
             }
         }
+    }
+
+    /// As Ctrl+C at a start: envai is gone, and the program it had started has nobody to tell.
+    @Test func hangsUpWhenEnvaiIsGone() async throws {
+        let scratch = try ScratchFolder(), server = try SocketServer(in: SocketFolder(scratch.url)), received = Counter(), closed = Counter()
+        let listening = Task {
+            for await event in server.events { if case .received = event { received.add() } else { closed.add() } }
+        }
+        let helper = Bundle(for: ScratchFolder.self).bundleURL.deletingLastPathComponent().appending(path: "notch-envai").path, own = try ownRequirement()
+        try Data("{}".utf8).write(to: scratch.url.appending(path: "question"))
+        let shell = Process()
+        shell.executableURL = URL(filePath: "/bin/sh")
+        shell.arguments = ["-c", #""$1" "$2" "$3" < "$2/question"; true"#, "sh", helper, scratch.url.path, own]
+        shell.standardOutput = FileHandle.nullDevice
+        try shell.run()
+        #expect(await eventually { received.count == 1 })
+        #expect(closed.count == 0)
+        kill(shell.processIdentifier, SIGKILL)
+        #expect(await eventually { closed.count == 1 })
+        server.stop()
+        await listening.value
     }
 
     @Test func bringsTheAnswerOfTheAppItKnowsAndNothingElse() async throws {

@@ -22,28 +22,16 @@ struct QuarantineCard: View {
 }
 
 private struct CardBody: View {
-    /// Room for a few findings. What is longer is scrolled.
-    private static let tallest: CGFloat = 300
-
     let thing: QuarantinedThing
     let store: QuarantineStore
     let copy: (String) -> Void
-    @State private var height: CGFloat = 0
     /// Its end has been on the screen: before that there is no putting it back.
     @State private var isRead = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ThingTitle(thing: thing, words: "envai keeps it away from your agents").padding(12).frame(maxWidth: .infinity, alignment: .leading).onTile(.warning)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ThingDetails(thing: thing).padding(.horizontal, 6)
-                    Color.clear.frame(height: 1).onScrollVisibilityChange { if $0 { isRead = true } }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            }
-            .frame(height: min(height, Self.tallest))
-            .scrollBounceBehavior(.basedOnSize)
+            ReadToItsEnd(isRead: $isRead) { ThingDetails(thing: thing).padding(.horizontal, 6) }
             ThingActions(thing: thing, store: store, isRead: isRead, copy: copy, leave: { store.leave(thing) })
         }
         .padding(.horizontal, 14)

@@ -35,6 +35,20 @@ private final class FakeKeeper: QuarantineKeeper {
     }
 }
 
+private final class FakeGatekeeper: StartKeeper {
+    struct Answer: Equatable { let id: UUID, isTrusted: Bool }
+    private let state = Mutex<(listener: AsyncStream<StartEvent>.Continuation?, answers: [Answer])>((nil, []))
+    var isHeard: Bool { state.withLock { $0.listener != nil } }
+    var answers: [Answer] { state.withLock { $0.answers } }
+    func say(_ event: StartEvent) { _ = state.withLock { $0.listener?.yield(event) } }
+    func starts() -> AsyncStream<StartEvent> { AsyncStream { continuation in state.withLock { $0.listener = continuation } } }
+    func answer(_ id: UUID, isTrusted: Bool) async { state.withLock { $0.answers.append(Answer(id: id, isTrusted: isTrusted)) } }
+}
+
+private func stopped() -> StoppedStart {
+    StoppedStart(id: UUID(), agent: "Claude", folder: "~/shop", files: [.init(place: "~/shop/CLAUDE.md", findings: thing("a").findings)])
+}
+
 private func thing(_ id: String, digest: String = "d", isTaken: Bool = false, timesBefore: Int = 0, links: [String] = []) -> QuarantinedThing {
     QuarantinedThing(
         id: id, digest: digest, name: "skill-\(id)", place: "~/.claude/skills/\(id)", isTaken: isTaken, moved: .now.addingTimeInterval(-90), timesBefore: timesBefore,
@@ -46,6 +60,8 @@ private func thing(_ id: String, digest: String = "d", isTaken: Bool = false, ti
 private final class Desk {
     let keeper: FakeKeeper
     let store: QuarantineStore
+    let gatekeeper = FakeGatekeeper()
+    let starts: StartStore
     let module: HubModule
     private(set) var copied: [String] = []
     private let clock: Clock
@@ -70,9 +86,10 @@ private final class Desk {
         let store = QuarantineStore(keeper: keeper, now: { clock.now }, sleep: { try await clock.sleep($0) }) { changes.tell() }
         (self.keeper, self.clock, self.store) = (keeper, clock, store)
         let copies = Copies()
-        module = .quarantine(store, changes: changes) { copies.all.append($0) }
-        running = Task { await store.follow() }
-        #expect(await eventually { keeper.isHeard })
+        starts = StartStore(keeper: gatekeeper, now: { clock.now }) { changes.tell() }
+        module = .quarantine(store, starts: starts, changes: changes) { copies.all.append($0) }
+        running = Task { [module] in await module.run() }
+        #expect(await eventually { keeper.isHeard && gatekeeper.isHeard })
         await store.look()
     }
 
@@ -237,7 +254,53 @@ struct QuarantineStoreTests {
 
     @Test func itEndsWhenItIsTurnedOff() async {
         let keeper = FakeKeeper(QuarantineShelf()), changes = ModuleChanges()
-        #expect(await ModuleContract.endsWhenCancelled(.quarantine(QuarantineStore(keeper: keeper) {}, changes: changes) { _ in }))
+        #expect(await ModuleContract.endsWhenCancelled(.quarantine(QuarantineStore(keeper: keeper) {}, starts: StartStore(keeper: FakeGatekeeper()) {}, changes: changes) { _ in }))
+    }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1)))
+struct StartStoreTests {
+    private func desk(asking start: StoppedStart) async -> Desk {
+        let desk = await Desk(QuarantineShelf())
+        desk.gatekeeper.say(.asks(start))
+        #expect(await eventually { desk.attention != nil })
+        return desk
+    }
+
+    @Test(arguments: [true, false]) func theAnswerGoesToTheStartThatWasShown(isTrusted: Bool) async {
+        let start = stopped(), desk = await desk(asking: start)
+        #expect(desk.attention?.id == start.id && desk.glance?.urgency == .waiting)
+        #expect(desk.attention?.announcement.contains("shop") == false, "said aloud to the whole room")
+        #expect(ModuleContract.breaches(of: desk.module) == [])
+        desk.starts.answer(start, isTrusted: isTrusted)
+        #expect(desk.attention != nil, "it has only just come")
+        desk.armed()
+        desk.starts.answer(stopped(), isTrusted: isTrusted)
+        #expect(desk.attention != nil, "another one")
+        desk.starts.answer(start, isTrusted: isTrusted)
+        #expect(desk.attention == nil && desk.glance == nil)
+        desk.armed()
+        desk.starts.answer(start, isTrusted: isTrusted)
+        #expect(await eventually { !desk.gatekeeper.answers.isEmpty })
+        #expect(desk.gatekeeper.answers == [.init(id: start.id, isTrusted: isTrusted)])
+    }
+
+    @Test func itGoesWhenNobodyWaitsForTheAnswer() async {
+        let start = stopped(), desk = await desk(asking: start)
+        desk.gatekeeper.say(.over(UUID()))
+        desk.gatekeeper.say(.over(start.id))
+        #expect(await eventually { desk.attention == nil })
+        desk.armed()
+        desk.starts.answer(start, isTrusted: true)
+        #expect(desk.gatekeeper.answers.isEmpty)
+    }
+
+    @Test func aStartGoesBeforeWhatWasMovedWhichComesAfterIt() async {
+        let start = stopped(), desk = await desk(asking: start)
+        await desk.moves([thing("a")])
+        #expect(desk.attention?.id == start.id)
+        desk.starts.answer(start, isTrusted: false)
+        #expect(desk.attention?.id == desk.store.card?.id && desk.attention != nil)
     }
 }
 
@@ -253,7 +316,7 @@ struct QuarantineWordsTests {
     @Test func eachReasonIsExplainedOnceWithAllItsPlaces() {
         func finding(_ says: String, _ means: String?, _ line: Int?) -> QuarantinedThing.Finding { .init(file: "f", line: line, says: says, means: means, text: "t") }
         let all = [finding("hides things", nil, 1), finding("erases a disk", "It could delete.", nil), finding("hides things", "You cannot see it.", 9)]
-        let reasons = Reason.all(of: QuarantinedThing(id: "a", digest: "d", name: "n", place: "p", files: [], findings: all))
+        let reasons = Reason.all(of: all)
         #expect(reasons.map(\.title) == ["It hides things", "It erases a disk"])
         #expect(reasons.map(\.means) == ["You cannot see it.", "It could delete."])
         #expect(reasons[0].places.map(\.place) == ["f, line 1", "f, line 9"] && reasons[1].places.map(\.place) == ["f"])

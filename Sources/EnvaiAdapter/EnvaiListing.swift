@@ -56,9 +56,7 @@ extension QuarantinedThing {
             id: item.id, digest: item.digest, name: URL(filePath: item.original).lastPathComponent.visibleInLine,
             place: item.original.shortened(from: home).visibleInLine, isTaken: item.isTaken, moved: try? Date(item.movedAt, strategy: .iso8601),
             timesBefore: item.timesBefore, files: item.files.map(\.visibleInLine), links: item.links.map(\.visibleInLine),
-            findings: item.findings.map {
-                Finding(file: ($0.inside ?? $0.file.shortened(from: home)).visibleInLine, line: $0.line, says: $0.says.visibleInLine, means: $0.means?.visibleInLine, text: $0.text.visible)
-            }
+            findings: item.findings.map { Finding($0, home: home) }
         )
     }
 }
@@ -66,6 +64,40 @@ extension QuarantinedThing {
 extension LeftThing {
     init(_ left: EnvaiListing.Left, home: String) {
         self.init(place: left.path.shortened(from: home).visibleInLine, why: left.why.visibleInLine)
+    }
+}
+
+/// What envai asks when a danger stops a start.
+struct EnvaiStart: Decodable {
+    struct File: Decodable {
+        let path: String
+        let findings: [EnvaiListing.Item.Finding]
+    }
+
+    let agent: String
+    let folder: String
+    let files: [File]
+}
+
+extension StoppedStart {
+    init(_ start: EnvaiStart, id: UUID, home: String) {
+        self.init(
+            id: id, agent: start.agent.visibleInLine, folder: start.folder.shortened(from: home).visibleInLine,
+            files: start.files.map { file in
+                // The whole way to it stands above them.
+                let name = URL(filePath: file.path).lastPathComponent
+                return File(place: file.path.shortened(from: home).visibleInLine, findings: file.findings.map { .init($0, home: home, inside: name) })
+            }
+        )
+    }
+}
+
+private extension QuarantinedThing.Finding {
+    init(_ found: EnvaiListing.Item.Finding, home: String, inside: String? = nil) {
+        self.init(
+            file: (inside ?? found.inside ?? found.file.shortened(from: home)).visibleInLine, line: found.line, says: found.says.visibleInLine,
+            means: found.means?.visibleInLine, text: found.text.visible
+        )
     }
 }
 
