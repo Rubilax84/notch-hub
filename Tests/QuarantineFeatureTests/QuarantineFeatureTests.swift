@@ -106,6 +106,13 @@ struct QuarantineStoreTests {
         }
     }
 
+    @Test func whatWasThereIsNoNewsAlsoWhenTheFirstAnswerFailed() async {
+        let desk = await Desk(nil)
+        desk.keeper.set(QuarantineShelf(things: [thing("a")]), .changed)
+        #expect(await eventually { desk.tiles.count == 1 })
+        #expect(desk.glance == nil && desk.attention == nil)
+    }
+
     @Test func whatIsMovedNowOpensTheHubOneAfterTheOther() async throws {
         let desk = await Desk(QuarantineShelf(things: [thing("a")]))
         await desk.moves([thing("a"), thing("b"), thing("c")])

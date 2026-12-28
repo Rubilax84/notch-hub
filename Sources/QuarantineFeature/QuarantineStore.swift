@@ -73,7 +73,7 @@ public final class QuarantineStore {
         guard !Task.isCancelled else { return }
         let ids = Set(latest?.things.map(\.id) ?? [])
         news = news.intersection(ids).union(known.map { ids.subtracting($0) } ?? []) // what is there at first is no news
-        if known == nil { known = ids }
+        if known == nil, latest != nil { known = ids }
         steps = steps.filter { ids.contains($0.key) }
         withAnimation(Motion.change) { shelf = latest }
         refresh()

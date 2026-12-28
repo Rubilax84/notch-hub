@@ -57,7 +57,18 @@ struct RequestCardTests {
         try await Task.sleep(for: .milliseconds(60))
     }
 
-    @Test func growsOutOfTheNotchAndClosesBackIntoIt() async throws {
+    @Test func standsOpenUnderTheNotchAndEndsInIt() async throws {
+        let shell = shell()
+        defer { end(shell) }
+        let panel = try panel(shell), id = await desk.ask()
+        #expect(await desk.isFront(id))
+        #expect(await eventually { SurfaceFrame(of: panel).map { $0.width > 410 && $0.height > 150 && abs($0.top - screen.frame.maxY) < 1 } == true })
+        desk.pass()
+        desk.press(.leave, id)
+        #expect(await eventually { SurfaceFrame(of: panel).map { $0.width < 190 && $0.height < 34 } == true && panel.frame == Self.notch.integral })
+    }
+
+    @Test(.onlyByEye) func growsOutOfTheNotchAndClosesBackIntoIt() async throws {
         let shell = shell()
         defer { end(shell) }
         let panel = try panel(shell)

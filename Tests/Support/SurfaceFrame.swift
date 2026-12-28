@@ -1,4 +1,10 @@
 import AppKit
+import Testing
+
+extension Trait where Self == ConditionTrait {
+    /// How smoothly something moves is looked at by a person on the real display. A busy Mac drops frames, and a test then fails for nothing.
+    public static var onlyByEye: Self { .disabled("the smoothness of an animation is checked live, by a person") }
+}
 
 /// What is drawn in a window at one moment: the opaque part of it, in screen coordinates.
 @MainActor

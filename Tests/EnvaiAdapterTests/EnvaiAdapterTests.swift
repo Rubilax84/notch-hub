@@ -83,6 +83,16 @@ struct AskingDoorTests {
         }
     }
 
+    @Test func twoClicksDoNotDisturbEachOther() async throws {
+        try await with { door in
+            let first = try thing(), second = try thing(item("another"))
+            await door.wanting(first) {
+                await door.wanting(second) { #expect(await ask(restore(item("another"))) == allow) }
+                #expect(await ask(restore()) == allow, "the end of the second leaves the first")
+            }
+        }
+    }
+
     @Test(arguments: ["", "junk", #"{"version":2,"kind":"restore","item":\#(item())}"#, #"{"version":2,"kind":"restore"}"#, #"{"version":1,"kind":"restore"}"#, #"{"version":1,"kind":"trust"}"#])
     func whatIsNotUnderstoodGetsNoAnswer(text: String) async throws {
         try await with { door in

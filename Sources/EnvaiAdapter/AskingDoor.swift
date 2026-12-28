@@ -14,7 +14,8 @@ final class AskingDoor: Sendable {
 
     private struct State {
         var isOpen = false
-        var wanted: QuarantinedThing?
+        /// By id: a second click may come before envai has asked about the first.
+        var wanted: [String: QuarantinedThing] = [:]
     }
 
     private let folder: SocketFolder
@@ -48,8 +49,8 @@ final class AskingDoor: Sendable {
 
     /// While `work` runs, a question about `thing` is answered with yes.
     func wanting<Result>(_ thing: QuarantinedThing, _ work: () async -> Result) async -> Result {
-        state.withLock { $0.wanted = thing }
-        defer { state.withLock { $0.wanted = nil } }
+        state.withLock { $0.wanted[thing.id] = thing }
+        defer { state.withLock { $0.wanted[thing.id] = nil } }
         return await work()
     }
 
@@ -71,8 +72,8 @@ final class AskingDoor: Sendable {
     /// Once: a second question about the same is another one.
     private func takes(_ thing: QuarantinedThing) -> Bool {
         state.withLock { state in
-            guard state.wanted == thing else { return false }
-            state.wanted = nil
+            guard state.wanted[thing.id] == thing else { return false }
+            state.wanted[thing.id] = nil
             return true
         }
     }
