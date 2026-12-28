@@ -215,9 +215,10 @@ struct RequestBrokerTests {
             id: RequestID(), request: PermissionRequest(source: .test, sessionID: nil, folder: nil, tool: nil, parts: []), obstacle: obstacle, patience: patience, reply: FakeReply()
         ))
         if obstacle == nil { #expect(await cards().first?.kind == .answerable(deadline: start.advanced(by: .seconds(seconds)))) }
-        await clock.advance(by: .seconds(seconds - 1))
+        clock.advance(by: .seconds(seconds - 1))
+        try? await Task.sleep(for: .milliseconds(30)) // time for one that is over too soon
         #expect(await cards().count == 1)
-        await clock.advance(by: .seconds(2))
+        clock.advance(by: .seconds(2))
         await waitUntil { await cards().isEmpty }
         #expect(await cards().isEmpty)
     }

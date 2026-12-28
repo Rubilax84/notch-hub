@@ -68,6 +68,13 @@ struct CodexRequestTests {
         #expect(self.read("Bash", #"{"command":"\#(long)"}"#).obstacle == .tooLong)
     }
 
+    /// Why it cannot be answered is said, not how long it is.
+    @Test func whatCannotBeMadeOutIsNotCalledLong() {
+        let request = PermissionRequest(source: .codex, sessionID: nil, folder: nil, tool: String(repeating: "t", count: HookRequest.textLimit + 1), parts: [])
+        for reason in [NoticeReason.unreadable, .needsMoreThanYesOrNo] { #expect(HookRequest(request, obstacle: reason).obstacle == reason) }
+        #expect(HookRequest(request, obstacle: .notAllTold).obstacle == .tooLong && HookRequest(request, obstacle: nil).obstacle == .tooLong)
+    }
+
     @Test func whatCannotBeSeenIsMadeVisible() {
         #expect(!texts(read("Bash", #"{"command":"ls \u202e x","sandbox_permissions":"require_escalated"}"#))[0].contains("\u{202E}"))
     }

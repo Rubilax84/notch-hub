@@ -88,3 +88,20 @@ struct CodexLinkerTests {
         #expect(CodexLinker(folder: URL(filePath: hub)) == nil)
     }
 }
+
+/// The real Codex with a home folder of the test's own: NOTCH_LIVE=<folder of build-app.sh> swift test --filter LiveCodexLink
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["NOTCH_LIVE"]?.hasPrefix("/") == true))
+struct LiveCodexLink {
+    @Test func linksAndUnlinks() async throws {
+        let home = try ScratchHome(), dist = try #require(ProcessInfo.processInfo.environment["NOTCH_LIVE"])
+        try home.write(".codex/config.toml")
+        let made = CodexLinker(folder: URL(filePath: dist).appending(path: "codex"), programs: LocalPrograms(home: home.url)), linker = try #require(made), began = ContinuousClock.now
+        #expect(await linker.logins().map(\.isLinked) == [false])
+        print("PRINT look", began.duration(to: .now))
+        #expect(await linker.link("codex"))
+        #expect(await linker.link("codex")) // once more does no harm
+        #expect(await linker.logins().map(\.isLinked) == [true])
+        #expect(await linker.unlink("codex"))
+        #expect(await linker.logins().map(\.isLinked) == [false])
+    }
+}

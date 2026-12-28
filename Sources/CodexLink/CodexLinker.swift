@@ -37,7 +37,7 @@ public struct CodexLinker: AgentLinker {
             // Known from another folder, where an older hub was.
             guard await run(["marketplace", "remove", Self.catalogue]), await run(["marketplace", "add", folder.path]) else { return false }
         }
-        guard await run(["add", Self.plugin]) else { return false } // also brings an older copy up to date
+        _ = await run(["add", Self.plugin]) // also brings an older copy up to date; what became of it the list tells
         return await list()?.runs(Self.plugin, version: version) == true
     }
 
