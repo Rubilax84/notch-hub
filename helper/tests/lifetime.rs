@@ -2,12 +2,12 @@
 
 mod common;
 
-use common::{Bridge, Hub, LONG, Server, asker};
+use common::{Bridge, Hub, LONG, Server, asker, eventually};
 use notch_remote::bridge;
-use notch_remote::frame::{Kind, NOBODY};
+use notch_remote::frame::{Frame, Kind, NOBODY};
 use notch_remote::pace::Pace;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
@@ -50,13 +50,30 @@ fn a_hub_that_says_nothing_is_dead() {
 fn it_gives_signs_of_life_and_only_counts_words_of_the_hub() {
     let server = Server::new();
     let (ours, theirs) = UnixStream::pair().unwrap();
-    let pace = Pace { silence: Duration::from_secs(2), sign: Duration::from_millis(100), ..Pace::default() };
-    let (home, processes, output) = (server.home(), server.processes(), theirs.try_clone().unwrap());
-    let run = thread::spawn(move || bridge::run(theirs, output, &home, processes, pace).is_ok());
-    // It hears nothing, and what it says itself, or a hook does, is no word of the hub.
-    let signs = (0..).map_while(|_| notch_remote::frame::Frame::read(&mut &ours).unwrap_or(None)).take_while(|_| !run.is_finished());
-    assert!(signs.filter(|frame| frame.kind == Kind::Alive).take(5).count() == 5);
+    let pace =
+        Pace { silence: Duration::from_secs(2), sign: Duration::from_millis(100), sessions: Duration::from_millis(100), ..Pace::default() };
+    let (home, processes, line) = (server.home(), server.processes(), theirs.try_clone().unwrap());
+    let run = thread::spawn(move || {
+        let is_well = bridge::run(theirs, line.try_clone().unwrap(), &home, processes, pace).is_ok();
+        line.shutdown(std::net::Shutdown::Both).unwrap();
+        is_well
+    });
+    // It hears nothing of the hub, though there is news of a session all the time.
+    let start = Instant::now();
+    let mut signs = 0;
+    let mut news = 0;
+    while let Ok(Some(frame)) = Frame::read(&mut &ours) {
+        assert!(start.elapsed() < LONG, "it goes on without a hub");
+        match frame.kind {
+            Kind::Alive => signs += 1,
+            Kind::Sessions => news += 1,
+            _ => continue,
+        }
+        server.starts(7, news, &[]);
+        server.write(".claude/sessions/7.json", "{}");
+    }
     assert!(run.join().unwrap());
+    assert!(signs >= 5 && news >= 5, "{signs} {news}");
 }
 
 /// The later one gets all that is asked from then on. The earlier one must not take the socket away with it.
@@ -102,8 +119,8 @@ fn a_deaf_hook_holds_up_nobody() {
     assert_eq!(hub.expect(Kind::Delivered).0, id);
     assert_eq!(common::printed(hook), "yes");
     // It was hung up on, in the middle of the answer.
+    eventually("it is hung up on", || (&deaf).write(b"x").is_err());
     let mut got = Vec::new();
-    thread::sleep(Duration::from_millis(600));
     deaf.read_to_end(&mut got).unwrap();
     assert!(!got.is_empty() && got.len() < 1_000_000);
     hub.say(Kind::Answer, lost, b"yes");

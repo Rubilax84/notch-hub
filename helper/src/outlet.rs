@@ -46,6 +46,8 @@ mod tests {
     use super::*;
     use crate::frame::{Kind, NOBODY};
     use std::io;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Instant;
 
     /// A connection that stands still.
@@ -72,12 +74,26 @@ mod tests {
         assert!(start.elapsed() < Duration::from_secs(30));
     }
 
+    /// Takes its time, and tells how often it was written to.
+    struct Slow(Arc<AtomicUsize>);
+
+    impl Write for Slow {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            thread::sleep(Duration::from_millis(2));
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
     #[test]
     fn the_last_words_go_out() {
-        let (mut from, to) = io::pipe().unwrap();
-        let outlet = Outlet::new(to);
+        let written = Arc::new(AtomicUsize::new(0));
+        let outlet = Outlet::new(Slow(written.clone()));
         assert!((0..50).all(|_| outlet.say(Frame::bare(Kind::Alive, NOBODY))));
         outlet.close(Duration::from_secs(30));
-        assert_eq!((0..).map_while(|_| Frame::read(&mut from).unwrap()).count(), 50);
+        assert_eq!(written.load(Ordering::SeqCst), 50);
     }
 }

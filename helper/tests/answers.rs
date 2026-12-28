@@ -9,6 +9,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::time::Duration;
 
 #[test]
 fn an_answer_comes_back_to_the_one_who_asked() {
@@ -191,6 +192,7 @@ fn who_does_not_keep_to_the_rules_holds_up_nobody() {
     let mut bridge = Bridge::start(&server);
     let mut half = UnixStream::connect(server.socket()).unwrap();
     half.write_all(b"\0\0\0").unwrap();
+    half.set_read_timeout(Some(Duration::from_secs(15))).unwrap(); // later all are hung up on, since nobody speaks for the hub
     let mut wrong = UnixStream::connect(server.socket()).unwrap();
     Frame::bare(Kind::Answer, NOBODY).write(&mut wrong).unwrap();
     assert_eq!(wrong.read(&mut [0]).unwrap(), 0);
@@ -220,7 +222,7 @@ fn more_than_enough_are_turned_away() {
     // It is free once its thread is gone.
     eventually("a seat", || {
         let mut one = UnixStream::connect(server.socket()).unwrap();
-        one.set_read_timeout(Some(std::time::Duration::from_millis(200))).unwrap();
+        one.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
         Frame::new(Kind::Request, NOBODY, b"\0x".to_vec()).unwrap().write(&mut one).is_ok() && one.read(&mut [0]).is_err()
     });
     bridge.hub.expect(Kind::Request);
@@ -246,6 +248,6 @@ fn a_hook_does_not_wait_for_ever() {
     fs::create_dir(server.home().join(".notch-hub")).unwrap();
     mode(&server.home().join(".notch-hub"), 0o700);
     let _listener = UnixListener::bind(server.socket()).unwrap();
-    let patience = std::time::Duration::from_millis(100);
+    let patience = Duration::from_millis(100);
     assert_eq!(hook::ask(&b"x"[..], &server.home(), &server.processes(), |_| None, patience), None);
 }

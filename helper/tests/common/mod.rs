@@ -190,8 +190,12 @@ impl Bridge {
         Bridge { child, hub }
     }
 
+    /// What it ends with, at once: after a while it would also end because nobody speaks to it.
     pub fn code(&mut self) -> Option<i32> {
-        self.child.wait().unwrap().code()
+        let start = Instant::now();
+        let code = self.child.wait().unwrap().code();
+        assert!(start.elapsed() < Duration::from_secs(15));
+        code
     }
 }
 
