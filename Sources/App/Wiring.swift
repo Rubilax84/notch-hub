@@ -10,8 +10,8 @@ extension [Plugin] {
     static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences) -> [Plugin] {
         [
             Plugin(
-                id: "agents", name: "Sessions", symbol: "sparkles", color: Palette.blue, summary: "Claude Code sessions, and answers to what they ask.",
-                make: { .claude(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences) },
+                id: "agents", name: "Sessions", symbol: "sparkles", color: Palette.blue, summary: "Claude, Codex and Antigravity at work.",
+                make: { .agents(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences) },
                 willEnd: { engine.gate.set(.drawn, false) } // before the cards are gone from the screen
             ),
             Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory.") {

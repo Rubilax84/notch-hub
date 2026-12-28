@@ -9,7 +9,7 @@ struct SessionLine: View {
 
     var body: some View {
         SessionButton(row: row, height: 36, action: action) { now in
-            NameLine(row.session.name, in: row.project, size: 13.5)
+            NameLine(row.session.name, in: row.place, size: 13.5)
             Spacer(minLength: 0)
             Text(row.state(at: now)).monospacedDigit().foregroundStyle(row.status.color).fixedSize()
         }
@@ -26,7 +26,7 @@ struct SessionEntry: View {
         SessionButton(row: row, height: Self.height, action: action) { now in
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.session.name).font(.system(size: 13.5, weight: .semibold))
-                Text(row.project).foregroundStyle(.quiet)
+                Text(row.place).foregroundStyle(.quiet)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 1) {
@@ -60,7 +60,7 @@ private struct SessionButton<Content: View>: View {
             }
             .buttonStyle(RowButtonStyle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(row.session.name), \(row.project), \(row.status.title), \(row.time(at: context.date))")
+            .accessibilityLabel("\(row.session.name), \(row.place), \(row.status.title), \(row.time(at: context.date))")
             .accessibilityHint("Opens this session")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, action)

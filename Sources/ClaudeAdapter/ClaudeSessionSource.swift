@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import SystemWatch
 
 /// Live Claude Code sessions from every config folder in the home folder, also from one that is made later.
 /// Those that `hub`, this app, has started itself are left out.

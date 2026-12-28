@@ -2,6 +2,7 @@
 import Core
 import Foundation
 import Synchronization
+import SystemWatch
 import Testing
 import TestSupport
 
@@ -457,36 +458,6 @@ struct ClaudeConfigFoldersTests {
 }
 
 struct BackgroundSessionTests {
-    private func arguments(_ count: Int32, _ text: String) -> [UInt8] { withUnsafeBytes(of: count, Array.init) + Array(text.utf8) }
-
-    @Test(arguments: [
-        (2, "/bin/claude\0\0\0claude\0-p\0HOME=/\0", true), (2, "/bin/claude\0claude\0--print\0", true),
-        (3, "/bin/claude\0claude\0\0-p\0", true),                 // an empty one before it
-        (1, "/bin/claude\0claude\0-p\0", false),                  // the environment begins there
-        (1, "/bin/claude\0-p\0", false),                          // its own name
-        (2, "/bin/claude\0claude\0say -p now\0", false), (2, "/bin/claude\0claude\0-pc\0", false),
-        (9, "/bin/claude\0claude\0-p", false), (-1, "/bin/claude\0claude\0-p\0", false), (2, "", false), (2, "\0\0", false),
-    ] as [(Int32, String, Bool)])
-    func anArgumentCountsOnlyAsAWhole(count: Int32, text: String, isThere: Bool) {
-        arguments(count, text).withUnsafeBytes { #expect(ProcessArguments($0).contains(anyOf: ["-p", "--print"]) == isThere) }
-    }
-
-    @Test func fewerBytesThanANumberAreNoArguments() {
-        [UInt8](arrayLiteral: 1, 0).withUnsafeBytes { #expect(!ProcessArguments($0).contains(anyOf: ["-p"])) }
-    }
-
-    @Test func theSystemTellsTheArgumentsOfAProcess() throws {
-        let process = Process(), input = Pipe()
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", "read line", "name", "-p"]
-        process.standardInput = input
-        try process.run()
-        defer { try? input.fileHandleForWriting.close(); process.waitUntilExit() }
-        let system = SystemProcessInspector(), id = process.processIdentifier
-        #expect(system.wasStarted(id, withAnyOf: ["-p"]) && !system.wasStarted(id, withAnyOf: ["--print"]))
-        #expect(!system.wasStarted(0, withAnyOf: ["-p"]) && !system.wasStarted(Int32.max, withAnyOf: ["-p"]))
-    }
-
     @Test(arguments: [(nil, false, false), ("cli", false, false), ("claude-desktop", true, true), ("sdk-cli", false, true), ("sdk-ts", false, true)] as [(String?, Bool, Bool)])
     func aSessionStartedToPrintAnAnswerIsInTheBackground(entrypoint: String?, isPrinting: Bool, isBackground: Bool) throws {
         let folder = try TemporaryFolder()

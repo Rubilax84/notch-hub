@@ -12,7 +12,7 @@ public protocol ProcessInspecting: Sendable {
 extension ProcessInspecting {
     /// The process, the one that started it, and so on up to `launchd`, which is not told. Each is looked up only when it is
     /// asked for. The end is certain: a parent may be gone, and an id that is used again could close a ring.
-    func lineage(of processID: Int32) -> PrefixSequence<UnfoldFirstSequence<Int32>> {
+    public func lineage(of processID: Int32) -> PrefixSequence<UnfoldFirstSequence<Int32>> {
         sequence(first: processID) { child in parent(of: child).flatMap { $0 > 1 ? $0 : nil } }.prefix(32)
     }
 }

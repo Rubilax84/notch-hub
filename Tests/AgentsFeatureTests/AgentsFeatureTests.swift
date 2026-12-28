@@ -72,9 +72,10 @@ struct AgentsStoreTests {
         await store.follow(ListSource(lists: [[stranger]], source: other))
         #expect(Set(store.rows.map(\.id)).count == 2)
         #expect(store.session(stranger.id)?.name == "stranger" && store.session(nil) == nil)
+        #expect(Set(store.rows.map(\.place)) == ["a · Claude", "x · Another"])
 
         await store.follow(ListSource([.failing(.unreadable)])) // one that fails leaves the other alone
-        #expect(store.rows.map(\.session.name) == ["stranger"])
+        #expect(store.rows.map(\.session.name) == ["stranger"] && store.rows.map(\.place) == ["x"], "whose it is goes without saying")
         #expect(store.failures.map(\.source) == [.test] && store.failures.map(\.reason) == [.unreadable])
         await store.follow(ListSource([.failing(.noAccess, showing: [session("a", .idle)])], source: .test))
         #expect(store.rows.count == 2 && store.failures.map(\.reason) == [.noAccess])
@@ -121,11 +122,11 @@ struct SessionTilesTests {
 
     @Test func eachThatWaitsHasATileUpToTwo() {
         #expect(ids([]).isEmpty)
-        #expect(ids(rows(.waiting)) == ["waiting 0 1"])
-        #expect(ids(rows(.waiting, .waiting)) == ["waiting 0 1", "waiting 1 1"])
+        #expect(ids(rows(.waiting)) == ["waiting Claude 0 1"])
+        #expect(ids(rows(.waiting, .waiting)) == ["waiting Claude 0 1", "waiting Claude 1 1"])
         let five = SessionTiles(rows(.waiting, .waiting, .waiting, .waiting, .waiting))
         #expect(five.waiting.count == 2 && five.moreWaiting == 3)
-        #expect(ids(rows(.waiting, .waiting, .waiting, .working)) == ["waiting 0 1", "waiting 1 1", "more waiting", "others"])
+        #expect(ids(rows(.waiting, .waiting, .waiting, .working)) == ["waiting Claude 0 1", "waiting Claude 1 1", "more waiting", "others"])
     }
 
     @Test func theOthersShareOneWithRoomForFour() {

@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import SystemWatch
 
 extension AgentSource {
     public static let claude = AgentSource(name: "Claude")
@@ -34,14 +35,5 @@ public struct ClaudeConfigFolders: Sendable {
         let name = folder.lastPathComponent
         if name == Self.usual { return nil }
         return name.hasPrefix(Self.furtherPrefix) ? String(name.dropFirst(Self.furtherPrefix.count)) : configFolder
-    }
-}
-
-private extension URL {
-    /// The same place by its real path, or this very path when there is nothing yet.
-    var withoutLinks: URL {
-        guard let real = realpath(path(percentEncoded: false), nil) else { return self }
-        defer { free(real) }
-        return URL(filePath: String(cString: real), directoryHint: .isDirectory)
     }
 }

@@ -2,7 +2,7 @@ import CoreServices
 import Foundation
 
 /// Calls back when a file in one of the folders is created, changed or removed.
-final class FolderWatcher {
+public final class FolderWatcher {
     private final class Callback {
         let run: () -> Void
         init(_ run: @escaping () -> Void) { self.run = run }
@@ -11,7 +11,7 @@ final class FolderWatcher {
     private let stream: FSEventStreamRef
 
     /// `onChange` runs on `queue`. Returns `nil` when the system refuses the stream.
-    init?(folders: [URL], queue: DispatchQueue, onChange: @escaping () -> Void) {
+    public init?(folders: [URL], queue: DispatchQueue, onChange: @escaping () -> Void) {
         var context = FSEventStreamContext(
             version: 0,
             info: Unmanaged.passRetained(Callback(onChange)).toOpaque(),

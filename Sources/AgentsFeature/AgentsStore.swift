@@ -17,10 +17,12 @@ public final class AgentsStore {
     }
 
     public var rows: [SessionRow] {
-        tracker.sessions
+        let shown = tracker.sessions
             .filter { showsBackground || !$0.isBackground || $0.activity == .waiting } // whoever waits for the user is never hidden
-            .map { SessionRow(session: $0, isFinished: tracker.finished.contains($0.id)) }
-            .sorted { ($0.status.rank, $1.session.since, $0.session.id.value) < ($1.status.rank, $0.session.since, $1.session.id.value) }
+        let isMixed = Set(shown.map(\.id.source)).count > 1
+        return shown
+            .map { SessionRow(session: $0, isFinished: tracker.finished.contains($0.id), namesAgent: isMixed) }
+            .sorted { ($0.status.rank, $1.session.since, $0.session.id.value, $0.session.id.source.name) < ($1.status.rank, $0.session.since, $1.session.id.value, $1.session.id.source.name) }
     }
 
     /// Sources that are there and cannot be read, by name.
@@ -64,10 +66,13 @@ public struct SessionRow: Identifiable, Equatable {
 
     public let session: Session
     public let status: Status
+    /// Whose session it is, where the list has those of more than one app.
+    let agent: String?
     public var id: ID { ID(session: session.id, processID: session.processID) }
 
-    init(session: Session, isFinished: Bool) {
+    init(session: Session, isFinished: Bool, namesAgent: Bool = false) {
         self.session = session
+        agent = namesAgent ? session.id.source.name : nil
         status = switch session.activity {
         case .waiting: .waiting
         case .working: .working

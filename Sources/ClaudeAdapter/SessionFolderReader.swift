@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import SystemWatch
 
 /// What one look into a `sessions` folder gave.
 struct FolderReading: Equatable, Sendable {

@@ -1,5 +1,6 @@
 import AppKit
 import Core
+import SystemWatch
 
 /// Takes the user to a session: to the session itself where its app has a link for that,
 /// otherwise to the app it runs in, such as a terminal or an editor.
