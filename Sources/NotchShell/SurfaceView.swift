@@ -40,7 +40,7 @@ final class SurfaceModel {
 /// The black surface around the camera: a compact row, and the content under it when open.
 struct SurfaceView<Content: View>: View {
     let model: SurfaceModel
-    let switches: [any MenuSwitch]
+    let commands: [MenuCommand]
     let onHover: (Bool) -> Void
     let onClick: () -> Void
     @ViewBuilder let content: (HubPage) -> Content
@@ -79,7 +79,7 @@ struct SurfaceView<Content: View>: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { model.drawnSize = $0 }
         .onHover(perform: onHover)
         .onTapGesture(perform: onClick)
-        .contextMenu { SurfaceMenu(switches: switches) }
+        .contextMenu { SurfaceMenu(commands: commands) }
         .animation(isOpen ? Motion.opening : Motion.closing, value: model.mode)
         .animation(Motion.change, value: model.signal)
         .transaction { if reduceMotion { $0.animation = nil } }
@@ -107,7 +107,7 @@ struct SurfaceView<Content: View>: View {
         return SurfaceHeader(
             title: attention.map { HubTitle(text: $0.title) } ?? title ?? HubTitle(text: model.signal.title),
             detail: attention?.detail, cameraWidth: model.layout.cameraWidth
-        ) { SurfaceMenu(switches: switches) }
+        ) { SurfaceMenu(commands: commands) }
     }
 
     private var compactRow: some View {

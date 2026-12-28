@@ -15,6 +15,7 @@ final class NotchPanel: NSPanel {
         hasShadow = false
         isMovable = false
         hidesOnDeactivate = false
+        canHide = false // the hub hides to give the keyboard back, and stays seen
         becomesKeyOnlyIfNeeded = true
         animationBehavior = .none
         let hosting = NSHostingView(rootView: content)

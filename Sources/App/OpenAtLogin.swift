@@ -1,4 +1,3 @@
-import NotchShell
 import Observation
 import ServiceManagement
 
@@ -20,8 +19,7 @@ struct MacLoginItem: LoginItem {
 
 /// The switch for it. Off until the user turns it on.
 @MainActor @Observable
-final class OpenAtLogin: MenuSwitch {
-    let title = "Open at Login" // the words of the Dock and of System Settings
+final class OpenAtLogin {
     private(set) var isOn = false
     @ObservationIgnored private let item: any LoginItem
 

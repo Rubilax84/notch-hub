@@ -4,7 +4,7 @@ import SwiftUI
 /// The hub on every display. Knows how it looks and where it stands, not what it shows.
 @MainActor
 public final class NotchShell<Content: View> {
-    private let switches: [any MenuSwitch]
+    private let commands: [MenuCommand]
     private let onClose: () -> Void
     private let content: (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     private let surroundings: Surroundings
@@ -14,20 +14,20 @@ public final class NotchShell<Content: View> {
     private var observers: [any NSObjectProtocol] = []
     private var clickMonitors: [Any] = []
 
-    /// `switches` stand in the menu of the hub. `onClose` tells that the user has looked at the overview and it is closed again.
+    /// `commands` stand in the menu of the hub. `onClose` tells that the user has looked at the overview and it is closed again.
     public convenience init(
-        signal: HubSignal, switches: [any MenuSwitch] = [], onClose: @escaping () -> Void,
+        signal: HubSignal, commands: [MenuCommand] = [], onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
-        self.init(signal: signal, switches: switches, surroundings: Surroundings(), onClose: onClose, content: content)
+        self.init(signal: signal, commands: commands, surroundings: Surroundings(), onClose: onClose, content: content)
     }
 
     init(
-        signal: HubSignal, switches: [any MenuSwitch] = [], surroundings: Surroundings, onClose: @escaping () -> Void,
+        signal: HubSignal, commands: [MenuCommand] = [], surroundings: Surroundings, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
         self.signal = signal
-        self.switches = switches
+        self.commands = commands
         self.surroundings = surroundings
         self.onClose = onClose
         self.content = content
@@ -87,7 +87,7 @@ public final class NotchShell<Content: View> {
         for screen in screens {
             guard let surface = placement.surfaces[screen.id] else { continue }
             let controller = surfaces[screen.id] ?? SurfaceController(
-                screen: screen, surface: surface, signal: signal, switches: switches,
+                screen: screen, surface: surface, signal: signal, commands: commands,
                 onChange: { [weak self] in self?.modeChanged(from: $0, to: $1) }, content: content
             )
             surfaces[screen.id] = controller

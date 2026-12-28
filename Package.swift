@@ -15,6 +15,7 @@ let package = Package(
         .target(name: "ClaudeAdapter", dependencies: ["Core", "Transport", "VisibleText"]),
         .target(name: "NotchShell"),
         .target(name: "HubStyle"),
+        .target(name: "SettingsWindow"),
         .target(name: "HubKit", dependencies: ["HubStyle", "NotchShell"]),
         .target(name: "AgentsFeature", dependencies: ["Core", "HubKit", "HubStyle", "NotchShell", "VisibleText"]),
         .target(name: "LoadCore", dependencies: ["VisibleText"]),
@@ -35,7 +36,7 @@ let package = Package(
         .executableTarget(
             name: "NotchHub",
             dependencies: [
-                "Core", "ClaudeAdapter", "Transport", "NotchShell", "HubKit", "AgentsFeature",
+                "Core", "ClaudeAdapter", "Transport", "NotchShell", "HubKit", "SettingsWindow", "AgentsFeature",
                 "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature", "MacLoad", "LoadFeature",
                 "CodeHosts", "GitHubCode", "GitLabCode", "MacNews", "CodeFeature",
             ],
@@ -49,9 +50,10 @@ let package = Package(
         .testTarget(name: "ClaudeAdapterTests", dependencies: ["ClaudeAdapter", "Transport", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell",
+            "NotchHub", "notch-hook", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
+        .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow", "TestSupport"]),
         .testTarget(name: "HubStyleTests", dependencies: ["HubStyle", "TestSupport"]),
         .testTarget(name: "HubKitTests", dependencies: ["HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "AgentsFeatureTests", dependencies: ["AgentsFeature", "TestSupport", "VisibleText"]),
