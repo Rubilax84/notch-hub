@@ -26,7 +26,7 @@ struct SettingsTests {
     @Test func theGeneralPaneHasTheSwitchAndTheWayOut() throws {
         let login = OpenAtLogin(Item())
         login.turn(on: true)
-        let settings = SettingsWindow([.general(login)], onLook: {}, leave: {})
+        let settings = SettingsWindow([.general(login, version: "0.1.0")], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)
         window.layoutIfNeeded()
