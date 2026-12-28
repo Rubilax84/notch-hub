@@ -1,0 +1,17 @@
+Notch Hub
+
+Needs a Mac with an Apple chip (M1 or newer) and macOS 26 or newer.
+
+1. Drag "Notch Hub" onto the Applications folder next to it.
+2. Open it from there. The Mac will say it cannot verify the app, because it is not signed with Apple.
+   Click Done, not Move to Trash.
+3. Open System Settings > Privacy & Security, scroll down
+   and click Open Anyway next to "Notch Hub". This is needed only once.
+4. Rest the pointer on the notch to open the hub. On a display without a notch it shows up when something goes on.
+   The settings are behind "...", or open the app once more.
+
+If you use Claude Code or Codex, click Connect in the open hub, then start it anew: its requests come to the notch
+from then on. Codex asks first whether to trust the hook.
+
+To take it all out: turn off "Connect Claude" and "Connect Codex" in the settings, under Sessions, quit Notch Hub
+and move it to the Trash.

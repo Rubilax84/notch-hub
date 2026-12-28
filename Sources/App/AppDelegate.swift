@@ -3,7 +3,9 @@ import HubKit
 import NotchShell
 import Observation
 import SettingsWindow
+import SparkleUpdates
 import Transport
+import UpdateFeature
 
 /// Creates the parts and connects them.
 @MainActor
@@ -29,11 +31,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences), preferences)
         let connections = AgentConnection.all(), offers = connections.map { $0.offer(plugins, preferences) }
-        let hub = ModuleHub(offers + plugins.modules)
-        plugins.onChange = { hub.set(offers + $0) }
+        let updates = SparkleUpdater().map { UpdateStore($0) }, always = (updates.map { [.update($0)] } ?? []) + offers
+        let hub = ModuleHub(always + plugins.modules)
+        plugins.onChange = { hub.set(always + $0) }
 
-        let settings = SettingsWindow.hub(plugins, preferences, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off))
-        NSApplication.shared.mainMenu = MainMenu.make { settings.show() }
+        let settings = SettingsWindow.hub(plugins, preferences, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off), updates)
+        NSApplication.shared.mainMenu = MainMenu.make(update: updates.map { updates in { updates.check() } }) { settings.show() }
         let shell = NotchShell(
             signal: hub.signal, commands: [MenuCommand("Settings…") { settings.show() }],
             onRoom: { [engine] in engine.gate.set(.shown, $0) }, onClose: { hub.seen() }
@@ -43,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         choosing = Task { [preferences] in for await rule in Observations({ preferences.capsule }) { shell.capsule = rule } }
         shell.start()
         hub.start { shell.show($0) }
+        updates?.start()
         self.hub = hub
         self.settings = settings
     }

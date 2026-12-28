@@ -3,8 +3,13 @@ import AppKit
 /// The menu bar of the hub, seen only while its settings are in front. Without it Command-W and the like do nothing.
 @MainActor
 enum MainMenu {
-    static func make(settings: @escaping () -> Void) -> NSMenu {
+    /// `update` is `nil` where the app cannot look for a new version.
+    static func make(update: (() -> Void)? = nil, settings: @escaping () -> Void) -> NSMenu {
         let app = NSMenu(title: "Notch Hub")
+        if let update {
+            app.addItem(ActionItem("Check for Updates…", key: "", action: update))
+            app.addItem(.separator())
+        }
         app.addItem(ActionItem("Settings…", key: ",", action: settings))
         app.addItem(.separator())
         app.addItem(withTitle: "Quit Notch Hub", action: #selector(NSApplication.terminate), keyEquivalent: "q")

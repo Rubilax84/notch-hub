@@ -3,6 +3,7 @@ import HubStyle
 import LoadFeature
 import MacLoad
 import SettingsWindow
+import UpdateFeature
 
 extension [Plugin] {
     /// The order here is the order in the open hub. A new module is one more entry.
@@ -27,10 +28,10 @@ extension [Plugin] {
 }
 
 extension SettingsWindow {
-    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ connections: [AgentConnection], _ answering: Answering) -> SettingsWindow {
+    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ connections: [AgentConnection], _ answering: Answering, _ updates: UpdateStore?) -> SettingsWindow {
         let login = OpenAtLogin()
         return SettingsWindow([
-            .general(login, preferences), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
+            .general(login, preferences, updates), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
         ]) {
             login.refresh()
             connections.forEach { connection in Task { await connection.store.look() } }

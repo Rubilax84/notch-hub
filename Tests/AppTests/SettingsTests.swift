@@ -4,6 +4,7 @@ import LinkFeature
 @testable import NotchHub
 @testable import SettingsWindow
 import Testing
+import UpdateFeature
 
 @MainActor
 struct SettingsTests {
@@ -20,6 +21,21 @@ struct SettingsTests {
         func logins() async -> [AgentLogin] { names.map { AgentLogin(id: $0 ?? "usual", name: $0, isLinked: isLinked && $0 == nil) } }
         func link(_ id: String) async -> Bool { true }
         func unlink(_ id: String) async -> Bool { true }
+    }
+
+    private final class Updates: Updater {
+        var looksByItself = true
+        var checks = 0
+        func start(tell: @escaping @MainActor (String?) -> Void) { tell("0.3.0") }
+        func check() { checks += 1 }
+    }
+
+    @Test func theMenuBarLooksForAVersionWhereTheAppCan() throws {
+        var looks = 0
+        let items = try #require(MainMenu.make(update: { looks += 1 }) {}.items.first?.submenu?.items), look = try #require(items.first)
+        #expect(items.map(\.title) == ["Check for Updates…", "", "Settings…", "", "Quit Notch Hub"])
+        _ = NSApplication.shared.sendAction(try #require(look.action), to: look.target, from: look)
+        #expect(looks == 1)
     }
 
     @Test func theMenuBarHasTheUsualKeys() throws {
@@ -45,8 +61,10 @@ struct SettingsTests {
         let connections = [AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: isOn))), AgentConnection(id: "codex", words: .codex, store: LinkStore(Logins(isLinked: isOn, names: [nil])))]
         for connection in connections { await connection.store.look() }
         #expect(Set(ConnectedLogin.all(of: connections).map(\.id)).count == 3) // else two rows are drawn as one
+        let updates = isOn ? UpdateStore(Updates()) : nil // a build of one's own has none
+        updates?.start()
         let settings = SettingsWindow([
-            .general(login, preferences, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
+            .general(login, preferences, updates, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
         ], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)

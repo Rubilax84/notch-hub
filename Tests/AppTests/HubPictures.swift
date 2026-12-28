@@ -21,6 +21,7 @@ import SwiftUI
 import Testing
 import TestSupport
 import Transport
+import UpdateFeature
 
 private let environment = ProcessInfo.processInfo.environment
 private let demoFolder = environment["NOTCH_DEMO"].flatMap { $0.hasPrefix("/") ? $0 : nil }
@@ -32,7 +33,7 @@ private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct HubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link"
+        case update, codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link"
 
         /// The words its tile begins with.
         var page: String? {
@@ -133,6 +134,12 @@ private final class Cast {
     let modules: [HubModule]
     private var link: LinkStore?
 
+    private final class DrawnUpdater: Updater {
+        var looksByItself = true
+        func start(tell: @escaping @MainActor (String?) -> Void) { tell("0.3.0") }
+        func check() {}
+    }
+
     private struct DrawnLinker: AgentLinker {
         let works: Bool
         func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false)] }
@@ -160,6 +167,11 @@ private final class Cast {
         if kind == .capsule { // the limits are asked about only once a hub has been open
             let near = Glance(urgency: .warning, symbol: "gauge.with.needle.fill", color: Palette.rose, text: "100", words: "Claude work 100%", label: "Near")
             all = [HubModule(id: .init("limits"), name: "Limits", changes: limitChanges, run: {}, glance: { near })]
+        }
+        if kind == .update {
+            let updates = UpdateStore(DrawnUpdater())
+            updates.start()
+            all.insert(.update(updates), at: 0)
         }
         if kind == .offers || kind == .codexLink {
             for words in [LinkWords.codex, .claude] { all.insert(.link(LinkStore(DrawnLinker(works: true)), words, isWanted: { true }) {}, at: 0) }

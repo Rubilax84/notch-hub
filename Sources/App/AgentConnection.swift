@@ -13,9 +13,10 @@ struct AgentConnection: Identifiable {
     let words: LinkWords
     let store: LinkStore
 
-    /// By the plugins that build-app.sh puts beside the app. Without them, there is nothing to connect with.
-    static func all() -> [AgentConnection] {
-        let folder = Bundle.main.bundleURL.deletingLastPathComponent()
+    /// By the plugins on the shelf. Without them, there is nothing to connect with.
+    static func all(_ shelf: Shelf = Shelf()) -> [AgentConnection] {
+        guard shelf.stays else { return [] }
+        let folder = shelf.folder
         return [
             AgentConnection(id: "claude", words: .claude, store: LinkStore(ClaudeLinker(folder: folder) { ClaudeProfile.all() })),
             AgentConnection(id: "codex", words: .codex, store: LinkStore(CodexLinker(folder: folder.appending(path: "codex", directoryHint: .isDirectory)))),

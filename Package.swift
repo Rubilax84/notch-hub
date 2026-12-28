@@ -9,6 +9,7 @@ let package = Package(
         .executable(name: "notch-hook", targets: ["notch-hook"]),
         .executable(name: "notch-envai", targets: ["notch-envai"]),
     ],
+    dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")],
     targets: [
         .target(name: "VisibleText"),
         .target(name: "Core"),
@@ -34,6 +35,8 @@ let package = Package(
         .target(name: "ClaudeLink", dependencies: ["AgentLink", "ClaudeProgram", "Programs"]),
         .target(name: "CodexLink", dependencies: ["AgentLink", "Programs"]),
         .target(name: "LinkFeature", dependencies: ["AgentLink", "HubKit", "HubStyle", "NotchShell"]),
+        .target(name: "UpdateFeature", dependencies: ["HubKit", "HubStyle", "NotchShell"]),
+        .target(name: "SparkleUpdates", dependencies: ["UpdateFeature", .product(name: "Sparkle", package: "Sparkle")]),
         .target(name: "CodexLimits", dependencies: ["Limits", "Programs"]),
         .target(name: "AntigravityLimits", dependencies: ["Limits", "Programs"]),
         .target(name: "LimitsFeature", dependencies: ["Limits", "HubKit", "HubStyle", "NotchShell"]),
@@ -53,12 +56,17 @@ let package = Package(
                 "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature", "MacLoad", "LoadFeature",
                 "CodeHosts", "GitHubCode", "GitLabCode", "MacNews", "CodeFeature",
                 "EnvaiAdapter", "QuarantineFeature",
-                "HookRequests", "AgentLink", "CodexLink", "ClaudeProgram", "ClaudeLink", "LinkFeature",
+                "HookRequests", "AgentLink", "CodexLink", "ClaudeProgram", "ClaudeLink", "LinkFeature", "UpdateFeature", "SparkleUpdates",
             ],
-            path: "Sources/App"
+            path: "Sources/App",
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .executableTarget(name: "notch-hook", dependencies: ["Transport"], path: "Sources/Hook"),
         .executableTarget(name: "notch-envai", dependencies: ["Transport"], path: "Sources/EnvaiHelper"),
+        .executableTarget(
+            name: "UpdateProbe", dependencies: [.product(name: "Sparkle", package: "Sparkle")],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path"])]
+        ),
         .target(name: "TestSupport", dependencies: ["Core", "SystemWatch", "HubKit", "HubStyle", "NotchShell"], path: "Tests/Support"),
         .testTarget(name: "VisibleTextTests", dependencies: ["VisibleText"]),
         .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
@@ -69,7 +77,7 @@ let package = Package(
         .testTarget(name: "AntigravityAdapterTests", dependencies: ["AntigravityAdapter", "SystemWatch", "Core", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature",
+            "NotchHub", "notch-hook", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "UpdateFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow", "TestSupport"]),
@@ -93,6 +101,8 @@ let package = Package(
         .testTarget(name: "ClaudeLinkTests", dependencies: ["AgentLink", "ClaudeLink", "ClaudeProgram", "Programs", "TestSupport"]),
         .testTarget(name: "CodexLinkTests", dependencies: ["AgentLink", "CodexLink", "Programs", "TestSupport"]),
         .testTarget(name: "LinkFeatureTests", dependencies: ["AgentLink", "LinkFeature", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
+        .testTarget(name: "UpdateFeatureTests", dependencies: ["UpdateFeature", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
+        .testTarget(name: "SparkleUpdatesTests", dependencies: ["SparkleUpdates", "UpdateFeature", "TestSupport"]),
         .testTarget(name: "LimitsFeatureTests", dependencies: ["LimitsFeature", "Limits", "HubKit", "NotchShell", "TestSupport"]),
     ]
 )

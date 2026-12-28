@@ -1,16 +1,24 @@
 #!/bin/bash
-# Builds NotchHub.app and the plugins for Claude Code and Codex into dist, or into the folder given.
-# Signed with the certificate named by `git config notchhub.identity` (its SHA-1), kept out of the repository. Without one the signature is
-# ad hoc. Both are good for this Mac, not for giving away: TO_GIVE_AWAY=1, set by build-installer.sh, leaves out the certificate and all that
-# names the folders of this Mac, and with them its user.
+# Builds NotchHub.app and what it gives to other programs: the plugins for Claude Code and Codex and the helper for envai.
+# For this Mac they lie beside the app, in dist or in the folder given. It is signed with the certificate named by
+# `git config notchhub.identity` (its SHA-1), kept out of the repository; without one the signature is ad hoc.
+# TO_GIVE_AWAY=1, set by dmg.sh, makes the app that others get: all of it inside, so that an update brings all of it; signed with the hub's own
+# certificate (signing.sh), which names nobody; without the names of this Mac's folders; and with the place it gets its updates from.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dist=${1:-dist}
-identity=$(git config --get notchhub.identity || echo -)
+version=$(cat VERSION)
 bare() { :; }
 if [ -n "${TO_GIVE_AWAY:-}" ]; then
-  identity=-
+  . scripts/updates.conf
+  feed=${NOTCHHUB_FEED:-$feed} key=${NOTCHHUB_KEY:-$key}
+  [ -n "$feed" ] && [ -n "$key" ] || { echo "no place or no key for updates: scripts/updates.conf" >&2; exit 1; }
+  own=($(scripts/signing.sh open)) # the certificate and its keychain
+  signed_by=(--sign "${own[0]}" --keychain "${own[1]}")
   bare() { strip -S "$1" 2> /dev/null; } # before it is signed
+else
+  identity=$(git config --get notchhub.identity || echo -)
+  signed_by=(--sign "$identity")
 fi
 swift build -c release --product NotchHub
 swift build -c release --product notch-hook
@@ -18,10 +26,18 @@ products=$(swift build -c release --show-bin-path)
 
 app=$dist/NotchHub.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$products/NotchHub" "$app/Contents/MacOS/"
 bare "$app/Contents/MacOS/NotchHub"
-cat > "$app/Contents/Info.plist" <<'P'
+# The app is not sandboxed and asks for nothing by XPC; the headers are for whoever builds.
+cp -R "$products/Sparkle.framework" "$app/Contents/Frameworks/"
+sparkle=$app/Contents/Frameworks/Sparkle.framework
+rm -rf "$sparkle/"{,Versions/B/}{XPCServices,Headers,PrivateHeaders,Modules}
+facts=$(mktemp -d)
+trap 'rm -rf "$facts"' EXIT
+xcrun actool assets/NotchHub.icon --compile "$app/Contents/Resources" --app-icon NotchHub --platform macosx --minimum-deployment-target 26.0 \
+  --output-partial-info-plist "$facts/icon.plist" --errors --output-format human-readable-text > "$facts/icon.log" || { cat "$facts/icon.log" >&2; exit 1; }
+cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -30,40 +46,60 @@ cat > "$app/Contents/Info.plist" <<'P'
 <key>CFBundleName</key><string>Notch Hub</string>
 <key>CFBundleExecutable</key><string>NotchHub</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
+<key>CFBundleVersion</key><string>$version</string>
+<key>CFBundleIconFile</key><string>NotchHub</string>
+<key>CFBundleIconName</key><string>NotchHub</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>
 P
-# The hardened runtime keeps foreign code out of the process, which the check of the signature would not notice.
-codesign --force --options runtime --timestamp=none --sign "$identity" "$app"
 fact() { codesign --display --verbose=3 "$app" 2>&1 | sed -n "s/^$1=//p"; }
+# The hardened runtime keeps foreign code out of the process, which the check of the signature would not notice.
+seal() {
+  local how=(--force --options runtime --timestamp=none "${signed_by[@]}") may=()
+  codesign "${how[@]}" "$sparkle/Versions/B/Autoupdate"
+  codesign "${how[@]}" "$sparkle/Versions/B/Updater.app"
+  codesign "${how[@]}" "$sparkle"
+  # Without a team of Apple's an app may load a framework of its own only with this entitlement.
+  [ "$(codesign --display --verbose=3 "$sparkle" 2>&1 | sed -n 's/^TeamIdentifier=//p')" != "not set" ] || may=(--entitlements scripts/hub.entitlements)
+  codesign "${how[@]}" ${may[@]+"${may[@]}"} "$app"
+}
 
-# The helper sends requests only to the app this describes. With a certificate that is any build of the team, so the plugin stays as it is
-# when only the app changes. Without one it is this very build.
-if [ "$identity" = - ]; then
-  requirement="cdhash H\"$(fact CDHash)\""
+# The helpers send requests only to the app this describes. With a certificate that is any build signed with it, so the plugins stay as they are
+# when only the app changes. Without one it is this very build, so they cannot lie inside.
+if [ -n "${TO_GIVE_AWAY:-}" ]; then
+  requirement="identifier \"com.rubilax84.notchhub\" and certificate leaf = H\"${own[0]}\""
+  shelf=$app/Contents/Resources # sealed at the end, with all that is in it
+  plutil -insert SUFeedURL -string "$feed" "$app/Contents/Info.plist"
+  plutil -insert SUPublicEDKey -string "$key" "$app/Contents/Info.plist"
+  # One place, one key, everything there signed with it and checked before it is opened, nothing installed without a yes.
+  for yes in SURequireSignedFeed SUVerifyUpdateBeforeExtraction SUEnableAutomaticChecks; do plutil -insert $yes -bool true "$app/Contents/Info.plist"; done
+  for no in SUAllowsAutomaticUpdates SUAllowsPackageUpdates; do plutil -insert $no -bool false "$app/Contents/Info.plist"; done
 else
-  team=$(fact TeamIdentifier)
-  [[ $team =~ ^[A-Z0-9]{10}$ ]] || { echo "the certificate names no team: '$team'" >&2; exit 1; }
-  requirement="identifier \"com.rubilax84.notchhub\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\""
+  shelf=$dist
+  seal
+  if [ "$identity" = - ]; then
+    requirement="cdhash H\"$(fact CDHash)\""
+  else
+    team=$(fact TeamIdentifier)
+    [[ $team =~ ^[A-Z0-9]{10}$ ]] || { echo "the certificate names no team: '$team'" >&2; exit 1; }
+    requirement="identifier \"com.rubilax84.notchhub\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\""
+  fi
 fi
-codesign --verify -R="$requirement" "$app"
 
 # What envai asks through. envai runs a copy of its own of it, so what the app has to be is written into the program, under its signature.
-written=$(mktemp)
-trap 'rm -f "$written"' EXIT
+written=$facts/requirement
 echo "$requirement" > "$written"
 swift build -c release --product notch-envai -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __requirement -Xlinker "$written"
-rm -rf "$dist/envai"
-mkdir -p "$dist/envai"
-cp "$products/notch-envai" "$dist/envai/"
-bare "$dist/envai/notch-envai"
-codesign --force --options runtime --sign - "$dist/envai/notch-envai"
+rm -rf "$shelf/envai"
+mkdir -p "$shelf/envai"
+cp "$products/notch-envai" "$shelf/envai/"
+bare "$shelf/envai/notch-envai"
+codesign --force --options runtime --sign - "$shelf/envai/notch-envai"
 
-plugin=$dist/plugin
+plugin=$shelf/plugin
 rm -rf "$plugin"
 mkdir -p "$plugin/.claude-plugin" "$plugin/hooks" "$plugin/helper"
 cp "$products/notch-hook" "$plugin/helper/"
@@ -97,8 +133,8 @@ cat > "$plugin/.claude-plugin/plugin.json" <<P
 }
 P
 # A catalogue of this one plugin, so that Claude Code can install it from here: README.md.
-mkdir -p "$dist/.claude-plugin"
-cat > "$dist/.claude-plugin/marketplace.json" <<'P'
+mkdir -p "$shelf/.claude-plugin"
+cat > "$shelf/.claude-plugin/marketplace.json" <<'P'
 {
   "name": "notch-hub-local",
   "description": "The Notch Hub plugin built on this Mac",
@@ -114,7 +150,7 @@ cat > "$dist/.claude-plugin/marketplace.json" <<'P'
 P
 
 # The same helper for Codex, which has a catalogue and a manifest of its own.
-codex=$dist/codex
+codex=$shelf/codex
 rm -rf "$codex"
 mkdir -p "$codex/.agents/plugins" "$codex/plugin/.codex-plugin" "$codex/plugin/hooks"
 cp -R "$plugin/helper" "$codex/plugin/"
@@ -156,7 +192,9 @@ cat > "$codex/.agents/plugins/marketplace.json" <<'P'
   ]
 }
 P
+[ -z "${TO_GIVE_AWAY:-}" ] || seal
+codesign --verify --strict --deep -R="$requirement" "$app"
 echo "$app"
 echo "$plugin"
 echo "$codex"
-echo "$dist/envai/notch-envai"
+echo "$shelf/envai/notch-envai"
