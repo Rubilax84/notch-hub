@@ -169,7 +169,7 @@ flowchart TD
 | `QuarantineFeature` | The card, the tile and the page of the quarantine | that screen changes | envai's formats, programs |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
 
-The Claude plugin that registers the hook is packaging, not a module.
+The plugins for Claude and Codex that register the hook are packaging, not a module.
 
 ## Contracts
 
@@ -236,7 +236,7 @@ enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEven
 
 ## A request, step by step
 
-1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_ENTRYPOINT`.
+1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_ENTRYPOINT`, and who asks, if its command line says so (`--agent codex`): a project could set a variable.
 2. The app acknowledges (target 300 ms). No acknowledgement: the hook exits with 0 and no output.
 3. `ClaudeAdapter` decodes the request. Anything unknown, with a name twice in one JSON object (readers do not agree on which counts), without a folder, too large to show in full (over 64 KB of text, tool and folder included), from a client that step 1 has not proven, or in need of more than yes or no (`AskUserQuestion`, `ExitPlanMode`) becomes a notice.
 4. `RequestBroker` admits it under the id of its connection. Claude gives no `tool_use_id`, so session and command are never used to match an answer.
@@ -244,7 +244,7 @@ enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEven
 6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice; news that began before the request came is about an earlier one and does not count. A notice ends when its session leaves `waiting`, or after the time of a card.
 7. An answer that was `sent` takes the card away. After `gone` or `uncertain` the card says in one line to check in Claude, behind any request that can still be answered, until it is dismissed or the time of a card is over.
 
-The deadline starts at 60 s. The hook waits 70 s for an answer, and Claude stops it after 90 s, so the app is the one to end a request. It is tuned per kind of client after step 1.
+The deadline starts at 60 s, or at the patience of the agent where that is shorter: 20 s for Codex, whose own question comes only after the hook. The hook waits 70 s for an answer, and Claude stops it after 90 s, so the app is the one to end a request. It is tuned per kind of client after step 1.
 
 ## SOLID
 
