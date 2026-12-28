@@ -180,6 +180,8 @@ struct Attention { var id: UUID; var title: String; var detail: String?; var ann
 enum HubPage { case overview, attention }
 /// The content names itself in the top row and may offer a way back, as in a navigation stack. Attention keeps its own title.
 extension View { func hubTitle(_ text: String?, back: (() -> Void)?) -> some View }
+/// Something of the whole app that is on or off, in the menu of the hub. `App` hands them over: open-at-login.md.
+protocol MenuSwitch { var title: String { get }; var isOn: Bool { get }; func turn(on: Bool); func refresh() }
 /// From the opening of the overview on one display to its closing, in the environment. An open page belongs to one visit.
 struct HubVisit { let display: CGDirectDisplayID }
 
