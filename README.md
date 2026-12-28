@@ -1,6 +1,6 @@
 # Notch Hub
 
-A macOS app that turns the MacBook notch into an interactive hub for what is running on your Mac. It starts with coding agents: live Claude Code sessions, and permission requests you can answer without looking for the window.
+A macOS app that turns the MacBook notch into an interactive hub for what is running on your Mac. It starts with coding agents: live sessions of Claude Code, Codex and Antigravity, and permission requests of Claude you can answer without looking for the window.
 
 **Status:** early. Live sessions are shown, and requests can be answered from the notch once the plugin for Claude Code is installed. Limits of the agents, the load of the Mac and code hosts have pages of their own.
 

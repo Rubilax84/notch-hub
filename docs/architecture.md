@@ -6,7 +6,7 @@ Status: the notch, the pill, the session list and the card that answers requests
 
 The MacBook notch becomes a hub for what is running on the Mac. Version 1 has one feature, coding agents:
 
-- live Claude Code sessions, from every config folder the user has turned on;
+- live sessions of Claude Code, from every config folder the user has turned on, of Codex and of Antigravity;
 - a permission request is shown in the notch and can be allowed or denied there;
 - when nothing is going on, the notch looks like an ordinary notch.
 
@@ -74,6 +74,9 @@ flowchart TD
   App --> LimitsF[LimitsFeature]
   App --> Sources[ClaudeLimits, CodexLimits, AntigravityLimits]
   App --> Adapter[ClaudeAdapter]
+  App --> Others[CodexAdapter, AntigravityAdapter]
+  Adapter --> SystemWatch
+  Others --> SystemWatch
   App --> Transport
   App --> Load[LoadFeature]
   App --> MacLoad
@@ -117,6 +120,8 @@ flowchart TD
 | `VisibleText` | How a text is written so that all of it is seen and none of it passes for something else (`visible`, `visibleInLine`) | a character is found that deceives | everything else |
 | `Core` | Sessions, requests and the rule "one decision per request" | the rules of answering change | AppKit, files, sockets, Claude |
 | `ClaudeAdapter` | Translate Claude's hook JSON and session files | Claude changes a format | windows, views |
+| `CodexAdapter`, `AntigravityAdapter` | Translate the files in which each keeps its sessions ([integrations.md](integrations.md)) | that app changes a format | each other, requests, views |
+| `SystemWatch` | Tell when files change and processes end, which programs run and what they hold open | macOS changes | any agent, views |
 | `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
 | `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | modules, agents |

@@ -1,6 +1,6 @@
 # Built-in integrations
 
-Status: built for Claude. Codex and Antigravity are design.
+Status: built for Claude; the sessions of Codex and Antigravity are built; answering Codex is design.
 
 An integration built into the hub knows its app deeply. For Claude: live sessions of every profile, requests answered from the notch, a click that opens the session. When to build one in, and when an outside program should come as a client, is in [clients.md](clients.md).
 
@@ -57,9 +57,35 @@ enum FailureReason: Sendable { case noAccess, unreadable }
 
 No integrations at all; Claude absent, then installed, then removed while the hub runs; a new profile; an unreadable folder; one failing beside one working; a removal with a request open; an app that keeps crashing does not raise the load.
 
-## Codex and Antigravity: what they allow
+## Codex and Antigravity: their sessions
 
-Read in their documentation on 2026-12-27, for Codex 0.180.0 and Antigravity CLI 1.6.4. Nothing was run yet.
+Both are only read, from files of their own. Nothing is installed in them, nothing in their settings changes, and nobody is asked. Tried on 2026-12-28 with Codex 0.180.0 and Antigravity CLI 1.6.4; neither format is documented.
+
+| | Codex | Antigravity |
+| --- | --- | --- |
+| A session is alive | A running `codex` holds its `~/.codex/sessions/<day>/rollout-*.jsonl` open | A running `agy` holds `~/.gemini/antigravity-cli/presence/<id>.lock` open |
+| Works, rests | The last `task_started`, `task_complete` or `turn_aborted` in that file | `status` in `conversation_summaries.db`; a turn that is over with something still running counts as work |
+| Waits for the user | **Not told.** It is shown as working | `has_waiting_steps` |
+| Name | The title in `session_index.jsonl`, or the folder | The title in the list, or the folder |
+| Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent | `agy -p`, and a conversation with a parent |
+| A click | The app the process runs in | The same |
+
+- **When it is looked at:** at a write into one of these files, when a process ends, when something changes in the folder; at most every 0.5 s, and never without a reason. macOS tells of a folder's file only when it is closed, and both apps keep theirs open, so the open ones are watched each by itself. A look takes 0.6 to 2.4 ms; a minute with a turn of each cost 0.08 s of processor.
+- **What is not read:** what was said. A rollout holds the conversation, so of each line only the first 256 bytes are looked at, for its kind and time. The list of Antigravity is asked for eight columns by the id of the conversation, never for the preview.
+- **The list of Antigravity** is opened to read, asked and closed at once. Held open it would keep the CLI from tidying it up. When it is locked, what was known stays and it is tried again. A row that says "running" with nobody holding its lock was left by a crash and does not count. Nobody here tries the lock.
+- **Never a client of Codex's service** (`codex app-server`, in which its terminals run their sessions). It would tell of approvals too, but the first client to greet it gives it its own name, and the user's sessions then carry the name of the hub. A terminal started with settings of its own does not use the service anyway.
+- **What the service leaves behind:** it holds a session for some time after its terminal has been closed, and does not tell. With no Codex in any terminal, its resting sessions are left out. With another one open, such a session stays in the list until the service lets go of it.
+- **Which terminal:** for a session in the service it is known only when there is just one. With more, a click cannot find it and beeps.
+- **A turn cut off with its process** has no end in the file. A turn older than the process is over.
+- **Their sessions go past the broker.** It takes each list it is given for all sessions there are, and one without Claude's would end Claude's requests.
+- A file must be an ordinary one of this user, and links are not followed. The most a forged file can do is a wrong row.
+- With sessions of more than one app in the list, each row names its app beside the project.
+
+Not tried: the apps for the desktop and the editors of both, a profile of Codex in another folder (it is found when it runs, but its writes in new files are noticed late).
+
+## Codex and Antigravity: what answering would need
+
+Read in their documentation on 2026-12-27. The table tells of hooks; the list of sessions does without them.
 
 | | Claude | Codex | Antigravity |
 | --- | --- | --- | --- |
@@ -71,8 +97,8 @@ Read in their documentation on 2026-12-27, for Codex 0.180.0 and Antigravity CLI
 
 **Codex** can be integrated as deeply as Claude. If the test shows that its dialog waits for the hook, the card gets a short time (about 15 s) and then hands over to Codex, or Codex gets notices only.
 
-**Antigravity** gets sessions, without answering. Its only gate, `PreToolUse`, runs before every tool call and cannot tell whether a prompt would follow, so answering there would mean a card for each step. It also fails open: a hook that crashes or times out lets the call go on to the normal checks. Its hooks are never used to approve (`auto_approve`) until it has an event for requests.
+**Antigravity** is not answered. Its only gate, `PreToolUse`, runs before every tool call and cannot tell whether a prompt would follow, so answering there would mean a card for each step. It also fails open: a hook that crashes or times out lets the call go on to the normal checks. Its hooks are never used to approve (`auto_approve`) until it has an event for requests.
 
-A hook reports only what happens after it is turned on: sessions already open appear at their next event.
+With the hook, a session of Codex that waits for an approval can be shown as waiting.
 
 Sources: [Codex hooks](https://developers.openai.com/codex/hooks), [Antigravity hooks](https://antigravity.google/docs/hooks).
