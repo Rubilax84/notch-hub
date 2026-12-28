@@ -44,6 +44,7 @@ struct SettingsTests {
         let answering = Answering(preferences, gate: engine.gate, hasFailed: false)
         let connections = [AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: isOn))), AgentConnection(id: "codex", words: .codex, store: LinkStore(Logins(isLinked: isOn, names: [nil])))]
         for connection in connections { await connection.store.look() }
+        #expect(Set(ConnectedLogin.all(of: connections).map(\.id)).count == 3) // else two rows are drawn as one
         let settings = SettingsWindow([
             .general(login, preferences, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
         ], onLook: {}, leave: {})

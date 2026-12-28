@@ -69,7 +69,7 @@ let package = Package(
         .testTarget(name: "AntigravityAdapterTests", dependencies: ["AntigravityAdapter", "SystemWatch", "Core", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "AgentLink", "LinkFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature",
+            "NotchHub", "notch-hook", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow", "TestSupport"]),

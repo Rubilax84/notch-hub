@@ -25,7 +25,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 13. [Mac load](mac-load.md) (built): power, processor, temperature, memory, and which job is choking the machine.
 14. [Open at login](open-at-login.md) (built): a switch in the settings, off until the user turns it on.
 15. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. Some of the later items become its clients.
-16. [Built-in integrations](integrations.md): sessions of Codex and Antigravity in the same list (built); answers to Codex, and with them its "waiting" (next).
+16. [Built-in integrations](integrations.md): sessions of Codex and Antigravity in the same list, and answers to Codex (built).
 17. [envai](envai.md): its quarantine, why each thing is there, putting it back by a click, and trusting a file that stopped a start (built). envai asks the hub when it is there and the terminal when it is not.
 18. [Settings](settings.md) (built): plugins on and off, answering on and off, background sessions, when external displays get the capsule.
 19. A fallback for reading sessions, in case Claude changes its file format.

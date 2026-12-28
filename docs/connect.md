@@ -1,25 +1,28 @@
-# Connecting Claude
+# Connecting Claude and Codex
 
 Status: built.
 
 ## What it does
 
-Claude's requests come to the notch only when Claude Code has the hub's plugin. This puts it there by a click instead of a command in Terminal.
+The requests of Claude Code and Codex come to the notch only when each has the hub's plugin. This puts it there by a click instead of a command in Terminal.
 
-- **In the open hub:** a line "Connect Claude" with the button "Connect", as long as no login is connected. A click beside the button opens a page that says what it does and what it changes, with "Not Now", which ends the offer for good. Afterwards the line says "Claude is connected" until the hub is closed. If it fails, it says so and can be tried again.
+- **In the open hub:** for each of the two a line, "Connect Claude" or "Connect Codex", with the button "Connect", as long as no login of it is connected. A click beside the button opens a page that says what it does and what it changes, with "Not Now", which ends the offer for good. Afterwards the line says "Claude is connected" until the hub is closed. If it fails, it says so and can be tried again.
 - **In the closed notch:** a quiet sign until the hub has been opened once after the start, so that a new user finds the offer.
 - **In the settings, under Sessions:** a switch for each login, at any time. Turning one off also ends the offer.
-- **Not offered:** without Claude Code, without the plugin beside the app, with "Sessions" or "Answer Requests from the Notch" off, or once a login is connected: whoever has several has chosen.
+- **Not offered:** without the agent, without the plugin beside the app, with "Sessions" or "Answer Requests from the Notch" off, or once a login is connected: whoever has several has chosen.
 
 It works in sessions started afterwards. Only the usual login is connected from the hub, the others in the settings.
 
+**Codex asks once more:** at its next start it says that a hook is new, and the user has to choose to trust it. Until then it does not run it. The hub cannot see whether that was done.
+
 ## How it is built
 
-`LinkFeature` (offer, tile, page) and the settings know only the port `AgentLink`. `ClaudeLink` answers it with Claude Code's own commands: `plugin list --json`, `plugin marketplace add`, `plugin install`, `plugin update`, `plugin uninstall`, `plugin marketplace remove`. `ClaudeProgram` starts Claude for a login, for this and for the limits.
+`LinkFeature` (offer, tile, page) and the settings know only the port `AgentLink`. `ClaudeLink` answers it with Claude Code's own commands: `plugin list --json`, `plugin marketplace add`, `plugin install`, `plugin update`, `plugin uninstall`, `plugin marketplace remove`. `CodexLink` does the same by `codex plugin list --json`, `marketplace add`, `add`, `remove` and `marketplace remove`. `AgentConnection` in `App` holds what belongs to one agent: its words, its store, and the name under which a "no" is remembered. A further agent is one more entry there. `ClaudeProgram` starts Claude for a login, for this and for the limits.
 
-- **The hub never writes or reads Claude's settings.** Claude does, by its commands, and tells how it stands.
+- **The hub never writes or reads the settings of either.** Each does it itself, by its commands, and tells how it stands.
 - **Connected** means: on for the whole login, without an error, and of the version that lies beside this app. A command that ended well is no proof; the list is asked again afterwards.
 - **Where the plugin lies:** Claude Code 2.1.358 reads it in place, from the folder of the app. A new version of the app needs nothing more. A Claude that keeps a copy is told to update it. When the app has moved, or its folder is gone, it is offered again, and connecting leads the old catalogue to the new place.
+- **Codex keeps a copy** and is told to take a newer one, which then has to be trusted anew. Where it knows the catalogue from another folder, that is taken out first. With a certificate the plugin changes only when the hook does; without one, with every build.
 - **Only folders with Claude's `.claude.json` count as logins.** Claude would make any other folder its own by being asked about it.
 - One change at a time for each login. A look that began before a change does not undo it.
 
@@ -32,8 +35,9 @@ It works in sessions started afterwards. Only the usual login is connected from 
 ## Known gaps
 
 - Claude Code installed while the hub runs is offered at the next start, or once the settings are opened.
+- Codex: only its usual folder, `~/.codex`.
 - A login managed by a company may refuse plugins. Then connecting fails, and the hub cannot say why.
 
 ## Tests
 
-`swift test --filter 'ClaudeLinkTests|LinkFeatureTests'`: a script stands in for Claude. `NOTCH_LIVE=<folder of build-app.sh> swift test --filter LiveClaudeLink` does it with the real one, in a settings folder of its own.
+`swift test --filter 'ClaudeLinkTests|CodexLinkTests|LinkFeatureTests'`: scripts stand in for both. `NOTCH_LIVE=<folder of build-app.sh> swift test --filter 'LiveClaudeLink|LiveCodexLink'` does it with the real ones, in settings folders of its own.

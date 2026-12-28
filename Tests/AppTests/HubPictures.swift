@@ -3,7 +3,9 @@ import AgentsFeature
 import AppKit
 @testable import CodeFeature
 @testable import CodeHosts
+import CodexAdapter
 import Core
+import HookRequests
 @testable import HubKit
 import HubStyle
 import Limits
@@ -18,6 +20,7 @@ import QuarantineFeature
 import SwiftUI
 import Testing
 import TestSupport
+import Transport
 
 private let environment = ProcessInfo.processInfo.environment
 private let demoFolder = environment["NOTCH_DEMO"].flatMap { $0.hasPrefix("/") ? $0 : nil }
@@ -29,7 +32,7 @@ private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct HubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link"
+        case codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link"
 
         /// The words its tile begins with.
         var page: String? {
@@ -40,6 +43,7 @@ struct HubPictures {
             case .code: "Build failed, "
             case .envai: "2 things in quarantine"
             case .link: "Connect Claude"
+            case .codexLink: "Connect Codex"
             default: nil
             }
         }
@@ -60,7 +64,7 @@ struct HubPictures {
         await cast.play()
         #expect(await eventually { shell.surfaces[screen.id] != nil })
         let surface = try #require(shell.surfaces[screen.id]), panel = try #require(surface.panel)
-        if ![.closed, .capsule, .card, .moved, .stopped].contains(kind) {
+        if ![.closed, .capsule, .card, .codex, .untold, .moved, .stopped].contains(kind) {
             surface.handle(.clicked)
             try await cast.measure()
         }
@@ -157,6 +161,9 @@ private final class Cast {
             let near = Glance(urgency: .warning, symbol: "gauge.with.needle.fill", color: Palette.rose, text: "100", words: "Claude work 100%", label: "Near")
             all = [HubModule(id: .init("limits"), name: "Limits", changes: limitChanges, run: {}, glance: { near })]
         }
+        if kind == .offers || kind == .codexLink {
+            for words in [LinkWords.codex, .claude] { all.insert(.link(LinkStore(DrawnLinker(works: true)), words, isWanted: { true }) {}, at: 0) }
+        }
         if [.offer, .link, .failed, .linked].contains(kind) {
             let store = LinkStore(DrawnLinker(works: kind != .failed))
             link = store
@@ -187,6 +194,12 @@ private final class Cast {
             link.accept()
         }
         if kind == .moved || kind == .stopped { try? await Task.sleep(for: .milliseconds(500)) }
+        if kind == .codex || kind == .untold {
+            let sandbox = kind == .codex ? #","sandbox_permissions":"require_escalated""# : ""
+            let json = #"{"hook_event_name":"PermissionRequest","session_id":"x","cwd":"/work/shop","tool_name":"Bash","tool_input":{"command":"git push origin checkout-redesign","description":"May I publish the branch?"\#(sandbox)}}"#
+            let dialect = CodexDialect(), read = dialect.read(Envelope(body: Data(json.utf8), labels: [:]))
+            await broker.admit(IncomingRequest(id: RequestID(), request: read.request, obstacle: read.obstacle, patience: dialect.patience, reply: FakeReply()))
+        }
         guard kind == .card else { return }
         let request = PermissionRequest(
             source: .test, sessionID: "Checkout tests", agentID: nil, profile: "work", folder: "/work/shop", tool: "Bash",

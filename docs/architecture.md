@@ -100,6 +100,10 @@ flowchart TD
   LinkF[LinkFeature] --> AgentLink
   ClaudeLink --> AgentLink
   ClaudeLink & Sources --> ClaudeProgram
+  CodexLink --> AgentLink
+  Adapter & Others --> HookRequests
+  HookRequests --> Core
+  HookRequests --> Transport
   Sources --> Programs
   App --> CodeF[CodeFeature]
   App --> Hosts[GitHubCode, GitLabCode]
@@ -135,7 +139,8 @@ flowchart TD
 | `VisibleText` | How a text is written so that all of it is seen and none of it passes for something else (`visible`, `visibleInLine`) | a character is found that deceives | everything else |
 | `Core` | Sessions, requests and the rule "one decision per request" | the rules of answering change | AppKit, files, sockets, Claude |
 | `ClaudeAdapter` | Translate Claude's hook JSON and session files | Claude changes a format | windows, views |
-| `CodexAdapter`, `AntigravityAdapter` | Translate the files in which each keeps its sessions ([integrations.md](integrations.md)) | that app changes a format | each other, requests, views |
+| `HookRequests` | Take in what `notch-hook` brings, and send the answer back | agents share more or less of the hook | which agents there are, views |
+| `CodexAdapter`, `AntigravityAdapter` | Translate the files in which each keeps its sessions, and Codex's requests ([integrations.md](integrations.md)) | that app changes a format | each other, views |
 | `SystemWatch` | Tell when files change and processes end, which programs run and what they hold open | macOS changes | any agent, views |
 | `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
@@ -150,7 +155,7 @@ flowchart TD
 | `ClaudeLimits`, `CodexLimits`, `AntigravityLimits` | Ask one program and translate its answer | that program changes | each other, views |
 | `ClaudeProgram` | Start Claude Code for one of its logins | how Claude is told its login changes | what it is asked, the hub, views |
 | `AgentLink` | The port for connecting an agent to the notch ([connect.md](connect.md)) | what the hub must know of a login changes | any agent, programs, views |
-| `ClaudeLink` | Have Claude Code take in the plugin, or give it up, by its own commands | those commands change | views, the hub |
+| `ClaudeLink`, `CodexLink` | Have the agent take in the plugin, or give it up, by its own commands | those commands change | each other, views, the hub |
 | `LinkFeature` | Offer the connection and show how it went | the offer changes | Claude, programs |
 | `LimitsFeature` | When to ask, and the lines and the gauge | the limits screen changes | programs, formats |
 | `CodeHosts` | What a request or a build says, what is new, when to ask, and the ports ([code-hosts.md](code-hosts.md)) | the rules of requests and builds change | any host, programs, views |

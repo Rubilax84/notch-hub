@@ -1,6 +1,6 @@
 # Built-in integrations
 
-Status: built for Claude; the sessions of Codex and Antigravity are built; answering Codex is design.
+Status: built for Claude; the sessions of Codex and Antigravity are built, and so is answering Codex.
 
 An integration built into the hub knows its app deeply. For Claude: live sessions of every profile, requests answered from the notch, a click that opens the session. When to build one in, and when an outside program should come as a client, is in [clients.md](clients.md).
 
@@ -83,22 +83,30 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 
 Not tried: the apps for the desktop and the editors of both, a profile of Codex in another folder (it is found when it runs, but its writes in new files are noticed late).
 
-## Codex and Antigravity: what answering would need
+## Answering Codex
 
-Read in their documentation on 2026-12-27. The table tells of hooks; the list of sessions does without them.
+Built. Codex runs the hub's hook (`PermissionRequest`) as Claude does, by a plugin of its own that calls the same `notch-hook` with `--agent codex`. `HookRequests` takes in the requests of all agents that have the hook; what is particular to one is its `HookDialect`: `ClaudeDialect`, `CodexDialect`.
 
-| | Claude | Codex | Antigravity |
-| --- | --- | --- | --- |
-| Live sessions | Session files | Hooks: `SessionStart`, `UserPromptSubmit`, `Stop`, `Interrupt`, `SessionEnd` | Hooks: `SessionStart`, `PreInvocation`, `Stop` |
-| "Waiting for you" | Session files | `PermissionRequest` | No event for it |
-| Answering | `PermissionRequest`, beside the dialog | `PermissionRequest`, the same answer format | No event for a request |
-| While the hook waits | The dialog is usable | By the wording of the docs the dialog comes only **after** the hook. To test | - |
-| Turning on | By the user, for each profile | By the user, who also has to trust the hook in Codex | By the user |
+Tried on 2026-12-28 with Codex 0.180.0 in a folder of its own, with a small program in place of the model:
 
-**Codex** can be integrated as deeply as Claude. If the test shows that its dialog waits for the hook, the card gets a short time (about 15 s) and then hands over to Codex, or Codex gets notices only.
+| What | What Codex does |
+| --- | --- |
+| The hook is running | Its own question does **not** stand yet. It shows "Asking in the notch" |
+| The hook says allow | The command runs, once. The next one is asked about again |
+| It says deny | "Blocked by hook", with our words, and the turn goes on |
+| It says nothing, something broken, or is too slow | Codex's own question, as without the hub |
+| The user presses Esc | The hook is killed, and the card goes |
+| `codex exec` | The hook is asked too; without an answer Codex refuses by itself |
 
-**Antigravity** is not answered. Its only gate, `PreToolUse`, runs before every tool call and cannot tell whether a prompt would follow, so answering there would mean a card for each step. It also fails open: a hook that crashes or times out lets the call go on to the normal checks. Its hooks are never used to approve (`auto_approve`) until it has an event for requests.
+- **The card stands 20 s**, not 60: until it is gone the terminal says nothing. "Leave to Codex" ends it at once. Should the hub hang, Codex goes on after 30 s.
+- **Only what Codex tells in full can be answered.** A command can be asked for with more rights, such as the network or a folder to write to. Codex's own question names them; the hook is **not** told. Only `sandbox_permissions: require_escalated`, outside the sandbox altogether, is told. So a command without that is a notice: "Codex does not tell Notch Hub all that this would allow". So is every tool that is not a command, a change to files (`apply_patch`) or a tool of an MCP server.
+- **The folder** is the one the command runs in, also when that is not the session's. A shell that the model asks for is not told, by Codex's own question neither; one at a made-up path was not used.
+- **"Waiting" in the list:** not shown for Codex. Its file has no trace of the question nor of the answer, so after the card is gone nobody could say when the waiting ends.
 
-With the hook, a session of Codex that waits for an approval can be shown as waiting.
+Not tried: the desktop app and the editors, a request of a subagent, a question about the network alone (it would be a notice).
+
+## Antigravity
+
+**Not answered.** Its only gate, `PreToolUse`, runs before every tool call and cannot tell whether a prompt would follow, so answering there would mean a card for each step. It also fails open: a hook that crashes or times out lets the call go on to the normal checks. Its hooks are never used to approve (`auto_approve`) until it has an event for requests. Read in its documentation on 2026-12-27.
 
 Sources: [Codex hooks](https://developers.openai.com/codex/hooks), [Antigravity hooks](https://antigravity.google/docs/hooks).

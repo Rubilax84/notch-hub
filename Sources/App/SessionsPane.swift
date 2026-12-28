@@ -18,12 +18,9 @@ private struct SessionsPane: View {
 
     var body: some View {
         Form {
-            if connections.contains(where: { !$0.store.logins.isEmpty }) {
-                Section {
-                    ForEach(connections) { connection in
-                        ForEach(connection.store.logins) { LoginRow(login: $0, connection: connection, preferences: preferences) }
-                    }
-                }
+            let logins = ConnectedLogin.all(of: connections)
+            if !logins.isEmpty {
+                Section { ForEach(logins) { LoginRow(login: $0.login, connection: $0.connection, preferences: preferences) } }
             }
             Section {
                 SwitchRow(
@@ -36,6 +33,22 @@ private struct SessionsPane: View {
                 if !isRunning() { Text("Sessions is off in Plugins.").foregroundStyle(.secondary) }
             }
             .disabled(!isRunning())
+        }
+    }
+}
+
+/// A login and whose it is. Two agents may call theirs the same, and rows of one id would be drawn as one.
+@MainActor
+struct ConnectedLogin: Identifiable {
+    struct ID: Hashable { let connection: String, login: String }
+
+    let connection: AgentConnection
+    let login: AgentLogin
+    nonisolated let id: ID
+
+    static func all(of connections: [AgentConnection]) -> [ConnectedLogin] {
+        connections.flatMap { connection in
+            connection.store.logins.map { ConnectedLogin(connection: connection, login: $0, id: ID(connection: connection.id, login: $0.id)) }
         }
     }
 }

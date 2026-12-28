@@ -1,8 +1,8 @@
 # Notch Hub
 
-A macOS app that turns the MacBook notch into an interactive hub for what is running on your Mac. It starts with coding agents: live sessions of Claude Code, Codex and Antigravity, and permission requests of Claude you can answer without looking for the window.
+A macOS app that turns the MacBook notch into an interactive hub for what is running on your Mac. It starts with coding agents: live sessions of Claude Code, Codex and Antigravity, and permission requests of Claude and Codex you can answer without looking for the window.
 
-**Status:** early. Live sessions are shown, and requests can be answered from the notch once the plugin for Claude Code is installed. Limits of the agents, the load of the Mac and code hosts have pages of their own.
+**Status:** early. Live sessions are shown, and requests can be answered from the notch once the plugin for Claude Code or Codex is installed. Limits of the agents, the load of the Mac and code hosts have pages of their own.
 
 ## Run it
 
@@ -12,7 +12,7 @@ Needs macOS 26 and Xcode 26 or later.
 ./scripts/build-app.sh && open dist/NotchHub.app
 ```
 
-To answer requests from the notch, click "Connect" in the open hub, or turn on "Connect Claude" in the settings under Sessions, where each login has a switch: [docs/connect.md](docs/connect.md). This puts the hub's plugin into the settings of Claude Code. By hand it is:
+To answer requests from the notch, click "Connect" in the open hub, or turn on "Connect Claude" or "Connect Codex" in the settings under Sessions, where each login has a switch: [docs/connect.md](docs/connect.md). This puts the hub's plugin into the settings of Claude Code or Codex; Codex asks at its next start whether to trust it. By hand, for Claude, it is:
 
 ```bash
 claude plugin marketplace add "$PWD/dist" && claude plugin install notch-hub@notch-hub-local
@@ -29,7 +29,7 @@ To take it out, turn the switch off, or: `claude plugin uninstall notch-hub@notc
 
 ## Give it to somebody
 
-`./scripts/build-installer.sh` makes `dist-installer/notchHubSetup_<version>.pkg` for Macs with Apple silicon and macOS 26. It holds no certificate and nothing that names whoever built it, and it is not notarized: macOS stops it once, until it is let through under "Privacy & Security" in System Settings. It puts the app, the plugin for Claude Code and the helper for envai into `/Applications/Notch Hub`, starts the app and says where to connect Claude.
+`./scripts/build-installer.sh` makes `dist-installer/notchHubSetup_<version>.pkg` for Macs with Apple silicon and macOS 26. It holds no certificate and nothing that names whoever built it, and it is not notarized: macOS stops it once, until it is let through under "Privacy & Security" in System Settings. It puts the app, the plugins for Claude Code and Codex and the helper for envai into `/Applications/Notch Hub`, starts the app and says where to connect them.
 
 With a recent [envai](https://github.com/Rubilax84/envai), the hub also shows what envai has put in quarantine and why, and puts it back by a click: [docs/envai.md](docs/envai.md).
 
