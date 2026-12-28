@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 
 /// Sizes of the hub on one display, in points.
 struct SurfaceLayout: Equatable {
@@ -11,6 +11,12 @@ struct SurfaceLayout: Equatable {
     static let openRadius: CGFloat = 16
     /// The width Live Activities ask a compact view to fit in.
     static let sideWidth: CGFloat = 28
+    /// Before the symbol of the capsule and after its words.
+    static let capsulePadding: CGFloat = 11
+    static let capsuleGapToWords: CGFloat = 6
+    static let capsuleSymbolWidth: CGFloat = 18
+    /// Longer ones are cut in the middle.
+    private static let longestWords: CGFloat = 200
     /// Room for the shadow of the open surface.
     static let shadowMargin = CGSize(width: 44, height: 52)
     /// Below this the open row would cut its button. It stays black, so a lower housing is still one piece with it.
@@ -29,17 +35,29 @@ struct SurfaceLayout: Equatable {
 
     let surface: Surface
     let compact: Compact
+    /// How wide the words of the capsule are, 0 for none.
+    let wordsWidth: CGFloat
     /// The lower edge of the display.
     private let floor: CGFloat
 
-    init(surface: Surface, compact: Compact, floor: CGFloat = -.infinity) {
+    init(surface: Surface, compact: Compact, words: String? = nil, floor: CGFloat = -.infinity) {
         self.surface = surface
         self.compact = compact
         self.floor = floor
+        wordsWidth = surface.housing == nil && compact == .glance ? words.map(Self.width) ?? 0 : 0
     }
 
     init(surface: Surface, signal: HubSignal, floor: CGFloat = -.infinity) {
-        self.init(surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance, floor: floor)
+        self.init(
+            surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance, words: signal.glance?.inCapsule, floor: floor
+        )
+    }
+
+    /// In the font of `CompactRow`.
+    private static func width(of words: String) -> CGFloat {
+        let base = NSFont.monospacedDigitSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize, weight: .bold)
+        let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 0) } ?? base
+        return min((words as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1, longestWords)
     }
 
     /// How tall the open surface may be: as tall as the display lets it, so that little has to be scrolled.
@@ -60,7 +78,9 @@ struct SurfaceLayout: Equatable {
         switch (compact, surface) {
         case (.nothing, _): cameraWidth
         case (.dot, .capsule): Self.capsuleHeight // a circle
-        case (.dot, .notch), (.glance, _): cameraWidth + 2 * Self.sideWidth
+        case (.glance, .capsule):
+            2 * Self.capsulePadding + Self.capsuleSymbolWidth + (wordsWidth > 0 ? Self.capsuleGapToWords + wordsWidth : 0)
+        case (.dot, .notch), (.glance, .notch): cameraWidth + 2 * Self.sideWidth
         }
     }
 

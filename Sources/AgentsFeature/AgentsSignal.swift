@@ -5,14 +5,14 @@ import NotchShell
 extension Glance {
     /// The most urgent status speaks for all; `nil` when none has anything to say.
     init?(_ statuses: [SessionRow.Status]) {
-        let order: [(SessionRow.Status, Urgency, String)] = [
-            (.waiting, .waiting, "waiting for you"), (.working, .ongoing, "working"), (.finished, .news, "finished"),
+        let order: [(SessionRow.Status, Urgency, String, String)] = [
+            (.waiting, .waiting, "waiting for you", "waiting"), (.working, .ongoing, "working", "working"), (.finished, .news, "finished", "done"),
         ]
-        for (status, urgency, words) in order {
+        for (status, urgency, words, word) in order {
             let count = statuses.count { $0 == status }
             if count > 0 {
                 self.init(
-                    urgency: urgency, symbol: status.symbol, color: status.color, text: count.formatted(),
+                    urgency: urgency, symbol: status.symbol, color: status.color, text: count.formatted(), words: "\(count) \(word)",
                     label: "\(count) \(count == 1 ? "session" : "sessions") \(words)"
                 )
                 return

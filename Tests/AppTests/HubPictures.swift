@@ -4,6 +4,7 @@ import AppKit
 @testable import CodeHosts
 import Core
 @testable import HubKit
+import HubStyle
 import Limits
 import LimitsFeature
 import LoadCore
@@ -25,7 +26,7 @@ private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct HubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed
+        case calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule
 
         /// The words its tile begins with.
         var page: String? {
@@ -42,7 +43,7 @@ struct HubPictures {
 
     @Test(arguments: Kind.allCases, demoFolder == nil ? [NSColor.black] : [NSColor(white: 0.08, alpha: 1), .white])
     func hub(kind: Kind, wallpaper: NSColor) async throws {
-        let screen = Self.screen, middle = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let screen = kind == .capsule ? Self.withoutCamera : Self.screen, middle = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
         let sheet = demoFolder.map { _ in Self.sheet(wallpaper, on: screen) }
         defer { sheet?.orderOut(nil) }
         let cast = Cast(kind), hub = ModuleHub(cast.modules)
@@ -53,8 +54,9 @@ struct HubPictures {
         hub.start { shell.show($0) }
         defer { shell.surfaces.values.forEach { $0.remove() } }
         await cast.play()
+        #expect(await eventually { shell.surfaces[screen.id] != nil })
         let surface = try #require(shell.surfaces[screen.id]), panel = try #require(surface.panel)
-        if ![.closed, .card, .moved, .stopped].contains(kind) {
+        if ![.closed, .capsule, .card, .moved, .stopped].contains(kind) {
             surface.handle(.clicked)
             try await cast.measure()
         }
@@ -69,6 +71,7 @@ struct HubPictures {
         if let sheet { try await Self.photograph(panel, on: sheet, to: name) } else { try Self.draw(panel, to: name) }
     }
 
+    private static let withoutCamera = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982))
     private static var screen: Screen {
         let away = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), camera: .notch(CGRect(x: -19336.5, y: -19050, width: 185, height: 32)))
         return demoFolder == nil ? away : NSScreen.screens.compactMap { Screen($0, windows: []) }.first { $0.camera != nil } ?? away
@@ -138,6 +141,10 @@ private final class Cast {
         let code = CodeStore(hosts: { projects.map { [$0] } ?? [] }, news: NoNews()) { codeChanges.tell() }
         var all = kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges) { _ in true }]
         if kind == .envai || kind == .moved || kind == .stopped { all.append(.quarantine(QuarantineStore(keeper: DrawnKeeper(kind)) { envaiChanges.tell() }, starts: StartStore(keeper: DrawnGate(isAsking: kind == .stopped)) { envaiChanges.tell() }, changes: envaiChanges) { _ in }) }
+        if kind == .capsule { // the limits are asked about only once a hub has been open
+            let near = Glance(urgency: .warning, symbol: "gauge.with.needle.fill", color: Palette.rose, text: "100", words: "Claude work 100%", label: "Near")
+            all = [HubModule(id: .init("limits"), name: "Limits", changes: limitChanges, run: {}, glance: { near })]
+        }
         modules = all
     }
 

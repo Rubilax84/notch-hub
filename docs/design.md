@@ -8,6 +8,7 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 
 - **Quiet:** exactly the hardware notch, nothing drawn outside it.
 - **Compact:** one symbol on the left, one number on the right, read as a single piece of information and snug around the camera. Each side is 28 pt wide, the limited width Live Activities ask for.
+- **Capsule, on a display without a notch:** no camera takes the room, so the symbol is followed by what it is about: "Claude work 100%", "2 to fix". As wide as its words, 11 pt free at both ends, words of 200 pt at most.
 - **Expanded:** 460 pt wide and only as tall as its content, as tall as the display has room for, 900 pt at most; only then it scrolls. A page is made to be seen whole. The measures are those of Apple's own Reminders on macOS 27: corners of 16 pt outside, as a window has them, 8 pt on every tile and on what lies on it, margins of 12 pt, 6 pt between tiles; the curve is the system's continuous one.
 - **Overview:** tiles in the order of the modules. A tile is as wide as the hub or half of it; two halves stand beside each other and are equally tall. A tile names itself, so there are no headings.
 - **Page:** what lies behind a tile, one level deep and no deeper. The top row has a chevron and the module's name, as a navigation title has. The chevron leads back, and Escape does when the hub has the keyboard, which it never takes by itself. Whoever opens the hub again begins with the overview.

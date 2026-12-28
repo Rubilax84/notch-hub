@@ -87,9 +87,28 @@ struct DrawnDisplayTests {
         #expect(drawing.bounds { $0.alphaComponent > 0.5 } == report.hole)
     }
 
-    @Test(arguments: Report.notches + Report.islands)
-    func theWingsHoldTheirSymbolAndNumber(report: Report) async throws {
-        let surface = try surface(report, HubSignal.busy(.news, "12"))
+    /// Nothing is cut, and it stands as far from one end as from the other.
+    @Test(arguments: Report.islands, [("Claude work 100%", 6.0), ("7", 6), (nil, 5)] as [(String?, CGFloat)])
+    func theCapsuleHoldsItsWords(report: Report, words: (text: String?, margin: CGFloat)) async throws {
+        let glance = Glance(urgency: .news, symbol: "circle.fill", color: .blue, text: nil, words: words.text, label: "Busy")
+        let surface = try surface(report, HubSignal(title: "Hub", glance: glance))
+        defer { surface.remove() }
+        let layout = surface.model.layout
+        try await Task.sleep(for: .milliseconds(400))
+        let row = CGRect(
+            x: layout.top.x - layout.compactWidth / 2, y: layout.top.y - layout.rowHeight(isOpen: false),
+            width: layout.compactWidth, height: layout.rowHeight(isOpen: false)
+        )
+        let drawing = try Drawing(#require(surface.panel))
+        let ink = try #require(drawing.bounds(in: row.insetBy(dx: 3, dy: 3), where: isBright))
+        #expect(ink.minX - row.minX >= words.margin && row.maxX - ink.maxX >= words.margin, "\(ink) in \(row)")
+        #expect(abs((ink.minX - row.minX) - (row.maxX - ink.maxX)) <= 3, "\(ink) is not in the middle of \(row)")
+    }
+
+    /// Three figures are the most there is.
+    @Test(arguments: Report.notches, ["12", "100"])
+    func theWingsHoldTheirSymbolAndNumber(report: Report, number: String) async throws {
+        let surface = try surface(report, HubSignal.busy(.news, number))
         defer { surface.remove() }
         let panel = try #require(surface.panel), layout = surface.model.layout
         try await Task.sleep(for: .milliseconds(400))

@@ -41,7 +41,7 @@ extension Glance {
     @MainActor
     init?(_ store: StartStore) {
         guard store.start != nil else { return nil }
-        self.init(urgency: .waiting, symbol: QuarantineWords.symbol, color: Palette.yellow, label: "An agent waits for you to let it start")
+        self.init(urgency: .waiting, symbol: QuarantineWords.symbol, color: Palette.yellow, words: "Trust it?", label: "An agent waits for you to let it start")
     }
 
     /// Until the user has looked. It says how many, and nothing of what they are called.
@@ -51,6 +51,7 @@ extension Glance {
         guard count > 0 || store.hasWord else { return nil }
         self.init(
             urgency: .warning, symbol: QuarantineWords.symbol, color: Palette.yellow, text: count > 0 ? min(count, 99).formatted() : nil,
+            words: count > 0 ? "\(min(count, 99)) in quarantine" : "Danger found",
             label: count > 0 ? "envai moved \(QuarantineWords.things(count)) to quarantine" : "envai found something dangerous"
         )
     }

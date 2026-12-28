@@ -27,6 +27,7 @@ extension Glance {
         guard let first = lines.first, first.front.isNear else { return nil }
         self.init(
             urgency: .warning, symbol: "gauge.with.needle.fill", color: first.front.color, text: first.front.percent.formatted(),
+            words: "\([first.owner.agent, first.owner.profile].compactMap(\.self).joined(separator: " ")) \(first.front.percent)%",
             label: "\(first.owner.agent) has used \(first.front.percent) percent of its limit"
         )
     }

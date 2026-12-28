@@ -39,7 +39,7 @@ private extension ModuleTile {
 }
 
 private func glance(_ urgency: Glance.Urgency, _ symbol: String) -> Glance {
-    Glance(urgency: urgency, symbol: symbol, color: .blue, label: symbol)
+    Glance(urgency: urgency, symbol: symbol, color: .blue, words: symbol, label: symbol)
 }
 
 private func attention(_ title: String) -> Attention { Attention(id: UUID(), title: title, announcement: title) }
@@ -196,7 +196,7 @@ struct ModuleContractTests {
 
     @Test func everyBreachIsNamed() {
         let mute = Glance(urgency: .news, symbol: "", color: .blue, text: "1234", label: "")
-        #expect(ModuleContract.breaches(of: module(glance: mute, attention: attention(""), name: "")).count == 6)
+        #expect(ModuleContract.breaches(of: module(glance: mute, attention: attention(""), name: "")).count == 7)
         var asked = 0
         let restless = HubModule(id: .init("r"), name: "R", changes: ModuleChanges(), run: {}, glance: { asked += 1; return glance(.news, "\(asked)") })
         #expect(ModuleContract.breaches(of: restless).count == 1)

@@ -276,6 +276,7 @@ struct LimitsModuleTests {
         let warning = try #require(glance(20, 90))
         #expect(warning.urgency == .warning && warning.text == "90" && warning.color == Palette.yellow)
         #expect(warning.label == "Agent 1 has used 90 percent of its limit", "whose login it is stays out of what is read aloud")
+        #expect(warning.words == "Agent 1 secret 90%" && Glance([Desk.line(Desk.reading("Claude", nil, Desk.window(95)))])?.words == "Claude 95%")
         #expect(glance(100)?.color == Palette.rose && glance(100)?.text == "100")
     }
 

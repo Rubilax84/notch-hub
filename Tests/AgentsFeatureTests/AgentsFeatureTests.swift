@@ -39,6 +39,7 @@ struct AgentsStoreTests {
         #expect(log.glances.map(\.?.urgency) == [.ongoing, .waiting, .news, nil])
         #expect(log.glances.map(\.?.text) == ["2", "1", "1", nil])
         #expect(log.glances.map(\.?.label) == ["2 sessions working", "1 session waiting for you", "1 session finished", nil])
+        #expect(log.glances.map(\.?.words) == ["2 working", "1 waiting", "1 done", nil])
     }
 
     @Test(arguments: [[SessionRow.Status.idle], [.unknown], []])

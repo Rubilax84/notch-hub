@@ -12,6 +12,7 @@ public enum ModuleContract {
         if module.name.isEmpty { breaches.append("it has no name") }
         if let glance = module.glance() {
             if glance.symbol.isEmpty { breaches.append("its glance has no symbol") }
+            if (glance.words ?? "").isEmpty { breaches.append("its glance does not say what it is about where there is room") }
             if glance.label.isEmpty { breaches.append("its glance says nothing to VoiceOver") }
             if (glance.text ?? "").count > room { breaches.append("“\(glance.text ?? "")” does not fit beside the camera") }
         }

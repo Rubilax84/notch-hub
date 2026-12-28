@@ -22,7 +22,7 @@ extension HubModule {
         HubModule(
             id: ID("battery"), name: "Battery", changes: changes,
             run: { await store.follow() },                       // feeds the store, ends when cancelled
-            glance: { store.isLow ? Glance(urgency: .warning, symbol: "battery.25percent", color: .red,
+            glance: { store.isLow ? Glance(urgency: .warning, symbol: "battery.25percent", color: .red, words: "Battery low",
                                            text: "\(store.percent)", label: "Battery at \(store.percent) percent") : nil },
             section: ModuleSection(tiles: { store.hasBattery ? [.battery(store)] : [] }) { dismiss in BatteryPage(store: store) }
         )
@@ -51,6 +51,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 
 ## Which part for what
 
+- **`words` of a glance** say what it is about, in two or three words with the number: "Claude work 100%", "2 to fix". A display without a notch shows them, where a symbol with a number would be a riddle. Beside a camera there is room for the symbol and three characters only.
 - **`glance`** only for what is worth a look now. A figure that is always there is not: people stop seeing it. `nil` most of the time.
 - **Urgency:** `waiting` when the user must do something, `warning` before something goes wrong, `ongoing` while something runs, `news` when it is over. Never raise it to be seen sooner. A `warning` is yellow, and red when it is too late; its symbol belongs to one module only, for it is all that a closed notch tells.
 - **What is wrong comes first in the open hub too:** a tile of full width goes before all others while its module has a `warning`.

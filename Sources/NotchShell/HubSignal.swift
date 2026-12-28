@@ -42,16 +42,24 @@ public struct Glance: Equatable, Sendable {
     public var color: Color
     /// Three characters at most have room.
     public var text: String?
+    /// What it is about, in two or three words with its number. Shown where no camera takes the room.
+    public let words: String?
     /// The same in words, for VoiceOver.
     public var label: String
 
-    public init(urgency: Urgency, symbol: String, color: Color, text: String? = nil, label: String) {
+    public init(urgency: Urgency, symbol: String, color: Color, text: String? = nil, words: String? = nil, label: String) {
         self.urgency = urgency
         self.symbol = symbol
         self.color = color
         self.text = text
+        self.words = words
         self.label = label
     }
+}
+
+extension Glance {
+    /// What the capsule says beside the symbol.
+    var inCapsule: String? { words ?? text }
 }
 
 /// Something that wants the user now. Its owner draws it; the shell opens for it and names it in the top row.

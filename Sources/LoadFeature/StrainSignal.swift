@@ -6,7 +6,7 @@ import SwiftUI
 extension Glance {
     /// The symbol tells the reason. There is no number: one that changes all the time would draw the eye again and again.
     init(_ strain: Strain) {
-        self.init(urgency: .warning, symbol: strain.symbol, color: strain.colors[0], label: strain.title)
+        self.init(urgency: .warning, symbol: strain.symbol, color: strain.colors[0], words: strain.title, label: strain.title)
     }
 }
 

@@ -20,15 +20,16 @@ extension Glance {
     init?(_ list: CodeList, _ tidings: CodeTidings) {
         let broken = list.rows.count { $0.state.kind == .broken }, asked = tidings.reviews.count
         if broken > 0 {
-            self.init(.broken, .warning, broken, "\(broken) \(broken == 1 ? "request or build needs" : "requests or builds need") fixing")
+            self.init(.broken, .warning, broken, "to fix", "\(broken) \(broken == 1 ? "request or build needs" : "requests or builds need") fixing")
         } else if asked > 0 {
-            self.init(.asked, .news, asked, "\(asked) \(asked == 1 ? "review" : "reviews") requested")
+            self.init(.asked, .news, asked, asked == 1 ? "review" : "reviews", "\(asked) \(asked == 1 ? "review" : "reviews") requested")
         } else {
             return nil
         }
     }
 
-    private init(_ kind: CodeGroup.Kind, _ urgency: Urgency, _ count: Int, _ label: String) {
-        self.init(urgency: urgency, symbol: kind.symbol, color: kind.color, text: min(count, 99).formatted(), label: label)
+    private init(_ kind: CodeGroup.Kind, _ urgency: Urgency, _ count: Int, _ word: String, _ label: String) {
+        let shown = min(count, 99)
+        self.init(urgency: urgency, symbol: kind.symbol, color: kind.color, text: shown.formatted(), words: "\(shown) \(word)", label: label)
     }
 }

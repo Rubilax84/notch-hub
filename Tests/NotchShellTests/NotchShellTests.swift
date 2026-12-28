@@ -169,11 +169,24 @@ struct SurfaceLayoutTests {
 
     @Test func theCapsuleStandsBelowTheTopOfItsDisplay() {
         let layout = SurfaceLayout(surface: capsule, compact: .glance)
-        #expect(layout.windowFrame(isOpen: false) == CGRect(x: 695, y: 2394, width: 56, height: 26))
+        #expect(layout.windowFrame(isOpen: false) == CGRect(x: 703, y: 2394, width: 40, height: 26))
         #expect(layout.windowFrame(isOpen: true).maxY == 2420)
         #expect(layout.flare(isOpen: true) == 0)
         #expect(layout.bottomRadius(isOpen: false) == 13)
         #expect(layout.rowHeight(isOpen: true) > layout.rowHeight(isOpen: false))
+    }
+
+    @Test func theCapsuleIsAsWideAsItsWordsAndTheNotchIsNot() {
+        func layout(_ words: String?, _ surface: Surface = capsule, attention: Attention? = nil) -> SurfaceLayout {
+            let glance = Glance(urgency: .warning, symbol: "gauge", color: .red, text: "100", words: words, label: "Near")
+            return SurfaceLayout(surface: surface, signal: HubSignal(title: "Hub", glance: glance, attention: attention))
+        }
+        let short = layout("2 to fix"), long = layout("Claude work 100%"), number = layout(nil)
+        #expect(number.wordsWidth > 20 && short.wordsWidth > number.wordsWidth && long.wordsWidth > short.wordsWidth, "without words the number stands there")
+        #expect(long.compactWidth == 11 + 18 + 6 + long.wordsWidth + 11, "with the same room at both ends")
+        #expect(layout(String(repeating: "long ", count: 40)).wordsWidth == 200)
+        #expect(layout("Claude work 100%", .notch(notch)).compactWidth == SurfaceLayout(surface: .notch(notch), compact: .glance).compactWidth)
+        #expect(layout("Claude work 100%", attention: Attention(id: UUID(), title: "A", announcement: "A")).wordsWidth == 0, "a dot has none")
     }
 
     @Test func openIsAsTallAsTheDisplayLetsIt() {
