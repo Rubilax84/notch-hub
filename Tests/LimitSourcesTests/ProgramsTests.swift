@@ -56,7 +56,7 @@ struct ProgramCallTests {
 
     @Test func oneThatHangsIsEndedWithAllItHasStarted() async throws {
         let began = ContinuousClock.now
-        #expect(try await answer(#"sleep 60 & echo $! > "$HOME/child"; echo said; wait"#, within: .milliseconds(700)) == nil)
+        #expect(try await answer(#"sleep 60 & echo $! > "$HOME/child"; echo said; wait"#, within: .seconds(3)) == nil) // time enough to start on a busy Mac
         #expect(began.duration(to: .now) < .seconds(10))
         let child = try #require(home.read("child").flatMap { Int32($0.trimmingCharacters(in: .newlines)) })
         #expect(await eventually { !isRunning(child) })
