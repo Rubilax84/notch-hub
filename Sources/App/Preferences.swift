@@ -6,11 +6,12 @@ import Observation
 @MainActor @Observable
 final class Preferences {
     private enum Key {
-        static let answers = "answersFromNotch", background = "showsBackgroundSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff"
+        static let answers = "answersFromNotch", background = "showsBackgroundSessions", idle = "showsIdleSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff"
     }
 
     var answers: Bool { didSet { defaults.set(answers, forKey: Key.answers) } }
     var showsBackground: Bool { didSet { defaults.set(showsBackground, forKey: Key.background) } }
+    var showsIdle: Bool { didSet { defaults.set(showsIdle, forKey: Key.idle) } }
     var capsule: CapsuleRule { didSet { defaults.set(capsule.rawValue, forKey: Key.capsule) } }
     /// Those that are off, so that a new plugin is on. One that this version does not know keeps its place for another that does.
     var pluginsOff: Set<String> { didSet { defaults.set(pluginsOff.sorted(), forKey: Key.off) } }
@@ -22,6 +23,7 @@ final class Preferences {
         self.defaults = defaults
         answers = defaults.object(forKey: Key.answers) as? Bool ?? true
         showsBackground = defaults.object(forKey: Key.background) as? Bool ?? false
+        showsIdle = defaults.object(forKey: Key.idle) as? Bool ?? false
         capsule = (defaults.object(forKey: Key.capsule) as? String).flatMap(CapsuleRule.init) ?? .whenBusy
         offersOff = Set(defaults.object(forKey: Key.offersOff) as? [String] ?? [])
         pluginsOff = Set(defaults.object(forKey: Key.off) as? [String] ?? [])

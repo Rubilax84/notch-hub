@@ -49,10 +49,11 @@ extension Glance {
     init?(_ store: QuarantineStore) {
         let count = store.news.count
         guard count > 0 || store.hasWord else { return nil }
+        let words = count > 0 ? "\(min(count, 99)) in quarantine" : "Danger found"
         self.init(
-            urgency: .warning, symbol: QuarantineWords.symbol, color: Palette.yellow, text: count > 0 ? min(count, 99).formatted() : nil,
-            words: count > 0 ? "\(min(count, 99)) in quarantine" : "Danger found",
-            label: count > 0 ? "envai moved \(QuarantineWords.things(count)) to quarantine" : "envai found something dangerous"
+            urgency: .warning, symbol: QuarantineWords.symbol, color: Palette.yellow, text: count > 0 ? min(count, 99).formatted() : nil, words: words,
+            label: count > 0 ? "envai moved \(QuarantineWords.things(count)) to quarantine" : "envai found something dangerous",
+            note: Note(id: words, title: words, detail: "envai")
         )
     }
 }

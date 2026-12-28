@@ -21,6 +21,8 @@ struct SurfaceLayout: Equatable {
     static let shadowMargin = CGSize(width: 44, height: 52)
     /// Below this the open row would cut its button. It stays black, so a lower housing is still one piece with it.
     private static let openRowLimit: CGFloat = 28
+    /// The words under the camera, and the line of progress with the room below it.
+    static let noteHeight: CGFloat = 17, lineHeight: CGFloat = 7
     private static let capsuleHeight: CGFloat = 26 // with the gap it stays inside the 30 pt menu bar
     private static let capsuleGap: CGFloat = 2
 
@@ -37,19 +39,23 @@ struct SurfaceLayout: Equatable {
     let compact: Compact
     /// How wide the words of the capsule are, 0 for none.
     let wordsWidth: CGFloat
+    /// How far the closed notch reaches below the camera. A capsule has its words in itself.
+    let stripHeight: CGFloat
     /// The lower edge of the display.
     private let floor: CGFloat
 
-    init(surface: Surface, compact: Compact, words: String? = nil, floor: CGFloat = -.infinity) {
+    init(surface: Surface, compact: Compact, words: String? = nil, hasNote: Bool = false, hasLine: Bool = false, floor: CGFloat = -.infinity) {
         self.surface = surface
         self.compact = compact
         self.floor = floor
+        stripHeight = surface.housing != nil && compact == .glance ? (hasNote ? Self.noteHeight : 0) + (hasLine ? Self.lineHeight : 0) : 0
         wordsWidth = surface.housing == nil && compact == .glance ? words.map(Self.width) ?? 0 : 0
     }
 
     init(surface: Surface, signal: HubSignal, floor: CGFloat = -.infinity) {
         self.init(
-            surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance, words: signal.glance?.inCapsule, floor: floor
+            surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance, words: signal.glance?.inCapsule,
+            hasNote: signal.glance?.note != nil, hasLine: signal.glance?.progress != nil, floor: floor
         )
     }
 
@@ -108,7 +114,7 @@ struct SurfaceLayout: Equatable {
         let width = isOpen
             ? Self.openWidth + 2 * flare(isOpen: true) + 2 * Self.shadowMargin.width
             : compactWidth + 2 * flare(isOpen: false)
-        let height = isOpen ? openHeightLimit + Self.shadowMargin.height : rowHeight(isOpen: false)
+        let height = isOpen ? openHeightLimit + Self.shadowMargin.height : rowHeight(isOpen: false) + stripHeight
         let half = (width / 2 + topInWindow.width).rounded(.up)
         let bottom = (top.y - height).rounded(.down)
         return CGRect(x: top.x.rounded(.down) - half, y: bottom, width: 2 * half, height: top.y.rounded(.up) - bottom)

@@ -38,6 +38,6 @@ extension HubModule {
 
 private extension AgentsStore {
     func follow(_ preferences: Preferences) async {
-        for await shows in Observations({ preferences.showsBackground }) { showsBackground = shows }
+        for await (background, idle) in Observations({ (preferences.showsBackground, preferences.showsIdle) }) { (showsBackground, showsIdle) = (background, idle) }
     }
 }

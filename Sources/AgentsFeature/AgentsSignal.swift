@@ -3,6 +3,16 @@ import NotchShell
 
 /// What agents have to tell the hub.
 extension Glance {
+    /// With a name: whom the user is waited for by, or who has ended last.
+    init?(rows: [SessionRow]) {
+        self.init(rows.map(\.status))
+        if let row = rows.first(where: { $0.status == .waiting }) {
+            note = Note(id: "waiting \(row.session.id.value)", title: row.session.name, detail: row.session.id.source.name, stays: true)
+        } else if let row = rows.first(where: { $0.status == .finished }) {
+            note = Note(id: "finished \(row.session.id.value) \(row.session.since.timeIntervalSince1970)", title: row.session.name, detail: "Done")
+        }
+    }
+
     /// The most urgent status speaks for all; `nil` when none has anything to say.
     init?(_ statuses: [SessionRow.Status]) {
         let order: [(SessionRow.Status, Urgency, String, String)] = [

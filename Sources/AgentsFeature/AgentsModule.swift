@@ -17,7 +17,7 @@ extension HubModule {
         }
         return HubModule(
             id: ID("agents"), name: "Sessions", changes: changes, run: run,
-            glance: { Glance(sessions.rows.map(\.status)) },
+            glance: { Glance(rows: sessions.rows) },
             section: ModuleSection(
                 tiles: {
                     // Answering that is off is worth a line, not a tile of its own.

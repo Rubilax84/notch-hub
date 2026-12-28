@@ -17,6 +17,8 @@ public struct ActivityBoard: Sendable {
         fileprivate let ends: Instant
         /// Counts up, so that of equals the latest comes first and none of them moves while it only goes on.
         fileprivate let order: Int
+        /// Another one each time it comes to another state.
+        public var change: Int { order }
         public var id: ID { ID(client: client.id, activity: activity.id) }
     }
 

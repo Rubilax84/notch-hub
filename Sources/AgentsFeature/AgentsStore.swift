@@ -10,6 +10,8 @@ public final class AgentsStore {
     private var reports: [AgentSource: SourceReport] = [:]
     /// Whether the list has the sessions too that a program has started for itself.
     public var showsBackground = false { didSet { if showsBackground != oldValue { onChange() } } }
+    /// Whether the list has the sessions too in which nothing happens. One that has just ended is news until it was seen.
+    public var showsIdle = false { didSet { if showsIdle != oldValue { onChange() } } }
     @ObservationIgnored private let onChange: () -> Void
 
     public init(onChange: @escaping () -> Void) {
@@ -19,6 +21,7 @@ public final class AgentsStore {
     public var rows: [SessionRow] {
         let shown = tracker.sessions
             .filter { showsBackground || !$0.isBackground || $0.activity == .waiting } // whoever waits for the user is never hidden
+            .filter { showsIdle || $0.activity != .idle || tracker.finished.contains($0.id) }
         let isMixed = Set(shown.map(\.id.source)).count > 1
         return shown
             .map { SessionRow(session: $0, isFinished: tracker.finished.contains($0.id), namesAgent: isMixed) }

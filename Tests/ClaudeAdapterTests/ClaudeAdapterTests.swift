@@ -458,6 +458,15 @@ struct ClaudeConfigFoldersTests {
 }
 
 struct BackgroundSessionTests {
+    /// As a plugin does that has Claude sum up what was said.
+    @Test func oneInTheFolderForThrowingAwayIsInTheBackground() throws {
+        let temporary = FileManager.default.temporaryDirectory.path(percentEncoded: false)
+        for (cwd, isBackground) in [(temporary + "job-x", true), ("/private" + temporary + "job-x", true), ("/Users/me/work", false), ("/private/tmp/work", false)] {
+            let text = #"{"pid":7,"sessionId":"a","cwd":"\#(cwd)","status":"busy"}"#
+            #expect(try JSONDecoder().decode(SessionFile.self, from: Data(text.utf8)).session(isPrinting: false).isBackground == isBackground, "\(cwd)")
+        }
+    }
+
     @Test(arguments: [(nil, false, false), ("cli", false, false), ("claude-desktop", true, true), ("sdk-cli", false, true), ("sdk-ts", false, true)] as [(String?, Bool, Bool)])
     func aSessionStartedToPrintAnAnswerIsInTheBackground(entrypoint: String?, isPrinting: Bool, isBackground: Bool) throws {
         let folder = try TemporaryFolder()

@@ -1,6 +1,6 @@
 # Clients: the layer for outside programs
 
-Status: design. Built after version 1.
+Status: built. The Swift package is not.
 
 ## Two layers
 
@@ -28,54 +28,57 @@ It is what Live Activities are to an iPhone: the system owns the Dynamic Island,
 
 ## How an app finds the hub
 
-1. A fixed socket under `~/Library/Application Support/NotchHub/`. It is there: the hub runs.
-2. The bundle id: the hub is installed, but closed. An app may offer to open it, and must not open it unasked.
-3. Neither: the app goes on without it.
-
-The first message is a greeting both ways. The hub answers with its version, the blocks and limits it supports, and the displays it is on, so an app never guesses.
+The socket `~/Library/Application Support/NotchHub/clients/hub.sock` is there while the hub runs, in a folder that only the user can enter. Without it the app goes on by itself. An app may offer to open the hub (`com.rubilax84.notchhub`), and must not open it unasked.
 
 **An app must work the same without the hub.** The hub must work the same without the app. Neither waits for the other.
 
-## An activity
+## Messages (version 1, not yet promised to stay)
 
-What an app shows is an **activity**. It begins, is updated and ends.
+**One connection, one question, one answer.** Nothing has to be kept open but by an app that waits for a press. Each message is a frame: a byte with 1, a byte with the kind (1 question, 2 "received", 3 answer), four bytes with the length, the highest first, then JSON of 16 KB at most. "Received" has no content and comes before the answer.
 
 ```json
-{ "version": 1, "begin": "print-42", "ttl": 60,
-  "compact":  { "leading": { "symbol": "printer.fill" }, "trailing": { "text": "82%" } },
-  "expanded": [
-    { "title": "Headphone stand", "detail": "Printer 1" },
-    { "progress": 0.82 },
-    { "values": [["Left", "12 min"], ["Material", "PLA"]] },
-    { "buttons": [{ "id": "details", "title": "Details" }] } ],
-  "importance": "working" }
+{ "version": 1, "from": "Print Farm", "show": {
+    "id": "print-42", "title": "Headphone stand", "detail": "Printer 1", "state": "working", "progress": 0.82,
+    "values": [["Left", "12 min"], ["Material", "PLA"]], "buttons": [["pause", "Pause"], ["open", "Open"]],
+    "symbol": "printer.fill", "ttl": 60 } }
 ```
 
-- **Blocks:** title, text, progress, gauge, values, list, symbol, buttons. The app picks and orders them. An unknown block is left out and named in the answer.
-- **`compact`** is what stands at the camera; without it the activity is seen only in the open notch.
-- **A press comes back** down the same connection as `{ "pressed": "details", "in": "print-42" }`. The app acts, the hub does not know what it means.
-- **The end** is a message, the end of `ttl`, or a closed connection. A crashed app leaves nothing behind.
+| Message | Answer |
+| --- | --- |
+| `show`: begins an activity, or takes the place of the one with this id | `{"status":"shown"}`, or `asked` while the user has not decided about the app: go on as if it were shown |
+| `"end": "print-42"` | `ended` |
+| `"wait": "print-42"`: is answered when a button is pressed | `{"status":"pressed","button":"pause"}`, or `ended` when the activity is over |
+| any of them | `{"status":"refused","why":…}`: `notAllowed`, `tooMany`, `tooOften`, `notUnderstood` |
 
-## Three ways in, one contract
+- **Needed:** `id`, `title`. **State:** `working` (if none is given), `waiting`, `finished`, `failed`. **Symbol:** a name of SF Symbols; one that is not there is replaced by that of the state.
+- **The end** is a message or the end of `ttl` in seconds: 60 if none is given, 3600 at most. A crashed app leaves nothing behind; one that goes on shows its activity again in time.
+- **Presses** made while the app is not waiting are kept, four at most. After each the app waits anew. A button takes no click for 0.4 s after something on the tiles has moved.
+- **Unknown fields are ignored**, so that a later version can have more.
 
-1. **The socket**, for an app that keeps a connection.
-2. **The command `notch-hub`**, for scripts: `notch-hub show --id build --title "Build" --progress 0.4 --ttl 60`. Without the hub it ends with success and does nothing.
-3. **A Swift package**, for Mac apps, when a first one asks for it.
+## Ways in
+
+1. **The command `notch-hub`**, for scripts. It is in the app, `Notch Hub.app/Contents/Resources/bin/notch-hub` (a build of one's own: `dist/bin`), can be copied or linked anywhere, and speaks only to the hub it was built with. `notch-hub help` says how it is used. Without the hub it says "no hub" and ends well. `wait` prints the id of the button, or nothing.
+2. **The socket**, for an app.
+3. **A Swift package**, when a first Mac app asks for it. Not there yet.
+
+## What is seen
+
+- **A tile for each activity**, waiting ones first, then failed, working, finished. It names the app it belongs to on every tile.
+- **In the closed notch:** the symbol, the percentage, and the strip below the camera ([design.md](design.md)). What has failed or finished counts there until the hub was open.
+- **A question for each new app**, as a quiet tile: "Show Print Farm in the notch?". What it shows meanwhile is kept back. Settings, Programs, has a switch for each.
 
 ## Trust
 
-- The user is asked once for each app: "Allow *Name* to show in the notch?". Settings turn each one off.
-- An app is known by its code signature; a script only by the name it gives, marked as not verified.
-- **The open view always names the app it belongs to.** No client can pass for another or for the hub.
-- **Allow and Deny of an agent's request are not a block.** They belong to built-in integrations, have a channel of their own and a look that no block can copy.
-- A client cannot open the notch by itself. The user can grant that to one app, for `waiting` only.
-- No HTML, scripts, pictures or colours of its own. Text is text; invisible characters are spelled out by the same rule as in requests (`visible` in `VisibleText`).
-- Limits on activities, blocks, text length and updates a second. Over the limit one client is refused, the others notice nothing.
-- Local only: nothing listens on the network.
+- **An app is known by its signature** if Apple vouches for its certificate; its name is then taken from its own bundle, whatever it says in `from`. Anything else, every script included, is known by the name it gives and marked "not verified": any program can give the same.
+- **It cannot open the notch**, nor show pictures, colours or links of its own. Text is one line, cut to its room, with characters that cannot be seen spelled out (`VisibleText`).
+- **Allow and Deny of an agent's request are not reachable from here.** They have a socket, a page and rules of their own. A press on a tile only tells the app that made it.
+- **Limits:** 3 activities of one app, 8 in all, 10 messages a second of one app, 3 new apps to decide about, 32 connections. Over the limit one app is refused, the others notice nothing.
+- Local only: nothing listens on the network. The hub writes down only which apps may show something.
 
-## Who is seen in the closed notch
+## Known gaps
 
-A request, then `waiting`, `failed`, `working`, `finished`; among equals the latest. One at a time, since there is room for one.
+- A script that runs in a signed interpreter and speaks to the socket itself is taken for that interpreter: allowing it allows every script in it. By the command each script has its own name.
+- Nothing tells an app that the user has turned it off but the answer to its next message.
 
 ## SOLID
 
@@ -85,8 +88,12 @@ A request, then `waiting`, `failed`, `working`, `finished`; among equals the lat
 - **I** An app that only shows a number sends `compact` and nothing else.
 - **D** Both sides depend on the contract, neither on the other.
 
-`Core` gets `Activity` and its rules; `ClientGateway`, a new target, holds connections and checks messages, over the frames of `Transport`; `ActivitiesFeature` draws the blocks. `NotchShell` does not change.
+`Activities` has what an app may say, the board with its limits and the ports (`ClientDoor`, `ClientChoices`); `ClientGateway` reads and writes the messages over `Transport`; `ActivitiesFeature` has the store, the presses (`PressDesk`) and the tiles; `KnownClients` in `App` keeps the choices. The hub knows a module "Programs" and nothing more.
+
+**Cost:** nothing while nobody speaks: no timer but the one for the next `ttl`. A message takes about a millisecond, the check of a signature some more.
+
+**Tests:** `ActivitiesTests`, `ClientGatewayTests` (with the command and a real socket), `ActivitiesFeatureTests`.
 
 ## First users
 
-A build script, 3MF Gallery and LayerFlow3D (print progress, new orders). The contract stays marked as unstable until two of them are served well.
+A build script, 3MF Gallery and LayerFlow3D (print progress, new orders). The messages stay marked as unstable until two of them are served well.

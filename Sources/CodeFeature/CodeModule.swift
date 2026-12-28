@@ -30,6 +30,6 @@ extension Glance {
 
     private init(_ kind: CodeGroup.Kind, _ urgency: Urgency, _ count: Int, _ word: String, _ label: String) {
         let shown = min(count, 99)
-        self.init(urgency: urgency, symbol: kind.symbol, color: kind.color, text: shown.formatted(), words: "\(shown) \(word)", label: label)
+        self.init(urgency: urgency, symbol: kind.symbol, color: kind.color, text: shown.formatted(), words: "\(shown) \(word)", label: label, note: Note(id: "\(word) \(count)", title: "\(shown) \(word)", detail: "Code"))
     }
 }

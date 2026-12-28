@@ -33,8 +33,14 @@ struct SessionFile: Decodable {
             since: Date(timeIntervalSince1970: milliseconds / 1000),
             processID: pid,
             link: link,
-            isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true
+            isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true || isInTemporaryFolder
         )
+    }
+
+    /// Nobody works in the folder that macOS keeps for what programs throw away. A plugin that has Claude sum up a session does it there.
+    private var isInTemporaryFolder: Bool {
+        func plain(_ path: String) -> String { path.hasPrefix("/private/") ? String(path.dropFirst("/private".count)) : path }
+        return plain(cwd).hasPrefix(plain(FileManager.default.temporaryDirectory.path(percentEncoded: false)))
     }
 
     /// The link the Claude app itself gives out for use outside it. Not in its public documentation: seen in version 20.3155.

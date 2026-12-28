@@ -17,6 +17,7 @@ struct AgentsStoreTests {
 
     @Test func putsTheMostUrgentFirstThenTheLatest() async {
         let store = AgentsStore {}
+        store.showsIdle = true
         await store.follow(ListSource(lists: [
             [session("done", .working)],
             [session("odd", .unknown), session("old", .idle, since: 1), session("recent", .idle, since: 2), session("done", .idle),
@@ -24,6 +25,31 @@ struct AgentsStoreTests {
         ]))
         #expect(store.rows.map(\.session.id.value) == ["ask", "a", "b", "done", "recent", "old", "odd"])
         #expect(store.rows.map(\.status) == [.waiting, .working, .working, .finished, .idle, .idle, .unknown])
+    }
+
+    @Test func oneInWhichNothingHappensIsShownOnlyWhenAskedFor() async {
+        var changes = 0
+        let store = AgentsStore { changes += 1 }
+        await store.follow(ListSource(lists: [
+            [session("ends", .working), session("rests", .idle)], [session("ends", .idle), session("rests", .idle), session("odd", .unknown), session("asks", .waiting)],
+        ]))
+        #expect(store.rows.map(\.session.name) == ["asks", "ends", "odd"], "one that has just ended is news")
+        store.markSeen()
+        #expect(store.rows.map(\.session.name) == ["asks", "odd"])
+        changes = 0
+        store.showsIdle = true
+        #expect(Set(store.rows.map(\.session.name)) == ["asks", "odd", "ends", "rests"] && changes == 1)
+        store.showsIdle = true
+        #expect(changes == 1)
+    }
+
+    @Test func theStripNamesWhoWaitsOrHasEnded() {
+        func row(_ name: String, _ activity: Session.Activity, isFinished: Bool = false, since: Double = 0) -> SessionRow { SessionRow(session: session(name, activity, since: since), isFinished: isFinished) }
+        #expect(Glance(rows: [row("w", .working)])?.note == nil && Glance(rows: []) == nil)
+        #expect(Glance(rows: [row("a", .waiting), row("e", .idle, isFinished: true)])?.note == .init(id: "waiting a", title: "a", detail: "Claude", stays: true))
+        let ended = Glance(rows: [row("w", .working), row("e", .idle, isFinished: true, since: 7)])
+        #expect(ended?.urgency == .ongoing && ended?.note?.title == "e" && ended?.note?.stays == false)
+        #expect(ended?.note?.id != Glance(rows: [row("e", .idle, isFinished: true, since: 8)])?.note?.id, "it ends more than once")
     }
 
     @Test func tellsTheShellOfEveryChange() async {
@@ -68,6 +94,7 @@ struct AgentsStoreTests {
 
     @Test func putsTheSessionsOfAllSourcesTogether() async {
         let store = AgentsStore {}, other = AgentSource(name: "Another")
+        store.showsIdle = true
         let stranger = Session(id: SessionID(source: other, value: "a"), name: "stranger", folder: URL(filePath: "/x"), activity: .working, since: .distantPast, processID: 2)
         await store.follow(ListSource(lists: [[session("a", .working)]]))
         await store.follow(ListSource(lists: [[stranger]], source: other))
@@ -86,6 +113,7 @@ struct AgentsStoreTests {
 
     @Test func oneSessionOpenTwiceIsTwoRows() async {
         let store = AgentsStore {}
+        store.showsIdle = true
         let twice = [Int32(1), 2].map { Session(id: SessionID(source: .test, value: "a"), name: "a", folder: URL(filePath: "/x"), activity: .idle, since: .distantPast, processID: $0) }
         await store.follow(ListSource(lists: [twice]))
         #expect(Set(store.rows.map(\.id)).count == 2)

@@ -21,7 +21,12 @@ extension HubModule {
 extension ActivityStore {
     /// What is over counts until it has been seen; what waits or goes on, for as long as it does.
     var glance: Glance? {
-        if let entry = entries.first(where: { !($0.isSeen && [.failed, .finished].contains($0.activity.state)) }) { return Glance(entry) }
+        let progress = entries.lazy.map(Glance.init).compactMap(\.progress).first // also of one that goes on while another has failed
+        if let entry = entries.first(where: { !($0.isSeen && [.failed, .finished].contains($0.activity.state)) }) {
+            var glance = Glance(entry)
+            glance.progress = glance.progress ?? progress
+            return glance
+        }
         return newcomers.first { !seenNewcomers.contains($0.id) }.map {
             Glance(urgency: .news, symbol: "plus.app", color: Palette.blue, words: "New program", label: "\($0.client.name) wants to show something")
         }
@@ -35,7 +40,9 @@ extension Glance {
             urgency: look.urgency, symbol: look.symbol, color: look.color,
             text: percent.flatMap { $0.count <= 3 ? $0 : nil }, // of a whole there is nothing left to tell
             words: [String(activity.title.prefix(18)), percent].compactMap(\.self).joined(separator: " "),
-            label: [entry.client.name, activity.title, look.words, percent].compactMap(\.self).joined(separator: ", ")
+            label: [entry.client.name, activity.title, look.words, percent].compactMap(\.self).joined(separator: ", "),
+            note: activity.state == .working ? nil : Note(id: "\(entry.id.client)/\(entry.id.activity)/\(entry.change)", title: activity.title, detail: entry.client.name, stays: activity.state == .waiting),
+            progress: activity.percent == nil ? nil : activity.progress.map { Progress($0, look.color) }
         )
     }
 }

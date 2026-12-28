@@ -46,14 +46,40 @@ public struct Glance: Equatable, Sendable {
     public let words: String?
     /// The same in words, for VoiceOver.
     public var label: String
+    /// A line of words on the strip under the camera.
+    public var note: Note?
+    /// How far something is, as a line on that strip.
+    public var progress: Progress?
 
-    public init(urgency: Urgency, symbol: String, color: Color, text: String? = nil, words: String? = nil, label: String) {
+    public struct Note: Equatable, Sendable {
+        /// Another one for each event: what was told once is not told again.
+        public let id: String
+        public let title: String
+        /// At the other end, and cut first.
+        public let detail: String?
+        /// As long as the glance has it. Else it is told for a moment.
+        public let stays: Bool
+
+        public init(id: String, title: String, detail: String? = nil, stays: Bool = false) { (self.id, self.title, self.detail, self.stays) = (id, title, detail, stays) }
+    }
+
+    public struct Progress: Equatable, Sendable {
+        /// 0 to 1.
+        public let share: Double
+        public let color: Color
+
+        public init(_ share: Double, _ color: Color) { (self.share, self.color) = (share, color) }
+    }
+
+    public init(urgency: Urgency, symbol: String, color: Color, text: String? = nil, words: String? = nil, label: String, note: Note? = nil, progress: Progress? = nil) {
         self.urgency = urgency
         self.symbol = symbol
         self.color = color
         self.text = text
         self.words = words
         self.label = label
+        self.note = note
+        self.progress = progress
     }
 }
 

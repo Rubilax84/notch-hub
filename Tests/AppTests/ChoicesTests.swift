@@ -69,21 +69,21 @@ struct PreferencesTests {
 
     @Test func beginsWithTheUsual() {
         let preferences = Preferences(shelf.defaults)
-        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
+        #expect(preferences.answers && !preferences.showsBackground && !preferences.showsIdle && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
     }
 
     @Test func remembersWhatWasChosen() {
         let first = Preferences(shelf.defaults)
-        (first.answers, first.showsBackground, first.capsule, first.pluginsOff) = (false, true, .whenNeeded, ["code", "one of tomorrow"])
+        (first.answers, first.showsBackground, first.showsIdle, first.capsule, first.pluginsOff) = (false, true, true, .whenNeeded, ["code", "one of tomorrow"])
         first.offersOff = ["codex"]
         let second = Preferences(shelf.defaults)
-        #expect(!second.answers && second.showsBackground && second.capsule == .whenNeeded && second.pluginsOff == ["code", "one of tomorrow"] && second.offersOff == ["codex"])
+        #expect(!second.answers && second.showsBackground && second.showsIdle && second.capsule == .whenNeeded && second.pluginsOff == ["code", "one of tomorrow"] && second.offersOff == ["codex"])
     }
 
     @Test func whatMakesNoSenseIsTheUsual() {
-        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff"] { shelf.defaults.set(["a": 1], forKey: key) }
+        for key in ["answersFromNotch", "showsBackgroundSessions", "showsIdleSessions", "capsule", "pluginsOff", "offersOff"] { shelf.defaults.set(["a": 1], forKey: key) }
         let preferences = Preferences(shelf.defaults)
-        #expect(preferences.answers && !preferences.showsBackground && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
+        #expect(preferences.answers && !preferences.showsBackground && !preferences.showsIdle && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
         shelf.defaults.set("sideways", forKey: "capsule")
         #expect(Preferences(shelf.defaults).capsule == .whenBusy)
     }

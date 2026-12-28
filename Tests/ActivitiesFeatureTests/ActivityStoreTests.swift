@@ -57,6 +57,19 @@ private struct ClosedDoor: ClientDoor {
         #expect(store.glance?.words == "Stand")
     }
 
+    @Test func theStripSaysWhatHappenedAndHowFarTheRestIs() async {
+        _ = await show(activity("a", .working, 0.4))
+        #expect(store.glance?.note == nil && store.glance?.progress?.share == 0.4)
+        _ = await show(activity("b", .failed, 0.9))
+        let failed = store.glance
+        #expect(failed?.note?.title == "Stand" && failed?.note?.detail == "Print Farm" && failed?.note?.stays == false && failed?.progress?.share == 0.4)
+        _ = await show(activity("b", .working))
+        _ = await show(activity("b", .failed))
+        #expect(store.glance?.note != nil && store.glance?.note?.id != failed?.note?.id, "it has happened again")
+        _ = await show(activity("c", .waiting))
+        #expect(store.glance?.note?.stays == true)
+    }
+
     @Test func whatIsOverIsToldUntilItIsSeen() async {
         _ = await show(activity("a", .failed))
         _ = await show(activity("b", .waiting))

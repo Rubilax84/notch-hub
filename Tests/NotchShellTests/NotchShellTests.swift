@@ -236,6 +236,22 @@ struct CompactTests {
     }
 }
 
+struct StripLayoutTests {
+    @Test(arguments: [(false, false, 0), (true, false, 17), (false, true, 7), (true, true, 24)] as [(Bool, Bool, CGFloat)])
+    func theClosedNotchReachesDownForWhatItSays(hasNote: Bool, hasLine: Bool, height: CGFloat) {
+        let hole = CGRect(x: 663, y: 950, width: 185, height: 32)
+        func layout(_ surface: Surface, attention: Attention? = nil) -> SurfaceLayout {
+            let glance = Glance(urgency: .ongoing, symbol: "x", color: .red, text: "1", words: "1", label: "x", note: hasNote ? .init(id: "a", title: "a") : nil, progress: hasLine ? .init(0.4, .red) : nil)
+            return SurfaceLayout(surface: surface, signal: HubSignal(title: "Hub", glance: glance, attention: attention))
+        }
+        let notch = layout(.notch(hole)), frame = notch.windowFrame(isOpen: false)
+        #expect(notch.stripHeight == height && frame.maxY == 982 && frame.height == 32 + height)
+        #expect(notch.windowFrame(isOpen: true).height == SurfaceLayout(surface: .notch(hole), compact: .glance).windowFrame(isOpen: true).height)
+        #expect(layout(.notch(hole), attention: Attention(id: UUID(), title: "a", announcement: "a")).stripHeight == 0)
+        #expect(layout(.capsule(below: CGPoint(x: 100, y: 900))).stripHeight == 0, "a capsule has its words in itself")
+    }
+}
+
 struct NotchShapeTests {
     private let rect = CGRect(x: 0, y: 0, width: 100, height: 40)
 

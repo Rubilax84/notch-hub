@@ -65,7 +65,7 @@ struct SurfaceView<Content: View>: View {
                 .transition(Motion.content(scale: model.layout.compactWidth / SurfaceLayout.openWidth))
             } else {
                 compactRow
-                    .frame(width: model.layout.compactWidth, height: model.layout.rowHeight(isOpen: false))
+                    .frame(width: model.layout.compactWidth, height: model.layout.rowHeight(isOpen: false) + model.layout.stripHeight, alignment: .top)
                     .transition(Motion.compact)
             }
         }
@@ -111,7 +111,10 @@ struct SurfaceView<Content: View>: View {
     }
 
     private var compactRow: some View {
-        CompactRow(signal: model.signal, layout: model.layout)
+        VStack(spacing: 0) {
+            CompactRow(signal: model.signal, layout: model.layout).frame(height: model.layout.rowHeight(isOpen: false))
+            if model.layout.stripHeight > 0, let glance = model.signal.glance { StatusStrip(glance: glance).transition(Motion.compact) }
+        }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(model.signal.label)
             .accessibilityAddTraits(.isButton)

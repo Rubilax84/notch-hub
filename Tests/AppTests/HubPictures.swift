@@ -35,7 +35,7 @@ private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct HubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case programs, update, codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link"
+        case programs, line, told, update, codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link"
 
         /// The words its tile begins with.
         var page: String? {
@@ -67,7 +67,7 @@ struct HubPictures {
         await cast.play()
         #expect(await eventually { shell.surfaces[screen.id] != nil })
         let surface = try #require(shell.surfaces[screen.id]), panel = try #require(surface.panel)
-        if ![.closed, .capsule, .card, .codex, .untold, .moved, .stopped].contains(kind) {
+        if ![.closed, .line, .told, .capsule, .card, .codex, .untold, .moved, .stopped].contains(kind) {
             surface.handle(.clicked)
             try await cast.measure()
         }
@@ -183,19 +183,21 @@ private final class Cast {
             link = store
             all.insert(.link(store, .claude, isWanted: { true }) {}, at: 0)
         }
-        if kind == .programs {
-            let changes = ModuleChanges(), store = ActivityStore(door: DrawnDoor(), choices: DrawnChoices()) { changes.tell() }
+        if [.programs, .line, .told].contains(kind) {
+            let changes = ModuleChanges(), store = ActivityStore(door: DrawnDoor(hasFailure: kind != .line), choices: DrawnChoices()) { changes.tell() }
             all.insert(.activities(store, changes: changes), at: 0)
         }
         modules = all
     }
 
     private struct DrawnDoor: ClientDoor {
+        let hasFailure: Bool
+
         func serve(_ answer: @escaping @Sendable (Client, ClientMessage) async -> ClientReply) async {
             let farm = Client.signed(team: "T", identifier: "org.farm", name: "Print Farm")
             let stand = Activity(id: "1", title: "Headphone stand", detail: "Printer 1", progress: 0.82, values: [("Left", "12 min"), ("Material", "PLA")], buttons: [("pause", "Pause"), ("open", "Open")], symbol: "printer.fill")!
             _ = await answer(farm, .show(stand, lifetime: .seconds(60)))
-            _ = await answer(.named("my-script")!, .show(Activity(id: "1", title: "Tests failed", detail: "3 of 838", state: .failed, symbol: "terminal.fill")!, lifetime: .seconds(60)))
+            if hasFailure { _ = await answer(.named("my-script")!, .show(Activity(id: "1", title: "Tests failed", detail: "3 of 838", state: .failed, symbol: "terminal.fill")!, lifetime: .seconds(60))) }
             _ = await answer(.named("backup")!, .show(Activity(id: "1", title: "Backup")!, lifetime: .seconds(60)))
             try? await Task.sleep(for: .seconds(60))
         }
@@ -218,7 +220,7 @@ private final class Cast {
             session("Older one", "app", .idle, 2000),
         ]
         switch kind {
-        case .nothing, .alone: break
+        case .nothing, .alone, .line, .told: break
         case .everything: await sessions.follow(ListSource([.sessions(usual + more), .failing(.noAccess, showing: ended + more)]))
         case .sessions: await sessions.follow(ListSource(lists: [usual + more, ended + more]))
         default: await sessions.follow(ListSource(lists: [usual, Array(ended)]))

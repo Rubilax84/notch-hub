@@ -44,6 +44,8 @@ Rest the pointer on the notch to open it, click to keep it open. The menu behind
 
 How it is built: [docs/architecture.md](docs/architecture.md).
 
+Scripts show what they do with `notch-hub show --from backup --id 1 --title "Backup" --progress 0.4`.
+
 Two layers: deep [built-in integrations](docs/integrations.md), Claude first, and a layer through which [outside programs](docs/clients.md) show what they want.
 
 What comes next: [docs/roadmap.md](docs/roadmap.md).

@@ -16,6 +16,8 @@ public final class ModuleHub {
     @ObservationIgnored private var modules: [HubModule] = []
     /// What runs, and what was told to end and may not have yet.
     @ObservationIgnored private var runs: [HubModule.ID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var moments = Moments()
+    @ObservationIgnored private var momentEnds: Task<Void, Never>?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var onSignal: (HubSignal) -> Void = { _ in }
     @ObservationIgnored public private(set) var signal = HubSignal(title: ModuleHub.name)
@@ -87,10 +89,22 @@ public final class ModuleHub {
             pages.keep(Set(tiles.map(\.module.id)))
         }
 
-        let next = HubSignal(title: Self.name, glance: Arbiter.glance(voices), attention: front.flatMap { voices[$0].attention })
+        let next = HubSignal(title: Self.name, glance: glance(voices), attention: front.flatMap { voices[$0].attention })
         guard next != signal else { return }
         signal = next
         onSignal(next)
+    }
+
+    private func glance(_ voices: [Voice]) -> Glance? {
+        let glance = moments.glance(zip(modules, voices).map { ($0.instance, $1) }, at: .now)
+        momentEnds?.cancel()
+        momentEnds = moments.ends.map { ends in
+            Task { [weak self] in
+                try? await Task.sleep(until: ends, clock: .continuous)
+                if !Task.isCancelled { self?.refresh() }
+            }
+        }
+        return glance
     }
 }
 
