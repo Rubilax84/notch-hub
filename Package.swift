@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .executable(name: "NotchHub", targets: ["NotchHub"]),
         .executable(name: "notch-hook", targets: ["notch-hook"]),
+        .executable(name: "notch-envai", targets: ["notch-envai"]),
     ],
     targets: [
         .target(name: "VisibleText"),
@@ -36,16 +37,21 @@ let package = Package(
         .target(name: "GitLabCode", dependencies: ["CodeHosts", "HostPrograms", "Programs"]),
         .target(name: "MacNews", dependencies: ["CodeHosts"]),
         .target(name: "CodeFeature", dependencies: ["CodeHosts", "HubKit", "HubStyle", "NotchShell"]),
+        .target(name: "Quarantine"),
+        .target(name: "EnvaiAdapter", dependencies: ["Quarantine", "Programs", "SystemWatch", "Transport", "VisibleText"]),
+        .target(name: "QuarantineFeature", dependencies: ["Quarantine", "HubKit", "HubStyle", "NotchShell"]),
         .executableTarget(
             name: "NotchHub",
             dependencies: [
                 "Core", "ClaudeAdapter", "CodexAdapter", "AntigravityAdapter", "Transport", "NotchShell", "HubKit", "HubStyle", "SettingsWindow", "AgentsFeature",
                 "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature", "MacLoad", "LoadFeature",
                 "CodeHosts", "GitHubCode", "GitLabCode", "MacNews", "CodeFeature",
+                "EnvaiAdapter", "QuarantineFeature",
             ],
             path: "Sources/App"
         ),
         .executableTarget(name: "notch-hook", dependencies: ["Transport"], path: "Sources/Hook"),
+        .executableTarget(name: "notch-envai", dependencies: ["Transport"], path: "Sources/EnvaiHelper"),
         .target(name: "TestSupport", dependencies: ["Core", "SystemWatch", "HubKit", "HubStyle", "NotchShell"], path: "Tests/Support"),
         .testTarget(name: "VisibleTextTests", dependencies: ["VisibleText"]),
         .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
@@ -56,7 +62,7 @@ let package = Package(
         .testTarget(name: "AntigravityAdapterTests", dependencies: ["AntigravityAdapter", "SystemWatch", "Core", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell",
+            "NotchHub", "notch-hook", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow", "TestSupport"]),
@@ -75,6 +81,8 @@ let package = Package(
             "CodeHosts", "HostPrograms", "Programs", "GitHubCode", "GitLabCode", "MacNews", "TestSupport",
         ]),
         .testTarget(name: "CodeFeatureTests", dependencies: ["CodeFeature", "CodeHosts", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
+        .testTarget(name: "EnvaiAdapterTests", dependencies: ["EnvaiAdapter", "Quarantine", "Programs", "Transport", "notch-envai", "TestSupport"]),
+        .testTarget(name: "QuarantineFeatureTests", dependencies: ["QuarantineFeature", "Quarantine", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "LimitsFeatureTests", dependencies: ["LimitsFeature", "Limits", "HubKit", "NotchShell", "TestSupport"]),
     ]
 )

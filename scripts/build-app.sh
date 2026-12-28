@@ -45,6 +45,16 @@ else
 fi
 codesign --verify -R="$requirement" "$app"
 
+# What envai asks through. envai runs a copy of its own of it, so what the app has to be is written into the program, under its signature.
+written=$(mktemp)
+trap 'rm -f "$written"' EXIT
+echo "$requirement" > "$written"
+swift build -c release --product notch-envai -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __requirement -Xlinker "$written"
+rm -rf "$dist/envai"
+mkdir -p "$dist/envai"
+cp "$products/notch-envai" "$dist/envai/"
+codesign --force --options runtime --sign - "$dist/envai/notch-envai"
+
 plugin=$dist/plugin
 rm -rf "$plugin"
 mkdir -p "$plugin/.claude-plugin" "$plugin/hooks" "$plugin/helper"
@@ -95,3 +105,4 @@ cat > "$dist/.claude-plugin/marketplace.json" <<'P'
 P
 echo "$app"
 echo "$plugin"
+echo "$dist/envai/notch-envai"

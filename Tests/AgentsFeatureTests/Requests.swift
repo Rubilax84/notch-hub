@@ -65,7 +65,7 @@ final class Desk {
     /// The front card is this one and its buttons are alive.
     func isFront(_ id: RequestID?) async -> Bool { await eventually { store.front?.id == id } }
 
-    func pass(_ time: Duration = ClickGate.pause) { clock.now += time }
+    func pass(_ time: Duration = ClickGate<RequestID>.pause) { clock.now += time }
 
     func know(_ activity: Session.Activity = .waiting, name: String = "Checkout tests") async {
         await sessions.follow(ListSource(lists: [[Session(

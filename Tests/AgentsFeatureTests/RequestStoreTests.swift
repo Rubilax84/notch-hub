@@ -14,7 +14,7 @@ struct ClickGateTests {
     private func at(_ milliseconds: Int) -> ContinuousClock.Instant { start + .milliseconds(milliseconds) }
 
     @Test func aClickCountsWhenItBeganAndEndedOnOneCard() {
-        var gate = ClickGate()
+        var gate = ClickGate<RequestID>()
         gate.pressed(on: a, at: start)
         let first = gate.takesClick(on: a, at: start), second = gate.takesClick(on: b, at: start)
         #expect(first && second) // the second is without a mouse: the keyboard
@@ -25,7 +25,7 @@ struct ClickGateTests {
 
     @Test(arguments: [(0, false), (399, false), (400, true)])
     func buttonsAreDeadAfterAChange(pressedAt: Int, counts: Bool) {
-        var gate = ClickGate()
+        var gate = ClickGate<RequestID>()
         gate.changed(at: start)
         gate.pressed(on: a, at: at(pressedAt))
         let taken = gate.takesClick(on: a, at: at(1000)) // however long it was held
@@ -34,14 +34,14 @@ struct ClickGateTests {
 
     @Test(arguments: [(399, false), (400, true)])
     func theKeyboardWaitsToo(time: Int, counts: Bool) {
-        var gate = ClickGate()
+        var gate = ClickGate<RequestID>()
         gate.changed(at: start)
         let taken = gate.takesClick(on: a, at: at(time))
         #expect(taken == counts)
     }
 
     @Test func aChangeUnderAHeldButtonSpoilsThePress() {
-        var gate = ClickGate()
+        var gate = ClickGate<RequestID>()
         gate.pressed(on: a, at: start)
         gate.changed(at: at(10))
         let taken = gate.takesClick(on: a, at: at(5000))
@@ -49,7 +49,7 @@ struct ClickGateTests {
     }
 
     @Test func aPressThatWasNoClickIsForgotten() {
-        var gate = ClickGate()
+        var gate = ClickGate<RequestID>()
         gate.pressed(on: a, at: start)
         gate.pressEnded()
         let taken = gate.takesClick(on: b, at: start)

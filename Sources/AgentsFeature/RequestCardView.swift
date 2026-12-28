@@ -1,4 +1,5 @@
 import Core
+import HubKit
 import HubStyle
 import NotchShell
 import SwiftUI
@@ -176,7 +177,6 @@ private struct CardButton: View {
     let action: CardAction
     let id: RequestID
     let store: RequestStore
-    @GestureState private var isDown = false
 
     init(_ title: String, _ action: CardAction, on id: RequestID, _ store: RequestStore) {
         self.title = title
@@ -186,18 +186,6 @@ private struct CardButton: View {
     }
 
     var body: some View {
-        Button(title) { store.click(action, on: id) }
-            .buttonStyle(.glass)
-            .controlSize(.large)
-            .fixedSize()
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($isDown) { _, isDown, _ in
-                        if !isDown { store.pressed(on: id) }
-                        isDown = true
-                    }
-                    // After the button has had its turn.
-                    .onEnded { _ in Task { store.pressEnded() } }
-            )
+        GuardedButton(title) { store.pressed(on: id) } pressEnded: { store.pressEnded() } click: { store.click(action, on: id) }
     }
 }

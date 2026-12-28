@@ -1,4 +1,5 @@
 import Core
+import HubKit
 import NotchShell
 import Observation
 import SwiftUI
@@ -24,7 +25,7 @@ public final class RequestStore {
     private(set) var isRead = false
 
     @ObservationIgnored private var queue = CardQueue()
-    @ObservationIgnored private var gate = ClickGate()
+    @ObservationIgnored private var gate = ClickGate<RequestID>()
     @ObservationIgnored private let broker: RequestBroker
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private let sleep: (Duration) async throws -> Void

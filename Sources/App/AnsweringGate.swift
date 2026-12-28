@@ -28,6 +28,8 @@ final class AnsweringGate {
 
     deinit { orders.finish() }
 
+    func has(_ need: Need) -> Bool { !unmet.contains(need) }
+
     func set(_ need: Need, _ isMet: Bool) {
         let wasOpen = unmet.isEmpty
         if isMet { unmet.remove(need) } else { unmet.insert(need) }
