@@ -26,23 +26,24 @@ In the order of development. Work after version 1 is a proposal: its order can c
 14. [Open at login](open-at-login.md) (built): a switch in the settings, off until the user turns it on.
 15. [The layer for outside programs](clients.md): a program knows the hub, connects by itself and decides what to show and how. Some of the later items become its clients.
 16. [Built-in integrations](integrations.md): sessions of Codex and Antigravity in the same list (built); answers to Codex, and with them its "waiting" (next).
-17. [Settings](settings.md) (built): plugins on and off, answering on and off, background sessions, when external displays get the capsule.
-18. A fallback for reading sessions, in case Claude changes its file format.
+17. envai as a built-in plugin (next after the sessions of Codex and Antigravity): what envai moved to its quarantine or stopped a start for, with the reason, and from the notch putting it back, trusting it or deleting it. The hub only asks: envai itself makes sure that a person agreed, since an agent can run any command too.
+18. [Settings](settings.md) (built): plugins on and off, answering on and off, background sessions, when external displays get the capsule.
+19. A fallback for reading sessions, in case Claude changes its file format.
 
 ## Version 1.2: tools for developers
 
-19. [Code](code-hosts.md) (built): pull requests, merge requests and builds from GitHub and GitLab.
-20. Long commands: a build or a test run in the terminal is over, or has failed. A client of the layer for outside programs.
-21. Local servers: what listens on which port, for which project, and stopping it.
-22. Containers: what runs, what fell over.
+20. [Code](code-hosts.md) (built): pull requests, merge requests and builds from GitHub and GitLab.
+21. Long commands: a build or a test run in the terminal is over, or has failed. A client of the layer for outside programs.
+22. Local servers: what listens on which port, for which project, and stopping it.
+23. Containers: what runs, what fell over.
 
 ## Later: a hub
 
-23. A file shelf with previews of `.3mf` and `.stl`.
-24. Print farm: print progress and new orders from LayerFlow3D.
-25. Quick input: a task for an agent or a note, by a hotkey.
-26. Everyday modules: music and timer, the next meeting, mail. Each after a check of what macOS lets an app read.
+24. A file shelf with previews of `.3mf` and `.stl`.
+25. Print farm: print progress and new orders from LayerFlow3D.
+26. Quick input: a task for an agent or a note, by a hotkey.
+27. Everyday modules: music and timer, the next meeting, mail. Each after a check of what macOS lets an app read.
 
 ## If it is given to others
 
-27. An Apple certificate, an installer, updates, a Russian interface.
+28. An Apple certificate, an installer, updates, a Russian interface.
