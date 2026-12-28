@@ -21,18 +21,23 @@ public struct LoadSample: Equatable, Sendable {
 
     public init() {}
 
-    /// What is left of this sample when its moment is over: which figures there are, not what they were.
-    public var awaited: LoadSample {
-        var next = LoadSample()
-        next.power = power.awaited
-        next.macPower = macPower.awaited
-        next.processor = processor.awaited
-        next.cores = cores.map { CoreKind(name: $0.name, count: $0.count) }
-        next.graphics = graphics.awaited
-        next.temperature = temperature.awaited
-        next.memory = memory.awaited
-        next.fans = fans.awaited
-        next.jobs = jobs.awaited
+    /// This sample, with what was told last for all that takes a second one to be told.
+    public func filled(from last: LoadSample) -> LoadSample {
+        var next = self
+        next.power = power.filled(from: last.power)
+        next.macPower = macPower.filled(from: last.macPower)
+        next.processor = processor.filled(from: last.processor)
+        next.cores = cores.map { kind in
+            guard let before = last.cores.first(where: { $0.name == kind.name }) else { return kind }
+            var kind = kind
+            (kind.use, kind.frequency) = (kind.use.filled(from: before.use), kind.frequency.filled(from: before.frequency))
+            return kind
+        }
+        next.graphics = graphics.filled(from: last.graphics)
+        next.temperature = temperature.filled(from: last.temperature)
+        next.memory = memory.filled(from: last.memory)
+        next.fans = fans.filled(from: last.fans)
+        next.jobs = jobs.filled(from: last.jobs)
         return next
     }
 }

@@ -7,26 +7,30 @@ struct FigureTests {
         #expect(Figure<Int>.pending.value == nil && Figure<Int>.missing.value == nil)
     }
 
-    @Test func whatIsMissingStaysMissingAndTheRestIsAwaited() {
-        #expect(Figure.known(1).awaited == .pending && Figure<Int>.pending.awaited == .pending)
-        #expect(Figure<Int>.missing.awaited == .missing)
+    @Test func whatIsNotToldYetIsWhatWasToldLast() {
+        #expect(Figure<Int>.pending.filled(from: .known(1)) == .known(1) && Figure.known(2).filled(from: .known(1)) == .known(2))
+        #expect(Figure<Int>.missing.filled(from: .known(1)) == .missing, "it is not told any more")
+        #expect(Figure<Int>.pending.filled(from: .missing) == .pending && Figure<Int>.pending.filled(from: .pending) == .pending)
 
-        var sample = LoadSample()
-        #expect(sample.awaited == sample, "a Mac that tells nothing goes on telling nothing")
-        sample.power = .known(ChipPower(processor: 1))
-        sample.macPower = .known(9)
-        sample.processor = .known(0.5)
-        sample.graphics = .known(0.5)
-        sample.temperature = .known(Temperature(celsius: 50, place: .processor))
-        sample.memory = .known(Memory(used: 1, total: 2))
-        sample.fans = .known([Fan(turns: 1)])
-        sample.jobs = .known([])
-        sample.cores = [CoreKind(name: "Super", count: 4)]
-        sample.cores[0].use = .known(1)
-        let next = sample.awaited
-        #expect(next.power == .pending && next.macPower == .pending && next.processor == .pending && next.graphics == .pending)
-        #expect(next.temperature == .pending && next.memory == .pending && next.fans == .pending && next.jobs == .pending)
-        #expect(next.cores == [CoreKind(name: "Super", count: 4)])
+        func sample(_ use: Figure<Double>, isKnown: Bool) -> LoadSample {
+            var sample = LoadSample(), kind = CoreKind(name: "Super", count: 4)
+            sample.power = isKnown ? .known(ChipPower(processor: 1)) : .pending
+            (sample.macPower, sample.processor, sample.graphics) = (use, use, use)
+            sample.temperature = isKnown ? .known(Temperature(celsius: 50, place: .processor)) : .pending
+            sample.memory = isKnown ? .known(Memory(used: 1, total: 2)) : .pending
+            sample.fans = isKnown ? .known([Fan(turns: 1)]) : .pending
+            sample.jobs = isKnown ? .known([]) : .pending
+            (kind.use, kind.frequency) = (use, use)
+            sample.cores = [kind]
+            return sample
+        }
+        let last = sample(.known(0.5), isKnown: true)
+        #expect(sample(.pending, isKnown: false).filled(from: last) == last)
+        #expect(sample(.known(0.7), isKnown: true).filled(from: last) == sample(.known(0.7), isKnown: true))
+        #expect(LoadSample().filled(from: last) == LoadSample())
+        var other = sample(.pending, isKnown: false)
+        other.cores = [CoreKind(name: "Efficiency", count: 6)]
+        #expect(other.filled(from: last).cores == other.cores, "each kind has its own")
     }
 
     @Test func thePowerOfTheChipNeedsItsProcessor() {

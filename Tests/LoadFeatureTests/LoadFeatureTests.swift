@@ -74,6 +74,7 @@ struct StrainStoreTests {
         #expect(await eventually { bench.use.told.listening == 1 })
         bench.strain.told.finish()
         bench.use.told.finish()
+        bench.load.told.finish()
         await run.value
     }
 }
@@ -93,8 +94,46 @@ struct LoadStoreTests {
         look.cancel()
         await look.value
         #expect(await eventually { bench.load.told.listening == 0 })
-        #expect(store.sample == LoadSample.working.awaited, "old figures do not pass for new ones")
+        #expect(store.sample == .working, "it stands until there is a new one")
+        let again = Task { await store.look() }
+        #expect(await eventually { bench.load.told.listening == 1 })
+        var first = LoadSample.expected
+        first.memory = .known(Memory(used: 1, total: 2))
+        bench.load.told.say(first)
+        #expect(await eventually { store.sample?.memory == first.memory })
+        #expect(store.sample?.macPower == LoadSample.working.macPower && store.sample?.jobs == LoadSample.working.jobs, "no dash in between")
+        again.cancel()
+        await again.value
         #expect(store.lastMinute.lines.count == 1, "the last minute is still the last minute")
+    }
+
+    @Test func onceAtTheStartItMeasuresSoThatTheFirstLookFindsFigures() async {
+        let store = bench.loadStore, follow = Task { await store.follow() }
+        #expect(await eventually { bench.load.told.listening == 1 && bench.use.told.listening == 1 })
+        bench.load.told.say(.expected)
+        #expect(await eventually { store.sample == .expected })
+        bench.load.told.say(.working)
+        #expect(await eventually { store.sample == .working && bench.load.told.listening == 0 }, "two samples are enough")
+        #expect(store.lastMinute.lines.isEmpty)
+        bench.use.told.say(0.9)
+        #expect(await eventually { store.sample?.processor == .known(0.9) }, "this one figure is always fresh")
+        #expect(store.sample?.memory == LoadSample.working.memory && bench.load.told.starts == 1)
+        follow.cancel()
+        await follow.value
+    }
+
+    @Test func whoLooksAtTheStartHasOneMeasurementAndNotTwo() async {
+        let store = bench.loadStore, follow = Task { await store.follow() }
+        #expect(await eventually { bench.load.told.listening == 1 })
+        let look = Task { await store.look() }
+        #expect(await eventually { bench.load.told.listening == 2 })
+        bench.load.told.say(.working)
+        #expect(await eventually { bench.load.told.listening == 1 && store.lastMinute.lines.first?.count == 1 })
+        look.cancel()
+        follow.cancel()
+        await look.value
+        await follow.value
+        #expect(await eventually { bench.load.told.listening == 0 })
     }
 
     @Test func theLastMinuteIsKnownBeforeAnybodyLooks() async {
@@ -105,10 +144,10 @@ struct LoadStoreTests {
             #expect(await eventually { store.lastMinute.lines.first?.count == index + 1 })
             bench.pass(2)
         }
-        #expect(store.sample == nil && bench.load.told.starts == 0, "nothing else is measured for it")
+        #expect(store.sample == nil && bench.load.told.starts == 1, "nothing else is measured for it")
 
         let look = Task { await store.look() }
-        #expect(await eventually { bench.load.told.listening == 1 })
+        #expect(await eventually { bench.load.told.listening == 2 })
         bench.load.told.say(.working)
         #expect(await eventually { store.lastMinute.lines.map { $0.map(\.use) } == [[0.1, 0.2, 0.38]] }, "one line without a gap")
         bench.pass(1)
@@ -290,8 +329,11 @@ struct LoadWordsTests {
         #expect(LoadSample.working.innerDials().map(\.share) == [0.62, 0.21, 0.18, 2501.0 / 6550])
         #expect(LoadSample.working.innerDials().map(\.kind) == [.cores(0), .cores(1), .graphics, .fan])
         #expect(inner(.publicOnly) == ["Super cores 62%", "Efficiency cores 21%"])
-        #expect(inner(LoadSample.working.awaited) == ["Super cores –", "Efficiency cores –", "Graphics –", "Fan –"])
-        #expect(LoadSample.working.awaited.innerDials().allSatisfy { $0.share == nil && $0.spoken.isEmpty })
+        var awaited = LoadSample()
+        (awaited.graphics, awaited.fans) = (.pending, .pending)
+        awaited.cores = [CoreKind(name: "Super", count: 4), CoreKind(name: "Efficiency", count: 6)]
+        #expect(inner(awaited) == ["Super cores –", "Efficiency cores –", "Graphics –", "Fan –"])
+        #expect(awaited.innerDials().allSatisfy { $0.share == nil && $0.spoken.isEmpty })
         #expect(LoadSample.working.innerDials(locale: locale).map(\.spoken).first == "62%, 4.6 GHz")
         #expect(LoadSample().innerDials().isEmpty)
     }
@@ -351,8 +393,10 @@ struct LoadViewTests {
         shell.arrange()
         defer { shell.surfaces.values.forEach { $0.remove() } }
         let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
-        #expect(await eventually { bench.strain.told.listening == 1 })
-        #expect(bench.load.told.starts == 0)
+        #expect(await eventually { bench.strain.told.listening == 1 && bench.load.told.listening == 1 })
+        bench.load.told.say(.expected)
+        bench.load.told.say(.expected)
+        #expect(await eventually { bench.load.told.listening == 0 }, "once at the start")
 
         surface.handle(.clicked)
         #expect(await eventually { bench.load.told.listening == 1 })
@@ -365,7 +409,7 @@ struct LoadViewTests {
         #expect(await eventually { AccessibleTree(panel).words.contains { $0.hasPrefix("Efficiency cores") } })
         #expect(AccessibleTree(panel).words.contains { $0.hasPrefix("swift-test, notch-hub, 2") })
         try await Task.sleep(for: .milliseconds(600)) // the overview is gone
-        #expect(bench.load.told.starts == 1 && bench.load.told.listening == 1, "one measurement goes on from the tile to the page")
+        #expect(bench.load.told.starts == 2 && bench.load.told.listening == 1, "one measurement goes on from the tile to the page")
 
         shell.displaysChanged(areAwake: false)
         #expect(await eventually { bench.load.told.listening == 0 }, "nobody looks at a display that sleeps")
@@ -404,7 +448,7 @@ struct LoadViewTests {
         let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
         #expect(await eventually { bench.strain.told.listening == 1 })
         surface.handle(.clicked)
-        #expect(await eventually { bench.load.told.listening == 1 })
+        #expect(await eventually { bench.load.told.listening == 2 })
         #expect(await eventually { AccessibleTree(panel).button("Mac") != nil })
         bench.strain.told.say(StrainSigns(isMemoryShort: true))
         #expect(await eventually { bench.waits.count == 1 })

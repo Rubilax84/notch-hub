@@ -79,11 +79,11 @@ public final class ModuleHub {
         if let front, modules[front].instance != attending?.instance { attending = modules[front] }
 
         let filled = zip(modules, voices).flatMap { module, voice in
-            (module.section?.tiles() ?? []).map { (tile: HubTile(module: module, tile: $0), isAlert: $0.width == .full && voice.glance?.urgency == .warning) }
+            (module.section?.tiles() ?? []).map { (tile: HubTile(module: module, tile: $0), alarm: $0.width == .full ? voice.alarm : nil) }
         }
         withAnimation(Motion.change) { // a tile that grows or goes moves all below it
-            // What is wrong comes first. A half stays with the one beside it.
-            tiles = (filled.filter(\.isAlert) + filled.filter { !$0.isAlert }).map(\.tile)
+            // Who waits for the user comes first, then what is wrong. A half stays with the one beside it.
+            tiles = [.waiting, .warning, nil].flatMap { alarm in filled.filter { $0.alarm == alarm }.map(\.tile) }
             pages.keep(Set(tiles.map(\.module.id)))
         }
 
@@ -120,6 +120,9 @@ struct HubTile: Identifiable {
 struct Voice {
     var glance: Glance?
     var attention: Attention?
+
+    /// Its urgency, if it is one that something should be done about.
+    var alarm: Glance.Urgency? { glance.flatMap { $0.urgency >= .warning ? $0.urgency : nil } }
 }
 
 /// Who is heard when several speak at once. There is one place beside the camera and one page to open.

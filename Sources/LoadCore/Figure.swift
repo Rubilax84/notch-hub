@@ -8,6 +8,6 @@ public enum Figure<Value: Equatable & Sendable>: Equatable, Sendable {
 
     public var value: Value? { if case .known(let value) = self { value } else { nil } }
 
-    /// The figure before the next sample is there: what was known has to be told anew.
-    public var awaited: Self { self == .missing ? .missing : .pending }
+    /// While it is not told yet, what was told last.
+    func filled(from last: Self) -> Self { self == .pending && last != .missing ? last : self }
 }

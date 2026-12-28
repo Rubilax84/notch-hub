@@ -54,7 +54,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 - **`words` of a glance** say what it is about, in two or three words with the number: "Claude work 100%", "2 to fix". A display without a notch shows them, where a symbol with a number would be a riddle. Beside a camera there is room for the symbol and three characters only.
 - **`glance`** only for what is worth a look now. A figure that is always there is not: people stop seeing it. `nil` most of the time.
 - **Urgency:** `waiting` when the user must do something, `warning` before something goes wrong, `ongoing` while something runs, `news` when it is over. Never raise it to be seen sooner. A `warning` is yellow, and red when it is too late; its symbol belongs to one module only, for it is all that a closed notch tells.
-- **What is wrong comes first in the open hub too:** a tile of full width goes before all others while its module has a `warning`.
+- **What matters comes first in the open hub too:** tiles of full width go before all others while the glance of their module is `waiting`, and next while it is a `warning`.
 - **`tiles`**, asked again after each `tell()`. None when there is nothing: an app that is not on this Mac leaves no trace, and an open page of it closes. An `id` stays the same for as long as the tile is about the same thing. The hub draws the surface and the hover, and gives the tile its place.
 - **Which tile for what:**
   - *half*: one figure or a few that are always there (Mac, limits). It has 150 pt of height and stands beside another half.

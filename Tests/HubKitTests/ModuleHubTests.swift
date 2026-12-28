@@ -109,7 +109,11 @@ struct ModuleHubTests {
         }
         let usual = ["Agents a", "Music half", "Music full"]
         #expect(order(.warning) == ["Music full", "Agents a", "Music half"], "what is wrong comes first, and a half stays")
-        for urgency in [nil, .news, .ongoing, .waiting] as [Glance.Urgency?] { #expect(order(urgency) == usual) }
+        #expect(order(.waiting) == order(.warning))
+        first.set { $0.glance = glance(.waiting, "hand") }
+        #expect(order(.warning) == ["Agents a", "Music full", "Music half"], "who waits stands before what is wrong")
+        first.set { $0.glance = nil }
+        for urgency in [nil, .news, .ongoing] as [Glance.Urgency?] { #expect(order(urgency) == usual) }
         second.set { $0.isEmpty = true }
         #expect(hub.tiles.map(\.module.name) == ["Agents"] && hub.signal.title == "Notch Hub")
     }
