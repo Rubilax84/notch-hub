@@ -279,8 +279,19 @@ Claude Code 2.1.358, 2026-12-27, a throwaway hook in a folder of its own that al
 
 `CLAUDE_CODE_ENTRYPOINT` tells the clients apart (`cli`, `claude-desktop`). In the terminal the session file went `waiting`, then `idle`, along with the dialog. Not tested: "Yes" pressed in Claude, a resumed session, a second config folder.
 
+## The built app, tried by a person
+
+Claude Code 2.1.358 in a terminal, 2026-12-28, the installed plugin, each button pressed once on a harmless command.
+
+| Button | What happened |
+| --- | --- |
+| Allow | Claude recorded "allow" from the hook; the command ran |
+| Deny | Claude recorded "deny" with the reason "The user denied this in Notch Hub."; the command did not run |
+| Leave to Claude | The hook ended with no answer; Claude's own question stayed open and nothing ran |
+
 ## Open
 
+- The built app with a request from the desktop app, over a real sleep of the Mac, and with VoiceOver by ear.
 - The cases of step 1 marked as not tested.
 - Which stable signing certificate is used.
 - The final values of 60 s, 300 ms, 0.4 s and 1 MiB.

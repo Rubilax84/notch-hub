@@ -8,7 +8,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 2. A live list of Claude Code sessions from all config folders.
 3. A click on a session opens it in the Claude app.
 
-## Version 1: answering from the notch (in progress)
+## Version 1: answering from the notch (built)
 
 4. The answering engine: a request reaches the app, the answer goes back.
 5. The request card: the whole command, Allow, Deny, Leave to Claude.
