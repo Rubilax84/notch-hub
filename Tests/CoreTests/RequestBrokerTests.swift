@@ -4,51 +4,8 @@ import Synchronization
 import Testing
 import TestSupport
 
-/// Time that moves only when told to.
-private final class TestClock: Clock, Sendable {
-    typealias Instant = ContinuousClock.Instant
-    private struct State {
-        var now = ContinuousClock.now
-        var sleepers: [UUID: (Instant, CheckedContinuation<Void, any Error>)] = [:]
-    }
-
-    private let state = Mutex(State())
-    private let hearsCancellation: Bool
-
-    /// A clock that does not hear a cancellation stands for a timer that had gone off just before it.
-    init(hearsCancellation: Bool = true) { self.hearsCancellation = hearsCancellation }
-
-    var now: Instant { state.withLock { $0.now } }
-    var minimumResolution: Duration { .zero }
-    var sleeping: Int { state.withLock { $0.sleepers.count } }
-
-    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
-        let id = UUID()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                let isOver = state.withLock { state in
-                    if Task.isCancelled || state.now >= deadline { return true }
-                    state.sleepers[id] = (deadline, continuation)
-                    return false
-                }
-                if isOver { continuation.resume(with: Result { try Task.checkCancellation() }) }
-            }
-        } onCancel: {
-            guard hearsCancellation else { return }
-            state.withLock { $0.sleepers.removeValue(forKey: id) }?.1.resume(throwing: CancellationError())
-        }
-    }
-
-    /// `wakes: false` is a Mac whose timers have not come round yet.
-    func advance(by time: Duration, wakes: Bool = true) {
-        let due = state.withLock { state in
-            state.now = state.now.advanced(by: time)
-            guard wakes else { return [CheckedContinuation<Void, any Error>]() }
-            let ids = state.sleepers.filter { $0.value.0 <= state.now }.map(\.key)
-            return ids.compactMap { state.sleepers.removeValue(forKey: $0)?.1 }
-        }
-        due.forEach { $0.resume() }
-    }
+private extension AgentSource {
+    static let server = AgentSource(name: "Claude", computer: "dev-vm")
 }
 
 private struct FakeSource: RequestSource {
@@ -64,14 +21,16 @@ struct RequestBrokerTests {
 
     init() { broker = RequestBroker(lifetime: .seconds(60), clock: clock) }
 
-    private func incoming(_ reply: FakeReply, session: String? = "s", obstacle: NoticeReason? = nil, id: RequestID = RequestID()) -> IncomingRequest {
-        let request = PermissionRequest(source: .test, sessionID: session, folder: "/tmp", tool: "Bash", parts: [.init(label: "command", text: "ls")])
+    private func incoming(
+        _ reply: FakeReply, session: String? = "s", obstacle: NoticeReason? = nil, id: RequestID = RequestID(), source: AgentSource = .test
+    ) -> IncomingRequest {
+        let request = PermissionRequest(source: source, sessionID: session, folder: "/tmp", tool: "Bash", parts: [.init(label: "command", text: "ls")])
         return IncomingRequest(id: id, request: request, obstacle: obstacle, arrived: arrival, reply: reply)
     }
 
     /// `after` counts from the arrival of the request.
-    private func session(_ activity: Session.Activity, id: String = "s", after seconds: Double = 1) -> Session {
-        Session(id: SessionID(source: .test, value: id), name: id, folder: URL(filePath: "/tmp"), activity: activity, since: arrival.addingTimeInterval(seconds), processID: 1)
+    private func session(_ activity: Session.Activity, id: String = "s", after seconds: Double = 1, source: AgentSource = .test) -> Session {
+        Session(id: SessionID(source: source, value: id), name: id, folder: URL(filePath: "/tmp"), activity: activity, since: arrival.addingTimeInterval(seconds), processID: 1)
     }
 
     private func cards() async -> [RequestCard] {
@@ -92,12 +51,12 @@ struct RequestBrokerTests {
 
     @Test func aSessionOfAnotherAppWithTheSameIdSaysNothing() async {
         let reply = FakeReply(), id = await admitted(reply)
-        await broker.update([session(.waiting)])
+        await broker.update([session(.waiting)], of: .test)
         let stranger = Session(
             id: SessionID(source: AgentSource(name: "Other"), value: "s"), name: "s", folder: URL(filePath: "/tmp"),
             activity: .idle, since: arrival.addingTimeInterval(5), processID: 2
         )
-        await broker.update([session(.waiting), stranger])
+        await broker.update([session(.waiting), stranger], of: .test)
         #expect(await cards().map(\.id) == [id] && !reply.isReleased)
     }
 
@@ -225,13 +184,13 @@ struct RequestBrokerTests {
 
     @Test func aNoticeEndsWithTheWaitAndWithTheDeadline() async {
         _ = await admitted(FakeReply(), obstacle: .unreadable)
-        await broker.update([session(.waiting)])
+        await broker.update([session(.waiting)], of: .test)
         #expect(await cards().count == 1)
-        await broker.update([session(.working, after: 2)])
+        await broker.update([session(.working, after: 2)], of: .test)
         #expect(await cards().isEmpty)
 
         _ = await admitted(FakeReply(), session: nil, obstacle: .unreadable)
-        await broker.update([])
+        await broker.update([], of: .test)
         #expect(await cards().count == 1)
         await waitUntil { clock.sleeping == 1 }
         clock.advance(by: .seconds(60))
@@ -245,9 +204,9 @@ struct RequestBrokerTests {
         let reply = FakeReply(), other = FakeReply()
         let id = await admitted(reply), b = await admitted(other, session: "b")
         await waitUntil { clock.sleeping == 2 }
-        await broker.update([session(.waiting), session(.waiting, id: "b")])
+        await broker.update([session(.waiting), session(.waiting, id: "b")], of: .test)
         clock.advance(by: .seconds(30))
-        await broker.update([session(next, after: 2), session(.waiting, id: "b")])
+        await broker.update([session(next, after: 2), session(.waiting, id: "b")], of: .test)
         #expect(reply.isReleased && !other.isReleased)
         #expect(await cards().map(\.id) == [id, b])
         #expect(await cards().first?.kind == .notice(.checkInAgent))
@@ -285,11 +244,11 @@ struct RequestBrokerTests {
     /// The list may be old by then: a session on it that is gone from the next one has not ended, it was only never seen.
     @Test func shutItForgetsTheSessions() async {
         let reply = FakeReply()
-        await broker.update([session(.working)])
+        await broker.update([session(.working)], of: .test)
         await broker.setAccepting(false)
         await broker.setAccepting(true)
         await broker.admit(incoming(reply))
-        await broker.update([])
+        await broker.update([], of: .test)
         #expect(!reply.isReleased)
     }
 
@@ -299,8 +258,8 @@ struct RequestBrokerTests {
         await broker.admit(incoming(FakeReply()))
         await waitUntil { clock.sleeping == 1 }
         clock.advance(by: .seconds(30))
-        await broker.update([session(.waiting)])
-        await broker.update([session(.working, after: 2)])
+        await broker.update([session(.waiting)], of: .test)
+        await broker.update([session(.working, after: 2)], of: .test)
         await waitUntil { clock.sleeping == 2 }
         clock.advance(by: .seconds(30))
         try? await Task.sleep(for: .milliseconds(20))
@@ -319,39 +278,39 @@ struct RequestBrokerTests {
     func aSessionThatHasNotLeftItsWaitChangesNothing(steps: [Session.Activity]) async {
         let reply = FakeReply()
         let id = await admitted(reply)
-        for (index, step) in steps.enumerated() { await broker.update([session(step, after: Double(index))]) }
+        for (index, step) in steps.enumerated() { await broker.update([session(step, after: Double(index))], of: .test) }
         #expect(!reply.isReleased)
         #expect(await broker.decide(id, .allow) == .sent)
     }
 
     @Test func aWaitSeenBeforeTheRequestCameCounts() async {
         let reply = FakeReply()
-        await broker.update([session(.waiting, after: -0.1)])
+        await broker.update([session(.waiting, after: -0.1)], of: .test)
         _ = await admitted(reply)
         #expect(!reply.isReleased)
-        await broker.update([session(.idle, after: 5)])
+        await broker.update([session(.idle, after: 5)], of: .test)
         #expect(reply.isReleased)
     }
 
     /// Two requests in a row: the news that the first wait ended comes after the second request.
     @Test func theEndOfAnEarlierWaitIsNotTakenForThisOne() async {
         let reply = FakeReply()
-        await broker.update([session(.waiting, after: -9)])
+        await broker.update([session(.waiting, after: -9)], of: .test)
         _ = await admitted(reply)
-        await broker.update([session(.working, after: -0.5)])
+        await broker.update([session(.working, after: -0.5)], of: .test)
         #expect(!reply.isReleased)
-        await broker.update([session(.waiting, after: 0.1)])
-        await broker.update([session(.working, after: 0)])
+        await broker.update([session(.waiting, after: 0.1)], of: .test)
+        await broker.update([session(.working, after: 0)], of: .test)
         #expect(reply.isReleased)
     }
 
     @Test func aSessionListedTwiceWaitsWhileOneOfThemDoes() async {
         let reply = FakeReply()
         _ = await admitted(reply)
-        await broker.update([session(.waiting), session(.idle, after: 2)])
-        await broker.update([session(.idle, after: 2), session(.waiting)])
+        await broker.update([session(.waiting), session(.idle, after: 2)], of: .test)
+        await broker.update([session(.idle, after: 2), session(.waiting)], of: .test)
         #expect(!reply.isReleased)
-        await broker.update([session(.idle, after: 2), session(.working, after: -5)])
+        await broker.update([session(.idle, after: 2), session(.working, after: -5)], of: .test)
         #expect(reply.isReleased)
     }
 
@@ -360,9 +319,9 @@ struct RequestBrokerTests {
         _ = await admitted(known)
         let b = await admitted(later, session: "b")
         _ = await admitted(notice, obstacle: .tooLong)
-        await broker.update([session(.working)])
+        await broker.update([session(.working)], of: .test)
         #expect(!known.isReleased)
-        await broker.update([])
+        await broker.update([], of: .test)
         #expect(known.isReleased)
         #expect(await cards().map(\.id) == [b]) // its session is not known yet, so it cannot have ended
         #expect(!later.isReleased)
@@ -370,10 +329,64 @@ struct RequestBrokerTests {
 
     @Test func aSessionKnownBeforeTheRequestCanEnd() async {
         let reply = FakeReply()
-        await broker.update([session(.working)])
+        await broker.update([session(.working)], of: .test)
         _ = await admitted(reply)
-        await broker.update([])
+        await broker.update([], of: .test)
         #expect(reply.isReleased)
+    }
+
+    // MARK: Several computers
+
+    /// The same agent, the same ids, another computer.
+    @Test func theListOfOneSourceSaysNothingOfAnother() async {
+        let here = FakeReply(), there = FakeReply()
+        await broker.admit(incoming(here))
+        await broker.admit(incoming(there, source: .server))
+        await broker.update([session(.waiting)], of: .test)
+        await broker.update([session(.waiting, source: .server)], of: .server)
+        await broker.update([session(.working, after: 2, source: .server)], of: .server)
+        #expect(there.isReleased && !here.isReleased)
+        await broker.update([], of: .server)
+        #expect(await cards().map(\.request.source) == [.test] && !here.isReleased)
+        await broker.update([], of: .test)
+        #expect(here.isReleased)
+    }
+
+    @Test func aRequestIsHeldAgainstTheListOfItsOwnSource() async {
+        let here = FakeReply(), there = FakeReply()
+        await broker.update([session(.working)], of: .test)
+        await broker.update([], of: .server) // does not stand in the place of the other list
+        await broker.admit(incoming(here))
+        await broker.admit(incoming(there, source: .server))
+        await broker.update([], of: .server)
+        #expect(!there.isReleased, "its session is not known yet, so it cannot have ended")
+        await broker.update([], of: .test)
+        #expect(here.isReleased)
+    }
+
+    @Test func aConnectionThatEndsLetsGoOnlyWhatCameByIt() async {
+        let (first, one) = AsyncStream.makeStream(of: RequestEvent.self), (second, two) = AsyncStream.makeStream(of: RequestEvent.self)
+        let ending = Task { await broker.follow(FakeSource(stream: first)) }
+        let going = Task { await broker.follow(FakeSource(stream: second)) }
+        let gone = FakeReply(), notice = FakeReply(), stays = FakeReply(), alone = FakeReply()
+        let request = incoming(stays, source: .server)
+        one.yield(.arrived(incoming(gone)))
+        one.yield(.arrived(incoming(notice, obstacle: .tooLong)))
+        two.yield(.arrived(request))
+        await broker.admit(incoming(alone))
+        await waitUntil { await cards().count == 4 }
+
+        one.yield(.closed(request.id)) // not its own to tell of
+        one.yield(.arrived(incoming(FakeReply(), id: request.id))) // nor to put in the place of the other
+        one.finish()
+        await ending.value
+        #expect(gone.isReleased && !stays.isReleased && !alone.isReleased)
+        #expect(await cards().count == 2)
+        #expect(await broker.decide(request.id, .allow) == .sent)
+        #expect(stays.sent == [.allow])
+        two.finish()
+        await going.value
+        #expect(!alone.isReleased)
     }
 
     // MARK: The source and the watchers
@@ -442,19 +455,22 @@ struct ObservedSessionSourceTests {
 
     @Test func showsEachListToTheObserverFirst() async {
         let seen = Mutex<[Int]>([])
-        let source = ObservedSessionSource(ListSource([.nothing, .sessions([session("a")])])) { list in seen.withLock { $0.append(list.count) } }
+        let source = ObservedSessionSource(ListSource([.nothing, .sessions([session("a")])], source: .server)) { list, whose in
+            #expect(whose == .server)
+            seen.withLock { $0.append(list.count) }
+        }
         var last: SourceReport?
         for await report in source.reports() {
             last = report
             #expect(seen.withLock { $0.contains(report.sessions.count) })
         }
-        #expect(last == .sessions([session("a")]) && source.source == .test)
+        #expect(last == .sessions([session("a")]) && source.source == .server)
         #expect(seen.withLock { $0 } == [0, 1])
     }
 
     @Test func aFailingSourceStillShowsWhatItCanRead() async {
         let seen = Mutex<[[String]]>([])
-        let source = ObservedSessionSource(ListSource([.failing(.noAccess, showing: [session("b")])])) { list in
+        let source = ObservedSessionSource(ListSource([.failing(.noAccess, showing: [session("b")])])) { list, _ in
             seen.withLock { $0.append(list.map(\.name)) }
         }
         var reports: [SourceReport] = []
@@ -468,6 +484,7 @@ struct SessionIDTests {
     @Test func twoAppsMayUseTheSameId() {
         let other = AgentSource(name: "Other")
         #expect(SessionID(source: .test, value: "1") != SessionID(source: other, value: "1"))
+        #expect(SessionID(source: .test, value: "1") != SessionID(source: .server, value: "1"), "nor is the same app on another computer")
         let request = PermissionRequest(source: other, sessionID: "1", folder: nil, tool: nil, parts: [])
         #expect(request.session == SessionID(source: other, value: "1"))
         #expect(PermissionRequest(source: other, sessionID: nil, folder: nil, tool: nil, parts: []).session == nil)

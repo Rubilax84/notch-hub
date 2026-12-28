@@ -45,7 +45,7 @@ final class RequestEngine {
 
     /// The same sessions, with the broker looking on.
     func watching(_ source: some SessionSource) -> some SessionSource {
-        ObservedSessionSource(source) { [broker] in await broker.update($0) }
+        ObservedSessionSource(source) { [broker] in await broker.update($0, of: $1) }
     }
 
     private func tell(_ need: AnsweringGate.Need, _ isMet: Bool, at name: Notification.Name, from center: NotificationCenter) -> Task<Void, Never> {

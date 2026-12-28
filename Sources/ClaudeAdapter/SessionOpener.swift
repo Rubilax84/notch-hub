@@ -12,7 +12,7 @@ public struct SessionOpener {
 
     /// `false` when no app owns the session, as inside `tmux`.
     public func open(_ session: Session) -> Bool {
-        guard let app = owner(of: session.processID)?.bundleURL else { return false }
+        guard let app = owner(of: session)?.bundleURL else { return false }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         if let link = session.link {
@@ -24,8 +24,10 @@ public struct SessionOpener {
         return true
     }
 
-    func owner(of processID: Int32) -> NSRunningApplication? {
-        for process in processes.lineage(of: processID) {
+    func owner(of session: Session) -> NSRunningApplication? {
+        // On another computer: here its process id is that of somebody else.
+        guard session.id.source.computer == nil else { return nil }
+        for process in processes.lineage(of: session.processID) {
             if let app = NSRunningApplication(processIdentifier: process), app.activationPolicy == .regular { return app }
         }
         return nil

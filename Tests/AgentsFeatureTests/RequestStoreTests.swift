@@ -146,8 +146,8 @@ struct RequestStoreTests {
         let session = { (activity: Session.Activity) in
             Session(id: SessionID(source: .test, value: "s"), name: "", folder: URL(filePath: "/"), activity: activity, since: .now + 1, processID: 1)
         }
-        await desk.broker.update([session(.waiting)])
-        await desk.broker.update([session(.working)])
+        await desk.broker.update([session(.waiting)], of: .test)
+        await desk.broker.update([session(.working)], of: .test)
         #expect(await eventually { store.front?.kind == .notice(.checkInAgent) })
         desk.press(.leave, id)
         #expect(store.front != nil) // still dead

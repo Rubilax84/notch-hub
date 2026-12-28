@@ -1,18 +1,25 @@
+import Foundation
+
 /// The only owner of open requests. It may fail to answer one, but it never answers wrongly.
 ///
 /// Whatever ends a request takes it out of `open` before anything is awaited, so each is ended once,
 /// by whoever came first, and an answer is written at most once.
 public actor RequestBroker {
+    /// One run of `follow`: what came by it goes with it.
+    private typealias Origin = UUID
+
     private struct Entry {
         var card: RequestCard
         let reply: any ReplyChannel
+        /// `nil` when it was handed in by itself.
+        let origin: Origin?
         var sighting: SessionSighting
         var expiry: Task<Void, Never>
     }
 
     /// In the order of arrival: a new request never replaces the one in front.
     private var open: [Entry] = []
-    private var sessions: [Session] = []
+    private var sessions: [AgentSource: [Session]] = [:]
     private var watchers: [Int: AsyncStream<[RequestCard]>.Continuation] = [:]
     private var nextWatcher = 0
     public private(set) var isAccepting: Bool
@@ -41,15 +48,16 @@ public actor RequestBroker {
         return stream
     }
 
-    /// Runs for as long as the source does. Nobody can be answered after it.
+    /// Runs for as long as the source does. Nobody it has brought can be answered after it; what others have brought stays.
     public func follow(_ source: some RequestSource) async {
+        let origin = Origin()
         for await event in source.events() {
             switch event {
-            case .arrived(let request): admit(request)
-            case .closed(let id): close(id)
+            case .arrived(let request): admit(request, from: origin)
+            case .closed(let id): close(id, from: origin)
             }
         }
-        releaseAll()
+        end { $0.origin == origin }
     }
 
     /// While it does not accept, every request goes back to its agent at once, those that are open as well. In one step, so that none slips in
@@ -57,22 +65,24 @@ public actor RequestBroker {
     public func setAccepting(_ isAccepting: Bool) {
         self.isAccepting = isAccepting
         guard !isAccepting else { return }
-        sessions = []
+        sessions = [:]
         releaseAll()
     }
 
-    public func admit(_ incoming: IncomingRequest) {
+    public func admit(_ incoming: IncomingRequest) { admit(incoming, from: nil) }
+
+    private func admit(_ incoming: IncomingRequest, from origin: Origin?) {
         guard isAccepting, index(of: incoming.id) == nil else { return incoming.reply.release() }
         // A notice keeps nobody waiting.
         let stands = incoming.obstacle == nil ? min(incoming.patience ?? lifetime, lifetime) : lifetime
         let deadline = now().advanced(by: stands)
         var sighting = SessionSighting(session: incoming.request.session, arrived: incoming.arrived)
-        _ = sighting.see(sessions)
+        _ = sighting.see(sessions[incoming.request.source] ?? [])
         let kind: CardKind = incoming.obstacle.map { .notice($0) } ?? .answerable(deadline: deadline)
         if incoming.obstacle != nil { incoming.reply.release() }
         open.append(Entry(
             card: RequestCard(id: incoming.id, request: incoming.request, kind: kind),
-            reply: incoming.reply, sighting: sighting, expiry: expiry(of: incoming.id, at: deadline)
+            reply: incoming.reply, origin: origin, sighting: sighting, expiry: expiry(of: incoming.id, at: deadline)
         ))
         publish()
     }
@@ -100,10 +110,11 @@ public actor RequestBroker {
         end { _ in true }
     }
 
-    public func update(_ latest: [Session]) {
-        sessions = latest
+    /// `latest` are all the sessions of `source`. They say nothing about a request of another one.
+    public func update(_ latest: [Session], of source: AgentSource) {
+        sessions[source] = latest
         var ended: Set<RequestID> = []
-        for index in open.indices {
+        for index in open.indices where open[index].card.request.source == source {
             switch (open[index].sighting.see(latest), open[index].card.kind) {
             case (.none, _): break
             case (.leftWaiting, .answerable): turnIntoNotice(index)
@@ -115,10 +126,10 @@ public actor RequestBroker {
     }
 
     /// A notice has let its asker go itself, so its closed connection says nothing.
-    private func close(_ id: RequestID) {
+    private func close(_ id: RequestID, from origin: Origin) {
         end { entry in
             guard case .answerable = entry.card.kind else { return false }
-            return entry.card.id == id
+            return entry.card.id == id && entry.origin == origin
         }
     }
 

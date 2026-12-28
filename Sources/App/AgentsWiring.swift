@@ -25,7 +25,7 @@ extension HubModule {
                 engine.gate.set(.drawn, true)
                 defer { engine.gate.set(.drawn, false) }
                 async let reading: Void = sessions.follow(engine.watching(ClaudeSessionSource()))
-                // Past the broker: it takes each list it is given for all sessions there are, and would end Claude's requests.
+                // Past the broker: what a change in these lists says of a request has only been tried with Claude.
                 async let codex: Void = sessions.follow(CodexSessionSource())
                 async let antigravity: Void = sessions.follow(AntigravitySessionSource())
                 async let answering: Void = requests.follow()
