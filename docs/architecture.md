@@ -1,6 +1,6 @@
 # Notch Hub: architecture of version 1
 
-Status: the notch, the pill, the session list and the card that answers requests work. The app starts the engine (`Transport`, the broker) itself; the plugin with `notch-hook` is built, but not turned on anywhere, so no request reaches the app yet.
+Status: the notch, the pill, the session list and the card that answers requests work. The app starts the engine (`Transport`, the broker) itself; the plugin with `notch-hook` is built beside it and installed by hand ([README](../README.md)); without it no request reaches the app.
 
 ## Product
 
@@ -262,7 +262,7 @@ Accepted risks: a process of the same user can forge a card or edit Claude's set
 2. Signed hook, broker and the card. Tests: kill, freeze, second copy, wrong signature. Done.
 3. The notch on the MacBook and the pill on other displays. Done, before step 2.
 4. The session list. Done.
-5. The plugin, turned on for one config folder at a time. Built by `build-app.sh`, not turned on anywhere.
+5. The plugin, turned on for one config folder at a time. Built by `build-app.sh` with a catalogue of its own (`dist/.claude-plugin/marketplace.json`), from which Claude Code installs it. Turned on for the main folder on the Mac of development.
 
 ## Step 1: what the hook test showed
 

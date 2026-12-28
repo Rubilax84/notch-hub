@@ -67,5 +67,21 @@ cat > "$plugin/hooks/hooks.json" <<'P'
   }
 }
 P
+# A catalogue of this one plugin, so that Claude Code can install it from here: README.md.
+mkdir -p "$dist/.claude-plugin"
+cat > "$dist/.claude-plugin/marketplace.json" <<'P'
+{
+  "name": "notch-hub-local",
+  "description": "The Notch Hub plugin built on this Mac",
+  "owner": { "name": "Notch Hub" },
+  "plugins": [
+    {
+      "name": "notch-hub",
+      "source": "./plugin",
+      "description": "Shows permission requests in the MacBook notch, where they can be allowed or denied"
+    }
+  ]
+}
+P
 echo "$app"
 echo "$plugin"

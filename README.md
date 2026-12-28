@@ -12,6 +12,14 @@ Needs macOS 26 and Xcode 26 or later.
 ./scripts/build-app.sh && open dist/NotchHub.app
 ```
 
+To answer requests from the notch, connect it to Claude Code. This changes the settings of the Claude profile it is run for:
+
+```bash
+claude plugin marketplace add "$PWD/dist" && claude plugin install notch-hub@notch-hub-local
+```
+
+It works in sessions started afterwards. The plugin knows only the app it was built with, so run `claude plugin update notch-hub@notch-hub-local` after each build. To take it out: `claude plugin uninstall notch-hub@notch-hub-local`.
+
 Rest the pointer on the notch to open it, click to keep it open, right-click to quit. Tests: `swift test`.
 
 ## Planned for the first version
