@@ -24,6 +24,7 @@ struct ChipReport {
 /// Reads them through `libIOReport`, a private library, as `powermetrics` does.
 final class ChipReporter {
     static let library = "/usr/lib/libIOReport.dylib"
+
     private let functions: Functions
     private let subscription: CFTypeRef
     private let channels: CFMutableDictionary
@@ -35,13 +36,10 @@ final class ChipReporter {
         self.init(channels)
     }
 
-    /// `nil` also when some of the channels are not there any more: they have to be found anew.
+    /// `nil` also when fewer answer than did at first, as when a driver was started anew: then they have to be found again.
     init?(_ wanted: Channels) {
+        guard let (subscription, channels) = wanted.subscribe(), wanted.answers(subscription, channels) == wanted.answering else { return nil }
         functions = wanted.functions
-        var subscribed: Unmanaged<CFMutableDictionary>?
-        guard let copy = CFDictionaryCreateMutableCopy(nil, 0, wanted.all),
-              let subscription = functions.subscribe(nil, copy, &subscribed, 0, nil)?.takeRetainedValue(),
-              let channels = subscribed?.takeRetainedValue(), Channels.count(in: channels) == Channels.count(in: wanted.all) else { return nil }
         self.subscription = subscription
         self.channels = channels
     }
@@ -81,6 +79,8 @@ final class ChipReporter {
 
         fileprivate let functions: Functions
         var all: CFDictionary
+        /// How many of them told something when they were found.
+        fileprivate var answering = 0
 
         /// Only channels that are wanted are sampled: there are some 170 for energy alone, and each costs time.
         init?(library: String = ChipReporter.library, isWanted: (String) -> Bool) {
@@ -93,10 +93,22 @@ final class ChipReporter {
             (all as NSMutableDictionary)[Self.key] = wanted
             self.functions = functions
             self.all = all
+            guard let (subscription, channels) = subscribe() else { return nil }
+            answering = answers(subscription, channels)
         }
 
-        private static func list(in channels: CFDictionary) -> [NSDictionary] { (channels as NSDictionary)[key] as? [NSDictionary] ?? [] }
-        fileprivate static func count(in channels: CFDictionary) -> Int { list(in: channels).count }
+        fileprivate func subscribe() -> (subscription: CFTypeRef, channels: CFMutableDictionary)? {
+            var subscribed: Unmanaged<CFMutableDictionary>?
+            guard let copy = CFDictionaryCreateMutableCopy(nil, 0, all), let subscription = functions.subscribe(nil, copy, &subscribed, 0, nil)?.takeRetainedValue(),
+                  let channels = subscribed?.takeRetainedValue() else { return nil }
+            return (subscription, channels)
+        }
+
+        fileprivate func answers(_ subscription: CFTypeRef, _ channels: CFMutableDictionary) -> Int {
+            functions.sample(subscription, channels, nil).map { Self.list(in: $0.takeRetainedValue()).count } ?? 0
+        }
+
+        static func list(in channels: CFDictionary) -> [NSDictionary] { (channels as NSDictionary)[key] as? [NSDictionary] ?? [] }
     }
 
     fileprivate struct Functions {

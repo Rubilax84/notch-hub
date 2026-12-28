@@ -10,6 +10,8 @@ It runs all tests, builds and signs the app, makes the disk image `notchHubMac_<
 
 The image is then at `https://notch.layerflow3d.com/mac/notchHubMac_<version>.dmg`.
 
+The programs in it have no names of functions, which makes them half as large. A copy with the names stays in `.build/names/<version>` until `.build` is deleted: `atos -o <copy> -l <load address> <address>` reads a report of a crash with it.
+
 There is no way back to an older version: an app never installs one. A bad version is mended by a newer one.
 
 ## What the Mac needs, once

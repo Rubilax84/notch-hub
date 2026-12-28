@@ -139,16 +139,25 @@ struct ChannelsTests {
 
     @Test func thoseThatAreGoneAreOfNoUse() throws {
         guard var channels = ChipReporter.Channels(isWanted: { $0 == "GPUPH" }) else { return }
-        channels.lose()
+        channels.lose { _ in true }
+        #expect(ChipReporter(channels) == nil)
+    }
+
+    /// The figures of the lost one would be missing for as long as the app runs.
+    @Test func whereOneIsGoneAllAreFoundAnew() throws {
+        guard var channels = ChipReporter.Channels(isWanted: { ["GPUPH", "GPU Energy"].contains($0) }), ChipReporter.Channels.list(in: channels.all).count > 1 else { return }
+        #expect(ChipReporter(channels) != nil)
+        channels.lose { $0 == 0 }
         #expect(ChipReporter(channels) == nil)
     }
 }
 
 private extension ChipReporter.Channels {
     /// As if the driver had been started anew: its channels are another's now.
-    mutating func lose() {
+    mutating func lose(_ isLost: (Int) -> Bool) {
         let all = NSMutableDictionary(dictionary: self.all as NSDictionary)
-        all[Self.key] = (all[Self.key] as? [NSDictionary] ?? []).map { channel in
+        all[Self.key] = (all[Self.key] as? [NSDictionary] ?? []).enumerated().map { index, channel in
+            guard isLost(index) else { return channel }
             let channel = NSMutableDictionary(dictionary: channel)
             channel["DriverID"] = 1
             return channel

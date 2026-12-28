@@ -28,7 +28,7 @@ struct Cost {
         _ = withUnsafeMutablePointer(to: &info) {
             $0.withMemoryRebound(to: integer_t.self, capacity: Int(size)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &size) }
         }
-        print("MEASURE \(name): \((share * 10000).rounded() / 100)% of a core, \(Int(Double(turns) / seconds)) turns a second, \(info.phys_footprint >> 20) MB, load \(StrainSigns.now)")
+        print("MEASURE \(name): \((share * 10000).rounded() / 100)% of a core, \(Int(Double(turns) / seconds)) turns a second, \(info.phys_footprint >> 20) MB, at most \(info.ledger_phys_footprint_peak >> 20) MB so far, load \(StrainSigns.now)")
     }
 
     @Test func closedAndOpen() async throws {
