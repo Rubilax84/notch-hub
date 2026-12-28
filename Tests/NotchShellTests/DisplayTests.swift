@@ -122,7 +122,7 @@ struct DrawnDisplayTests {
             let ink = try #require(drawing.bounds(in: wing, where: isBright), "an empty wing")
             #expect(ink.height > 6 && ink.width > 6)
             #expect(abs(ink.midY - wing.midY) <= 1 && abs(ink.midX - wing.midX) <= 1, "\(ink) is not in the middle of \(wing)")
-            #expect(wing.insetBy(dx: 2, dy: 2).contains(ink), "\(ink) fills \(wing)")
+            #expect(wing.insetBy(dx: 3, dy: 2).contains(ink), "\(ink) fills \(wing)")
         }
         #expect(drawing.bounds(in: row.insetBy(dx: 28, dy: 0), where: isBright) == nil, "something stands behind the camera")
     }

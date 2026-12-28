@@ -185,6 +185,7 @@ struct SurfaceLayoutTests {
         #expect(number.wordsWidth > 20 && short.wordsWidth > number.wordsWidth && long.wordsWidth > short.wordsWidth, "without words the number stands there")
         #expect(long.compactWidth == 11 + 18 + 6 + long.wordsWidth + 11, "with the same room at both ends")
         #expect(layout(String(repeating: "long ", count: 40)).wordsWidth == 200)
+        #expect(layout("Claude work 100%", .notch(notch)).wordsWidth == 0)
         #expect(layout("Claude work 100%", .notch(notch)).compactWidth == SurfaceLayout(surface: .notch(notch), compact: .glance).compactWidth)
         #expect(layout("Claude work 100%", attention: Attention(id: UUID(), title: "A", announcement: "A")).wordsWidth == 0, "a dot has none")
     }
