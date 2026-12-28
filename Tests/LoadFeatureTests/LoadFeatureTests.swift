@@ -428,7 +428,7 @@ struct LoadViewTests {
         defer { shell.surfaces.values.forEach { $0.remove() } }
         let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
         surface.handle(.clicked)
-        #expect(await eventually { bench.load.told.listening == 1 })
+        #expect(await eventually { bench.load.told.listening == 2 })
         bench.load.told.say(LoadSample())
         #expect(await eventually { bench.loadStore.sample == LoadSample() })
         func tile() -> NSObject? { AccessibleTree(panel).elements.first { ($0.value(forKey: "accessibilityLabel") as? String)?.hasPrefix("Mac") == true && $0.value(forKey: "accessibilityRole") as? String == "AXButton" } }
