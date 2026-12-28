@@ -15,7 +15,9 @@ struct ClaudeHookInput {
     var request: PermissionRequest { read.request }
     var obstacle: NoticeReason? { read.obstacle }
 
-    init(_ json: Data, client: String?, configFolder: String?, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    init(
+        _ json: Data, client: String?, configFolder: String?, source: AgentSource = .claude, home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) {
         let fields = JSONValue(parsing: json)?.object ?? [:]
         let tool = fields["tool_name"]?.string
         let session = fields["session_id"]?.string
@@ -38,7 +40,7 @@ struct ClaudeHookInput {
             nil
         }
         read = HookRequest(PermissionRequest(
-            source: .claude,
+            source: source,
             sessionID: session,
             agentID: fields["agent_id"]?.string?.visibleInLine,
             profile: configFolder.flatMap(ClaudeConfigFolders(home: home).profile)?.visibleInLine,

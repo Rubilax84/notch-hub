@@ -123,6 +123,9 @@ flowchart TD
   MacNews --> CodeHosts
   Adapter --> Core
   Adapter --> Transport
+  Adapter --> RemoteHosts
+  RemoteHosts --> Transport
+  SSHLine --> RemoteHosts
   Hook[notch-hook] --> Transport
   App --> QuarF[QuarantineFeature]
   App --> Envai[EnvaiAdapter]
@@ -148,6 +151,9 @@ flowchart TD
 | `SystemWatch` | Tell when files change and processes end, which programs run and what they hold open | macOS changes | any agent, views |
 | `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
+| `RemoteHosts` | Requests and sessions from another computer: the messages, one connection, keeping it up ([remote-sessions.md](remote-sessions.md)) | the messages or the rules of connecting change | `ssh`, programs, any agent, views |
+| `SSHLine` | Carry bytes to another computer by the user's own `ssh` | `ssh` or how we start it changes | what the bytes mean, the hub |
+| `helper/` | On a server: hooks to `ssh` and back, and the files of the sessions as they are | almost never | what a request or a file says, decisions |
 | `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | modules, agents |
 | `SettingsWindow` | The window of the settings and its tabs ([settings.md](settings.md)) | the way settings are shown changes | what is set in a tab |
 | `HubStyle` | The parts every module draws with: palette, tile, badge, ring, wave, bar | the look changes | anybody: it has only SwiftUI |
@@ -202,12 +208,12 @@ enum CardKind {
 
 /// The only owner of open requests.
 actor RequestBroker {
-  func follow(_ source: some RequestSource) async
+  func follow(_ source: some RequestSource) async              // at its end it lets go what came by it, and nothing else
   func decide(_ id: RequestID, _ decision: Decision) async -> Delivery
   func leaveToAgent(_ id: RequestID)
   func releaseAll()                            // screen lock
   func setAccepting(_ isAccepting: Bool)       // shut, every request goes back at once
-  func update(_ sessions: [Session])
+  func update(_ sessions: [Session], of source: AgentSource)   // says nothing about the requests of another source
   func snapshots() -> AsyncStream<[RequestCard]>
 }
 

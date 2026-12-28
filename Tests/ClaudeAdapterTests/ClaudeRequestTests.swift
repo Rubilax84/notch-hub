@@ -122,7 +122,7 @@ struct ClaudeHookInputTests {
     }
 
     /// On the small stack of a shared thread some 170 levels ended the whole app.
-    @Test(arguments: [(JSONValue.deepest - 2, true), (JSONValue.deepest - 1, false), (300, false), (511, false), (100_000, false)], ["list", "object"])
+    @Test(arguments: [(JSONOutline.deepest - 2, true), (JSONOutline.deepest - 1, false), (300, false), (511, false), (100_000, false)], ["list", "object"])
     func whatIsNestedTooDeepIsANotice(levels: (count: Int, isRead: Bool), kind: String) async {
         let opening = kind == "list" ? "[" : #"{"b":"#, closing = kind == "list" ? "]" : "}"
         let deep = String(repeating: opening, count: levels.count) + "1" + String(repeating: closing, count: levels.count)

@@ -1,0 +1,115 @@
+import ClaudeAdapter
+import Core
+import Foundation
+import HookRequests
+import RemoteHosts
+@testable import SSHLine
+import Synchronization
+import Testing
+import TestSupport
+
+private let helper = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../helper/target/debug/notch-remote").standardizedFileURL
+
+/// From a hook to the broker and back, with the real helper and in the place of `ssh` a shell, which runs what the server would.
+/// Only where the helper has been built: `cargo build` in `helper`.
+@Suite(.timeLimit(.minutes(1)), .enabled(if: FileManager.default.isExecutableFile(atPath: helper.path)))
+struct WholeWayTests {
+    private let folder: ScratchFolder
+    private let source = AgentSource(name: "Claude", computer: "dev-vm")
+    private let broker = RequestBroker()
+
+    init() throws {
+        folder = try ScratchFolder()
+        let files = FileManager.default
+        try files.createDirectory(at: folder.file(".notch-hub"), withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        try files.createDirectory(at: folder.file("proc/self"), withIntermediateDirectories: true)
+        let place = folder.file(".notch-hub/notch-remote")
+        try Data("#!/bin/sh\nexec '\(helper.path)' \"$@\" '\(folder.file("proc").path)'\n".utf8).write(to: place)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: place.path)
+    }
+
+    private func hook() throws -> (process: Process, output: Pipe) {
+        let process = Process(), input = Pipe(), output = Pipe()
+        process.executableURL = folder.file(".notch-hub/notch-remote")
+        process.arguments = ["hook"]
+        process.environment = ["HOME": folder.url.path, "CLAUDE_CODE_ENTRYPOINT": "cli"]
+        process.standardInput = input
+        process.standardOutput = output
+        try process.run()
+        let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"\#(folder.url.path)/shop","tool_name":"Bash","tool_input":{"command":"ls"}}"#
+        try input.fileHandleForWriting.write(contentsOf: Data(json.utf8))
+        try input.fileHandleForWriting.close()
+        return (process, output)
+    }
+
+    private func printed(_ hook: (process: Process, output: Pipe)) async -> String {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                let all = (try? hook.output.fileHandleForReading.readToEnd()) ?? Data()
+                hook.process.waitUntilExit()
+                continuation.resume(returning: String(decoding: all, as: UTF8.self))
+            }
+        }
+    }
+
+    private func cards(_ count: Int) async -> [RequestCard] {
+        for await cards in await broker.snapshots() where cards.count == count { return cards }
+        return []
+    }
+
+    @Test func anAnswerFromTheNotchReachesTheHook() async throws {
+        let ssh = try program("for last; do :; done; exec /bin/sh -c \"$last\"", in: folder)
+        let states = Mutex<[RemoteState]>([]), reports = Mutex<[SourceReport]>([])
+        let server = RemoteServer(RemoteHost("dev-vm")!, over: SSHLines(program: ssh, environment: ["HOME": folder.url.path, "PATH": "/usr/bin:/bin"])) { state in
+            states.withLock { $0.append(state) }
+        }
+        let sessions = RemoteClaudeSessions(of: source)
+        let running = Task { [broker, source] in
+            await server.run { link in
+                async let answering: Void = broker.follow(HookRequestSource(connections: link.requests, dialects: [ClaudeDialect(source: source, home: link.home)]))
+                async let listing: Void = sessions.follow(link.sessions)
+                _ = await (answering, listing)
+            }
+        }
+        let listening = Task { for await report in sessions.reports() { reports.withLock { $0.append(report) } } }
+        defer { listening.cancel() }
+        #expect(await eventually { states.withLock { $0.last } == .connected })
+
+        let hook = try hook()
+        let card = try #require(await cards(1).first)
+        #expect(card.request.source == source && card.request.folder == "~/shop" && card.request.parts.map(\.text) == ["ls"])
+        #expect(await broker.decide(card.id, .allow) == .sent)
+        #expect(await printed(hook) == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#)
+        #expect(await broker.decide(card.id, .allow) == .gone)
+
+        // A session appears, by the rules of the server's own processes.
+        let files = FileManager.default
+        try files.createDirectory(at: folder.file("proc/7"), withIntermediateDirectories: true)
+        try Data("7 (claude) S 1 7 7 0 -1 4 1 2 3 4 5 6 7 8 20 0 1 0 5000 1 2".utf8).write(to: folder.file("proc/7/stat"))
+        try Data("claude\0".utf8).write(to: folder.file("proc/7/cmdline"))
+        try files.createDirectory(at: folder.file(".claude/sessions"), withIntermediateDirectories: true)
+        try Data(#"{"pid":7,"sessionId":"s","cwd":"/home/dev/shop","status":"busy","procStart":"5000"}"#.utf8).write(to: folder.file(".claude/sessions/7.json"), options: .atomic)
+        #expect(await waits { reports.withLock { $0.last?.sessions.map(\.name) } == ["shop"] })
+
+        let left = try self.hook()
+        #expect(await cards(1).count == 1)
+        left.process.terminate() // as Claude does when the user has said no there
+        #expect(await cards(0).isEmpty)
+
+        let last = try self.hook()
+        #expect(await cards(1).count == 1)
+        running.cancel()
+        #expect(await printed(last) == "")
+        #expect(await cards(0).isEmpty)
+        await running.value
+        #expect(states.withLock { $0 } == [.connecting, .connected, .off])
+        #expect(await waits { reports.withLock { $0.last } == .nothing })
+        #expect(await waits { !files.fileExists(atPath: folder.file(".notch-hub/hook.sock").path) })
+    }
+
+    /// Longer than the helper takes between two looks at the sessions.
+    private func waits(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<2000 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        return condition()
+    }
+}

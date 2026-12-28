@@ -35,7 +35,10 @@ struct SessionFolderReader: Sendable {
             guard let owner = Self.owner(of: file), !isStartedByHub(owner) else { continue }
             if let decoded = decode(file) {
                 if let start = processes.startTime(of: decoded.pid), decoded.belongs(toProcessStartedAt: start) {
-                    reading.sessions[file] = decoded.session(isPrinting: processes.wasStarted(decoded.pid, withAnyOf: Self.printing))
+                    reading.sessions[file] = decoded.session(
+                        of: .claude, isPrinting: processes.wasStarted(decoded.pid, withAnyOf: Self.printing),
+                        temporaryFolder: FileManager.default.temporaryDirectory.path(percentEncoded: false)
+                    )
                 }
             } else if let last = previous[file] {
                 if processes.startTime(of: last.processID) != nil { reading.sessions[file] = last }

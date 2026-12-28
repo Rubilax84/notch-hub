@@ -2,10 +2,14 @@ import Foundation
 
 /// What can be told of a JSON text before it is read, without going into it: the time grows with its length, the stack not at all.
 struct JSONOutline {
+    /// Deeper than this nobody reads, and some 170 levels are more than the small stack of a shared thread can take: the app would end.
+    static let deepest = 32
+
     /// How many names it has: behind each there is a colon, and no other stands outside a string.
     private(set) var names = 0
     /// How many lists and objects stand inside each other at the deepest place.
     private(set) var depth = 0
+    var isShallow: Bool { depth <= Self.deepest }
 
     /// `nil` for another encoding than UTF-8: only that has no zero bytes.
     init?(_ json: Data) {

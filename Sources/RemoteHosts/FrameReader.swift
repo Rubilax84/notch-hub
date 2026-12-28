@@ -1,0 +1,34 @@
+import Foundation
+
+/// The messages of a line, one after the other, for as long as the other side keeps to the rules.
+struct FrameReader {
+    /// Many times what a helper with every place taken has to say.
+    private static let framesInAMinute = 1000
+    private static let bytesInAMinute = 64 * 1_048_576
+
+    private let line: any RemoteLine
+    private let clock: LinkClock
+    private var parser = RemoteFrameParser()
+    private var frames: Allowance
+    private var bytes: Allowance
+
+    init(_ line: any RemoteLine, clock: LinkClock) {
+        self.line = line
+        self.clock = clock
+        frames = Allowance(Self.framesInAMinute, from: clock.now())
+        bytes = Allowance(Self.bytesInAMinute, from: clock.now())
+    }
+
+    /// `nil` when nothing more will come that could be understood. Then the line is of no more use.
+    mutating func next() async -> RemoteFrame? {
+        while true {
+            do {
+                if let frame = try parser.next() { return frames.take(at: clock.now()) ? frame : nil }
+            } catch {
+                return nil
+            }
+            guard let piece = await line.read(), bytes.take(piece.count, at: clock.now()) else { return nil }
+            parser.append(piece)
+        }
+    }
+}

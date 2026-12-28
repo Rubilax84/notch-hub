@@ -19,28 +19,28 @@ struct SessionFile: Decodable {
     /// What started this Claude. One that was started by another has the word of that one.
     let entrypoint: String?
 
-    /// `isPrinting`: it was started to print one answer and end (`claude -p`).
-    func session(isPrinting: Bool) -> Session {
+    /// `isPrinting`: it was started to print one answer and end (`claude -p`). `temporaryFolder` is that of the computer of `source`.
+    func session(of source: AgentSource, isPrinting: Bool, temporaryFolder: String) -> Session {
         let folder = URL(filePath: cwd, directoryHint: .isDirectory)
         let title = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         // A time beyond all reason would end the app when it is put into words.
         let milliseconds = min(max(statusUpdatedAt ?? updatedAt ?? startedAt ?? 0, 0), 1e14)
         return Session(
-            id: SessionID(source: .claude, value: sessionId),
+            id: SessionID(source: source, value: sessionId),
             name: (title.isEmpty ? folder.lastPathComponent : title).visibleInLine, // it stands on the card of a request too
             folder: folder,
             activity: activity,
             since: Date(timeIntervalSince1970: milliseconds / 1000),
             processID: pid,
             link: link,
-            isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true || isInTemporaryFolder
+            isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true || isIn(temporaryFolder)
         )
     }
 
-    /// Nobody works in the folder that macOS keeps for what programs throw away. A plugin that has Claude sum up a session does it there.
-    private var isInTemporaryFolder: Bool {
+    /// Nobody works in the folder for what programs throw away. A plugin that has Claude sum up a session does it there.
+    private func isIn(_ temporaryFolder: String) -> Bool {
         func plain(_ path: String) -> String { path.hasPrefix("/private/") ? String(path.dropFirst("/private".count)) : path }
-        return plain(cwd).hasPrefix(plain(FileManager.default.temporaryDirectory.path(percentEncoded: false)))
+        return plain(cwd).hasPrefix(plain(temporaryFolder))
     }
 
     /// The link the Claude app itself gives out for use outside it. Not in its public documentation: seen in version 20.3155.
@@ -62,6 +62,12 @@ struct SessionFile: Decodable {
     func belongs(toProcessStartedAt actual: Date) -> Bool {
         guard let procStart, let recorded = Self.parseStart(procStart) else { return true }
         return abs(recorded.timeIntervalSince(actual)) < 2
+    }
+
+    /// The same on Linux, which counts in ticks since it was started, and so does Claude there.
+    func belongs(toProcessStartedAtTick actual: UInt64) -> Bool {
+        guard let procStart, let recorded = UInt64(procStart) else { return true }
+        return recorded == actual
     }
 
     /// "Sun Dec 27 15:04:15 2026" in UTC. `ps` pads a one-digit day with a second space.

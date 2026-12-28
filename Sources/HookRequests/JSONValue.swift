@@ -9,16 +9,16 @@ public enum JSONValue: Encodable, Equatable {
     case array([JSONValue])
     case object([String: JSONValue])
 
-    /// Deeper than this nobody reads, and some 170 levels are more than the small stack of a shared thread can take: the app would end.
-    static let deepest = 32
-
     /// Only what every reader understands alike. Of a name that stands twice in an object the system keeps the first and drops
     /// the other without a word, while JavaScript takes the last: then there are more names in the text than in the result.
     public init?(parsing data: Data) {
-        guard let outline = JSONOutline(data), outline.depth <= Self.deepest, let parsed = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        guard let outline = JSONOutline(data), outline.isShallow, let parsed = try? JSONSerialization.jsonObject(with: data) else { return nil }
         self.init(parsed)
         guard nameCount == outline.names else { return nil }
     }
+
+    /// Whether it can be read without harm, whatever it says.
+    public static func isShallow(_ data: Data) -> Bool { JSONOutline(data)?.isShallow == true }
 
     /// In all objects together.
     private var nameCount: Int {

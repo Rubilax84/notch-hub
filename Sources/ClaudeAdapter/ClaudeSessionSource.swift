@@ -31,12 +31,19 @@ public struct ClaudeSessionSource: SessionSource {
 
 extension SourceReport {
     init(_ readings: [FolderReading]) {
-        let sessions = readings.flatMap(\.sessions.values).sorted { ($0.id.value, $0.processID) < ($1.id.value, $1.processID) }
-        self = if readings.contains(where: \.isClosed) {
+        self.init(
+            readings.flatMap(\.sessions.values), isClosed: readings.contains(where: \.isClosed), isSomeUnreadable: readings.contains { !$0.unreadable.isEmpty }
+        )
+    }
+
+    /// `isClosed`: the system does not let us in somewhere. `isSomeUnreadable`: a session runs whose file cannot be understood.
+    init(_ sessions: [Session], isClosed: Bool = false, isSomeUnreadable: Bool) {
+        let sessions = sessions.sorted { ($0.id.value, $0.processID) < ($1.id.value, $1.processID) }
+        self = if isClosed {
             .failing(.noAccess, showing: sessions)
         } else if !sessions.isEmpty {
             .sessions(sessions) // some entries may be unreadable: the rest are shown
-        } else if readings.contains(where: { !$0.unreadable.isEmpty }) {
+        } else if isSomeUnreadable {
             .failing(.unreadable)
         } else {
             .nothing
