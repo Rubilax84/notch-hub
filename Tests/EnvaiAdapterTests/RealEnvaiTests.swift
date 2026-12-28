@@ -39,7 +39,8 @@ struct RealEnvaiTests {
         try process.run()
         if atTerminal {
             try await Task.sleep(for: .seconds(2))
-            try input.fileHandleForWriting.write(contentsOf: Data("y".utf8))
+            _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) // it may have got its answer already and be gone
+            try? input.fileHandleForWriting.write(contentsOf: Data("y".utf8))
         }
         return await withCheckedContinuation { continuation in
             Thread.detachNewThread { process.waitUntilExit(); continuation.resume(returning: process.terminationStatus) }

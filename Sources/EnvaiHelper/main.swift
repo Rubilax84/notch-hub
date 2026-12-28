@@ -8,7 +8,7 @@ signal(SIGPIPE, SIG_IGN)
 
 // Without envai nobody waits for the answer, and what the user is shown has to go: Ctrl+C at a start ends envai alone.
 let envai = DispatchSource.makeProcessSource(identifier: getppid(), eventMask: .exit, queue: .global())
-envai.setEventHandler { exit(0) }
+envai.setEventHandler { @Sendable in exit(0) } // else it is taken for the main thread's, and the program crashes instead
 envai.activate()
 
 let arguments = CommandLine.arguments.dropFirst()
