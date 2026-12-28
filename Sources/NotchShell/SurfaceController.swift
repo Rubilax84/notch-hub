@@ -12,6 +12,7 @@ final class SurfaceController {
     }
 
     let model: SurfaceModel
+    private let switches: [any MenuSwitch]
     private let delays: Delays
     private let onChange: (_ old: NotchMode, _ new: NotchMode) -> Void
     private var window: SurfaceWindow?
@@ -22,6 +23,7 @@ final class SurfaceController {
         onChange: @escaping (_ old: NotchMode, _ new: NotchMode) -> Void,
         content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> some View
     ) {
+        self.switches = switches
         self.delays = delays
         self.onChange = onChange
         model = SurfaceModel(signal: signal, surface: surface, place: DisplayPlace(screen))
@@ -51,6 +53,7 @@ final class SurfaceController {
     }
 
     func pointer(isInside: Bool) {
+        if isInside, !model.mode.isOpen { refreshSwitches() } // a right click opens the menu of a closed hub too
         pointerTimer?.cancel()
         let (delay, event) = isInside ? (delays.rest, NotchEvent.pointerRested) : (delays.leave, .pointerLeft)
         pointerTimer = Task { [weak self] in
@@ -70,11 +73,14 @@ final class SurfaceController {
         if event == .clicked || event == .pointerRested, !model.isAwake { model.isAwake = true }
         let old = model.mode, new = NotchModeReducer.reduce(old, event)
         guard new != old else { return }
+        if new.isOpen, !old.isOpen { refreshSwitches() } // VoiceOver opens it without a pointer
         if new.isOpen != old.isOpen { window?.fit(to: model.layout.windowFrame(isOpen: new.isOpen)) }
         if old.overview == .closed, new.overview != .closed { model.visit = model.visit.next }
         model.mode = new
         onChange(old, new)
     }
+
+    private func refreshSwitches() { switches.forEach { $0.refresh() } }
 
     private var drawnFrame: CGRect {
         let top = model.layout.top, size = model.drawnSize

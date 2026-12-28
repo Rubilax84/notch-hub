@@ -63,7 +63,6 @@ public final class NotchShell<Content: View> {
     func displaysChanged(areAwake: Bool) { surfaces.values.forEach { $0.model.isAwake = areAwake } }
 
     private func modeChanged(from old: NotchMode, to new: NotchMode) {
-        if !old.isOpen, new.isOpen { switches.forEach { $0.refresh() } } // no menu can be reached sooner
         if old.overview != .closed, new.overview == .closed { onClose() }
         if !new.isOpen { arrange() }
     }

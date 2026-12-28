@@ -20,7 +20,7 @@ claude plugin marketplace add "$PWD/dist" && claude plugin install notch-hub@not
 
 It works in sessions started afterwards. The plugin knows only the app it was built with, so run `claude plugin update notch-hub@notch-hub-local` after each build. To take it out: `claude plugin uninstall notch-hub@notch-hub-local`.
 
-Rest the pointer on the notch to open it, click to keep it open, right-click to quit. Tests: `swift test`.
+Rest the pointer on the notch to open it, click to keep it open. The menu behind "…", or a right click, has "Open at Login" and "Quit". Tests: `swift test`.
 
 ## In the first version
 

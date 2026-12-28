@@ -36,7 +36,7 @@ struct SurfaceMenuTests {
         AccessibleTree(panel).elements.first { $0.value(forKey: "accessibilityRole") as? String == "AXCheckBox" }
     }
 
-    @Test func looksAtTheTruthEachTimeTheHubOpens() throws {
+    @Test func looksAtTheTruthBeforeTheMenuCanBeReached() throws {
         let lamp = Lamp("Lamp"), shell = shell([lamp]), surface = try #require(shell.surfaces[1])
         defer { surface.remove() }
         #expect(lamp.looks == 0) // nothing is asked while the hub is closed
@@ -47,8 +47,14 @@ struct SurfaceMenuTests {
         #expect(surface.model.mode.isOpen && lamp.looks == 1)
         surface.handle(.clickedElsewhere)
         #expect(!surface.model.mode.isOpen && lamp.looks == 1)
-        surface.handle(.clicked)
+        surface.pointer(isInside: true) // a right click may come before the hub opens
+        #expect(!surface.model.mode.isOpen && lamp.looks == 2)
+        surface.pointer(isInside: false)
         #expect(lamp.looks == 2)
+        surface.handle(.clicked)
+        #expect(lamp.looks == 3)
+        surface.pointer(isInside: true) // it is open already
+        #expect(lamp.looks == 3)
     }
 
     @Test func aSwitchIsTurnedAndShowsWhatIsTrue() async throws {
@@ -61,16 +67,10 @@ struct SurfaceMenuTests {
         }
     }
 
-    @Test func withoutSwitchesThereIsOnlyQuit() async {
-        let panel = panel([])
-        #expect(await eventually { AccessibleTree(panel).button("Quit Notch Hub") != nil })
-        #expect(box(panel) == nil)
-        #expect(!AccessibleTree(panel).elements.contains { $0.value(forKey: "accessibilityRole") as? String == "AXSplitter" })
-    }
-
-    /// The menu of a right click, as AppKit would show it.
-    @Test func theSwitchStandsInTheMenuOfTheHub() async throws {
-        let lamp = Lamp("Lamp"), shell = shell([lamp]), surface = try #require(shell.surfaces[1])
+    /// The menu of a right click, as AppKit would show it. A line between the parts is "-".
+    @Test(arguments: [true, false])
+    func theSwitchesStandInTheMenuOfTheHub(hasSwitch: Bool) async throws {
+        let shell = shell(hasSwitch ? [Lamp("Lamp")] : []), surface = try #require(shell.surfaces[1])
         defer { surface.remove() }
         let panel = try #require(surface.panel), view = try #require(panel.contentView)
         func titles() -> [String] {
@@ -80,8 +80,9 @@ struct SurfaceMenuTests {
                 windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
             ), let menu = (view.hitTest(view.superview?.convert(middle, from: view) ?? middle) ?? view).menu(for: event) else { return [] }
             menu.delegate?.menuNeedsUpdate?(menu)
-            return menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+            return menu.items.map { $0.isSeparatorItem ? "-" : $0.title }
         }
-        #expect(await eventually { titles() == ["Lamp", "Quit Notch Hub"] }, "\(titles())")
+        let expected = hasSwitch ? ["Lamp", "-", "Quit Notch Hub"] : ["Quit Notch Hub"]
+        #expect(await eventually { titles() == expected }, "\(titles())")
     }
 }

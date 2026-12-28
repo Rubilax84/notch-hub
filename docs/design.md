@@ -52,6 +52,7 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 - It goes before an open page, and leads back to it.
 - It never takes the keyboard focus from the app in use.
 - Everything can be reached with VoiceOver and Full Keyboard Access.
+- What is on or off for the whole app stands in the menu behind "…" and a right click, with a check mark and the words macOS itself uses ("Open at Login").
 - Settings are an ordinary macOS settings window. An optional menu bar item opens a menu, not a popover.
 
 ## Check before a screen is accepted

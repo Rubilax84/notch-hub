@@ -6,7 +6,7 @@ public protocol MenuSwitch: AnyObject, Observable {
     var title: String { get }
     var isOn: Bool { get }
     func turn(on: Bool)
-    /// The hub is being opened: what is true may have been changed elsewhere.
+    /// The menu can be reached from now on: what is true may have been changed elsewhere.
     func refresh()
 }
 
