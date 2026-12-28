@@ -29,7 +29,7 @@ To take it out, turn the switch off, or: `claude plugin uninstall notch-hub@notc
 
 ## Give it to somebody
 
-`./scripts/build-installer.sh` makes `dist-installer/notchHubSetup_<version>.pkg` for Macs with Apple silicon and macOS 26. It holds no certificate and nothing that names whoever built it, and it is not notarized: macOS stops it once, until it is let through under "Privacy & Security" in System Settings. It puts the app, the plugins for Claude Code and Codex and the helper for envai into `/Applications/Notch Hub`, starts the app and says where to connect them.
+The app for others is one disk image, `notchHubMac_<version>.dmg`, for Macs with Apple silicon and macOS 26. It names nobody who built it and it updates itself: [docs/updates.md](docs/updates.md). It is not notarized, so macOS stops it once, until it is let through under "Privacy & Security" in System Settings. How a version is made: [docs/release.md](docs/release.md).
 
 With a recent [envai](https://github.com/Rubilax84/envai), the hub also shows what envai has put in quarantine and why, and puts it back by a click: [docs/envai.md](docs/envai.md).
 

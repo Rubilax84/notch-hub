@@ -6,7 +6,7 @@
 
 | Tab | What is in it |
 | --- | --- |
-| General | [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, or only when the user is needed; the version; Quit |
+| General | [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, or only when the user is needed; [updates](updates.md), in the app that others get; the version; Quit |
 | Plugins | Every module of the hub with a switch. One that is off does not run at all: it reads nothing, asks nobody and draws nothing |
 | Sessions | Answer requests from the notch, or leave them to Claude; show background sessions, which a program has started for itself |
 

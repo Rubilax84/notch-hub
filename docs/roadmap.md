@@ -46,4 +46,4 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 ## If it is given to others
 
-28. An Apple certificate, an installer, updates, a Russian interface.
+28. An icon, a disk image and [updates](updates.md) (built); a place where versions lie (next). An Apple certificate, a Russian interface.

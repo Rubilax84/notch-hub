@@ -30,7 +30,7 @@ It works in sessions started afterwards. Only the usual login is connected from 
 
 - One look for each login at the start of the app and whenever the settings window is turned to: about 0.3 s of a program each, one after another, nothing over the network. Connecting takes about a second. No timer.
 - Nothing is changed without a click. The plugin only brings requests to the notch; what may be answered there is the matter of [architecture.md](architecture.md).
-- The plugin is run by Claude from the app's folder. Whoever may write there could change it; the installer puts it into `/Applications/Notch Hub`, which belongs to the system.
+- The plugin is run by Claude from the app's folder. Whoever may write there could change it; that is anybody with the rights of the user, who may change Claude's settings as well. In the app that others get it lies inside, under the signature of the app.
 
 ## Known gaps
 

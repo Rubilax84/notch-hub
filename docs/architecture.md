@@ -101,6 +101,10 @@ flowchart TD
   ClaudeLink --> AgentLink
   ClaudeLink & Sources --> ClaudeProgram
   CodexLink --> AgentLink
+  SparkleUpdates --> UpdateFeature
+  UpdateFeature --> Kit
+  UpdateFeature --> Shell
+  UpdateFeature --> Style
   Adapter & Others --> HookRequests
   HookRequests --> Core
   HookRequests --> Transport
@@ -157,6 +161,8 @@ flowchart TD
 | `AgentLink` | The port for connecting an agent to the notch ([connect.md](connect.md)) | what the hub must know of a login changes | any agent, programs, views |
 | `ClaudeLink`, `CodexLink` | Have the agent take in the plugin, or give it up, by its own commands | those commands change | each other, views, the hub |
 | `LinkFeature` | Offer the connection and show how it went | the offer changes | Claude, programs |
+| `UpdateFeature` | The port to whoever updates the app, and the line in the hub ([updates.md](updates.md)) | what is shown of an update changes | Sparkle |
+| `SparkleUpdates` | New versions by Sparkle | Sparkle changes | views, the hub |
 | `LimitsFeature` | When to ask, and the lines and the gauge | the limits screen changes | programs, formats |
 | `CodeHosts` | What a request or a build says, what is new, when to ask, and the ports ([code-hosts.md](code-hosts.md)) | the rules of requests and builds change | any host, programs, views |
 | `HostPrograms` | Ask an API through a program that signs in by itself | such programs print answers in another way | any host, what the answer means |

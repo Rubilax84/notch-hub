@@ -23,7 +23,7 @@ The list works by itself. To be asked and told here, the user allows it once in 
 envai asker on '<folder>/envai/notch-envai'
 ```
 
-`build-app.sh` puts that helper beside the app. envai keeps a copy of its own of it. It then counts as the user's word for both: putting back, and trusting a file at a start. It has to be allowed again only when the helper itself changes, and without a certificate after every build of the app.
+`build-app.sh` puts that helper beside the app, or inside of the one that others get. envai keeps a copy of its own of it. It then counts as the user's word for both: putting back, and trusting a file at a start. It has to be allowed again only when the helper itself changes, and without a certificate after every build of the app.
 
 ## How it works
 
