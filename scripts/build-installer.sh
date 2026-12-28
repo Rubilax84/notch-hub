@@ -34,12 +34,11 @@ exit 0
 P
 chmod +x "$work/scripts/"*
 cat > "$work/pages/conclusion.html" <<'P'
-<html><head><meta charset="utf-8"><style>:root{color-scheme:light dark}body{font:13px -apple-system}code{font:12px Menlo}</style></head><body>
+<html><head><meta charset="utf-8"><style>:root{color-scheme:light dark}body{font:13px -apple-system}</style></head><body>
 <h2>Notch Hub is running</h2>
 <p>Rest the pointer on the notch to open it. On a display without a notch it shows up when something goes on. The settings are behind “…”.</p>
-<p>To answer Claude Code’s requests from the notch, run this once in Terminal, then start Claude anew:</p>
-<p><code>claude plugin marketplace add "/Applications/Notch Hub" &amp;&amp; claude plugin install notch-hub@notch-hub-local</code></p>
-<p>To take it all out: <code>claude plugin uninstall notch-hub@notch-hub-local</code>, quit Notch Hub and delete the folder “Notch Hub” in Applications.</p>
+<p>If you use Claude Code, click “Connect” in the open notch, then start Claude anew: its requests come to the notch from then on.</p>
+<p>To take it all out: turn off “Connect Claude” in the settings, under Sessions, quit Notch Hub and delete the folder “Notch Hub” in Applications.</p>
 </body></html>
 P
 pkgbuild --quiet --root "$work/root" --component-plist "$work/parts.plist" --scripts "$work/scripts" --ownership recommended \

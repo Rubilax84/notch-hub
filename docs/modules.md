@@ -83,6 +83,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 | Mac load (built) | `warning` when it chokes | Half with the last minute; dials and culprits | - | The system's notices, a look at the load every 30 s, the use of the processor every 2 s | A sample every 2 s |
 | [Code](code-hosts.md) (built) | `warning` while something of mine needs fixing, `news` for reviews asked | One full line, the most urgent; all in groups | - | Asked every 5 min, each minute while a build of mine runs | Asked every minute |
 | [envai](envai.md) (built) | `warning` when something was moved away, `waiting` while a start is held back | One full line; all of it with the reasons | Something was moved to quarantine; an agent waits to start | The change of its folder | - |
+| [Connect](connect.md) (built) | `news` until the hub was opened once | One full line with a button; what it does and changes | - | One look at the start | - |
 | Mail | `news`, with the number | Rows; the latest few | - | The source's notices | - |
 | Music, timer | `ongoing` | Full, with buttons | - | The source's notices | - |
 | Shelf | - | Rows of files | - | - | - |

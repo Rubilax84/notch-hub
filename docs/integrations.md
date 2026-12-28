@@ -41,7 +41,7 @@ For Claude: a watch on the home folder itself, not on what is inside it, notices
 
 Names of sessions, folders, profiles and tools can hold any character. A source hands them on as `visibleInLine` and texts as `visible` (`VisibleText`); `Session.folder` stays the real path, and the screen spells its name out.
 
-Finding an app never turns on answering. The hook is installed only when the user says so, for each config folder.
+Finding an app never turns on answering. The hook is installed only when the user says so, for each config folder. How they say so: [connect.md](connect.md).
 
 ## Contract
 

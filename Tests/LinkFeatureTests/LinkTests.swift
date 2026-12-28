@@ -10,7 +10,7 @@ import TestSupport
 private actor Linker: AgentLinker {
     var linked: Set<String> = []
     var works = true
-    var looks = 0
+    var looks = 0, clicks = 0
     private var isHeld = false
     private let ids: [String]
     init(_ ids: [String], linked: Set<String> = []) { (self.ids, self.linked) = (ids, linked) }
@@ -26,8 +26,8 @@ private actor Linker: AgentLinker {
         await wait()
         return now
     }
-    func link(_ id: String) async -> Bool { await wait(); if works { linked.insert(id) }; return works }
-    func unlink(_ id: String) async -> Bool { await wait(); if works { linked.remove(id) }; return works }
+    func link(_ id: String) async -> Bool { clicks += 1; await wait(); if works { linked.insert(id) }; return works }
+    func unlink(_ id: String) async -> Bool { clicks += 1; await wait(); if works { linked.remove(id) }; return works }
 }
 
 @MainActor @Observable
@@ -49,7 +49,7 @@ struct LinkTests {
         #expect(offer(store)?.state == .open && ModuleContract.breaches(of: module).isEmpty)
         await linker.hold(true)
         store.accept()
-        #expect(offer(store)?.state == .working && offer(store)?.canAccept == false)
+        #expect(offer(store)?.state == .working && offer(store)?.canAccept == false && module.glance() == nil)
         store.closed() // while it works: how it went is still to be told
         await linker.hold(false)
         #expect(await eventually { offer(store)?.state == .done })
@@ -103,6 +103,7 @@ struct LinkTests {
         #expect(await linker.looks == 1 && store.steps == ["work": .working])
         await linker.hold(false)
         #expect(await eventually { store.logins.map(\.isLinked) == [true, true] && store.steps.isEmpty })
+        #expect(await linker.clicks == 1)
         store.turn(store.logins[0], on: false)
         store.turn(store.logins[1], on: false)
         #expect(await eventually { store.logins.map(\.isLinked) == [false, false] })

@@ -12,7 +12,7 @@ Needs macOS 26 and Xcode 26 or later.
 ./scripts/build-app.sh && open dist/NotchHub.app
 ```
 
-To answer requests from the notch, connect it to Claude Code. This changes the settings of the Claude profile it is run for:
+To answer requests from the notch, click "Connect" in the open hub, or turn on "Connect Claude" in the settings under Sessions, where each login has a switch: [docs/connect.md](docs/connect.md). This puts the hub's plugin into the settings of Claude Code. By hand it is:
 
 ```bash
 claude plugin marketplace add "$PWD/dist" && claude plugin install notch-hub@notch-hub-local
@@ -25,11 +25,11 @@ security find-identity -v -p codesigning
 git config notchhub.identity <SHA-1 of the certificate>
 ```
 
-To take it out: `claude plugin uninstall notch-hub@notch-hub-local`.
+To take it out, turn the switch off, or: `claude plugin uninstall notch-hub@notch-hub-local`.
 
 ## Give it to somebody
 
-`./scripts/build-installer.sh` makes `dist-installer/notchHubSetup_<version>.pkg` for Macs with Apple silicon and macOS 26. It holds no certificate and nothing that names whoever built it, and it is not notarized: macOS stops it once, until it is let through under "Privacy & Security" in System Settings. It puts the app, the plugin for Claude Code and the helper for envai into `/Applications/Notch Hub`, starts the app and says how to connect Claude.
+`./scripts/build-installer.sh` makes `dist-installer/notchHubSetup_<version>.pkg` for Macs with Apple silicon and macOS 26. It holds no certificate and nothing that names whoever built it, and it is not notarized: macOS stops it once, until it is let through under "Privacy & Security" in System Settings. It puts the app, the plugin for Claude Code and the helper for envai into `/Applications/Notch Hub`, starts the app and says where to connect Claude.
 
 With a recent [envai](https://github.com/Rubilax84/envai), the hub also shows what envai has put in quarantine and why, and puts it back by a click: [docs/envai.md](docs/envai.md).
 

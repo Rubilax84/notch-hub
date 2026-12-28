@@ -97,6 +97,9 @@ flowchart TD
   LimitsF --> Kit
   LimitsF --> Shell
   Sources --> Limits
+  LinkF[LinkFeature] --> AgentLink
+  ClaudeLink --> AgentLink
+  ClaudeLink & Sources --> ClaudeProgram
   Sources --> Programs
   App --> CodeF[CodeFeature]
   App --> Hosts[GitHubCode, GitLabCode]
@@ -145,6 +148,10 @@ flowchart TD
 | `Limits` | Which figure of an allowance counts, and the port they come through ([limits.md](limits.md)) | the rules of limits change | any agent, programs, views |
 | `Programs` | Find a program, ask it something and end it | starting programs changes | any agent, what the answer means |
 | `ClaudeLimits`, `CodexLimits`, `AntigravityLimits` | Ask one program and translate its answer | that program changes | each other, views |
+| `ClaudeProgram` | Start Claude Code for one of its logins | how Claude is told its login changes | what it is asked, the hub, views |
+| `AgentLink` | The port for connecting an agent to the notch ([connect.md](connect.md)) | what the hub must know of a login changes | any agent, programs, views |
+| `ClaudeLink` | Have Claude Code take in the plugin, or give it up, by its own commands | those commands change | views, the hub |
+| `LinkFeature` | Offer the connection and show how it went | the offer changes | Claude, programs |
 | `LimitsFeature` | When to ask, and the lines and the gauge | the limits screen changes | programs, formats |
 | `CodeHosts` | What a request or a build says, what is new, when to ask, and the ports ([code-hosts.md](code-hosts.md)) | the rules of requests and builds change | any host, programs, views |
 | `HostPrograms` | Ask an API through a program that signs in by itself | such programs print answers in another way | any host, what the answer means |
