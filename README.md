@@ -18,7 +18,14 @@ To answer requests from the notch, connect it to Claude Code. This changes the s
 claude plugin marketplace add "$PWD/dist" && claude plugin install notch-hub@notch-hub-local
 ```
 
-It works in sessions started afterwards. The plugin knows only the app it was built with, so run `claude plugin update notch-hub@notch-hub-local` after each build. To take it out: `claude plugin uninstall notch-hub@notch-hub-local`.
+It works in sessions started afterwards. Without a certificate the plugin knows only the app it was built with, so run `claude plugin update notch-hub@notch-hub-local` after each build. With one, the update is needed only when the hook has changed. A free Apple Development certificate from Xcode will do; its name, with your Apple ID, can be read in the signature of the app:
+
+```bash
+security find-identity -v -p codesigning
+git config notchhub.identity <SHA-1 of the certificate>
+```
+
+ To take it out: `claude plugin uninstall notch-hub@notch-hub-local`.
 
 Rest the pointer on the notch to open it, click to keep it open. The menu behind "…", or a right click, has "Open at Login" and "Quit". Tests: `swift test`.
 

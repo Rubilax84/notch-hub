@@ -244,7 +244,7 @@ macOS has no public way to ask whether a display is in full screen. `CoveredDisp
 
 ## Security
 
-- **Reading a request:** the socket is in a checked folder with mode 0700, and the hook checks the code of the listening app, by its audit token, against the requirement in `requirement.txt` beside it. There is no usable certificate yet, so `build-app.sh` writes the hash of the very build it has made (`cdhash`). Therefore the hook stands outside the app, in `dist/plugin`, and after every build of the app the plugin has to be updated too; until then the hook stays silent. With a certificate only the text of the requirement changes. No file or an unreadable one: nothing is sent.
+- **Reading a request:** the socket is in a checked folder with mode 0700, and the hook checks the code of the listening app, by its audit token, against the requirement in `requirement.txt` beside it. With a certificate (`git config notchhub.identity <SHA-1>`, a free Apple Development one is enough) `build-app.sh` writes the hub's identifier and the team: any build of that team passes, and the plugin stays the same, byte for byte, until the hook itself changes. Without one it writes the hash of the very build it has made (`cdhash`); then the plugin has to be updated after every build of the app, and until then the hook stays silent. A named certificate that cannot be used ends the build, it never falls back. The helper is signed ad hoc in both cases, since a certificate would add the time of signing. No file or an unreadable one: nothing is sent.
 - **Answering:** the press and the release of the mouse must hit the same request. Buttons are dead for 0.4 s after the front card, its layout or its display changes. A new request never replaces the card in front.
 - **What is shown is what will run.** Nothing is cut silently: every field of a tool's input is in the request, and the folder it runs in stands on the card the whole way, with `~` for the home folder. What cannot be shown in full cannot be allowed, and what does not fit into the card has to be scrolled to its end before "Allow" works. Two steps see to it that two different texts never look the same:
   - `visible` in `VisibleText` spells out by number (`⟨U+202E⟩`) what is not seen or changes how others are seen: control, direction and invisible characters, other spaces than the usual one, more than two marks on a letter, any mark on something else, and the bracket `⟨` itself. In a name (`visibleInLine`) line breaks and tabs too. Every name that comes from outside goes through it, on the card and in the lists: of sessions in their adapter, of jobs, logins and models in the types that carry them.
@@ -256,7 +256,7 @@ macOS has no public way to ask whether a display is in full screen. `CoveredDisp
 - **Limits:** frame size (1 MiB to start), 32 connections, 2 s to send a request. When a client cannot be taken in, as with no file handles left, the server leaves its door for 1 s and tries again, for as long as it takes; open requests go on meanwhile, and whoever comes then is asked by Claude itself. Nothing on the screen says so. A second copy of the app is stopped by a lock taken before it touches the socket.
 - **Not offered:** "always allow" and global hotkeys. A hotkey can hit a card nobody has read.
 
-Accepted risks: a process of the same user can forge a card or edit Claude's settings, since it already has those rights. The files in `sessions/` are undocumented and may change; then the list is to fall back to `claude agents --json`, refreshed on request and shown with its age (not built).
+Accepted risks: whoever may sign with the certificate can make an app the hook trusts, and macOS lets the user decide which programs may. A process of the same user can forge a card or edit Claude's settings, since it already has those rights. The files in `sessions/` are undocumented and may change; then the list is to fall back to `claude agents --json`, refreshed on request and shown with its age (not built).
 
 ## Order of work
 
@@ -295,5 +295,4 @@ Claude Code 2.1.358 in a terminal, 2026-12-28, the installed plugin, each button
 
 - The built app with a request from the desktop app, over a real sleep of the Mac, and with VoiceOver by ear.
 - The cases of step 1 marked as not tested.
-- Which stable signing certificate is used.
 - The final values of 60 s, 300 ms, 0.4 s and 1 MiB.

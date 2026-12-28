@@ -1,9 +1,11 @@
 #!/bin/bash
 # Builds NotchHub.app and the Claude Code plugin into dist, or into the folder given.
-# The signatures are ad hoc: good for this Mac, not for giving away.
+# Signed with the certificate named by `git config notchhub.identity` (its SHA-1), kept out of the repository. Without one the signature is
+# ad hoc. Both are good for this Mac, not for giving away.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dist=${1:-dist}
+identity=$(git config --get notchhub.identity || echo -)
 swift build -c release --product NotchHub
 swift build -c release --product notch-hook
 products=$(swift build -c release --show-bin-path)
@@ -29,30 +31,27 @@ cat > "$app/Contents/Info.plist" <<'P'
 </dict></plist>
 P
 # The hardened runtime keeps foreign code out of the process, which the check of the signature would not notice.
-codesign --force --options runtime --sign - "$app"
-cdhash=$(codesign --display --verbose=3 "$app" 2>&1 | sed -n 's/^CDHash=//p')
+codesign --force --options runtime --timestamp=none --sign "$identity" "$app"
+fact() { codesign --display --verbose=3 "$app" 2>&1 | sed -n "s/^$1=//p"; }
 
-# The helper sends requests only to the app built here. With a certificate, only this line changes:
-# identifier "com.rubilax84.notchhub" and anchor apple generic and certificate leaf[subject.OU] = "<team>"
-requirement="cdhash H\"$cdhash\""
+# The helper sends requests only to the app this describes. With a certificate that is any build of the team, so the plugin stays as it is
+# when only the app changes. Without one it is this very build.
+if [ "$identity" = - ]; then
+  requirement="cdhash H\"$(fact CDHash)\""
+else
+  team=$(fact TeamIdentifier)
+  [[ $team =~ ^[A-Z0-9]{10}$ ]] || { echo "the certificate names no team: '$team'" >&2; exit 1; }
+  requirement="identifier \"com.rubilax84.notchhub\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\""
+fi
 codesign --verify -R="$requirement" "$app"
 
 plugin=$dist/plugin
 rm -rf "$plugin"
 mkdir -p "$plugin/.claude-plugin" "$plugin/hooks" "$plugin/helper"
 cp "$products/notch-hook" "$plugin/helper/"
+# Ad hoc in any case: a certificate would add the time, and make other bytes of the same helper each time.
 codesign --force --options runtime --sign - "$plugin/helper/notch-hook"
 echo "$requirement" > "$plugin/helper/requirement.txt"
-# Claude Code keeps its copy of a plugin until the version changes, and the copy knows only the app it was built with.
-cat > "$plugin/.claude-plugin/plugin.json" <<P
-{
-  "name": "notch-hub",
-  "displayName": "Notch Hub",
-  "version": "0.1.0+${cdhash:0:12}",
-  "description": "Shows permission requests in the MacBook notch, where they can be allowed or denied",
-  "author": { "name": "Notch Hub" }
-}
-P
 # Seconds: longer than the helper waits (70), which waits longer than a card stands in the app (60).
 cat > "$plugin/hooks/hooks.json" <<'P'
 {
@@ -65,6 +64,17 @@ cat > "$plugin/hooks/hooks.json" <<'P'
       }
     ]
   }
+}
+P
+# Claude Code keeps its copy of a plugin until the version changes, so the version follows what is in it.
+content=$(cat "$plugin/helper/notch-hook" "$plugin/helper/requirement.txt" "$plugin/hooks/hooks.json" | shasum -a 256)
+cat > "$plugin/.claude-plugin/plugin.json" <<P
+{
+  "name": "notch-hub",
+  "displayName": "Notch Hub",
+  "version": "0.1.0+${content:0:12}",
+  "description": "Shows permission requests in the MacBook notch, where they can be allowed or denied",
+  "author": { "name": "Notch Hub" }
 }
 P
 # A catalogue of this one plugin, so that Claude Code can install it from here: README.md.

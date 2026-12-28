@@ -20,5 +20,5 @@ If macOS does not do as asked, the switch shows what is true and System Settings
 
 ## Known gaps
 
-- The app is signed ad hoc and lies in `dist`, which each build makes anew. Whether macOS keeps the entry over a new build is not known: look at the switch after a build. If the folder is moved or deleted, nothing opens at login.
+- The app lies in `dist`, which each build makes anew. Whether macOS keeps the entry over a new build is not known: look at the switch after a build. If the folder is moved or deleted, nothing opens at login.
 - The tests use a stand-in for macOS and register nothing. That "…" shows the same menu as a right click is seen by eye only.
