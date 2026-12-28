@@ -1,0 +1,6 @@
+# Built on the Mac for servers: the linker that comes with Rust is enough for a static program.
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"

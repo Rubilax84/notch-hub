@@ -1,0 +1,251 @@
+//! The way of a question to the hub and of its answer back, with the helper and the hooks as real processes.
+
+mod common;
+
+use common::{Bridge, Server, eventually, mode, printed};
+use notch_remote::frame::{Frame, Kind, NOBODY};
+use notch_remote::hook;
+use std::fs;
+use std::io::{Read, Write};
+use std::os::unix::fs::{MetadataExt, symlink};
+use std::os::unix::net::{UnixListener, UnixStream};
+
+#[test]
+fn an_answer_comes_back_to_the_one_who_asked() {
+    let server = Server::new();
+    let mut bridge = Bridge::start(&server);
+    let hook = server.hook(b"{\"a\":\n1}");
+    let (id, body) = bridge.hub.expect(Kind::Request);
+    assert_eq!(body, b"CLAUDE_CODE_ENTRYPOINT=cli\0\0{\"a\":\n1}");
+    bridge.hub.say(Kind::Answer, id, b"yes\nindeed");
+    assert_eq!(printed(hook), "yes\nindeed");
+    assert_eq!(bridge.hub.expect(Kind::Delivered).0, id);
+
+    // Once is once, and an id that nobody has had is nobody's.
+    for id in [id, NOBODY] {
+        bridge.hub.say(Kind::Answer, id, b"yes");
+        assert_eq!(bridge.hub.expect(Kind::NotOpen).0, id);
+    }
+}
+
+#[test]
+fn two_that_ask_the_same_each_get_their_own() {
+    let server = Server::new();
+    let mut bridge = Bridge::start(&server);
+    let first = server.hook(b"same");
+    let (a, _) = bridge.hub.expect(Kind::Request);
+    let second = server.hook(b"same");
+    let (b, _) = bridge.hub.expect(Kind::Request);
+    assert_ne!(a, b);
+    bridge.hub.say(Kind::Answer, b, b"second");
+    assert_eq!(bridge.hub.expect(Kind::Delivered).0, b);
+    bridge.hub.say(Kind::Answer, a, b"first");
+    assert_eq!((printed(first), printed(second)), ("first".into(), "second".into()));
+}
+
+#[test]
+fn who_is_let_go_prints_nothing() {
+    let server = Server::new();
+    let mut bridge = Bridge::start(&server);
+    let hook = server.hook(b"x");
+    let (id, _) = bridge.hub.expect(Kind::Request);
+    bridge.hub.say(Kind::LetGo, NOBODY, b""); // nobody's: nothing happens
+    bridge.hub.say(Kind::LetGo, id, b"");
+    assert_eq!(printed(hook), "");
+    bridge.hub.say(Kind::Answer, id, b"yes");
+    assert_eq!(bridge.hub.expect(Kind::NotOpen).0, id, "and of the one who was let go it is not said that it has left");
+}
+
+/// As when the user says no in Claude's own window: the answer that comes afterwards is for nobody.
+#[test]
+fn the_hub_is_told_who_has_left() {
+    let server = Server::new();
+    let mut bridge = Bridge::start(&server);
+    let mut hook = server.hook(b"x");
+    let (id, _) = bridge.hub.expect(Kind::Request);
+    hook.kill().unwrap();
+    hook.wait().unwrap();
+    assert_eq!(bridge.hub.expect(Kind::Left).0, id);
+    bridge.hub.say(Kind::Answer, id, b"yes");
+    assert_eq!(bridge.hub.expect(Kind::NotOpen).0, id);
+}
+
+#[test]
+fn when_the_connection_ends_all_end_in_silence() {
+    let server = Server::new();
+    let mut bridge = Bridge::start(&server);
+    let hooks = [server.hook(b"a"), server.hook(b"b")];
+    bridge.hub.expect(Kind::Request);
+    bridge.hub.expect(Kind::Request);
+    bridge.hub.hang_up();
+    assert_eq!(bridge.code(), Some(0));
+    assert_eq!(hooks.map(printed), ["", ""]);
+    assert!(!server.socket().exists());
+    assert_eq!(printed(server.hook(b"c")), "", "nobody is there");
+}
+
+#[test]
+fn a_helper_that_is_killed_leaves_everybody_in_silence() {
+    let server = Server::new();
+    let mut bridge = Bridge::start(&server);
+    let hook = server.hook(b"a");
+    bridge.hub.expect(Kind::Request);
+    bridge.child.kill().unwrap();
+    assert_eq!(printed(hook), "");
+    assert!(server.socket().exists());
+    assert_eq!(printed(server.hook(b"b")), "", "nobody listens to what is left of it");
+
+    let mut next = Bridge::start(&server);
+    let hook = server.hook(b"c");
+    let (id, _) = next.hub.expect(Kind::Request);
+    next.hub.say(Kind::Answer, id, b"yes");
+    assert_eq!(printed(hook), "yes");
+}
+
+/// Half of an answer must not be printed: Claude could take it for one.
+#[test]
+fn a_cut_answer_is_no_answer() {
+    let whole = Frame::new(Kind::Answer, NOBODY, b"yes".to_vec()).unwrap().bytes();
+    let other = Frame::new(Kind::Request, NOBODY, b"yes".to_vec()).unwrap().bytes();
+    for (answer, expected) in [(&whole[..], "yes"), (&whole[..whole.len() - 1], ""), (&whole[..3], ""), (&other[..], ""), (b"", "")] {
+        let server = Server::new();
+        fs::create_dir(server.home().join(".notch-hub")).unwrap();
+        mode(&server.home().join(".notch-hub"), 0o700);
+        let listener = UnixListener::bind(server.socket()).unwrap();
+        let hook = server.hook(b"x");
+        let mut stream = listener.accept().unwrap().0;
+        assert_eq!(Frame::read(&mut stream).unwrap().unwrap().kind, Kind::Request);
+        stream.write_all(answer).unwrap();
+        drop(stream);
+        assert_eq!(printed(hook), expected);
+    }
+}
+
+#[test]
+fn nobody_asks_in_a_folder_that_others_could_reach_into() {
+    let server = Server::new();
+    let folder = server.home().join(".notch-hub");
+    fs::create_dir(&folder).unwrap();
+    let listener = UnixListener::bind(server.socket()).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    for bad in [0o755, 0o710, 0o701, 0o770] {
+        mode(&folder, bad);
+        assert_eq!(printed(server.hook(b"x")), "");
+        assert!(listener.accept().is_err(), "nobody came: {bad:o}");
+        assert_eq!(server.helper(&["bridge", "1"]).output().unwrap().status.code(), Some(4));
+    }
+    // A link to a good one is no good one.
+    mode(&folder, 0o700);
+    let real = server.home().join("elsewhere");
+    fs::rename(&folder, &real).unwrap();
+    symlink(&real, &folder).unwrap();
+    assert_eq!(printed(server.hook(b"x")), "");
+    assert!(listener.accept().is_err());
+    assert_eq!(server.helper(&["bridge", "1"]).output().unwrap().status.code(), Some(4));
+    // Without knowing who we are nothing is certain.
+    fs::remove_file(&folder).unwrap();
+    fs::rename(&real, &folder).unwrap();
+    fs::remove_dir(server.proc().join("self")).unwrap();
+    assert_eq!(printed(server.hook(b"x")), "");
+    assert!(listener.accept().is_err());
+}
+
+#[test]
+fn the_place_is_closed_to_others() {
+    let server = Server::new();
+    let _bridge = Bridge::start(&server);
+    let folder = fs::metadata(server.home().join(".notch-hub")).unwrap();
+    assert_eq!(folder.mode() & 0o777, 0o700);
+    assert_eq!(fs::metadata(server.socket()).unwrap().mode() & 0o777, 0o600);
+    let names: Vec<_> = fs::read_dir(server.home().join(".notch-hub")).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+    assert_eq!(names, ["hook.sock"]);
+}
+
+#[test]
+fn only_the_same_version_talks() {
+    let server = Server::new();
+    for (words, code) in [(&["bridge", "2"][..], 3), (&["bridge", ""], 3), (&["bridge", "11"], 3), (&["serve"], 2)] {
+        let output = server.helper(words).output().unwrap();
+        assert_eq!((output.status.code(), output.stdout.len()), (Some(code), 0), "{words:?}");
+    }
+    assert!(!server.home().join(".notch-hub").exists());
+}
+
+#[test]
+fn what_is_too_large_or_empty_is_not_asked_about() {
+    let server = Server::new();
+    let mut bridge = Bridge::start(&server);
+    assert_eq!(printed(server.hook(&vec![b'a'; 1_048_577])), "");
+    assert_eq!(printed(server.hook(b"")), "");
+    let hook = server.hook(&vec![b'a'; 1_048_576]);
+    let (id, body) = bridge.hub.expect(Kind::Request);
+    assert_eq!(body.len(), 1_048_576 + "CLAUDE_CODE_ENTRYPOINT=cli\0\0".len());
+    bridge.hub.say(Kind::Answer, id, b"yes");
+    assert_eq!(printed(hook), "yes");
+}
+
+/// One says half of a sentence, one says something else than a question, one goes on talking.
+#[test]
+fn who_does_not_keep_to_the_rules_holds_up_nobody() {
+    let server = Server::new();
+    let mut bridge = Bridge::start(&server);
+    let mut half = UnixStream::connect(server.socket()).unwrap();
+    half.write_all(b"\0\0\0").unwrap();
+    let mut wrong = UnixStream::connect(server.socket()).unwrap();
+    Frame::bare(Kind::Answer, NOBODY).write(&mut wrong).unwrap();
+    assert_eq!(wrong.read(&mut [0]).unwrap(), 0);
+    let mut talker = common::asker(&server);
+    let (id, _) = bridge.hub.expect(Kind::Request);
+    talker.write_all(b"more").unwrap();
+    assert_eq!(bridge.hub.expect(Kind::Left).0, id);
+
+    let hook = server.hook(b"x");
+    let (id, _) = bridge.hub.expect(Kind::Request);
+    bridge.hub.say(Kind::Answer, id, b"yes");
+    assert_eq!(printed(hook), "yes");
+    assert_eq!(half.read(&mut [0]).unwrap(), 0, "it had its time");
+}
+
+#[test]
+fn more_than_enough_are_turned_away() {
+    let server = Server::new();
+    let bridge = Bridge::start(&server);
+    let mut askers: Vec<_> = (0..32).map(|_| common::asker(&server)).collect();
+    for _ in 0..32 {
+        bridge.hub.expect(Kind::Request);
+    }
+    assert_eq!(printed(server.hook(b"x")), "");
+    askers.pop();
+    bridge.hub.expect(Kind::Left);
+    // It is free once its thread is gone.
+    eventually("a seat", || {
+        let mut one = UnixStream::connect(server.socket()).unwrap();
+        one.set_read_timeout(Some(std::time::Duration::from_millis(200))).unwrap();
+        Frame::new(Kind::Request, NOBODY, b"\0x".to_vec()).unwrap().write(&mut one).is_ok() && one.read(&mut [0]).is_err()
+    });
+    bridge.hub.expect(Kind::Request);
+}
+
+#[test]
+fn a_hub_that_talks_nonsense_is_left() {
+    for nonsense in [&b"\0\0\0\0"[..], b"\xff\xff\xff\xff", &Frame::bare(Kind::Hello, NOBODY).bytes(), b"GET / HTTP/1.1\r\n\r\n....."] {
+        let server = Server::new();
+        let mut bridge = Bridge::start(&server);
+        let hook = server.hook(b"x");
+        bridge.hub.expect(Kind::Request);
+        bridge.hub.say_raw(nonsense);
+        assert_eq!(bridge.code(), Some(0));
+        assert_eq!(printed(hook), "");
+    }
+}
+
+/// One that listens and never answers, as a helper that hangs.
+#[test]
+fn a_hook_does_not_wait_for_ever() {
+    let server = Server::new();
+    fs::create_dir(server.home().join(".notch-hub")).unwrap();
+    mode(&server.home().join(".notch-hub"), 0o700);
+    let _listener = UnixListener::bind(server.socket()).unwrap();
+    let patience = std::time::Duration::from_millis(100);
+    assert_eq!(hook::ask(&b"x"[..], &server.home(), &server.processes(), |_| None, patience), None);
+}

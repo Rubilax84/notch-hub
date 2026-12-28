@@ -1,0 +1,20 @@
+[package]
+name = "notch-remote"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "The part of Notch Hub that runs on a server: carries what Claude Code asks to the Mac, and the answer back"
+publish = false
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+overflow-checks = true
