@@ -94,7 +94,7 @@ extension LoadSample {
 
 extension LastMinute {
     /// The most there was, `nil` when nobody has looked yet.
-    func peak(locale: Locale = .current) -> String? { lines.joined().map(\.use).max().map(Words(locale: locale).percent) }
+    func peak(locale: Locale = .current) -> String? { lines.joined().filter { $0.place >= 0 }.map(\.use).max().map(Words(locale: locale).percent) }
 }
 
 extension Job {

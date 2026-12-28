@@ -274,6 +274,13 @@ struct LoadWordsTests {
         #expect(minute.wave.map(\.count) == [2, 1] && minute.wave[1] == [Wave.Point(place: 1, value: 0.4)])
     }
 
+    @Test func thePointTheLineComesFromIsNoPeakOfThisMinute() {
+        var minute = LastMinute()
+        let start = ContinuousClock.now
+        for second in Array(stride(from: 0.0, through: 60, by: 2)) + [61] { minute.add(second == 0 ? 0.9 : 0.1, at: start + .seconds(second)) }
+        #expect((minute.wave.first?.first?.place ?? 0) < 0 && minute.peak(locale: locale) == "10%")
+    }
+
     private func inner(_ sample: LoadSample) -> [String] {
         sample.innerDials(locale: locale).map { [$0.line.title, $0.line.text, $0.detail].compactMap { $0 }.joined(separator: " ") }
     }

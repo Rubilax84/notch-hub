@@ -4,7 +4,7 @@ public struct LastMinute: Sendable {
     public typealias Instant = ContinuousClock.Instant
 
     public struct Point: Equatable, Sendable {
-        /// 0 a minute before the last point, 1 at the last one.
+        /// 0 a minute before the last point, 1 at the last one. Below 0 is the point the line comes from at the left edge.
         public var place: Double
         public var use: Double
     }
@@ -21,8 +21,15 @@ public struct LastMinute: Sendable {
     public func isLate(at now: Instant) -> Bool { points.last.map { now - $0.time > Self.gap / 2 } ?? true }
 
     public mutating func add(_ use: Double, at now: Instant) {
-        points.removeAll { now - $0.time > Self.length }
+        points.removeFirst(firstNeeded(at: now))
         points.append((now, use))
+    }
+
+    /// The last point before the minute is needed too while the line goes on from it. Without it the line would begin a little inside.
+    private func firstNeeded(at now: Instant) -> Int {
+        guard let inside = points.firstIndex(where: { now - $0.time <= Self.length }) else { return points.endIndex }
+        guard inside > 0, now - points[inside].time < Self.length, points[inside].time - points[inside - 1].time <= Self.gap else { return inside }
+        return inside - 1
     }
 
     /// Lines without a gap in them.

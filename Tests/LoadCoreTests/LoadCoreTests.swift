@@ -117,6 +117,14 @@ struct LastMinuteTests {
         #expect(lines([0, 61]) == [[60]])
     }
 
+    /// As at the right edge, where it ends exactly.
+    @Test func theLineComesInAtTheLeftEdge() {
+        #expect(lines(Array(stride(from: 0, through: 61, by: 2)) + [61]).first?.prefix(3) == [-1, 1, 3])
+        #expect(lines(Array(stride(from: 0, through: 66, by: 2))).first?.prefix(2) == [0, 2]) // a point stands on the edge itself
+        #expect(lines([0, 5.5, 62]) == [[4], [60]]) // no line goes on from the one before
+        #expect(lines([0, 2, 62.5]) == [[60]])
+    }
+
     @Test func whereNobodyLookedThereIsAGap() {
         #expect(lines([0, 5, 10.1, 12]) == [[48, 53], [58, 60]])
     }
