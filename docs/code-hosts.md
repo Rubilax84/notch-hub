@@ -95,7 +95,7 @@ flowchart TD
 - **While the tile or the page is on the screen:** asked once the figures are a minute old, and every minute as long as it is open.
 - **While closed**, unlike other modules, it has to ask, or it could not tell of a failure: every 5 minutes, and every minute while a build of mine from the last two hours runs. Between askings there is one wait and no timer.
 - **Not while the display sleeps or there is no network.** On waking it asks at once, but never twice within a minute.
-- After a refusal that login waits as long as the host says, 15 minutes if it does not say, whoever looks. The others go on. Where nobody is signed in, it asks once an hour.
+- After a refusal that login waits as long as the host says, a day at most, 15 minutes if it does not say, whoever looks. The others go on. Where nobody is signed in, it asks once an hour.
 - One asking at a time, the logins side by side; each program has 15 seconds.
 
 Measured on 2026-12-27, from an ordinary network:

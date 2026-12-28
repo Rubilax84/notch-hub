@@ -69,7 +69,7 @@ What an app shows is an **activity**. It begins, is updated and ends.
 - **The open view always names the app it belongs to.** No client can pass for another or for the hub.
 - **Allow and Deny of an agent's request are not a block.** They belong to built-in integrations, have a channel of their own and a look that no block can copy.
 - A client cannot open the notch by itself. The user can grant that to one app, for `waiting` only.
-- No HTML, scripts, pictures or colours of its own. Text is text; invisible characters are spelled out by the same rule as in requests (`visible` in `Core`).
+- No HTML, scripts, pictures or colours of its own. Text is text; invisible characters are spelled out by the same rule as in requests (`visible` in `VisibleText`).
 - Limits on activities, blocks, text length and updates a second. Over the limit one client is refused, the others notice nothing.
 - Local only: nothing listens on the network.
 

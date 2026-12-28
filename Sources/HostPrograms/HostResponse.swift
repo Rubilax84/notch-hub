@@ -20,12 +20,15 @@ struct HostResponse {
         }) { first, _ in first }
     }
 
+    /// Nobody is waited for longer than this. A number without end, which a host can write too, would end the app.
+    private static let longestWait: TimeInterval = 24 * 60 * 60
+
     /// When the host is to be asked again, if it asks to wait. GitHub writes the names with an `x-`, GitLab without.
     func opens(now: Date) -> Date? {
-        if let wait = headers["retry-after"].flatMap(TimeInterval.init) { return now + wait }
+        if let wait = number("retry-after") { return now + min(wait, Self.longestWait) }
         guard number("ratelimit-remaining") == 0 else { return nil }
-        return number("ratelimit-reset").map(Date.init(timeIntervalSince1970:))
+        return number("ratelimit-reset").map { min(Date(timeIntervalSince1970: $0), now + Self.longestWait) }
     }
 
-    private func number(_ name: String) -> TimeInterval? { (headers[name] ?? headers["x-" + name]).flatMap(TimeInterval.init) }
+    private func number(_ name: String) -> TimeInterval? { (headers[name] ?? headers["x-" + name]).flatMap(TimeInterval.init).flatMap { $0.isNaN ? nil : $0 } }
 }

@@ -6,6 +6,7 @@ import Core
 import SwiftUI
 import Testing
 import TestSupport
+import VisibleText
 
 /// Pictures to look at, not a check: NOTCH_PICTURES=<folder> swift test --filter Pictures
 /// Glass cannot be seen in them: for that there is the demo.

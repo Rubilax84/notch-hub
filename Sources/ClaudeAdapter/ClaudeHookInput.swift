@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import VisibleText
 
 /// What Claude Code hands to a PermissionRequest hook, turned into a request to show.
 /// What is not understood to the last field becomes a notice.

@@ -1,4 +1,5 @@
 import Foundation
+import VisibleText
 
 /// Whose allowance it is: an agent's, for one of its logins. Every source calls them by the same names, or they would be two.
 public struct LimitOwner: Hashable, Sendable {
@@ -8,7 +9,7 @@ public struct LimitOwner: Hashable, Sendable {
 
     public init(agent: String, profile: String? = nil) {
         self.agent = agent
-        self.profile = profile
+        self.profile = profile?.visibleInLine // the name of a folder can be anything
     }
 }
 
@@ -29,7 +30,7 @@ public struct LimitWindow: Hashable, Sendable {
     public init?(minutes: Int, models: String? = nil, percent: Double, resets: Date?) {
         guard minutes > 0, percent >= 0 else { return nil } // not a number is not above 0 either
         self.minutes = minutes
-        self.models = models
+        self.models = models?.visibleInLine
         self.percent = percent >= 100 ? 100 : min(Int(percent.rounded()), 99)
         self.resets = resets
     }

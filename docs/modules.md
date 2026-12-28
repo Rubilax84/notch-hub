@@ -61,7 +61,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
   - A tile answers at a glance. What has to be read belongs on the page.
 - **`page`** as tall as it needs, a `VStack(spacing: TileSurface.spacing)` of parts each `.onTile(tint)`. The hub scrolls it, sets its margins, names it by the module and leads back. There is no page behind a page.
 - **A click** anywhere on a tile with `opensPage` leads to the page; a button in it does its own thing. A row that does something has `RowButtonStyle`, a small button `PillButtonStyle`.
-- **VoiceOver** finds such a tile as one button called `label`, and beside it the buttons in it. So hide from it what is only drawn.
+- **VoiceOver** finds such a tile as a group: first one button for the whole of it, called `label`, then the buttons in it, and only then comes the next tile. So hide from it what is only drawn.
 - **`attention`** opens the hub by itself. Only when waiting costs the user something, as a permission request does. New mail does not.
 - **Work only while it is seen** (a sample each second, a question over the network) goes into `.task` of the tile and of the page: it starts when they are shown and is cancelled when they are gone. From one to the other both are there for a moment, so count who looks, as `LoadStore` does. `run` is for what must be known while it is closed, and for work that may outlast the open hub: then `.task` only asks for it, and `run` does it.
 - **The hub can be open on several displays at once**, and each has its own `.task`: they share one piece of work.

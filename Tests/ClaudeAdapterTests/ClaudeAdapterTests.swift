@@ -49,7 +49,7 @@ struct SessionFolderReaderTests {
         #expect(session.since == Date(timeIntervalSince1970: 3))
     }
 
-    @Test(arguments: [("\"startedAt\":1000,\"updatedAt\":2000,", 2.0), ("\"startedAt\":1000,", 1.0), ("", 0.0)])
+    @Test(arguments: [("\"startedAt\":1000,\"updatedAt\":2000,", 2.0), ("\"startedAt\":1000,", 1.0), ("", 0.0), ("\"startedAt\":-1e300,", 0.0), ("\"startedAt\":1e300,", 1e11)])
     func fallsBackToAnOlderTime(extra: String, seconds: Double) throws {
         #expect(try read("7.json", json(extra: extra)).first?.since == Date(timeIntervalSince1970: seconds))
     }

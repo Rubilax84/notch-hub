@@ -12,8 +12,8 @@ struct JobMeter: Instrument {
 
     /// How much of a new second counts. Without it the list would be in another order each time.
     private static let weight = 0.5
-    /// Less than this is not worth a line.
-    private static let least = 0.005
+    /// Less than this is not worth a line: with one digit behind the point it would read 0.0.
+    private static let least = 0.05
     private static let system = Job.ID(process: 0, start: 0)
 
     private let reader: Reader

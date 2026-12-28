@@ -1,3 +1,5 @@
+import VisibleText
+
 /// The Mac at one moment. What nobody has filled in is missing, and nothing else suffers from it.
 public struct LoadSample: Equatable, Sendable {
     /// Of the chip.
@@ -127,16 +129,17 @@ public struct Job: Equatable, Sendable, Identifiable {
     }
 
     public var id: ID
-    public var name: String
+    public let name: String
     /// The folder of the project it works in.
-    public var project: String?
+    public let project: String?
     /// 1 is one core in full use.
     public var share: Double
 
+    /// A file or a folder can be called anything.
     public init(id: ID, name: String, project: String? = nil, share: Double) {
         self.id = id
-        self.name = name
-        self.project = project
+        self.name = name.visibleInLine
+        self.project = project?.visibleInLine
         self.share = share
     }
 }

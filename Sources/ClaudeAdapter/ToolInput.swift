@@ -1,4 +1,5 @@
 import Core
+import VisibleText
 
 /// Lays a tool's input out for reading: the fields that matter most as plain text, all the others as JSON.
 /// Nothing is left out.

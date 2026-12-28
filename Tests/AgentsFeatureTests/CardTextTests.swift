@@ -4,6 +4,7 @@ import Core
 import SwiftUI
 import Testing
 import TestSupport
+import VisibleText
 
 /// The text of a card as the eye has it: what differs looks different, and all stands where it belongs.
 @MainActor @Suite(.serialized)

@@ -69,6 +69,9 @@ struct RequestStoreTests {
         desk.pass()
     }
 
+    /// The broker tells of each request by itself: that one is in front says nothing of the next.
+    private func waiting(_ count: Int) async { #expect(await eventually { store.count == count }) }
+
     @Test(arguments: [(true, Decision.allow), (false, .deny)])
     func anAnswerGoesOutAndTheCardGoes(allows: Bool, decision: Decision) async {
         let reply = FakeReply(), id = await desk.ask(reply: reply)
@@ -94,6 +97,7 @@ struct RequestStoreTests {
 
     @Test func theNextCardHasToBeReadAnew() async {
         let a = await desk.ask(), b = await desk.ask()
+        await waiting(2)
         await ready(a)
         #expect(store.isRead && store.count == 2)
         desk.press(.leave, a)
@@ -103,6 +107,7 @@ struct RequestStoreTests {
     @Test func aClickMeantForOneCardNeverAnswersAnother() async {
         let first = FakeReply(), second = FakeReply()
         let a = await desk.ask(reply: first), b = await desk.ask(reply: second)
+        await waiting(2)
         await ready(a)
         store.pressed(on: a)
         await desk.broker.leaveToAgent(a) // ends while the button is held
@@ -157,6 +162,7 @@ struct RequestStoreTests {
     @Test(arguments: [(Delivery.gone, true), (.uncertain, false)])
     func anAnswerThatMayNotHaveArrivedIsNotPassedOverInSilence(delivery: Delivery, isCertain: Bool) async {
         let id = await desk.ask(reply: FakeReply(delivery)), next = await desk.ask()
+        await waiting(2)
         await ready(id)
         desk.press(.allow, id)
         #expect(await eventually { store.front?.kind == .unconfirmed(isCertain: isCertain) })
@@ -309,11 +315,15 @@ struct CardWordsTests {
         func face(_ folder: String?) -> CardFace {
             CardFace(id: RequestID(), request: PermissionRequest(source: .test, sessionID: "s", folder: folder, tool: "Bash", parts: [.init(label: "command", text: "ls")]), kind: .request(deadline: .now))
         }
-        let fits = "/" + String(repeating: "f", count: CardFace.longestFolder - 1), long = fits + "f"
+        let fits = "/" + String(repeating: "f", count: Int(CardFace.longestFolder) - 1), long = fits + "f"
         #expect(face("~/work/shop").folder == "~/work/shop" && face("~/work/shop").parts.count == 1)
         #expect(face(fits).folder == fits && face(fits).parts.count == 1)
         #expect(face(long).folder == nil && face(long).parts == [.init(label: "folder", text: long), .init(label: "command", text: "ls")])
         #expect(face(nil).folder == nil && face(nil).parts.count == 1)
+        // Few characters can need much room: 158 of these pushed the buttons out of the window.
+        for wide in ["/" + String(repeating: "\u{FDFD}", count: 40), "/" + String(repeating: "\u{1100}", count: 2000)] {
+            #expect(wide.count <= Int(CardFace.longestFolder) && face(wide).folder == nil && face(wide).parts.first == .init(label: "folder", text: wide))
+        }
     }
 
     @Test func titlesTellWhatIsAskedOrWas() {

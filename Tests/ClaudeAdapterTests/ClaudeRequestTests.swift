@@ -120,6 +120,22 @@ struct ClaudeHookInputTests {
         #expect(request.request.parts.isEmpty)
     }
 
+    /// On the small stack of a shared thread some 170 levels ended the whole app.
+    @Test(arguments: [(JSONValue.deepest - 2, true), (JSONValue.deepest - 1, false), (300, false), (511, false), (100_000, false)], ["list", "object"])
+    func whatIsNestedTooDeepIsANotice(levels: (count: Int, isRead: Bool), kind: String) async {
+        let opening = kind == "list" ? "[" : #"{"b":"#, closing = kind == "list" ? "]" : "}"
+        let deep = String(repeating: opening, count: levels.count) + "1" + String(repeating: closing, count: levels.count)
+        let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"mcp__a__b","tool_input":{"a":\#(deep)}}"#
+        let request = await Task.detached { ClaudeHookInput(Data(json.utf8), client: "cli", configFolder: nil) }.value
+        #expect(request.obstacle == (levels.isRead ? nil : .unreadable) && request.request.parts.isEmpty == !levels.isRead)
+    }
+
+    /// Many beside each other are no depth, and neither are brackets in a text.
+    @Test func bracketsBesideEachOtherOrInATextAreNoDepth() {
+        let beside = Array(repeating: "[{}]", count: 200).joined(separator: ","), text = String(repeating: #"[{\""#, count: 200)
+        #expect(input(input: #"{"command":"\#(text)","n":[\#(beside)]}"#).obstacle == nil)
+    }
+
     /// Only the names count, not what looks like them inside a text.
     @Test func colonsAndQuotesInATextAreNoNames() {
         let request = input(input: #"{"command":"echo \"a\": \\\"b\\\\\":\", \"command\":1","n":{"command":"x:y"},"m":[{"command":1},{"command":2},{}]}"#)

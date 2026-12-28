@@ -49,9 +49,12 @@ final class SignRows: Sendable {
         }
         (font, place) = (set.font, set.place)
         (self.signs, self.lines) = (signs, lines)
-        let places = signs.reduce(0) { $0 + ($1.kind == .tab ? CGFloat(SignSet.tabPlaces) : $1.width / set.place) }
+        places = signs.reduce(0) { $0 + ($1.kind == .tab ? CGFloat(SignSet.tabPlaces) : $1.width / set.place) }
         pieces = (lines.count + Int(places / (Self.longestWhole - 1))) / Self.pieceRows + 1
     }
+
+    /// The width of all of it in plain signs.
+    let places: CGFloat
 
     var hasSeveralLines: Bool { lines.count > 1 }
 

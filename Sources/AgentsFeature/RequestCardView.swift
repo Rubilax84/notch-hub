@@ -109,7 +109,7 @@ private struct CardTitle: View {
         VStack(alignment: .leading, spacing: 3) {
             WholeText(face.title)
                 .font(.system(size: 14, weight: .semibold))
-            if let folder = face.folder { ExactText(folder, size: 11.5, isQuiet: true) }
+            if let folder = face.folder { ExactText(folder, size: CardFace.folderSize, isQuiet: true) }
             asker
         }
     }

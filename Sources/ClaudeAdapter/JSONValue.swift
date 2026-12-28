@@ -9,12 +9,15 @@ enum JSONValue: Encodable, Equatable {
     case array([JSONValue])
     case object([String: JSONValue])
 
+    /// Deeper than this nobody reads, and some 170 levels are more than the small stack of a shared thread can take: the app would end.
+    static let deepest = 32
+
     /// Only what every reader understands alike. Of a name that stands twice in an object the system keeps the first and drops
     /// the other without a word, while JavaScript takes the last: then there are more names in the text than in the result.
     init?(parsing data: Data) {
-        guard let names = NameCount(in: data)?.value, let parsed = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        guard let outline = JSONOutline(data), outline.depth <= Self.deepest, let parsed = try? JSONSerialization.jsonObject(with: data) else { return nil }
         self.init(parsed)
-        guard nameCount == names else { return nil }
+        guard nameCount == outline.names else { return nil }
     }
 
     /// In all objects together.
@@ -71,25 +74,5 @@ enum JSONValue: Encodable, Equatable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) }
-    }
-}
-
-/// How many names a JSON text has: behind each there is a colon, and no other stands outside a string.
-private struct NameCount {
-    private(set) var value = 0
-
-    /// `nil` for another encoding than UTF-8: only that has no zero bytes.
-    init?(in json: Data) {
-        var isInString = false, isEscaped = false
-        for byte in json {
-            switch byte {
-            case 0: return nil
-            case _ where isEscaped: isEscaped = false
-            case UInt8(ascii: "\\"): isEscaped = isInString
-            case UInt8(ascii: "\""): isInString.toggle()
-            case UInt8(ascii: ":") where !isInString: value += 1
-            default: break
-            }
-        }
     }
 }

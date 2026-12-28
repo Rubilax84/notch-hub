@@ -151,3 +151,12 @@ struct LimitSurveyTests {
         #expect(counter.begun == 3)
     }
 }
+
+struct LimitNameTests {
+    @Test func namesFromOutsideStandOnOneLineWithAllTheirSigns() {
+        #expect(LimitOwner(agent: "Claude", profile: "a\u{202E}b\nc").profile == "a⟨U+202E⟩b⟨U+000A⟩c")
+        #expect(LimitOwner(agent: "Claude", profile: "work").profile == "work" && LimitOwner(agent: "Claude").profile == nil)
+        #expect(LimitWindow(minutes: 300, models: "x\u{200B}", percent: 1, resets: nil)?.models == "x⟨U+200B⟩")
+        #expect(LimitWindow(minutes: 300, percent: 1, resets: nil)?.models == nil)
+    }
+}

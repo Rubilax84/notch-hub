@@ -61,6 +61,19 @@ struct HostProgramTests {
         #expect(try said(200, "{}", "X-RateLimit-Remaining: 0", "X-RateLimit-Reset: 1000500") == .told(Data("{}".utf8), opens: now + 500))
     }
 
+    /// The wait goes into a clock, which ends the app for what is no number or has no end.
+    @Test func noHostIsWaitedForWithoutEnd() throws {
+        let day = 86_400.0
+        #expect(try said(429, "{}", "Retry-After: nan") == .refused(until: nil))
+        for text in ["inf", "1e300", "86401"] { #expect(try said(429, "{}", "Retry-After: \(text)") == .refused(until: now + day), "\(text)") }
+        #expect(try said(429, "{}", "Retry-After: 0") == .refused(until: now))
+        #expect(try said(429, "{}", "Retry-After: 86400") == .refused(until: now + day))
+        #expect(try said(429, "{}", "RateLimit-Remaining: 0", "RateLimit-Reset: nan") == .refused(until: nil))
+        #expect(try said(429, "{}", "RateLimit-Remaining: 0", "RateLimit-Reset: inf") == .refused(until: now + day))
+        #expect(try said(429, "{}", "RateLimit-Remaining: 0", "RateLimit-Reset: 5") == .refused(until: Date(timeIntervalSince1970: 5)), "one that is over already is no wait")
+        #expect(try said(429, "{}", "RateLimit-Remaining: nan", "RateLimit-Reset: 1000500") == .refused(until: nil))
+    }
+
     @Test func aProgramThatFailsHangsOrFindsNoLogin() async throws {
         let hosts = try FakeHosts()
         func ask(_ script: String, signedOutCode: Int32? = 4) async throws -> HostReply {

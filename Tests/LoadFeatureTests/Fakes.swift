@@ -47,12 +47,13 @@ struct FakeStrain: StrainSource {
 final class Bench {
     let load = FakeLoad(), use = FakeUse(), strain = FakeStrain()
     let changes = ModuleChanges()
-    private(set) var now = SuspendingClock.now
+    /// The same time by the clock that stands still in a sleep, and by the one that does not.
+    private(set) var now = SuspendingClock.now, wallNow = ContinuousClock.now
     /// What the store asked to wait for; ends when the test says so.
     private(set) var waits: [Duration] = []
     private var wakers: [CheckedContinuation<Void, Never>] = []
     private(set) var told = 0
-    private(set) lazy var loadStore = LoadStore(load, uses: use, now: { [unowned self] in now })
+    private(set) lazy var loadStore = LoadStore(load, uses: use, now: { [unowned self] in wallNow })
     private(set) lazy var strainStore = StrainStore(strain, now: { [unowned self] in now }, sleep: { [unowned self] in await sleep($0) }) { [unowned self] in
         told += 1
         changes.tell()
@@ -64,7 +65,10 @@ final class Bench {
         await withCheckedContinuation { wakers.append($0) }
     }
 
-    func pass(_ seconds: Double) { now += .seconds(seconds) }
+    func pass(_ seconds: Double) {
+        now += .seconds(seconds)
+        wallNow += .seconds(seconds)
+    }
 
     func wake() {
         wakers.forEach { $0.resume() }

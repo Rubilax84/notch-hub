@@ -188,4 +188,9 @@ struct CodeBookTests {
         #expect(!isBuilding(report(mine: [request(1, build(.running))]), of: work) && !isBuilding(report(mine: [request(1, build(.running))]), after: 120))
         #expect(!isBuilding(report(mine: [request(1, build(.failed)), request(2)])))
     }
+
+    @Test func aLoginIsNamedOnOneLineWithAllItsSigns() {
+        #expect(CodeLogin(host: "GitHub", profile: "a\u{202E}b\nc").profile == "a⟨U+202E⟩b⟨U+000A⟩c")
+        #expect(CodeLogin(host: "GitHub", profile: "work").profile == "work" && CodeLogin(host: "GitHub").profile == nil)
+    }
 }

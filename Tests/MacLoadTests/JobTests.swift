@@ -103,7 +103,8 @@ struct JobMeterTests {
         let ids: [Int32] = [10, 20, 30, 40, 50], gains = [0.1, 0.4, 0.004, 0.3, 0.2]
         let after = zip(ids, gains).map { process($0, "p\($0)", time: 1 + $1) }
         #expect(jobs([ids.map { process($0, "p\($0)") }, after], at: [0, 1])[1] == ["p20 0.4", "p40 0.3", "p50 0.2"])
-        #expect(jobs([[process(10)], [process(10, time: 1.004)]], at: [0, 1])[1] == [], "next to nothing is not worth a line")
+        for time in [1.004, 1.049] { #expect(jobs([[process(10)], [process(10, time: time)]], at: [0, 1])[1] == [], "it would read 0.0") }
+        #expect(jobs([[process(10)], [process(10, time: 1.06)]], at: [0, 1])[1]?.count == 1)
         let equal = ids.map { process($0, "p\($0)", time: 2) }
         #expect(jobs([ids.map { process($0, "p\($0)") }, equal], at: [0, 1])[1] == ["p10 1.0", "p20 1.0", "p30 1.0"], "always in the same order")
     }

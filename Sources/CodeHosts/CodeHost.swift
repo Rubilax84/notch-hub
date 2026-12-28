@@ -1,4 +1,5 @@
 import Foundation
+import VisibleText
 
 /// Whom a host answers: one login of one host.
 public struct CodeLogin: Hashable, Sendable {
@@ -9,7 +10,7 @@ public struct CodeLogin: Hashable, Sendable {
 
     public init(host: String, profile: String? = nil) {
         self.host = host
-        self.profile = profile
+        self.profile = profile?.visibleInLine // the name of a folder can be anything
     }
 }
 

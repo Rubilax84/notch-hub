@@ -39,7 +39,7 @@ Absent is normal, failing is not. An empty list must never stand for "could not 
 
 For Claude: a watch on the home folder itself, not on what is inside it, notices `~/.claude` and new `~/.claude-<profile>` folders. No event tells that a closed config folder has been opened; the next change in the home folder's list of files has it tried again. The hook works the other way round and already keeps the promise: with the hub closed, removed or frozen it prints nothing, and Claude asks as usual.
 
-Names of sessions, folders, profiles and tools can hold any character. A source hands them on as `visibleInLine` and texts as `visible` (`Core`); `Session.folder` stays the real path, and the screen spells its name out.
+Names of sessions, folders, profiles and tools can hold any character. A source hands them on as `visibleInLine` and texts as `visible` (`VisibleText`); `Session.folder` stays the real path, and the screen spells its name out.
 
 Finding an app never turns on answering. The hook is installed only when the user says so, for each config folder.
 

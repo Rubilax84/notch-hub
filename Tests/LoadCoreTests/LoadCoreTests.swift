@@ -98,7 +98,7 @@ struct StrainGaugeTests {
 }
 
 struct LastMinuteTests {
-    private let start = SuspendingClock.now
+    private let start = ContinuousClock.now
 
     private func lines(_ seconds: [Double]) -> [[Double]] {
         var minute = LastMinute()
@@ -121,11 +121,23 @@ struct LastMinuteTests {
         #expect(lines([0, 5, 10.1, 12]) == [[48, 53], [58, 60]])
     }
 
+    /// Not the clock that stands still meanwhile, by which yesterday's last point would lie beside today's first.
+    @Test func timeAsleepCounts() {
+        #expect(LastMinute.Instant.self == ContinuousClock.Instant.self)
+        #expect(lines([0, 2, 8 * 3600, 8 * 3600 + 2]) == [[58, 60]])
+    }
+
     @Test func tellsWhenAPointIsLate() {
         var minute = LastMinute()
         #expect(minute.isLate(at: start))
         minute.add(0.5, at: start)
         #expect(!minute.isLate(at: start + .seconds(2)) && minute.isLate(at: start + .seconds(3)))
+    }
+
+    @Test func aJobIsNamedOnOneLineWithAllItsSigns() {
+        let job = Job(id: .init(process: 1, start: 1), name: "safe\u{202E}gnp\nx", project: "a\u{2800}", share: 1)
+        #expect(job.name == "safe⟨U+202E⟩gnp⟨U+000A⟩x" && job.project == "a⟨U+2800⟩")
+        #expect(Job(id: job.id, name: "swift", share: 1).project == nil)
     }
 
     @Test func keepsTheFigures() {

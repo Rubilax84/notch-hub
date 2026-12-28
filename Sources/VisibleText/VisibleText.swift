@@ -1,6 +1,6 @@
 /// What is shown is what will run: two different texts never look the same by this. The rule is one for all sources and all screens.
 extension String {
-    /// The same text with every character that would not be seen, or would change how others are seen, spelled out.
+    /// The same text with every character that would not be seen, would change how others are seen, or passes for a plain one, spelled out.
     /// Line breaks and tabs stay.
     public var visible: String { spelled(keepsLines: true) }
 
@@ -13,7 +13,7 @@ extension String {
         var marks = MarkCount()
         return unicodeScalars.reduce(into: "") { text, scalar in
             let isBreak = scalar == "\n" || scalar == "\t"
-            let isSpelled = isBreak ? !keepsLines : scalar.isHidden || marks.isTooMuch(scalar)
+            let isSpelled = isBreak ? !keepsLines : scalar.isHidden || scalar.looksPlain || marks.isTooMuch(scalar)
             marks.follow(scalar, isSpelled: isSpelled)
             text += isSpelled ? scalar.spelled : String(scalar)
         }

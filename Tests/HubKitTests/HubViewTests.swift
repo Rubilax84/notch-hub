@@ -104,6 +104,15 @@ struct HubViewTests {
         #expect(log.pressed == 2 && AccessibleTree(panel).button("Close it") != nil && AccessibleTree(panel).button("Back") != nil)
     }
 
+    /// VoiceOver goes through a tile, its own button first, and only then to the next.
+    @Test func whatStandsOnATileIsReadWithIt() async throws {
+        let shell = shell([tile("one", .full, height: 60), tile("two", .full, height: 60)])
+        defer { end(shell) }
+        try await open(shell)
+        let read = words(shell).filter { $0.hasSuffix("one") || $0.hasSuffix("two") }
+        #expect(read == ["All of one", "Press one", "All of two", "Press two"], "\(read)")
+    }
+
     @Test func backLeadsToTheOverviewAndSoDoesEscape() async throws {
         let shell = shell([tile("a", .full, height: 60)])
         defer { end(shell) }

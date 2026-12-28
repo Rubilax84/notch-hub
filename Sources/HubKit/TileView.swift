@@ -14,8 +14,8 @@ struct TileView: View {
             surface
                 .lightsUp(cornerRadius: TileSurface.cornerRadius)
                 .onTapGesture(perform: open)
-                .accessibilityElement(children: .contain)
                 .background { SpokenButton(label: tile.label, action: open) }
+                .accessibilityElement(children: .contain)
         } else {
             surface
         }

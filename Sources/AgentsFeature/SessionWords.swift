@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import VisibleText
 
 extension Session {
     /// The folder it works in, by its name and in full. On a disk any character may be in them.

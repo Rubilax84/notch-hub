@@ -268,7 +268,7 @@ struct LoadWordsTests {
     @Test func thePeakOfTheLastMinute() {
         var minute = LastMinute()
         #expect(minute.peak(locale: locale) == nil)
-        let start = SuspendingClock.now
+        let start = ContinuousClock.now
         for (second, use) in [(0.0, 0.2), (1, 0.71), (9, 0.4)] { minute.add(use, at: start + .seconds(second)) }
         #expect(minute.peak(locale: locale) == "71%", "on either side of a gap")
         #expect(minute.wave.map(\.count) == [2, 1] && minute.wave[1] == [Wave.Point(place: 1, value: 0.4)])

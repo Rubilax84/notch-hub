@@ -1,6 +1,6 @@
 import AppKit
-import Core
 import CoreText
+import VisibleText
 
 /// What stands for one character on the screen, or for a part of one that is too wide. It is drawn by itself, so that no other can move, turn, join or cover it.
 struct Sign: Sendable {

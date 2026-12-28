@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import VisibleText
 
 /// `sessions/<pid>.json`, as Claude Code 2.1 writes it. The format is undocumented,
 /// so everything beyond the identity of the session is optional.
@@ -19,7 +20,8 @@ struct SessionFile: Decodable {
     var session: Session {
         let folder = URL(filePath: cwd, directoryHint: .isDirectory)
         let title = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let milliseconds = statusUpdatedAt ?? updatedAt ?? startedAt ?? 0
+        // A time beyond all reason would end the app when it is put into words.
+        let milliseconds = min(max(statusUpdatedAt ?? updatedAt ?? startedAt ?? 0, 0), 1e14)
         return Session(
             id: SessionID(source: .claude, value: sessionId),
             name: (title.isEmpty ? folder.lastPathComponent : title).visibleInLine, // it stands on the card of a request too

@@ -1,8 +1,8 @@
-import Core
 import Testing
+import VisibleText
 
 struct VisibleTextTests {
-    @Test(arguments: ["", "ls -la", "a\nb\tc", "Привіт, 世界 é e\u{301} 🙂 — «»"])
+    @Test(arguments: ["", "ls -la", "a\nb\tc", "Привіт, 世界 é e\u{301} 🙂 — «»", "it’s “so” ‘far’", "٠١ ०१ ノ 、。： ’ʼ"])
     func leavesPlainTextAlone(text: String) {
         #expect(text.visible == text)
     }
@@ -19,6 +19,22 @@ struct VisibleTextTests {
     func spellsOutWhatIsNotSeen(value: UInt32, name: String) throws {
         let scalar = try #require(Unicode.Scalar(value))
         #expect("a\(Character(scalar))b".visible == "a⟨U+\(name)⟩b")
+    }
+
+    /// A shell takes none of them for the sign they look like.
+    @Test(arguments: [
+        "\u{2010}", "\u{2011}", "\u{2012}", "\u{2013}", "\u{2212}", "\u{FE58}", "\u{201A}", "\u{037E}", "\u{05C3}", "\u{205A}", "\u{2236}", "\u{A789}", "\u{2024}", "\u{01C3}",
+        "\u{2D51}", "\u{FF01}", "\u{2215}", "\u{2CC6}", "\u{FF3C}", "\u{02C8}", "\u{2032}", "\u{A78C}", "\u{1400}", "\u{A4FF}", "\u{02C4}", "\u{1029B}", "\u{1E8CB}",
+        "\u{1D400}", "\u{1D68A}", "\u{1D7F6}", "\u{1D7FF}",
+    ] as [Unicode.Scalar])
+    func whatPassesForAPlainSignIsSpelledOut(scalar: Unicode.Scalar) {
+        #expect("rm \(scalar)x".visible == "rm \(scalar.spelled)x" && "\(scalar)".visibleInLine == scalar.spelled)
+    }
+
+    @Test func aFlagThatIsNoneShows() {
+        #expect("deploy \u{2212}\u{2212}dry-run".visible == "deploy ⟨U+2212⟩⟨U+2212⟩dry-run" && "deploy --dry-run".visible == "deploy --dry-run")
+        #expect("chmod \u{1D7FD}77".visible == "chmod ⟨U+1D7FD⟩77")
+        #expect("\u{1D3FF}\u{1D800}".visible.contains("1D800") == false, "only the block of formulas")
     }
 
     /// Two at most, and only on a letter: more are drawn over the lines beside them, and one on a space looks like a sign of its own.

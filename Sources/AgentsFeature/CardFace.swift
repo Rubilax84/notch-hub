@@ -1,4 +1,5 @@
 import Core
+import CoreGraphics
 
 /// The front card as it is drawn.
 public struct CardFace: Identifiable, Equatable {
@@ -36,8 +37,9 @@ public struct CardFace: Identifiable, Equatable {
 
 /// The words of a card. None of them says that something was allowed: that is not known here.
 extension CardFace {
-    /// Longer than this they do not fit above the text.
-    static let longestTool = 60, longestFolder = 160
+    /// Longer than this they do not fit above the text. The folder is measured in places of a plain sign, for others may be many times as wide.
+    static let longestTool = 60, longestFolder: CGFloat = 160
+    static let folderSize: CGFloat = 11.5
 
     /// In the narrow place beside the camera.
     var heading: String {
@@ -66,7 +68,7 @@ extension CardFace {
     }
 
     /// Where it will run, the whole way to it: the same command does something else in another folder.
-    var folder: String? { request.folder.flatMap { $0.count <= Self.longestFolder ? $0 : nil } }
+    var folder: String? { request.folder.flatMap { SignRows($0, size: Self.folderSize).places <= Self.longestFolder ? $0 : nil } }
 
     /// All that will run. A tool's name or a folder that there is no room for above is a part of it.
     var parts: [PermissionRequest.Part] {

@@ -118,7 +118,7 @@ private final class Cast {
     private let clock = Clock()
     let modules: [HubModule]
 
-    private final class Clock { var now = SuspendingClock.now }
+    private final class Clock { var now = ContinuousClock.now }
 
     init(_ kind: HubPictures.Kind) {
         self.kind = kind

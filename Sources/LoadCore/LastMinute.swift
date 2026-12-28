@@ -1,6 +1,7 @@
 /// How busy the processor was during the last minute. Where nobody looked there is a gap.
 public struct LastMinute: Sendable {
-    public typealias Instant = SuspendingClock.Instant
+    /// Time asleep counts: what was before it is not the last minute any more.
+    public typealias Instant = ContinuousClock.Instant
 
     public struct Point: Equatable, Sendable {
         /// 0 a minute before the last point, 1 at the last one.
