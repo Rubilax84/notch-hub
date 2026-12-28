@@ -25,5 +25,12 @@ and from the folder of the project, after `swift build`:
 
 .build/artifacts/sparkle/Sparkle/bin/generate_keys --account notch-hub -f "<this folder>/key for updates"
 T
-hdiutil create -quiet -encryption AES-256 -volname "Notch Hub keys" -format UDZO -srcfolder "$folder" "$out"
-echo "$out"
+for left in 2 1 0; do
+  if hdiutil create -quiet -encryption AES-256 -volname "Notch Hub keys" -format UDZO -srcfolder "$folder" "$out"; then
+    echo "The copy is made: $out"
+    exit
+  fi
+  echo "No copy was made. Most likely the two passwords were not the same." >&2
+  (( left == 0 )) || echo "Once more:" >&2
+done
+exit 1
