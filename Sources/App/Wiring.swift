@@ -8,7 +8,7 @@ import UpdateFeature
 extension [Plugin] {
     /// The order here is the order in the open hub. A new module is one more entry.
     @MainActor
-    static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences) -> [Plugin] {
+    static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ clients: KnownClients) -> [Plugin] {
         [
             Plugin(
                 id: "agents", name: "Sessions", symbol: "sparkles", color: Palette.blue, summary: "Claude, Codex and Antigravity at work.",
@@ -23,15 +23,17 @@ extension [Plugin] {
                 .envai { [gate = engine.gate] in gate.has(.shown) }
             },
             Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code() },
+            Plugin(id: "programs", name: "Programs", symbol: "square.stack.3d.up", color: Palette.pink, summary: "What other programs and scripts show.") { .programs(clients) },
         ]
     }
 }
 
 extension SettingsWindow {
-    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ connections: [AgentConnection], _ answering: Answering, _ updates: UpdateStore?) -> SettingsWindow {
+    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ clients: KnownClients, _ connections: [AgentConnection], _ answering: Answering, _ updates: UpdateStore?) -> SettingsWindow {
         let login = OpenAtLogin()
         return SettingsWindow([
             .general(login, preferences, updates), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
+            .programs(clients) { plugins.isOn("programs") },
         ]) {
             login.refresh()
             connections.forEach { connection in Task { await connection.store.look() } }

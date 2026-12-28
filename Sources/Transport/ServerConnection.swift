@@ -6,17 +6,21 @@ final class ServerConnection: Connection, @unchecked Sendable {
     private enum Stage { case reading, waiting, over }
 
     let id = UUID()
+    /// Asked once, while the client is there: later there would be nobody to ask.
+    private(set) var signer: CodeSigner?
     private let socket: Socket
     private let queue: DispatchQueue
     private let source: any DispatchSourceRead
+    private let asksSigner: Bool
     private let onEvent: (ServerEvent) -> Void
     private var stage = Stage.reading
     private var parser = FrameParser()
 
     /// `onEvent` runs on `queue`. It gets `closed` even when nothing was received.
-    init(_ socket: Socket, queue: DispatchQueue, onEvent: @escaping (ServerEvent) -> Void) {
+    init(_ socket: Socket, queue: DispatchQueue, asksSigner: Bool = false, onEvent: @escaping (ServerEvent) -> Void) {
         self.socket = socket
         self.queue = queue
+        self.asksSigner = asksSigner
         self.onEvent = onEvent
         source = DispatchSource.makeReadSource(fileDescriptor: socket.descriptor, queue: queue)
         source.setCancelHandler { socket.close() }
@@ -74,6 +78,7 @@ final class ServerConnection: Connection, @unchecked Sendable {
             guard frame.kind == .request, parser.isEmpty else { return finish() }
             let acknowledgement = try Frame(.acknowledgement).bytes
             guard socket.write(acknowledgement) == acknowledgement.count else { return finish() }
+            if asksSigner { signer = CodeSigner(at: socket) }
             stage = .waiting
             onEvent(.received(self, frame.payload))
         } catch {

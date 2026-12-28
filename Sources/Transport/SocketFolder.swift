@@ -17,16 +17,21 @@ public struct SocketFolder: Sendable {
         URL.applicationSupportDirectory.appending(path: "NotchHub", directoryHint: .isDirectory)
     )
 
+    /// Where every other program finds the hub: docs/clients.md.
+    public static let clients = SocketFolder(URL.applicationSupportDirectory.appending(path: "NotchHub/clients", directoryHint: .isDirectory), socket: "hub.sock")
+
     /// Without a slash at the end, which would make `lstat` follow a link.
     private let path: String
+    private let name: String
 
-    public init(_ url: URL) {
+    public init(_ url: URL, socket name: String = "hook.sock") {
         var path = url.path(percentEncoded: false)
         while path.hasSuffix("/") { path.removeLast() }
         self.path = path
+        self.name = name
     }
 
-    var socketPath: String { path + "/hook.sock" }
+    var socketPath: String { path + "/" + name }
     private var lockPath: String { path + "/lock" }
 
     /// Makes the folder if there is none and refuses one that others could reach into.

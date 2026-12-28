@@ -15,6 +15,7 @@ public final class SocketServer: @unchecked Sendable {
     public let events: AsyncStream<ServerEvent>
 
     private let limits: Limits
+    private let asksSigner: Bool
     private let isAllowed: (Socket) -> Bool
     private let accept: (Socket) -> Socket.Accepted
     private let continuation: AsyncStream<ServerEvent>.Continuation
@@ -27,13 +28,15 @@ public final class SocketServer: @unchecked Sendable {
     private var isPaused = false
 
     /// Fails with `SocketFolder.Failure.inUse` when another copy of the app is listening.
-    public convenience init(in folder: SocketFolder) throws {
-        try self.init(in: folder, limits: Limits())
+    /// `asksSigner`: each connection tells whose program it is.
+    public convenience init(in folder: SocketFolder, asksSigner: Bool = false) throws {
+        try self.init(in: folder, limits: Limits(), asksSigner: asksSigner)
     }
 
     init(
         in folder: SocketFolder,
         limits: Limits,
+        asksSigner: Bool = false,
         isAllowed: @escaping (Socket) -> Bool = { Peer.isOwned(by: getuid(), $0) },
         accept: @escaping (Socket) -> Socket.Accepted = { $0.accept() }
     ) throws {
@@ -47,6 +50,7 @@ public final class SocketServer: @unchecked Sendable {
             throw error
         }
         self.limits = limits
+        self.asksSigner = asksSigner
         self.isAllowed = isAllowed
         self.accept = accept
         (events, continuation) = AsyncStream.makeStream()
@@ -82,7 +86,7 @@ public final class SocketServer: @unchecked Sendable {
         case .failed: pause()
         case .socket(let socket):
             guard connections.count < limits.connections, isAllowed(socket) else { return socket.close() }
-            let connection = ServerConnection(socket, queue: queue) { [weak self] in self?.pass($0) }
+            let connection = ServerConnection(socket, queue: queue, asksSigner: asksSigner) { [weak self] in self?.pass($0) }
             connections[connection.id] = connection
             connection.start(requestLimit: limits.request)
         }

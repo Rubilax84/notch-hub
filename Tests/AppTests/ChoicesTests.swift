@@ -1,3 +1,4 @@
+import Activities
 import AgentLink
 import AgentsFeature
 import Core
@@ -154,12 +155,30 @@ struct PreferencesTests {
 
     /// The ids are what the settings remember, so each module has to be the one it is called.
     @Test func everyPluginMakesTheModuleOfItsName() {
-        let plugins = [Plugin].all(engine: RequestEngine(), isAnsweringOff: false, Preferences(shelf.defaults))
-        #expect(plugins.map(\.id) == ["agents", "load", "limits", "envai", "code"])
+        let plugins = [Plugin].all(engine: RequestEngine(), isAnsweringOff: false, Preferences(shelf.defaults), KnownClients(shelf.defaults))
+        #expect(plugins.map(\.id) == ["agents", "load", "limits", "envai", "code", "programs"])
         for plugin in plugins {
             let module = plugin.make()
             #expect(module.id.value == plugin.id && module.name == plugin.name)
             #expect(NSImage(systemSymbolName: plugin.symbol, accessibilityDescription: nil) != nil && !plugin.summary.isEmpty)
         }
+    }
+
+    @Test func whatWasSaidAboutAProgramIsKept() throws {
+        let clients = KnownClients(shelf.defaults), farm = Client.signed(team: "T", identifier: "org.farm", name: "farm"), script = try #require(Client.named("Backup"))
+        var changes = 0
+        clients.onChange = { changes += 1 }
+        #expect(clients.all.isEmpty && clients.isAllowed(farm) == nil)
+        clients.set(farm, isAllowed: true)
+        clients.set(script, isAllowed: false)
+        #expect(clients.all.map(\.name) == ["Backup", "farm"] && changes == 0, "the hub knows already")
+        let again = KnownClients(shelf.defaults)
+        #expect(again.all == clients.all && again.isAllowed(farm) == true && again.isAllowed(script) == false)
+        clients.turn(clients.all[1], on: false)
+        #expect(clients.isAllowed(farm) == false && KnownClients(shelf.defaults).isAllowed(farm) == false && changes == 1)
+        clients.set(farm, isAllowed: true)
+        #expect(clients.all.count == 2)
+        clients.turn(.init(id: "gone", name: "", isVerified: false, isAllowed: true), on: true)
+        #expect(clients.all.count == 2 && changes == 1)
     }
 }

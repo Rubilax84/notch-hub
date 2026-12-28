@@ -29,13 +29,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = AnsweringStart { try engine.start(in: socketFolder) }
         if start == .notNeeded { return quit() }
 
-        let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences), preferences)
+        let clients = KnownClients()
+        let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences, clients), preferences)
         let connections = AgentConnection.all(), offers = connections.map { $0.offer(plugins, preferences) }
         let updates = SparkleUpdater().map { UpdateStore($0) }, always = (updates.map { [.update($0)] } ?? []) + offers
         let hub = ModuleHub(always + plugins.modules)
         plugins.onChange = { hub.set(always + $0) }
 
-        let settings = SettingsWindow.hub(plugins, preferences, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off), updates)
+        let settings = SettingsWindow.hub(plugins, preferences, clients, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off), updates)
         NSApplication.shared.mainMenu = MainMenu.make(update: updates.map { updates in { updates.check() } }) { settings.show() }
         let shell = NotchShell(
             signal: hub.signal, commands: [MenuCommand("Settings…") { settings.show() }],

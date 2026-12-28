@@ -1,3 +1,4 @@
+import Activities
 import AgentLink
 import AppKit
 import LinkFeature
@@ -49,14 +50,19 @@ struct SettingsTests {
     }
 
     /// Pictures to look at, where asked for: `NOTCH_PICTURES=<folder>`.
-    @Test(arguments: [0, 1, 2], [true, false])
+    @Test(arguments: [0, 1, 2, 3], [true, false])
     func eachPaneFitsItsWindow(index: Int, isOn: Bool) async throws {
         let name = "NotchHubTests-" + UUID().uuidString, defaults = try #require(UserDefaults(suiteName: name))
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let preferences = Preferences(defaults), engine = RequestEngine(), login = OpenAtLogin(Item())
         if !isOn { (preferences.pluginsOff, preferences.answers) = (["agents", "code"], false) }
         login.turn(on: isOn)
-        let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences), preferences)
+        let clients = KnownClients(defaults)
+        if isOn {
+            clients.set(.signed(team: "T", identifier: "org.farm", name: "Print Farm"), isAllowed: true)
+            clients.set(try #require(.named("my-script")), isAllowed: false)
+        }
+        let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences, clients), preferences)
         let answering = Answering(preferences, gate: engine.gate, hasFailed: false)
         let connections = [AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: isOn))), AgentConnection(id: "codex", words: .codex, store: LinkStore(Logins(isLinked: isOn, names: [nil])))]
         for connection in connections { await connection.store.look() }
@@ -65,13 +71,14 @@ struct SettingsTests {
         updates?.start()
         let settings = SettingsWindow([
             .general(login, preferences, updates, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
+            .programs(clients) { isOn },
         ], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)
         (window.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = index
         try await Task.sleep(for: .milliseconds(400))
-        #expect(window.title == ["General", "Plugins", "Sessions"][index])
-        #expect(window.contentLayoutRect.height > 100 && window.contentLayoutRect.height < 500)
+        #expect(window.title == ["General", "Plugins", "Sessions", "Programs"][index])
+        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500)
         guard let folder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"] else { return }
         let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: picture)

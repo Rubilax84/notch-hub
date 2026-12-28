@@ -95,12 +95,19 @@ fi
 # What envai asks through. envai runs a copy of its own of it, so what the app has to be is written into the program, under its signature.
 written=$facts/requirement
 echo "$requirement" > "$written"
-swift build -c release --product notch-envai -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __requirement -Xlinker "$written"
+for asker in notch-envai notch-hub; do swift build -c release --product $asker -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __requirement -Xlinker "$written"; done
 rm -rf "$shelf/envai"
 mkdir -p "$shelf/envai"
 cp "$products/notch-envai" "$shelf/envai/"
 bare "$shelf/envai/notch-envai"
 codesign --force --options runtime --sign - "$shelf/envai/notch-envai"
+
+# What scripts show things with.
+rm -rf "$shelf/bin"
+mkdir -p "$shelf/bin"
+cp "$products/notch-hub" "$shelf/bin/"
+bare "$shelf/bin/notch-hub"
+codesign --force --options runtime --sign - "$shelf/bin/notch-hub"
 
 plugin=$shelf/plugin
 rm -rf "$plugin"
@@ -201,3 +208,4 @@ echo "$app"
 echo "$plugin"
 echo "$codex"
 echo "$shelf/envai/notch-envai"
+echo "$shelf/bin/notch-hub"

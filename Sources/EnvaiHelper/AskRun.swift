@@ -8,11 +8,11 @@ struct AskRun {
 
     let folder: SocketFolder
     /// What the listening app has to be.
-    let requirement: String?
+    let requirement: CodeRequirement?
     var limits = SocketClient.Limits()
 
     func answer(to input: FileHandle) -> Data? {
-        guard let requirement = requirement.flatMap(CodeRequirement.init),
+        guard let requirement,
               // Half of a question must not be asked.
               let question = try? input.read(upToCount: Self.inputLimit + 1), !question.isEmpty, question.count <= Self.inputLimit
         else { return nil }
