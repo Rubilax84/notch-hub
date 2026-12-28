@@ -15,7 +15,7 @@ public actor RequestBroker {
     private var sessions: [Session] = []
     private var watchers: [Int: AsyncStream<[RequestCard]>.Continuation] = [:]
     private var nextWatcher = 0
-    private var isAccepting: Bool
+    public private(set) var isAccepting: Bool
     private let lifetime: Duration
     private let now: @Sendable () -> ContinuousClock.Instant
     private let sleep: @Sendable (ContinuousClock.Instant) async throws -> Void

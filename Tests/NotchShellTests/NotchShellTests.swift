@@ -275,11 +275,9 @@ struct SurfaceControllerTests {
         let closes = Counter(), surface = make(closes)
         surface.pointer(isInside: true)
         #expect(surface.model.mode == .collapsed)
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(surface.model.mode == .peeking && closes.value == 0)
+        #expect(await eventually { surface.model.mode == .peeking } && closes.value == 0)
         surface.pointer(isInside: false)
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(surface.model.mode == .collapsed && closes.value == 1)
+        #expect(await eventually { surface.model.mode == .collapsed } && closes.value == 1)
         surface.remove()
     }
 

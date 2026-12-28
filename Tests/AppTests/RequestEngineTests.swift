@@ -33,6 +33,12 @@ struct RequestEngineTests {
         return helper
     }
 
+    /// The gate opens a moment after it was told to; whoever asks sooner is sent back.
+    private func start() async throws {
+        try engine.start(in: SocketFolder(scratch.url))
+        #expect(await eventually { await engine.broker.isAccepting })
+    }
+
     private func cards(until condition: ([RequestCard]) -> Bool) async -> [RequestCard] {
         for await cards in await engine.broker.snapshots() where condition(cards) { return cards }
         return []
@@ -43,7 +49,7 @@ struct RequestEngineTests {
         (.deny, #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user denied this in Notch Hub."}}}"#),
     ])
     func carriesADecisionBack(decision: Decision, printed: String) async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask()
         let card = try #require(await cards { !$0.isEmpty }.first)
@@ -55,7 +61,7 @@ struct RequestEngineTests {
     }
 
     @Test func twoIdenticalRequestsAtOnceGetTheirOwnAnswers() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let first = try ask()
         let a = try #require(await cards { $0.count == 1 }.first)
@@ -68,7 +74,7 @@ struct RequestEngineTests {
     }
 
     @Test func aNoticeLetsTheHookGo() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let result = await (try ask(tool: "ExitPlanMode")).result()
         #expect(result.printed.isEmpty && result.status == 0)
@@ -76,7 +82,7 @@ struct RequestEngineTests {
     }
 
     @Test func aHookThatIsStoppedTakesItsCardAway() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask()
         let card = try #require(await cards { !$0.isEmpty }.first)
@@ -88,7 +94,7 @@ struct RequestEngineTests {
 
     @Test(arguments: [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification])
     func aMacNobodyLooksAtLetsTheHookGo(sign: Notification.Name) async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask()
         _ = await cards { !$0.isEmpty }
@@ -104,7 +110,7 @@ struct RequestEngineTests {
         (NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification),
     ])
     func takesNoRequestUntilSomebodyIsBack(away: Notification.Name, back: Notification.Name) async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let first = try ask()
         _ = await cards { !$0.isEmpty }
@@ -114,7 +120,7 @@ struct RequestEngineTests {
         #expect(await (try ask()).result().printed.isEmpty)
         #expect(await cards { _ in true }.isEmpty)
         center.post(name: back, object: nil)
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await eventually { await engine.broker.isAccepting })
         let last = try ask()
         #expect(await cards { !$0.isEmpty }.count == 1)
         engine.stop()
@@ -128,7 +134,7 @@ struct RequestEngineTests {
         let own: @convention(block) (AnyObject) -> NotificationCenter = { _ in centre }
         let usual = method_setImplementation(method, imp_implementationWithBlock(own))
         defer { method_setImplementation(method, usual) }
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask()
         _ = await cards { !$0.isEmpty }
@@ -138,7 +144,7 @@ struct RequestEngineTests {
     }
 
     @Test func stoppingLetsTheHookGo() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         let helper = try ask()
         _ = await cards { !$0.isEmpty }
         engine.stop()
@@ -154,7 +160,7 @@ struct RequestEngineTests {
     }
 
     @Test func theBrokerSeesTheSessions() async throws {
-        try engine.start(in: SocketFolder(scratch.url))
+        try await start()
         defer { engine.stop() }
         let helper = try ask(session: "gone")
         _ = await cards { !$0.isEmpty }

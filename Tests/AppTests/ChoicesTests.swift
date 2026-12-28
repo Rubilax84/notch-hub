@@ -36,6 +36,14 @@ struct AnsweringGateTests {
         #expect(await eventually { await log.orders == [true] })
     }
 
+    @Test func shutsWhileTheMainThreadIsBusy() {
+        let done = DispatchSemaphore(value: 0)
+        let gate = AnsweringGate { if !$0 { done.signal() } }
+        for need in [AnsweringGate.Need.wanted, .drawn, .shown] { gate.set(need, true) }
+        gate.set(.awake, false)
+        #expect(done.wait(timeout: .now() + 5) == .success)
+    }
+
     @Test(arguments: AnsweringGate.Need.allCases)
     func shutsAsSoonAsAnyOfThemIsMissing(need: AnsweringGate.Need) async {
         let gate = open()

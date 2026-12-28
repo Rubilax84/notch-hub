@@ -22,7 +22,8 @@ final class AnsweringGate {
     init(_ apply: @escaping @Sendable (_ isOpen: Bool) async -> Void) {
         let (stream, orders) = AsyncStream.makeStream(of: Bool.self, bufferingPolicy: .unbounded)
         self.orders = orders
-        Task { for await isOpen in stream { await apply(isOpen) } }
+        // Not on the main thread: a busy screen must not hold up the letting go.
+        Task.detached { for await isOpen in stream { await apply(isOpen) } }
     }
 
     deinit { orders.finish() }
