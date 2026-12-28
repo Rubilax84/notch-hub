@@ -18,7 +18,7 @@ There is no way back to an older version: an app never installs one. A bad versi
 
 - **The storage** behind `notch.layerflow3d.com`: the bucket `notch-hub-updates` in Cloudflare R2, with this address as its custom domain. The key for it is a token with "Object Read & Write" for this bucket only, entered with `aws configure --profile notch-hub`. The region is `auto`, and `endpoint_url` of the profile is the address of the storage.
 
-None of them belongs in the repository or in a chat. Without the first two nobody can update the apps that are already given out, so a copy of both belongs in a safe place outside of this Mac. The third can be made anew at any time.
+None of them belongs in the repository or in a chat. Without the first two nobody can update the apps that are already given out, so a copy of both belongs in a safe place outside of this Mac: `scripts/backup-keys.sh <folder>` makes an encrypted image of them, with a password you choose. The third can be made anew at any time.
 
 A rehearsal can do without the first two: `NOTCHHUB_KEYCHAIN` and `NOTCHHUB_KEYCHAIN_PASSWORD` name a certificate for the occasion, `NOTCHHUB_KEY_FILE` and `NOTCHHUB_KEY` a key, `NOTCHHUB_FEED` a list.
 
