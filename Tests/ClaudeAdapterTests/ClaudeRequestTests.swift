@@ -219,12 +219,12 @@ struct ClaudeRequestSourceTests {
         #expect(request.patience == seconds.map { .seconds($0) })
     }
 
-    private func events(_ given: [ServerEvent]) async -> [RequestEvent] {
+    private func events(_ given: [ServerEvent], hear: @escaping @Sendable (Data) -> Void = { _ in }) async -> [RequestEvent] {
         let stream = AsyncStream<ServerEvent> { continuation in
             given.forEach { continuation.yield($0) }
             continuation.finish()
         }
-        return await HookRequestSource(connections: stream, dialects: [ClaudeDialect(), Slow()]).events().reduce(into: []) { $0.append($1) }
+        return await HookRequestSource(connections: stream, dialects: [ClaudeDialect(), Slow()], hear: hear).events().reduce(into: []) { $0.append($1) }
     }
 
     private func message(_ labels: [String: String] = ["CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CONFIG_DIR": "/c"]) throws -> Data {
@@ -254,6 +254,14 @@ struct ClaudeRequestSourceTests {
         let connection = FakeConnection()
         #expect(await events([.received(connection, Data("junk".utf8))]).isEmpty)
         #expect(connection.closed == 1)
+    }
+
+    /// A hub that listens for no such word, as every earlier one, makes no card of it: see the test above, by the default of `hear`.
+    @Test func whatIsNoRequestIsHeardAndLetGo() async throws {
+        let connection = FakeConnection(), other = FakeConnection(), heard = Mutex<[Data]>([]), word = Data(#"{"session_id":"s","error":"rate_limit"}"#.utf8)
+        let events = await events([.received(connection, word), .received(other, try message(["NOTCH_AGENT": "nobody"]))]) { data in heard.withLock { $0.append(data) } }
+        #expect(events.isEmpty && connection.closed == 1 && connection.written.isEmpty && other.closed == 1)
+        #expect(heard.withLock { $0 } == [word], "a request of an agent nobody knows is none of it")
     }
 
     @Test(arguments: [(WriteOutcome.complete, Delivery.sent), (.partial, .uncertain), (.nothing, .gone)])

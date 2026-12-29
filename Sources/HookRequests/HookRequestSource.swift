@@ -13,18 +13,21 @@ public struct HookRequestSource: RequestSource {
 
     private let connections: AsyncStream<ServerEvent>
     private let dialects: [any HookDialect]
+    private let hear: @Sendable (Data) -> Void
 
-    /// `connections` has one reader, so `events()` is for one call.
-    public init(connections: AsyncStream<ServerEvent>, dialects: [any HookDialect]) {
+    /// `connections` has one reader, so `events()` is for one call. `hear` is given what is no request: a hook that only tells something waits for no
+    /// answer. Without it, as in an earlier hub, such a message is refused without a word.
+    public init(connections: AsyncStream<ServerEvent>, dialects: [any HookDialect], hear: @escaping @Sendable (Data) -> Void = { _ in }) {
         self.connections = connections
         self.dialects = dialects
+        self.hear = hear
     }
 
     public func events() -> AsyncStream<RequestEvent> {
         AsyncStream { continuation in
-            let task = Task { [connections, dialects] in
+            let task = Task { [connections, dialects, hear] in
                 for await event in connections {
-                    if let translated = Self.translate(event, dialects) { continuation.yield(translated) }
+                    if let translated = Self.translate(event, dialects, hear) { continuation.yield(translated) }
                 }
                 continuation.finish()
             }
@@ -32,12 +35,17 @@ public struct HookRequestSource: RequestSource {
         }
     }
 
-    private static func translate(_ event: ServerEvent, _ dialects: [any HookDialect]) -> RequestEvent? {
+    private static func translate(_ event: ServerEvent, _ dialects: [any HookDialect], _ hear: (Data) -> Void) -> RequestEvent? {
         switch event {
         case .closed(let id): return .closed(RequestID(id))
         case .received(let connection, let message):
+            guard let envelope = try? Envelope(decoding: message) else {
+                connection.close()
+                hear(message)
+                return nil
+            }
             // Not from our hook, or from another version of it.
-            guard let envelope = try? Envelope(decoding: message), let dialect = dialects.first(where: { $0.agent == envelope.labels[agentLabel] }) else {
+            guard let dialect = dialects.first(where: { $0.agent == envelope.labels[agentLabel] }) else {
                 connection.close()
                 return nil
             }

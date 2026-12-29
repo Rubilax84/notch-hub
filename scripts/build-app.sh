@@ -166,6 +166,13 @@ cat > "$plugin/hooks/hooks.json" <<'P'
           { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": ["--patience", "670"], "timeout": 690 }
         ]
       }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": ["--stopped"], "timeout": 10 }
+        ]
+      }
     ]
   }
 }

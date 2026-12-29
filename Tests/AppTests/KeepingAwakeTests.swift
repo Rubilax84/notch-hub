@@ -31,6 +31,17 @@ struct AgentWorkTests {
         #expect(await !isAtWork(nil))
     }
 
+    @Test func aSessionThatWasStoppedDoesNotWork() async {
+        let store = AgentsStore {}, idle = session(.idle), stops = TurnStops(), stream = stops.stream()
+        await store.follow(ListSource(lists: [[session(.working)]]))
+        #expect(store.isAtWork)
+        await store.follow(ListSource(lists: [[idle]]))
+        stops.tell(TurnStop(session: idle.id, moment: idle.since, cause: .tooManyRequests))
+        _ = stops.stream() // ends the first
+        await store.follow(stream)
+        #expect(store.rows.map(\.status) == [.stopped] && !store.isAtWork)
+    }
+
     @Test func aServerAndASessionThatTheListLeavesOutCountAsWell() async {
         #expect(await isAtWork(session(.working, on: "dev-vm")))
         #expect(await isAtWork(session(.working, isBackground: true)))

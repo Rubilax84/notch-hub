@@ -25,9 +25,10 @@ extension HubModule {
                 async let codex: Void = sessions.follow(CodexSessionSource())
                 async let antigravity: Void = sessions.follow(AntigravitySessionSource())
                 async let elsewhere: Void? = servers?.follow(answeredBy: engine, sessions)
+                async let stopping: Void = sessions.follow(engine.stops.stream())
                 async let answering: Void = requests.follow()
                 async let choosing: Void = sessions.follow(preferences)
-                _ = await (reading, codex, antigravity, elsewhere, answering, choosing)
+                _ = await (reading, codex, antigravity, elsewhere, stopping, answering, choosing)
             }
         )
     }

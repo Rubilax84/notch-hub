@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeAdapter
 import Core
 import Foundation
 @testable import NotchHub
@@ -87,6 +88,20 @@ struct RequestEngineTests {
         #expect(await engine.broker.decide(b.id, .allow) == .sent)
         #expect(await first.result().printed.contains(Data("deny".utf8)))
         #expect(await second.result().printed.contains(Data("allow".utf8)))
+    }
+
+    /// It makes no card, and comes through with the gate shut as well: nothing is asked.
+    @Test(arguments: [true, false]) func aTurnThatWasStoppedIsToldOf(isOpen: Bool) async throws {
+        engine.gate.set(.wanted, isOpen)
+        try engine.start(in: SocketFolder(scratch.url))
+        defer { engine.stop() }
+        var stops = engine.stops.stream().makeAsyncIterator()
+        let helper = try HelperRun(of: "notch-hook-claude", ["--stopped"], in: scratch, requirement: ownRequirement())
+        helper.send(Data(#"{"hook_event_name":"StopFailure","session_id":"s","error":"authentication_failed","last_assistant_message":"x"}"#.utf8))
+        let stop = await stops.next(), result = await helper.result()
+        #expect(stop?.session == SessionID(source: .claude, value: "s") && stop?.cause == .signIn && abs(stop?.moment.timeIntervalSinceNow ?? 99) < 30)
+        #expect(result.printed.isEmpty && result.complained.isEmpty && result.status == 0)
+        #expect(await cards { _ in true }.isEmpty)
     }
 
     @Test func aNoticeLetsTheHookGo() async throws {
