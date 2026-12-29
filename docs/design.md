@@ -51,11 +51,11 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 
 ## Attention
 
-- The panel opens by itself only for a request that needs an answer, here or, when it is a notice, in Claude. "Finished" and "failed" change the compact view and do not open anything.
+- The panel opens by itself only for a request that needs an answer, here or, when it is a notice, in Claude. "Done" and "failed" change the compact view and do not open anything.
 - It goes before an open page, and leads back to it.
 - It never takes the keyboard focus from the app in use.
 - Everything can be reached with VoiceOver and Full Keyboard Access.
-- Settings are an ordinary macOS settings window ([settings.md](settings.md)), with the words macOS itself uses ("Open at Login"). The menu behind "…" and a right click only leads there and quits. An optional menu bar item opens a menu, not a popover.
+- Settings are an ordinary macOS settings window ([settings.md](settings.md)), with the words macOS itself uses ("Open at Login"). The menu behind "…" and a right click leads there, shows closed items again while there are any, and quits. An optional menu bar item opens a menu, not a popover.
 
 ## Check before a screen is accepted
 

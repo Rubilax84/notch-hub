@@ -40,7 +40,7 @@ extension SessionRow.Status {
         case .waiting: "Waiting for you"
         case .working: "Working"
         case .background: "Running in background"
-        case .finished: "Finished"
+        case .finished: "Done"
         case .idle: "Idle"
         case .unknown: "Unknown"
         }

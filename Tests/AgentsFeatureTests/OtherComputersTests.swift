@@ -45,7 +45,7 @@ struct OtherComputersTests {
     @Test func whatDoesNotWorkSaysWhere() async {
         let store = AgentsStore {}
         for source in [server, .test, other] { await store.follow(ListSource([.failing(.unreadable)], source: source)) }
-        #expect(store.notes(isAnsweringOff: false) == ["Claude’s sessions cannot be read", "Claude on build-vm’s sessions cannot be read", "Claude on dev-vm’s sessions cannot be read"])
+        #expect(store.notes(isAnsweringOff: false).map(\.words) == ["Claude’s sessions cannot be read", "Claude on build-vm’s sessions cannot be read", "Claude on dev-vm’s sessions cannot be read"])
     }
 
     @Test func oneThatIsTurnedOffIsGoneAndTheOthersStay() async {

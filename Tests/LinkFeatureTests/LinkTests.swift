@@ -41,7 +41,7 @@ private actor Linker: AgentLinker {
 @MainActor @Observable
 private final class Wish { var isWanted = true; var isRefused = false }
 
-private let words = LinkWords(agent: "Claude", afterwards: "Later", note: "Later.")
+private let words = LinkWords(agent: "Claude", gain: "Answer it here", purpose: "It asks.", afterwards: "Later", note: "Later.")
 
 @MainActor
 struct LinkTests {
@@ -56,7 +56,7 @@ struct LinkTests {
         let linker = Linker(["usual", "work"]), store = LinkStore(linker), module = module(store)
         #expect(offer(store) == nil && ModuleContract.breaches(of: module).isEmpty)
         await store.look()
-        #expect(offer(store)?.state == .open && offer(store)?.outlook == nil && ModuleContract.breaches(of: module).isEmpty)
+        #expect(offer(store)?.state == .open && offer(store)?.detail == "Answer it here" && offer(store)?.outlook == nil && ModuleContract.breaches(of: module).isEmpty)
         await linker.hold(true)
         store.accept()
         #expect(offer(store)?.state == .working && offer(store)?.canAccept == false && module.glance() == nil)

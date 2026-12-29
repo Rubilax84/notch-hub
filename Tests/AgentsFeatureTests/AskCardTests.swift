@@ -163,7 +163,7 @@ extension RequestCardTests {
             let (shell, panel) = try await show(.plan(Plan(text: text, file: "/plans/a.md")), reply)
             defer { stage.end(shell) }
             desk.pass()
-            #expect(await eventually { AccessibleTree(panel).words.joined(separator: "|").contains("Claude then asks before each edit.") })
+            #expect(await eventually { AccessibleTree(panel).words.joined(separator: "|").contains("After you approve, Claude asks before each edit.") })
             let words = Set(AccessibleTree(panel).words)
             for line in lines + ["Kept in /plans/a.md"] { #expect(words.contains(line), "\(line)") }
             #expect(!desk.store.isRead && stage.isOn("Approve Plan", in: panel) == false && stage.isOn("Keep Planning", in: panel) == true)

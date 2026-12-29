@@ -25,7 +25,7 @@ security find-identity -v -p codesigning
 git config notchhub.identity <SHA-1 of the certificate>
 ```
 
-To take it all out, remove your servers under Servers, turn off Claude and Codex under Sessions, and move the app to the Trash. By hand, for Claude: `claude plugin uninstall notch-hub@notch-hub-local`.
+To take it all out, remove your servers under Servers, turn off Claude and Codex under Sessions, and move the app to the Trash; if you have allowed it to answer envai, also run `envai asker off`. By hand, for Claude: `claude plugin uninstall notch-hub@notch-hub-local`.
 
 Claude Code and Codex on a Linux server or another Mac you reach by ssh can stand in the same list, and ask in the notch: add the server in the settings under Servers. What is put there, and how it is taken away: [docs/remote-sessions.md](docs/remote-sessions.md).
 
@@ -35,7 +35,7 @@ The app for others is one disk image, `notchHubMac_<version>.dmg` ([0.6.0](https
 
 With a recent [envai](https://github.com/Rubilax84/envai), the hub also shows what envai has put in quarantine and why, and puts it back by a click: [docs/envai.md](docs/envai.md).
 
-Rest the pointer on the notch to open it, click to keep it open. The menu behind "…", or a right click, has "Settings…" and "Quit". Opening the app once more shows the settings too. Tests: `swift test`.
+Rest the pointer on the notch to open it, click to keep it open. The menu behind "…", or a right click, has "Settings…" and "Quit", and "Show Closed Items" while something you closed is still there. Opening the app once more shows the settings too. Tests: `swift test`.
 
 ## In the first version
 

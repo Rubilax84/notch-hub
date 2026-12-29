@@ -18,8 +18,16 @@ struct LoginFaceTests {
         LoginFace(AgentLogin(id: "u", name: nil, isLinked: true), nil, words, isLately: isLately, isRunning: isRunning, hindrance).detail
     }
 
+    /// Whoever connects is not to be surprised by the first plan.
+    @Test func theOfferNamesAllThatCanBeAnswered() {
+        for word in ["request", "question", "plan"] {
+            #expect(LinkWords.claude.gain.contains(word) && !LinkWords.codex.gain.contains(word) == (word != "request"), "\(word)")
+        }
+        #expect(LinkWords.claude.purpose.contains("question") && LinkWords.claude.purpose.contains("plan") && !LinkWords.codex.purpose.contains("plan"))
+    }
+
     @Test func whatIsToBeDoneOnceIsSaidOnce() {
-        #expect(detail(.claude, isLately: true) == "Connected. In sessions you start from now on." && detail(.claude) == "Connected.")
+        #expect(detail(.claude, isLately: true) == "Connected. Works in sessions you start from now on." && detail(.claude) == "Connected.")
         #expect(detail(.codex, isLately: true) == "Connected. Start it anew and choose to trust the hook.")
         #expect(detail(.codex) == "Connected. If nothing comes, trust the hook in Codex.", "nobody can tell from here whether that was done")
     }

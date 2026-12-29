@@ -64,7 +64,8 @@ struct AgentsStoreTests {
         let term = store.rows[1].session
         store.miss(term) // its app has gone since
         #expect(store.rows.map(\.opens) == [false, false] && store.missed == term && changes == 1)
-        #expect(store.notes(isAnsweringOff: true) == ["term has no window to open", "Answering could not start"])
+        #expect(store.notes(isAnsweringOff: true).map(\.words) == ["term has no window to open", "Answering could not start"])
+        #expect(store.notes(isAnsweringOff: true).map(\.isTrouble) == [false, true] && Set(store.notes(isAnsweringOff: true).map(\.symbol)).count == 2, "a click that found nothing is no trouble")
         store.markSeen()
         #expect(store.missed == nil && store.rows.map(\.opens) == [false, false] && store.notes(isAnsweringOff: false).isEmpty)
         store.miss(term)
@@ -167,10 +168,10 @@ struct AgentsStoreTests {
 
     @Test func saysQuietlyWhatDoesNotWork() async {
         let store = AgentsStore {}
-        #expect(store.notes(isAnsweringOff: false).isEmpty && store.notes(isAnsweringOff: true) == ["Answering could not start"])
+        #expect(store.notes(isAnsweringOff: false).isEmpty && store.notes(isAnsweringOff: true).map(\.words) == ["Answering could not start"])
         await store.follow(ListSource([.failing(.noAccess)]))
         await store.follow(ListSource([.failing(.unreadable)], source: AgentSource(name: "Codex")))
-        #expect(store.notes(isAnsweringOff: true) == ["No access to some of Claude’s sessions", "Codex’s sessions cannot be read", "Answering could not start"])
+        #expect(store.notes(isAnsweringOff: true).map(\.words) == ["No access to some of Claude’s sessions", "Codex’s sessions cannot be read", "Answering could not start"])
     }
 
     @Test func saysInOneWordWhatHasBecomeOfASession() {
@@ -179,6 +180,7 @@ struct AgentsStoreTests {
             SessionRow(session: session("a", activity, since: now.timeIntervalSince1970 - 300), isFinished: isFinished).state(at: now, locale: locale)
         }
         #expect([word(.working), word(.waiting), word(.idle), word(.idle, isFinished: true), word(.background), word(.unknown)] == ["5 min", "5 min", "5 min. ago", "Done", "In background", "Unknown"])
+        #expect(SessionRow.Status.finished.title == "Done", "one state, one name")
     }
 
     @Test func everyStatusHasASymbolThatExists() {
@@ -193,7 +195,7 @@ struct SessionTilesTests {
     private func rows(_ activities: Session.Activity...) -> [SessionRow] {
         activities.enumerated().map { SessionRow(session: session("\($0)", $1), isFinished: false) }
     }
-    private func ids(_ rows: [SessionRow], notes: [String] = []) -> [String] { SessionTiles(rows).tiles(notes: notes) { _, _ in }.map(\.id) }
+    private func ids(_ rows: [SessionRow], notes: [ListNote] = []) -> [String] { SessionTiles(rows).tiles(notes: notes) { _, _ in }.map(\.id) }
 
     @Test func eachThatWaitsHasATileUpToTwo() {
         #expect(ids([]).isEmpty)
@@ -210,7 +212,7 @@ struct SessionTilesTests {
         let many = SessionTiles(rows(.waiting, .working, .working, .idle, .idle, .idle, .unknown))
         #expect(many.others.map(\.session.id.value) == ["1", "2", "3"] && many.moreOthers == 3)
         #expect((0...6).map(SessionTiles.othersRoom) == [4, 3, 2, 1, 1, 1, 1], "the more wait, the less room")
-        #expect(many.tiles(notes: ["Answering could not start"]) { _, _ in }.last?.label() == "Sessions, 3 more, Answering could not start")
+        #expect(many.tiles(notes: [ListNote(words: "Answering could not start")]) { _, _ in }.last?.label() == "Sessions, 3 more, Answering could not start")
     }
 
     @Test func restingOnesDoNotCrowdOutTheLiving() async {
@@ -227,12 +229,12 @@ struct SessionTilesTests {
         #expect(label(rows(.working), 3) == ["others: Sessions, 3 idle"])
         #expect(label(rows(.working, .working, .working, .working, .working), 3) == ["others: Sessions, 1 more, 3 idle"])
         #expect(label(rows(.waiting), 3).last == "resting: 3 idle sessions")
-        #expect(SessionTiles([], resting: 3).tiles(notes: ["Answering could not start"]) { _, _ in }.map(\.id) == ["others"])
+        #expect(SessionTiles([], resting: 3).tiles(notes: [ListNote(words: "Answering could not start")]) { _, _ in }.map(\.id) == ["others"])
     }
 
     @Test func aNoteIsSeenEvenWhenNothingElseIsThere() {
-        #expect(ids([], notes: ["Claude’s sessions cannot be read"]) == ["others"])
-        let tile = SessionTiles(rows(.waiting)).tiles(notes: ["Answering could not start"]) { _, _ in }[1]
+        #expect(ids([], notes: [ListNote(words: "Claude’s sessions cannot be read")]) == ["others"])
+        let tile = SessionTiles(rows(.waiting)).tiles(notes: [ListNote(words: "Answering could not start")]) { _, _ in }[1]
         #expect(tile.id == "others" && tile.label() == "Sessions, Answering could not start")
     }
 

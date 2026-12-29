@@ -51,7 +51,7 @@ struct OthersTile: View {
     let rows: ArraySlice<SessionRow>
     /// How many are not in sight.
     let more: String?
-    let notes: [String]
+    let notes: [ListNote]
     let open: (Session) -> Void
 
     var body: some View {

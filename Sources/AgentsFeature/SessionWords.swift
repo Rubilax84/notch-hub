@@ -17,9 +17,8 @@ extension SessionRow {
     func state(at now: Date, locale: Locale = .current) -> String {
         switch status {
         case .waiting, .working, .idle: time(at: now, locale: locale)
-        case .finished: "Done"
         case .background: "In background"
-        case .unknown: status.title
+        case .finished, .unknown: status.title
         }
     }
 

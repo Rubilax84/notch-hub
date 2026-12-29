@@ -36,7 +36,7 @@ struct LinkPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             OfferTitle(offer: offer).accessibilityElement(children: .combine)
-            Text("When \(offer.agent) asks for permission, the notch opens with the request, and you allow or deny it there. Nothing is ever allowed by itself.")
+            Text("\(offer.words.purpose) Nothing is ever allowed by itself.")
             Text("This \(offer.isUpdate ? "puts the newest" : "adds the") Notch Hub connection \(offer.isUpdate ? "into" : "to") \(offer.agent)’s settings. \(offer.words.note) You can turn it off in Settings, under Sessions.")
                 .foregroundStyle(.quiet)
             if offer.canAccept {

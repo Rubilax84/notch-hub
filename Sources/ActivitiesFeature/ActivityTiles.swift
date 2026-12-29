@@ -103,7 +103,7 @@ private struct NewcomerTile: View {
             .accessibilityElement(children: .combine)
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                Button("Don't Show") { decide(false) }.buttonStyle(PillButtonStyle())
+                Button("Don’t Show") { decide(false) }.buttonStyle(PillButtonStyle())
                 Button("Show") { decide(true) }.buttonStyle(PillButtonStyle())
             }
         }

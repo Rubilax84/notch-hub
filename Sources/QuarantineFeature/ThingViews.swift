@@ -41,8 +41,7 @@ struct ThingDetails: View {
                 Text("It was moved \(thing.timesBefore == 1 ? "once" : "\(thing.timesBefore) times") before. Something on this Mac installs it again.")
                     .font(.system(size: 12))
             }
-            Label("Not sure? Leave it there. It can do nothing in quarantine, and you can put it back later. Put it back only if you installed it yourself and trust whoever made it.", systemImage: "lightbulb.fill")
-                .labelStyle(AdviceStyle())
+            Advice("Not sure? Leave it there. It can do nothing in quarantine, and you can put it back later. Put it back only if you installed it yourself and trust whoever made it.")
             Part("Where it was") { Text(verbatim: thing.place).font(.system(size: 11.5, design: .monospaced)) }
             if !thing.files.isEmpty {
                 Part("Trusted if you put it back, \(QuarantineWords.files(thing.files.count))") {
@@ -102,13 +101,11 @@ struct ReasonView: View {
     }
 }
 
-struct AdviceStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            configuration.icon.font(.system(size: 11)).foregroundStyle(Palette.yellow).accessibilityHidden(true)
-            configuration.title.font(.system(size: 12)).foregroundStyle(.quiet)
-        }
-    }
+/// What to do when one does not know.
+struct Advice: View {
+    private let words: String
+    init(_ words: String) { self.words = words }
+    var body: some View { Text(verbatim: words).font(.system(size: 12)).foregroundStyle(.quiet) }
 }
 
 extension QuarantinedThing.Finding {

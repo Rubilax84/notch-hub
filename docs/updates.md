@@ -15,7 +15,7 @@ Versions lie at `notch.layerflow3d.com`. How one is given out: [release.md](rele
 - [Sparkle](https://sparkle-project.org) 2.11.1 does the work. `SparkleUpdates` is the only place that knows it.
 - `UpdateFeature` has the port `Updater`, the store and the line in the hub. `App` makes both only where Info.plist names a place and a key.
 - **One app holds everything.** To give away, the plugins and the helper for envai lie inside of the app (`Shelf`), so an update brings all of it. Beside a build for one's own Mac they lie in `dist`: without a certificate the helpers name the very app they belong to, and it could not hold them.
-- **The helpers know the app by its certificate**, so they trust the next version as well. The plugins keep their version while the hook stays the same. When it changes, Claude reads the new one in place; Codex has a copy, so "Update Codex Plugin" is offered again, and Codex asks anew whether to trust it.
+- **The helpers know the app by its certificate**, so they trust the next version as well. The plugins keep their version while the hook stays the same. When it changes, Claude reads the new one in place; Codex has a copy, so "Update Codex Connection" is offered again, and Codex asks anew whether to trust it.
 - **Agents are not connected from a place that goes away:** a disk image, or the made-up place macOS runs an app from that was not moved out of the downloads.
 
 ## Performance and security

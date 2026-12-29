@@ -20,7 +20,7 @@ struct PlanCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
         }
-        CardNote("\(face.agent) then asks before each edit.").padding(.horizontal, 12)
+        CardNote("After you approve, \(face.agent) asks before each edit.").padding(.horizontal, 12)
         PlanButtons(face: face, store: store)
     }
 }

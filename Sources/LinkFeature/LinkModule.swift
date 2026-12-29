@@ -8,13 +8,19 @@ import SwiftUI
 /// What the offer says of one agent.
 public struct LinkWords: Equatable, Sendable {
     public let agent: String
+    /// What it is good for, on one line.
+    public let gain: String
+    /// The same at length: when the notch opens, and what is done there.
+    public let purpose: String
     /// What the user has to know once it is connected, on one line.
     public let afterwards: String
-    /// The same at length, before they say yes.
+    /// That at length, before they say yes.
     public let note: String
 
-    public init(agent: String, afterwards: String, note: String) {
+    public init(agent: String, gain: String, purpose: String, afterwards: String, note: String) {
         self.agent = agent
+        self.gain = gain
+        self.purpose = purpose
         self.afterwards = afterwards
         self.note = note
     }
@@ -86,7 +92,7 @@ struct LinkOffer: Equatable, Sendable {
 
     var detail: String {
         switch state {
-        case .open, .working: isUpdate ? "It is from an earlier Notch Hub" : "Allow or deny its requests right here"
+        case .open, .working: isUpdate ? "It is from an earlier Notch Hub" : words.gain
         case .failed: "It did not work. Try again"
         case .done: words.afterwards
         }

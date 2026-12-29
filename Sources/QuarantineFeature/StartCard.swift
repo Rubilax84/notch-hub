@@ -30,7 +30,7 @@ private struct StartCardBody: View {
             ReadToItsEnd(isRead: $isRead) { StartDetails(start: start).padding(.horizontal, 6) }
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                button("Don't Start", isTrusted: false)
+                button("Don’t Start", isTrusted: false)
                 button("Trust and Start", isTrusted: true).disabled(!isRead).accessibilityHint(isRead ? "" : "Read it to its end first")
             }
         }
@@ -69,11 +69,9 @@ private struct StartDetails: View {
                     VStack(alignment: .leading, spacing: 10) { ForEach(Reason.all(of: file.findings)) { ReasonView(reason: $0) } }
                 }
             }
-            Label(
-                "Not sure? Don't start it, and look at \(start.files.count == 1 ? "the file" : "the files") first. If you trust \(start.files.count == 1 ? "it" : "them"), you are not asked again until something in \(start.files.count == 1 ? "it" : "them") changes.",
-                systemImage: "lightbulb.fill"
+            Advice(
+                "Not sure? Don’t start it, and look at \(start.files.count == 1 ? "the file" : "the files") first. If you trust \(start.files.count == 1 ? "it" : "them"), you are not asked again until something in \(start.files.count == 1 ? "it" : "them") changes."
             )
-            .labelStyle(AdviceStyle())
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
