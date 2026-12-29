@@ -310,6 +310,12 @@ struct LimitWordsTests {
         #expect(words(Desk.reading("Claude", nil, Desk.window(1), ago: nil)).age == "age unknown")
     }
 
+    @Test func saysOnceWhatTheFiguresAreOf() {
+        let reading = Desk.reading("Claude", nil, Desk.window(1)), fresh = words(reading), old = words(reading, after: 20)
+        #expect(fresh.heading(isFirst: true) == "used" && fresh.heading(isFirst: false) == nil)
+        #expect(old.heading(isFirst: true) == "20 min ago · used" && old.heading(isFirst: false) == "20 min ago")
+    }
+
     @Test func namesAWindowByItsLength() {
         let locale = Locale(identifier: "en_GB")
         #expect([300, 90, 1440, 10_080, 43_200].map { Desk.window(1, $0).name(locale: locale) } == ["5 hours", "2 hours", "24 hours", "Week", "30 days"])

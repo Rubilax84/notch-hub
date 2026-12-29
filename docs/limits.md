@@ -4,8 +4,8 @@ Status: built, a module by [modules.md](modules.md), for version 1.1.
 
 ## What is shown
 
-- **Tile, half as wide as the hub:** two rings for each agent and login, outside the week, inside the short window, with the percentage of the fuller one and a name: the login's, or the agent's where it has only the usual one. Those nearest to their limit come first, four at most, then "2 more" in the corner. If a figure is old, its age stands there instead, that of the oldest.
-- **Page:** a tile for each agent and login with every window it has told of, also those of single models: a bar, the percentage and when it starts anew. A figure that is old tells its age.
+- **Tile, half as wide as the hub:** two rings for each agent and login, outside the week, inside the short window, with the percentage of the fuller one and a name: the login's, or the agent's where it has only the usual one. Beside "Limits" stands "used", for a percentage alone may as well be what is left. Those nearest to their limit come first, four at most, then "2 more" in the corner. If a figure is old, its age stands there instead, that of the oldest.
+- **Page:** a tile for each agent and login with every window it has told of, also those of single models: a bar, the percentage and when it starts anew. A figure that is old tells its age. Over the first figures stands "used".
 - **Closed notch:** nothing while there is enough. From 90% a small gauge, below a request and a waiting session in importance. It never opens the notch, and it is gone once its window has started anew.
 - **Only the ring that is near its limit changes its colour**, yellow from 90% and red at 100%; the percentage says the same without it. It reads 100% only when nothing is left. Otherwise an agent has its own colours (`AgentColors`); one that is not known there, and every further login, gets a pair by its name, always the same.
 - **Several limits of one kind** (Claude's week for all models and the one of a single model, Antigravity's two groups of models): the rings and the gauge show the fullest, the page all of them, with the names of their models.

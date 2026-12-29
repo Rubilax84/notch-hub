@@ -19,7 +19,7 @@ extension [Plugin] {
             Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory.") {
                 .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource())
             },
-            Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much Claude, Codex and Antigravity have left.") { .limits() },
+            Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much of their limits Claude, Codex and Antigravity have used.") { .limits() },
             Plugin(id: "envai", name: "envai", symbol: "shield.lefthalf.filled", color: Palette.yellow, summary: "What envai keeps away from your agents.") {
                 .envai { [gate = engine.gate] in gate.has(.shown) }
             },

@@ -47,6 +47,15 @@ struct LimitWords {
     private static let aged: TimeInterval = 5 * 60
     private static let day: TimeInterval = 24 * 60 * 60
 
+    /// Said once where the figures stand: a percentage alone may as well be what is left.
+    static let unit = "used"
+
+    /// What stands above the figures of an owner: how old they are and, over the first of them all, what they are of.
+    func heading(isFirst: Bool) -> String? {
+        let parts = [age, isFirst ? Self.unit : nil].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// How old the figure is, once it matters.
     var age: String? {
         guard let asOf = line.asOf else { return "age unknown" }

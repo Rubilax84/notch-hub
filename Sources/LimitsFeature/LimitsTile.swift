@@ -13,6 +13,7 @@ struct LimitsTile: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
                     TileHead("gauge.with.needle.fill", "Limits", Palette.lilac)
+                    if !shown.isEmpty { Text(LimitWords.unit).font(.system(size: 10.5)).foregroundStyle(.quiet) }
                     Spacer(minLength: 0)
                     if let note = Self.note(shown, of: store.lines.count) { Text(note).font(.system(size: 10.5)).foregroundStyle(.quiet).lineLimit(1) }
                 }

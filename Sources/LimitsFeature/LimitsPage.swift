@@ -18,7 +18,8 @@ struct LimitsPage: View {
                 TimelineView(.periodic(from: .now, by: 30)) { context in // the age goes on
                     VStack(spacing: TileSurface.spacing) {
                         ForEach(store.lines) { line in
-                            OwnerTile(words: LimitWords(line: line, now: context.date), windows: store.windows[line.owner] ?? []).transition(.opacity)
+                            OwnerTile(words: LimitWords(line: line, now: context.date), windows: store.windows[line.owner] ?? [], isFirst: line.id == store.lines.first?.id)
+                                .transition(.opacity)
                         }
                     }
                 }
@@ -33,6 +34,7 @@ struct LimitsPage: View {
 private struct OwnerTile: View {
     let words: LimitWords
     let windows: [LimitWindow]
+    let isFirst: Bool
 
     var body: some View {
         let owner = words.line.owner
@@ -43,7 +45,7 @@ private struct OwnerTile: View {
                     Text(owner.agent).font(.system(size: 13.5, weight: .semibold)).fixedSize()
                     if let profile = owner.profile { Text(profile).font(.system(size: 12)).foregroundStyle(.quiet) }
                     Spacer(minLength: 0)
-                    if let age = words.age { Text(age).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize() }
+                    if let heading = words.heading(isFirst: isFirst) { Text(heading).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize() }
                 }
                 ForEach(windows, id: \.self) { window in
                     WindowRow(window: window, reset: words.reset(of: window), colors: AgentColors.colors(of: owner))
