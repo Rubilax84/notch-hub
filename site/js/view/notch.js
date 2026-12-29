@@ -1,12 +1,9 @@
 import { card, TITLES } from './cards.js';
 import { closedForm, createShape } from './shape.js';
-import { createLight } from './light.js';
+import { createSurround } from './surround.js';
 import { glance, spoken } from '../hub/glance.js';
 import { icon, make } from './dom.js';
 import { PAGES } from './pages.js';
-
-/** How long the edge stands in place of a breath where nothing may move. */
-const STILLNESS = 2800;
 
 /**
  * Draws the hub into the notch of the page and tells what is pressed in it. It decides nothing: `send` takes events of the hub,
@@ -20,12 +17,12 @@ export function createNotch({ root, send, answer, clock, isStill }) {
   const fold = make('button', { type: 'button', class: 'fold', 'aria-label': 'Close the hub', onclick: () => send({ type: 'pressedElsewhere' }) }, icon('chevron-up'));
   const content = make('div', { class: 'content' }), open = make('div', { class: 'open', id: 'hub', hidden: true }, make('div', { class: 'head' }, back, name, make('span', { class: 'gap' }), fold), content);
   const left = make('i', { class: 'flare flare-left' }), right = make('i', { class: 'flare flare-right' }), body = make('div', { class: 'body' }, shut, open);
-  const light = make('div', { class: 'halo', 'aria-hidden': 'true' }), shade = make('div', { class: 'shade', 'aria-hidden': 'true' }), edge = make('i', { class: 'edge', 'aria-hidden': 'true' });
+  const shade = make('div', { class: 'shade', 'aria-hidden': 'true' }), surround = createSurround({ clock, isStill });
   const news = make('p', { class: 'sr-only', role: 'status' });
-  root.replaceChildren(light, shade, left, right, body, edge, news);
+  root.replaceChildren(surround.light, shade, left, right, body, surround.edge, news);
 
-  const shape = createShape({ body, left, right }, isStill), glow = createLight(light);
-  let shown = { key: null, update: null, tellTime: null }, wasOpen = false, heard = null, litFor = null, stillTone = null, endStill = () => {};
+  const shape = createShape({ body, left, right }, isStill);
+  let shown = { key: null, update: null, tellTime: null }, wasOpen = false;
 
   function draw(hub) {
     const isOpen = hub.surface.page !== null, telling = glance(hub.world), stood = wasOpen ? body.offsetHeight : 0;
@@ -35,7 +32,7 @@ export function createNotch({ root, send, answer, clock, isStill }) {
     body.style.height = `${Math.max(form.height, stood, 60)}px`;
     body.style.setProperty('--seen', `${form.height}px`);
     shape.become(form, isOpen, wasOpen);
-    drawLight(hub, isOpen, telling, form);
+    surround.draw({ happening: hub.world.happening, telling, form, isOpen }, () => draw(hubNow()));
     shade.style.height = `${isOpen ? form.height : 32}px`;
     root.dataset.state = isOpen ? 'open' : 'closed';
     wasOpen = isOpen;
@@ -91,30 +88,6 @@ export function createNotch({ root, send, answer, clock, isStill }) {
     if (isStill()) return;
     if (isOpen) open.animate([{ opacity: 0, transform: 'scale(0.55)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40, fill: 'backwards', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     else shut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 140, fill: 'backwards', easing: 'ease-out' });
-  }
-
-  function drawLight(hub, isOpen, telling, form) {
-    const { happening } = hub.world, isNews = happening && happening.number !== heard;
-    heard = happening?.number ?? null;
-    if (isOpen) { endStill(); stillTone = null; glow.end(); }
-    else {
-      for (const [side, value] of Object.entries({ width: form.width + 2 * form.flare, height: form.height })) light.style.setProperty(`--${side}`, `${value}px`);
-      if (isNews) { litFor = telling?.what; lightUp(happening, () => draw(hubNow())); }
-      else if (glow.isBreathing && telling?.what !== litFor) glow.end(); // it was for what is over
-      glow.glow(telling?.lasting ?? null);
-    }
-    const tone = isOpen || glow.isBreathing ? null : telling?.lasting ?? stillTone;
-    edge.className = `edge ${tone ? `edge-${tone}` : ''}`;
-    edge.style.width = `${form.width}px`;
-    edge.style.height = `${form.height}px`;
-  }
-
-  function lightUp(happening, whenOver) {
-    if (!isStill()) return glow.breathe(happening, whenOver);
-    endStill();
-    stillTone = happening.tone;
-    endStill = clock.after(STILLNESS, () => { stillTone = null; whenOver(); });
-    return undefined;
   }
 
   let hubNow = () => null;

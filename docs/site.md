@@ -34,7 +34,7 @@ All sessions, folders and figures are invented. The two large pictures in "What 
 core/    store, clock, one duration in words
 hub/     world (what goes on), glance (what the closed notch tells), surface (closed or open, with which page), hub (both)
 story/   cast, the first request, what follows an answer, what each section tells, the time of a card
-view/    draws hub/ into the notch: parts, tiles, pages, cards, light, shape; touch.js turns pointer and keys into events
+view/    draws hub/ into the notch: parts, tiles, pages, cards, light and edge, shape; touch.js turns pointer and keys into events
 page/    parts of the page that are not the hub: the two waits, the bar, the newest version, the link, how sections come in
 main.js  joins all of them
 ```
