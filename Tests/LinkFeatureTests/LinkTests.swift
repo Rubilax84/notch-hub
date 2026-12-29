@@ -14,8 +14,11 @@ private actor Linker: AgentLinker {
     var works = true
     var looks = 0, clicks = 0
     private var isHeld = false
-    private let ids: [String]
-    init(_ ids: [String], linked: Set<String> = [], old: Set<String> = []) { (self.ids, self.linked, self.old) = (ids, linked, old) }
+    private let ids: [String], idle: Set<String>
+    /// Nobody works with the `idle` ones.
+    init(_ ids: [String], linked: Set<String> = [], old: Set<String> = [], idle: Set<String> = []) {
+        (self.ids, self.linked, self.old, self.idle) = (ids, linked, old, idle)
+    }
 
     func set(works: Bool) { self.works = works }
     func set(linked: Set<String>) { self.linked = linked }
@@ -24,7 +27,7 @@ private actor Linker: AgentLinker {
 
     func logins() async -> [AgentLogin] {
         looks += 1
-        let now = ids.map { AgentLogin(id: $0, name: $0 == "usual" ? nil : $0, isLinked: linked.contains($0), isOutdated: old.contains($0)) }
+        let now = ids.map { AgentLogin(id: $0, name: $0 == "usual" ? nil : $0, isLinked: linked.contains($0), isOutdated: old.contains($0), isInUse: !idle.contains($0)) }
         await wait()
         return now
     }
@@ -83,6 +86,21 @@ struct LinkTests {
         let store = LinkStore(Linker(["usual"]))
         await store.look()
         #expect(offer(store)?.title == "Connect Claude" && offer(store)?.consent == "Connect" && offer(store)?.isUpdate == false)
+    }
+
+    @Test func whatNobodyWorksWithIsNotOffered() async {
+        let linker = Linker(["usual"], idle: ["usual"]), store = LinkStore(linker), module = module(store)
+        await store.look()
+        #expect(offer(store) == nil && module.glance() == nil && store.logins.map(\.isInUse) == [false])
+        store.turn(store.logins[0], on: true) // the settings have it all the same
+        #expect(await eventually { store.logins.map(\.isLinked) == [true] })
+        store.turn(store.logins[0], on: false)
+        #expect(await eventually { store.logins.map(\.isLinked) == [false] })
+        #expect(offer(store) == nil)
+        let second = LinkStore(Linker(["usual", "work"], idle: ["usual"])), old = LinkStore(Linker(["usual"], old: ["usual"], idle: ["usual"]))
+        await second.look()
+        await old.look()
+        #expect(second.offered?.id == "work" && offer(old)?.isUpdate == true)
     }
 
     @Test func aFailureCanBeTriedAgain() async {

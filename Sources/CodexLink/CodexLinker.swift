@@ -8,6 +8,8 @@ public struct CodexLinker: AgentLinker {
     static let catalogue = "notch-hub-local", plugin = "notch-hub@" + catalogue
     /// Codex has one login, in its usual folder.
     static let login = "codex"
+    /// In days.
+    private static let lately = 30
 
     /// Holds the catalogue and the plugin, as `build-app.sh` lays them out.
     private let folder: URL
@@ -29,7 +31,7 @@ public struct CodexLinker: AgentLinker {
 
     public func logins() async -> [AgentLogin] {
         guard let list = await list() else { return [] }
-        return [AgentLogin(id: Self.login, name: nil, isLinked: list.runs(Self.plugin, version: version), isOutdated: list.runs(Self.plugin))]
+        return [AgentLogin(id: Self.login, name: nil, isLinked: list.runs(Self.plugin, version: version), isOutdated: list.runs(Self.plugin), isInUse: isInUse)]
     }
 
     public func link(_ id: AgentLogin.ID) async -> Bool {
@@ -45,6 +47,17 @@ public struct CodexLinker: AgentLinker {
         _ = await run(["remove", Self.plugin])
         _ = await run(["marketplace", "remove", Self.catalogue])
         return await list()?.has(Self.plugin) == false
+    }
+
+    /// Codex puts each session into a folder for the day it was begun on.
+    private var isInUse: Bool {
+        let calendar = Calendar(identifier: .gregorian), sessions = programs.home.appending(path: ".codex/sessions")
+        return (0...Self.lately).contains { days in
+            guard let day = calendar.date(byAdding: .day, value: -days, to: .now) else { return false }
+            let parts = calendar.dateComponents([.year, .month, .day], from: day)
+            let path = String(format: "%04d/%02d/%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+            return FileManager.default.fileExists(atPath: sessions.appending(path: path).path)
+        }
     }
 
     /// Of our own catalogue only: for the others Codex 0.180 asks its server, and where that does not answer it waits for minutes.

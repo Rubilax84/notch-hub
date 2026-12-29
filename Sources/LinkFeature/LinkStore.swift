@@ -31,8 +31,8 @@ public final class LinkStore {
     public init(_ linker: (any AgentLinker)?) { self.linker = linker }
 
     /// One with the plugin of an earlier hub, or else one whose requests could come here and do not. The latter is `nil` as soon as those of
-    /// one login do: whoever has several has chosen.
-    var offered: AgentLogin? { outdated.first ?? (logins.contains(where: \.isLinked) ? nil : logins.first) }
+    /// one login do: whoever has several has chosen. An agent that nobody works with is not offered either.
+    var offered: AgentLogin? { outdated.first ?? (logins.contains(where: \.isLinked) ? nil : logins.first(where: \.isInUse)) }
     private var outdated: [AgentLogin] { logins.filter(\.isOutdated) }
     private var isWorking: Bool { steps.values.contains { $0 != .failed } }
 
@@ -55,7 +55,7 @@ public final class LinkStore {
             let isDone = on ? await linker.link(login.id) : await linker.unlink(login.id)
             withAnimation(Motion.change) {
                 steps[login.id] = isDone ? nil : .failed
-                if isDone { logins = logins.map { $0.id == login.id ? AgentLogin(id: $0.id, name: $0.name, isLinked: on) : $0 } }
+                if isDone { logins = logins.map { $0.id == login.id ? AgentLogin(id: $0.id, name: $0.name, isLinked: on, isInUse: $0.isInUse) : $0 } }
             }
             if !isDone { await look() } // half of it may be done
         }

@@ -1,6 +1,6 @@
 # Sessions on other computers over SSH
 
-Status: built. Setting up, answering and taking back are tested with a shell in the place of `ssh` and scripts in the place of Claude Code and Codex; what was tried with the real ones is under "What was proved". Codex on a real server has not been tried.
+Status: built. Setting up, answering and taking back are tested with a shell in the place of `ssh` and scripts in the place of Claude Code and Codex; what was tried with the real ones is under "What was proved". The whole way was tried with both on Linux, in a container.
 
 ## What it does
 
@@ -178,7 +178,9 @@ A Mac with a processor of Apple's has only run the tests of the helper, not been
 
 Codex, on 2026-12-29 with 0.180.0 on this Mac, in a home folder of its own and with a shell in the place of `ssh`: its own commands took the plugin in, twice, and gave it up again, and nothing of ours was left in its settings. With stand-ins for the processes and for Codex, a session was listed, and an answer from the notch reached the hook.
 
-**Not tried with Codex:** a real server, neither with Linux nor macOS; the question whether to trust the hook, and a request of a running Codex by way of a server.
+On Debian 12 (arm64) in a container, with the published Codex 0.180.0 and a small program in the place of the model, through the real `ssh`: both agents took their plugins in within 2 s; Codex asked whether to trust the hook; its session was listed with its title, as working and at rest; "Allow" ran the command, "Deny" did not, and after "Leave to Codex" as well as with the hub gone Codex asked by itself. Claude Code 2.1.358 beside it asked and was answered in its own name. Taking away left nothing but Codex's note that the hook had been trusted, so it does not ask again when the same one comes back. On an Intel Mac with macOS 15.8 the same was tried with Claude Code and a stand-in for Codex.
+
+**Not tried with Codex:** its background service on a server (it ran with `--no-daemon`, which one that was only unpacked asks for), a real Codex on a Mac server, and a server with x86_64.
 
 ## Known gaps
 

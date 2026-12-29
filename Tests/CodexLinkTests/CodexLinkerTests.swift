@@ -40,7 +40,7 @@ struct CodexLinkerTests {
 
     @Test func linksAndUnlinks() async throws {
         let linker = try linker()
-        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false)])
+        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false, isInUse: false)])
         #expect(await linker.link("codex"))
         let list = "plugin list --json --marketplace notch-hub-local"
         #expect(log == [list, "plugin marketplace add \(hub)", "plugin add notch-hub@notch-hub-local", list])
@@ -50,16 +50,26 @@ struct CodexLinkerTests {
         #expect(log.contains("plugin marketplace remove notch-hub-local"))
     }
 
+    @Test(arguments: [(0, true), (30, true), (32, false)])
+    func isInUseWithASessionOfLate(days: Int, isInUse: Bool) async throws {
+        let linker = try linker()
+        #expect(await linker.logins().map(\.isInUse) == [false])
+        let day = Date.now.addingTimeInterval(-86_400 * Double(days)).formatted(Date.VerbatimFormatStyle(
+            format: "\(year: .defaultDigits)/\(month: .twoDigits)/\(day: .twoDigits)", timeZone: .current, calendar: Calendar(identifier: .gregorian)))
+        try home.write(".codex/sessions/\(day)/rollout-x.jsonl")
+        #expect(await linker.logins().map(\.isInUse) == [isInUse])
+    }
+
     @Test func anOldOneIsNotLinkedAndIsLedToThisFolder() async throws {
         try home.write(".codex/on", "1")
         try home.write(".codex/from", "/elsewhere")
         let linker = try linker()
-        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false, isOutdated: true)])
+        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false, isOutdated: true, isInUse: false)])
         #expect(await linker.link("codex"))
-        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: true)])
+        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: true, isInUse: false)])
         #expect(try String(contentsOf: home.url.appending(path: ".codex/from"), encoding: .utf8) == hub + "\n")
         try home.write(".codex/enabled", "false")
-        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false)], "switched off is not old")
+        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false, isInUse: false)], "switched off is not old")
     }
 
     @Test(arguments: ["marketplace add", "add notch-hub@notch-hub-local", "list --json"])

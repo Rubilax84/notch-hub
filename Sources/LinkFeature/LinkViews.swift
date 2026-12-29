@@ -3,13 +3,22 @@ import HubStyle
 import SwiftUI
 
 extension ModuleTile {
-    static func link(_ offer: LinkOffer, _ store: LinkStore) -> ModuleTile {
+    static func link(_ offer: LinkOffer, _ store: LinkStore, refuse: @escaping () -> Void) -> ModuleTile {
         ModuleTile(id: "link", width: .full, tint: offer.tint, opensPage: true, label: { "\(offer.title), \(offer.detail)" }) { _ in
             HStack(spacing: 10) {
                 OfferTitle(offer: offer).accessibilityHidden(true) // the tile says it
                 Spacer(minLength: 0)
                 switch offer.state {
-                case .open, .failed: Button(offer.consent) { store.accept() }.buttonStyle(PillButtonStyle())
+                case .open, .failed:
+                    Button(offer.consent) { store.accept() }.buttonStyle(PillButtonStyle())
+                    Button("Do Not Offer \(offer.agent)", systemImage: "xmark", action: refuse)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.quiet)
+                        .frame(width: 20, height: 28)
+                        .contentShape(.rect)
+                        .help("Do not offer this again")
                 case .working: ProgressView().controlSize(.small).accessibilityHidden(true)
                 case .done: EmptyView()
                 }

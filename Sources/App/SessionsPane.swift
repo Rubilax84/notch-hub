@@ -20,7 +20,7 @@ private struct SessionsPane: View {
         Form {
             let logins = ConnectedLogin.all(of: connections)
             if !logins.isEmpty {
-                Section { ForEach(logins) { LoginRow(login: $0.login, connection: $0.connection, preferences: preferences) } }
+                Section("Agents") { ForEach(logins) { LoginRow(login: $0.login, connection: $0.connection, preferences: preferences) } }
             }
             Section {
                 SwitchRow(
@@ -69,11 +69,11 @@ private struct LoginRow: View {
         }
     }
 
-    private var name: String { login.name.map { "\(connection.words.title), \($0)" } ?? connection.words.title }
+    private var name: String { login.name.map { "\(connection.words.agent), \($0)" } ?? connection.words.agent }
 
     private var row: some View {
         SwitchRow(name, detail, isOn: Binding { isOn } set: { isOn in
-            if !isOn { preferences.offersOff.insert(connection.id) } // who takes it out does not want it offered again
+            if isOn { preferences.offersOff.remove(connection.id) } else { preferences.offersOff.insert(connection.id) } // who takes it out does not want it offered again
             connection.store.turn(login, on: isOn)
         })
         .disabled(isWorking)
@@ -90,8 +90,8 @@ private struct LoginRow: View {
         switch step {
         case .working(let on): !on ? "Disconnecting…" : login.isOutdated ? "Updating…" : "Connecting…"
         case .failed: "\(connection.words.agent) did not take the change. Try again."
-        case nil where login.isOutdated: "Its plugin is from an earlier Notch Hub."
-        case nil: login.isLinked ? "\(connection.words.afterwards)." : "Its requests come to the notch."
+        case nil where login.isOutdated: "Connected. Its plugin is from an earlier Notch Hub."
+        case nil: login.isLinked ? "Connected. \(connection.words.afterwards)." : "Not connected. It asks in its own window."
         }
     }
 }

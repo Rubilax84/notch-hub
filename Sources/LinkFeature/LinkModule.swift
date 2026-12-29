@@ -35,7 +35,7 @@ extension HubModule {
                 _ = await (look, telling)
             },
             glance: { store.isSeen ? nil : offer().flatMap(Glance.init) },
-            section: ModuleSection(tiles: { offer().map { [.link($0, store)] } ?? [] }, seen: { store.closed(); changes.tell() }) { _ in
+            section: ModuleSection(tiles: { offer().map { [.link($0, store, refuse: refuse)] } ?? [] }, seen: { store.closed(); changes.tell() }) { _ in
                 if let offer = offer() { LinkPage(offer: offer, store: store, refuse: refuse) }
             }
         )
