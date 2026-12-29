@@ -168,7 +168,7 @@ struct ObstacleTests {
         ("No ED25519 host key is known for x and you have requested strict checking.\nHost key verification failed.", .unknownKey),
         ("Offending ED25519 key in /k:1\nHost key for x has changed and you have requested strict checking.\r\nHost key verification failed.\r\n", .changedKey),
         ("dev@x: Permission denied (publickey,password).", .refused), ("Received disconnect from x port 22:2: Too many authentication failures", .refused),
-        ("Permission denied (a banner)\nssh: connect to host x port 22: No route to host", .noAnswer),
+        ("Permission denied (a banner)\nssh: connect to host x port 22: No route to host", .noWay), ("ssh: connect to host x port 22: No route to host\r\n", .noWay),
         ("bash: /root/x: Permission denied", nil), ("", nil), ("something new", nil),
     ] as [(String, Obstacle?)])
     func isReadFromWhatSSHSays(complaint: String, obstacle: Obstacle?) {

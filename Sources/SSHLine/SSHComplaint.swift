@@ -13,6 +13,8 @@ extension Obstacle {
                 self = .unknownName
             } else if line.contains("Permission denied (") || line.contains("Too many authentication failures") {
                 self = .refused
+            } else if line.hasPrefix("ssh: connect to host "), line.hasSuffix("No route to host") {
+                self = .noWay
             } else if line.hasPrefix("ssh: connect to host ") || line.hasPrefix("Connection timed out") {
                 self = .noAnswer
             } else {

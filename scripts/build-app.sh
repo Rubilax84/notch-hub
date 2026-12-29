@@ -72,6 +72,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleIconName</key><string>NotchHub</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>Notch Hub reaches the servers you add in its settings. Without servers it does not use your local network.</string>
 <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>
 P
