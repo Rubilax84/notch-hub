@@ -1,0 +1,42 @@
+import { animate, CHANGE, CLOSING, OPENING } from './spring.js';
+
+/** Sizes of the closed notch in points, those of a MacBook Pro as the app has them (`SurfaceLayout.swift`). */
+const CAMERA = { width: 185, height: 32 }, SIDE = 28, WORDS = 20, LINE = 7, EDGE = 4;
+
+/** How large the closed notch is for what it tells. */
+export function closedForm(telling) {
+  if (!telling) return { width: CAMERA.width, height: CAMERA.height, flare: 0, radius: 9 };
+  const strip = Math.max((telling.title ? WORDS : 0) + (telling.progress === undefined ? 0 : LINE), telling.lasting ? EDGE : 0);
+  return { width: CAMERA.width + 2 * SIDE, height: CAMERA.height + strip, flare: 6, radius: 9 };
+}
+
+/**
+ * Cuts the black body to its form and lets the form go over into another. The body itself is as large as the open hub from the beginning,
+ * so nothing in it is laid out while it moves; the two curves at the top travel with its edges.
+ */
+export function createShape({ body, left, right }, isStill) {
+  let now = null, running = [];
+
+  const cut = ({ width, height, radius }) => `inset(0px ${(body.offsetWidth - width) / 2}px ${Math.max(body.offsetHeight - height, 0)}px ${(body.offsetWidth - width) / 2}px round 0px 0px ${radius}px ${radius}px)`;
+  const at = (side, { width, flare }) => `translateX(${side * (width / 2)}px) scale(${flare / 10})`;
+
+  return {
+    /** `isOpen` tells which of the curves it takes: out of the notch, back into it, or from one closed form to another. */
+    become(form, isOpen, wasOpen) {
+      const before = now && { clip: getComputedStyle(body).clipPath, left: getComputedStyle(left).transform, right: getComputedStyle(right).transform };
+      running.forEach((animation) => animation.cancel());
+      running = [];
+      now = form;
+      const after = { clip: cut(form), left: at(-1, form), right: at(1, form) };
+      body.style.clipPath = after.clip;
+      left.style.transform = after.left;
+      right.style.transform = after.right;
+      if (!before || isStill()) return;
+      const curve = isOpen === wasOpen ? CHANGE : isOpen ? OPENING : CLOSING;
+      running = [
+        animate(body, [{ clipPath: before.clip }, { clipPath: after.clip }], curve),
+        animate(left, [{ transform: before.left }, { transform: after.left }], curve), animate(right, [{ transform: before.right }, { transform: after.right }], curve),
+      ];
+    },
+  };
+}
