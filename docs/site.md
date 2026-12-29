@@ -61,7 +61,7 @@ python3 -m http.server 8741 --bind 127.0.0.1 --directory site    # then http://1
 node --test site/tests/*.test.js
 ```
 
-To publish, upload everything in `site/` except `tests/` to the root of the host, beside `mac/`. With a new version, change the number, the size and the link in `index.html`: they are what a visitor without a script gets.
+To publish, run `python3 scripts/publish_site.py`. It puts everything in `site/` except `tests/` at the root of the host, beside `mac/`, the page last, and compares each file with what the host gives back. It needs the same access as a release: [release.md](release.md). The storage knows no start page, so a rule at Cloudflare for this host alone turns `/` into `/index.html`. With a new version, change the number, the size and the link in `index.html`: they are what a visitor without a script gets.
 
 ## Pictures
 

@@ -35,8 +35,10 @@ class Storage:
             sys.exit(f"The storage refused: {done.stderr.strip()}")
         return done.stdout
 
-    def put(self, file, key, cache):
-        self._run("s3", "cp", "--only-show-errors", "--cache-control", cache, str(file), f"s3://{BUCKET}/{key}")
+    def put(self, file, key, cache, kind=None):
+        """`kind` is the content type, where the AWS command line cannot be left to guess it."""
+        told = ["--content-type", kind] if kind else []
+        self._run("s3", "cp", "--only-show-errors", "--cache-control", cache, *told, str(file), f"s3://{BUCKET}/{key}")
 
     def names(self, folder):
         listed = self._run("s3api", "list-objects-v2", "--bucket", BUCKET, "--prefix", f"{folder}/", "--output", "json")
