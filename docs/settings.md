@@ -2,7 +2,7 @@
 
 ## What it does
 
-"Settings…" in the menu of the hub ("…" or a right click) opens an ordinary macOS settings window. Opening the app again, from Finder or Spotlight, shows it as well: on a Mac with neither a notch nor a capsule on the screen there is no other way in. While it is in front the hub has a menu bar with Command-comma, Command-W and Command-Q.
+"Settings…" in the menu of the hub ("…" or a right click) opens an ordinary macOS settings window. Opening the app again, from Finder or Spotlight, shows it as well: on a Mac with neither a notch nor a capsule on the screen there is no other way in. So does opening a second copy, as from the disk image while the one in Applications runs: it has macOS open the first once more, and quits. While it is in front the hub has a menu bar with Command-comma, Command-W and Command-Q.
 
 | Tab | What is in it |
 | --- | --- |

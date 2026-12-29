@@ -11,6 +11,7 @@ import UpdateFeature
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let socketFolder: SocketFolder
+    private let openOther: () async -> Void
     private let quit: () -> Void
     private let preferences: Preferences
     private let engine = RequestEngine()
@@ -19,16 +20,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: SettingsWindow?
     private var choosing: Task<Void, Never>?
 
-    init(socketFolder: SocketFolder = .standard, preferences: Preferences = Preferences(), quit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }) {
+    init(
+        socketFolder: SocketFolder = .standard, preferences: Preferences = Preferences(), openOther: @escaping () async -> Void = OtherCopy.open,
+        quit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }
+    ) {
         self.socketFolder = socketFolder
         self.preferences = preferences
+        self.openOther = openOther
         self.quit = quit
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Before anything is on the screen, so that a copy that is not needed leaves unseen.
+        // Before anything is on the screen, so that a copy that is not needed leaves unseen. Whoever has opened it sees that one is there.
         let start = AnsweringStart { try engine.start(in: socketFolder) }
-        if start == .notNeeded { return quit() }
+        if start == .notNeeded {
+            Task { [openOther, quit] in
+                await openOther()
+                quit()
+            }
+            return
+        }
 
         let clients = KnownClients(), servers = Servers(preferences)
         let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences, clients, servers), preferences)

@@ -15,15 +15,16 @@ struct StartTests {
         #expect(AnsweringStart { throw CocoaError(.fileNoSuchFile) } == .off)
     }
 
-    @Test func aSecondCopyQuitsUnseen() throws {
+    @Test func aSecondCopyHasTheFirstShowItselfAndQuitsUnseen() async throws {
         let scratch = try ScratchFolder(), first = RequestEngine()
         try first.start(in: SocketFolder(scratch.url))
         defer { first.stop() }
-        var quits = 0
-        let second = AppDelegate(socketFolder: SocketFolder(scratch.url)) { quits += 1 }
+        var steps: [String] = []
+        let settings = try ScratchSettings()
+        let second = AppDelegate(socketFolder: SocketFolder(scratch.url), preferences: Preferences(settings.defaults), openOther: { steps.append("open the first") }) { steps.append("quit") }
         _ = NSApplication.shared
         second.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
-        #expect(quits == 1)
+        #expect(await eventually { steps == ["open the first", "quit"] }) // in this order: afterwards nobody would ask for it
         #expect(!NSApplication.shared.windows.contains { $0 is NotchPanel })
     }
 }
