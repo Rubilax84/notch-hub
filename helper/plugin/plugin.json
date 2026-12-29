@@ -1,0 +1,7 @@
+{
+  "name": "notch-hub-remote",
+  "displayName": "Notch Hub (server)",
+  "version": "1.0.0",
+  "description": "Shows permission requests in the notch of a MacBook, where they can be allowed or denied",
+  "author": { "name": "Notch Hub" }
+}

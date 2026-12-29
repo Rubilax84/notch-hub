@@ -1,4 +1,4 @@
-use notch_remote::{bridge, hook, pace::Pace, process::Processes};
+use notch_remote::{bridge, catalogue, folder::Folder, hook, pace::Pace, process::Processes};
 use std::env;
 use std::fs::File;
 use std::io::{self, Write};
@@ -12,7 +12,7 @@ const OTHER_VERSION: u8 = 3;
 /// The folder could be reached into by others, or no socket can be made in it.
 const NO_PLACE: u8 = 4;
 
-/// `hook`, or `bridge <version>`. A last word may name what stands for `/proc`; the settings of a project cannot reach it here.
+/// `hook`, `bridge <version>`, or `catalogue`, which lays out the plugin. A last word may name what stands for `/proc`; the settings of a project cannot reach it here.
 fn main() -> ExitCode {
     let words: Vec<String> = env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -22,13 +22,20 @@ fn main() -> ExitCode {
             ask(processes(rest));
             ExitCode::SUCCESS
         }
-        ["bridge", bridge::VERSION, ref rest @ ..] => match serve(processes(rest)) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(_) => NO_PLACE.into(),
-        },
+        ["bridge", bridge::VERSION, ref rest @ ..] => code(serve(processes(rest))),
         ["bridge", ..] => OTHER_VERSION.into(),
+        ["catalogue", ref rest @ ..] => code(lay_out(processes(rest))),
         _ => WRONG_WORDS.into(),
     }
+}
+
+fn code(result: io::Result<()>) -> ExitCode {
+    if result.is_ok() { ExitCode::SUCCESS } else { NO_PLACE.into() }
+}
+
+fn lay_out(processes: Processes) -> io::Result<()> {
+    let home = env::home_dir().ok_or(io::ErrorKind::NotFound)?;
+    catalogue::write(&Folder::make(&home, &processes)?)
 }
 
 fn serve(processes: Processes) -> io::Result<()> {

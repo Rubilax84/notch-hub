@@ -1,0 +1,12 @@
+{
+  "name": "notch-hub-remote",
+  "description": "The Notch Hub plugin for a server, put here by Notch Hub on a Mac",
+  "owner": { "name": "Notch Hub" },
+  "plugins": [
+    {
+      "name": "notch-hub-remote",
+      "source": "./plugin",
+      "description": "Shows permission requests in the notch of a MacBook, where they can be allowed or denied"
+    }
+  ]
+}

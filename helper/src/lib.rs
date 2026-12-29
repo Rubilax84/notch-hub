@@ -2,6 +2,7 @@
 
 mod asker;
 pub mod bridge;
+pub mod catalogue;
 pub mod folder;
 pub mod frame;
 pub mod hook;

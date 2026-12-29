@@ -29,6 +29,10 @@ impl Folder {
         }
     }
 
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
     fn door(&self) -> PathBuf {
         self.0.join("hook.sock")
     }
