@@ -5,18 +5,22 @@ public struct FinishedTurn: Equatable, Sendable {
     public let ended: Date
     /// The user has not looked at the hub since.
     public var isNews: Bool
+    /// Why it was stopped, `nil` for one that came to its end.
+    public let cause: StopCause?
 
-    public init(ended: Date, isNews: Bool) {
+    public init(ended: Date, isNews: Bool, cause: StopCause? = nil) {
         self.ended = ended
         self.isNews = isNews
+        self.cause = cause
     }
 }
 
-/// Remembers which sessions finished a turn, until the user puts its result away or the session goes on.
+/// Remembers which sessions finished a turn or were stopped in one, until the user puts its result away or the session goes on.
 public struct SessionTracker {
     public private(set) var sessions: [Session] = []
     public private(set) var finished: [Session.ID: FinishedTurn] = [:]
     private var marks: TurnMarks
+    private var stops = StopNotes()
 
     public init(marks: TurnMarks = TurnMarks()) { self.marks = marks }
 
@@ -24,9 +28,7 @@ public struct SessionTracker {
         let before = Self.speakers(of: sessions), speakers = Self.speakers(of: latest)
         for (id, session) in speakers {
             switch session.activity {
-            case .idle:
-                finished[id] = turn(of: session, after: before[id])
-                if finished[id] != nil { marks.note(session, ended: session.since, isCleared: false, at: now) }
+            case .idle: settle(session, after: before[id], at: now)
             case .working, .waiting, .background:
                 finished[id] = nil
                 marks.reopen(session)
@@ -38,6 +40,13 @@ public struct SessionTracker {
         sessions = latest
     }
 
+    /// A turn was stopped. Its end may be known already, or a list still has to tell of it.
+    public mutating func stop(_ stop: TurnStop, at now: Date = .now) {
+        stops.add(stop)
+        guard let session = Self.speakers(of: sessions)[stop.session], session.activity == .idle else { return }
+        settle(session, after: nil, at: now)
+    }
+
     /// The results stay, and are no news any more.
     public mutating func markSeen() {
         for id in finished.keys { finished[id]?.isNews = false }
@@ -47,15 +56,29 @@ public struct SessionTracker {
     public mutating func clear(_ id: Session.ID, ended: Date, at now: Date = .now) {
         guard finished[id]?.ended == ended, let session = Self.speakers(of: sessions)[id] else { return }
         finished[id] = nil
+        stops.forget(id)
         marks.note(session, ended: ended, isCleared: true, at: now)
     }
 
+    private mutating func settle(_ session: Session, after last: Session?, at now: Date) {
+        let turn = turn(of: session, after: last)
+        finished[session.id] = turn
+        if let turn { marks.note(session, ended: turn.ended, isCleared: false, cause: turn.cause, at: now) }
+    }
+
     private func turn(of session: Session, after last: Session?) -> FinishedTurn? {
+        func turn(isNews: Bool, _ cause: StopCause?) -> FinishedTurn { FinishedTurn(ended: session.since, isNews: isNews, cause: cause) }
+        // One that left a command running was over when only that still ran.
+        let end = last.flatMap { $0.activity == .background ? $0.since : nil } ?? session.since, cause = stops.cause(of: session.id, ended: end)
         if let last, last.activity.isWork {
-            return marks.isCleared(session, workingSince: last.since) ? nil : FinishedTurn(ended: session.since, isNews: true)
+            return marks.isCleared(session, workingSince: last.since) ? nil : turn(isNews: true, cause)
         }
-        if let known = finished[session.id] { return FinishedTurn(ended: session.since, isNews: known.isNews) }
-        return marks.isOpen(session) ? FinishedTurn(ended: session.since, isNews: false) : nil // from the last run, or a line was lost
+        if let known = finished[session.id] {
+            let before = known.ended == session.since ? known.cause : nil
+            return turn(isNews: known.isNews || cause != nil && cause != before, cause ?? before)
+        }
+        if let mark = marks.open(session) { return turn(isNews: false, mark.cause) } // from the last run, or a line was lost
+        return cause.map { turn(isNews: true, $0) } // so short that no list told of it, but the agent did
     }
 
     /// A session that is open in two places does what it does in either: the busier one speaks, and of two alike the later.

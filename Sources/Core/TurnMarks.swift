@@ -1,14 +1,16 @@
 import CryptoKit
 import Foundation
 
-/// Which turns were seen to end, and which of their results the user has put away. It is kept over a new start of the app, and over a time
-/// in which nothing is heard of a server.
+/// Which turns were seen to end, which of them were stopped, and which of their results the user has put away. It is kept over a new start of the app,
+/// and over a time in which nothing is heard of a server.
 public struct TurnMarks {
     public struct Mark: Codable, Equatable, Sendable {
         /// Tells one session from another and names none.
         let id: String
         let ended: Date
         let isCleared: Bool
+        /// Why it was stopped. `nil` as well for all that was kept before this was told.
+        var cause: StopCause?
         /// When this was noted, by the clock of this Mac.
         let noted: Date
     }
@@ -28,8 +30,8 @@ public struct TurnMarks {
         self.keep = keep
     }
 
-    /// The session rests since a turn whose result is still to be put away.
-    func isOpen(_ session: Session) -> Bool { mark(of: session).map { !$0.isCleared && isSame($0, session) } ?? false }
+    /// The turn since which the session rests, where its result is still to be put away.
+    func open(_ session: Session) -> Mark? { mark(of: session).flatMap { !$0.isCleared && isSame($0, session) ? $0 : nil } }
 
     /// The result was put away, and the same turn is told once more from its beginning. A turn that began after the other had ended is another one,
     /// however short it was.
@@ -37,11 +39,11 @@ public struct TurnMarks {
         mark(of: session).map { $0.isCleared && isSame($0, session) && began <= $0.ended } ?? false
     }
 
-    mutating func note(_ session: Session, ended: Date, isCleared: Bool, at now: Date) {
+    mutating func note(_ session: Session, ended: Date, isCleared: Bool, cause: StopCause? = nil, at now: Date) {
         let id = Self.id(session)
-        if let old = marks.first(where: { $0.id == id }), old.ended == ended, old.isCleared == isCleared { return }
+        if let old = marks.first(where: { $0.id == id }), old.ended == ended, old.isCleared == isCleared, old.cause == cause { return }
         let others = marks.filter { $0.id != id && Self.isRecent($0, at: now) }
-        set(others.suffix(Self.most - 1) + [Mark(id: id, ended: ended, isCleared: isCleared, noted: now)])
+        set(others.suffix(Self.most - 1) + [Mark(id: id, ended: ended, isCleared: isCleared, cause: cause, noted: now)])
     }
 
     /// It works or waits again, so there is no result any more. What was put away is remembered: the same turn may be told again.
