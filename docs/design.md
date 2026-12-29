@@ -46,7 +46,7 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 - Rings and bars glide to their next value in 0.4 s. A wave is pushed to the left by each new point, once a second for half a second.
 - Symbols and numbers change in place, with the system's own symbol and number transitions. Rows light up under the pointer and give way under a press.
 - The window is given its open size, and laid out, before the animation starts. Otherwise the move inside the larger window joins the animation, and the surface flies to the notch from below.
-- Nothing moves for long at the edge of the view: no blinking, bouncing or endless pulse. A waiting request is a still symbol, and the time left is a number that changes once a second.
+- Nothing moves for long at the edge of the view: no blinking, bouncing or endless pulse. A waiting request is a still symbol, and the time left is a number that changes once a minute, and once a second only in the last one.
 - With Reduce Motion the panel fades, and figures, rings and waves simply change. Reduce Transparency and Increase Contrast are respected too.
 
 ## Attention

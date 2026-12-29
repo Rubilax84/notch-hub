@@ -10,7 +10,7 @@ Status: built, for Claude Code in a terminal, on this Mac and on a server. Tried
 | Asks one that takes several, or up to four questions | Radio buttons or checkboxes, one question after the other ("2 of 3"), "Back" and "Next". "Next" works once the question has an answer | "Send", on the last question, once each has an answer |
 | Has a plan (`ExitPlanMode`) | The whole text with headings and lists to be told by the eye, and the file it is kept in. "After you approve, Claude asks before each edit." | "Approve Plan", once the text was read to its end, or "Keep Planning", at any time |
 
-"Leave to Claude" is on each of them. The card stands 60 s, as any other, and Claude's own dialog can be used meanwhile: whoever is first counts. After that Claude's dialog goes on by itself.
+"Leave to Claude" is on each of them. The card stands ten minutes, enough to read a plan, and Claude's own dialog can be used meanwhile: whoever is first counts. What is left is told quietly: "9 min", and in seconds only in the last minute. When it is up the card says for 8 s "The time to answer here is up. Answer in Claude.", with "Open Session" where there is a window. Marks that were made are not sent, and Claude's dialog goes on by itself.
 
 What was answered in the terminal turns the card into "Check in Claude" within a second or so, as with a permission, for 8 s at most: Claude does not tell its hook, only the state of the session does. A click that came too late, or an answer that may not have arrived, leaves such a card for the same 8 s.
 
@@ -36,6 +36,30 @@ Codex does not bring its questions to a hook.
 
 **An option that begins with an emoji of a known meaning has a quiet colour** (`Question.Option.Tone`): red for ⛔ 🛑 ❌ 🚫 🔴, yellow for ⚠️ 🟡 🟠 🚧, green for ✅ ✔️ 🟢, blue for ℹ️ 🔵 💡. By the first emoji only, and never by words: the colour is what Claude has said. VoiceOver says it before the option ("Warning, Delete it"). A symbol stands there only when macOS is told to differentiate without colour. What is chosen has an orange edge and a filled mark, and keeps its colour.
 
+## How long a card stands
+
+**Its time runs from when it is in front,** not from its arrival: one that waits behind a plan is not gone before anybody has seen it. But it never stands longer than its asker waits, and that runs from the arrival. So the end is the earlier one of the two:
+
+- in front since + the time of its kind,
+- arrival + what its hook waits, less 10 s.
+
+| | In front | The hub is done, from the arrival | The hook waits | The agent ends its hook |
+| --- | --- | --- | --- | --- |
+| Claude: a question, a plan | 600 s | 660 s | 670 s | 690 s |
+| Claude: a permission, a notice | 60 s | 660 s | 670 s | 690 s |
+| Claude, by a connection or a helper of 0.6.1 or earlier: everything | 60 s | 60 s | 70 s | 90 s |
+| Codex | 60 s | 20 s | 70 s, on a server 25 s | 30 s |
+
+The hub has to be the first to be done, then the hook, then the agent; `HookTimesTests` and `helper/tests/catalogue.rs` hold that order for Claude, and the latter for Codex on a server. On this Mac Codex would end its hook before that gives up, but only if the hub hangs, and then Codex asks by itself; it stays so because [its program stays as it is](connect.md#how-it-is-built). The 60 s more than a plan needs are for a permission that has come together with it: it still has its whole minute afterwards.
+
+- **The hook says how long it waits** (`NOTCH_PATIENCE`, by `--patience` on its command line). That belongs to the line in the plugin and not to the program: Claude reads the line once for a session, together with its own limit, while an update of the app puts another program in the same place. So a session that began before the update goes on with 60 s, and the time on its cards is true. What says nothing is taken for one of before. An environment variable of a project counts for nothing.
+- **Only the first time in front counts.** A request stays in front until it is over. A notice goes behind a request that comes; its time runs on, and it comes again for what is left of it.
+- **A question or a plan that ran out behind another** is told of in the same way when its turn comes, unless it was answered meanwhile. A permission that ran out there goes without a word, as in front. For that three have to wait at once, or it is one of Codex, which asks in its own terminal after 20 s.
+- **The hook is one small process that sleeps** and one open connection: 32 at most here and for each server, and 64 cards of one source. Whoever comes then is asked by the agent.
+- **It is let go at once** by sleep, a locked screen, "Answer Requests from the Notch" switched off, the end of the hub however it ends, and a server that goes away. Claude's dialog stands all that time and can be used.
+
+`CardTime` has the rule and `CardTimes` the figures. The broker applies them each time its list changes, for only it knows which card is in front.
+
 ## How it works
 
 `Core` has what is asked (`Ask`: leave for a tool, questions, a plan) and what is said to it (`Answer`), and knows nothing of Claude. `Choices` cannot be made with a question left open or an option that is not there, and the broker passes an answer on only when it fits what was asked; otherwise it lets the hook go.
@@ -46,7 +70,7 @@ In `AgentsFeature`, `AnswerSheet` has the marks, `CardProgress` what was read an
 
 ### What Claude is told
 
-All by the `PermissionRequest` hook that the plugin has already, so nobody has to update a connection.
+All by the `PermissionRequest` hook that the plugin has. A connection of before answers them as well, within its 60 s.
 
 - **Question:** "allow" with `updatedInput`: `questions` as received, and `answers` with a label for each text of a question. Several labels are joined by `, ` in the order of the options, and one with a comma or a quotation mark in it is quoted as JSON, as Claude's own dialog does it. Without the space, or unquoted, Claude takes it for the user's own words.
 - **Approve:** "allow" with the input as received and `setMode` `default` for the session. Without a mode Claude goes back to the one from before planning, which may be "accept edits" or "auto", and tells the hook only that it is planning. A yes to a plan must not let edits through unasked, so the mode is always named, and no other one ever is.
@@ -70,7 +94,7 @@ The file stands at the end, quietly: it is what Claude goes by after a yes.
 
 ## Performance
 
-Nothing is asked for or polled. A plan of 64 KB is on the screen after 0.06 s, one of 300 lines full of marks, the slowest there is, after 0.26 s, and options of 64 KB after 0.19 s, on the Mac of development in a debug build.
+Nothing is asked for or polled. The time that is left is drawn anew once a minute, and each second only in the last one. A plan of 64 KB is on the screen after 0.06 s, one of 300 lines full of marks, the slowest there is, after 0.26 s, and options of 64 KB after 0.19 s, on the Mac of development in a debug build.
 
 ## What was tried
 
@@ -86,7 +110,16 @@ Nothing is asked for or polled. A plan of 64 KB is on the screen after 0.06 s, o
 | A plan approved, "accept edits" before planning | The same as "manually approve edits" by hand; the mode was `default`, and Claude asked about the next edit |
 | Keep planning | Claude was told why and stayed in plan mode |
 | Answered by hand, a question and a plan, here and on the server | The card had nothing left to click after a moment, nothing was sent |
-| Nobody answers | The card went after 60 s, Claude's dialog stayed and could be used |
+| Nobody answers, by the connection of 0.6.1 | The card went after 60 s, Claude's dialog stayed and could be used |
+| A plan approved after three minutes, the built plugin | The same as at once; a permission of another session that had waited behind it came to the front with its 60 s, and its command ran |
+| Answered in the terminal after a minute and a half | "Check in Claude" within a second, the hook was let go, the card went 8 s later |
+| The hub quits after a minute and a half | The hook ended in silence, Claude's dialog stayed and could be used |
+| The hub is killed while a card stands | The same |
+| The screen is locked while six cards stand | All went at once, no hook waited on, every dialog could be used |
+| Ten minutes run out, with a mark made | "The time to answer here is up" after 600 s, for 8 s; nothing was sent, the hook ended, the dialog could be used |
+| The plugin of 0.6.1 with this hub: a question, a plan, a permission | 60 s and a true time, then the same notice; the plan and the permission were answered |
+| The app is replaced while a session runs | That session goes on with 60 s. The next one had ten minutes, without a click: Claude reads the plugin in place |
+| A question through `notch-remote`, answered after two and a half minutes | The same as by hand |
 | Two requests in one message | Each got its own answer, also the one behind Claude's open dialog |
 | An option with an invisible character; plan mode left without a plan | A notice |
 | A question and a plan through the helper `notch-remote`, run on this Mac with a shell in the place of `ssh` | The same as by hand |
@@ -95,6 +128,7 @@ Nothing is asked for or polled. A plan of 64 KB is on the screen after 0.06 s, o
 
 ## Known gaps
 
+- While a plan stands in front, a permission of another session waits behind it, with only the count to tell of it. One of Codex is then back in its terminal after 20 s, before anybody has seen it here.
 - Whoever types in Claude's dialog while the notch answers goes on typing into Claude's prompt, and Return sends that.
 - Claude approves the text that is in the plan's file at that moment. If the file is changed while the card stands, the card shows the text from before, and so does Claude's own dialog.
 - Which options look the same is known only as far as the lists for commands go: `l` and `I`, or `–` and `—`, count as different.

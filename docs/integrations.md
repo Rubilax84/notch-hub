@@ -86,7 +86,7 @@ Not tried: the apps for the desktop and the editors of both, a profile of Codex 
 
 ## Answering Codex
 
-Built. Codex runs the hub's hook (`PermissionRequest`) as Claude does, by a plugin of its own that calls the same `notch-hook` with `--agent codex`. `HookRequests` takes in the requests of all agents that have the hook; what is particular to one is its `HookDialect`: `ClaudeDialect`, `CodexDialect`.
+Built. Codex runs the hub's hook (`PermissionRequest`) as Claude does, by a plugin of its own that calls `notch-hook` with `--agent codex`. `HookRequests` takes in the requests of all agents that have the hook; what is particular to one is its `HookDialect`: `ClaudeDialect`, `CodexDialect`.
 
 Tried on 2026-12-28 with Codex 0.180.0 in a folder of its own, with a small program in place of the model:
 

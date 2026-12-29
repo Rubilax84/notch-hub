@@ -20,7 +20,7 @@ Removing takes all of it away and then the server from the list. Where that fail
 - Such a session cannot be opened from here, so its row is no button and its card offers nothing to open.
 - "Answer Requests from the Notch" and the switch of Sessions count for servers too. With Sessions off, nothing is connected or set up, the line says "Off, as Sessions is.", and the menu can still remove a server.
 - A card of Codex stands 20 s, and for Codex on a server counts what counts for it here: what can be answered, what is a notice only, and that nobody can tell when it waits ([integrations.md](integrations.md)).
-- Claude's questions and plans come from a server too: [questions.md](questions.md). The helper only passes them on, so none has to be updated.
+- Claude's questions and plans come from a server too: [questions.md](questions.md). An earlier helper passes them on as well, but its hook waits only 70 s: such a card stands 60 s, and with "Update Helper" ten minutes, in sessions begun afterwards.
 - Servers do not need the plugin on this Mac.
 
 Not in this version: requests of further logins (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), bringing the terminal tab forward, servers that ask for a password.
@@ -74,10 +74,9 @@ An agent that fails is left as it was before, and the other goes on. When none i
 
 What a script says stands in lines that begin with `notch-hub:`. Greetings and errors around them are not read, and none of the server's words are shown: each failure has a sentence of ours.
 
-| | A card stands | The hook waits | The agent waits for its hook |
-| --- | --- | --- | --- |
-| Claude | 60 s | 70 s | 90 s |
-| Codex, which asks by itself only afterwards | 20 s | 25 s | 30 s |
+How long a card stands, the hook waits and the agent waits for its hook is told [in one table](questions.md#how-long-a-card-stands) for this Mac and for servers.
+
+An older helper that stays, because no agent took the newer plugin in, lays out its own plugins again: it would not know what the newer line says to it. Between the two, for some seconds, the hook of a session that begins just then is silent, and the agent asks.
 
 Whoever changes a `hooks.json` in `helper/plugin` raises the version in the `plugin.json` beside it, or the agent keeps its old copy. Codex then asks anew whether to trust the hook.
 
@@ -85,7 +84,7 @@ Whoever changes a `hooks.json` in `helper/plugin` raises the version in the `plu
 
 The command that starts the helper prints a line before it, `notch-hub:helper=<number>`. All before that line is a greeting of the server's shell and is passed over, up to 64 KiB. The number is what `notch-remote version` tells; the helper of 0.4.0 knows no such word and counts as 0. Whoever changes what the helper does raises `NUMBER` in `helper/src/main.rs` and `HelperStart.newest` in the hub, and the hub then offers "Update Helper". A helper with a higher number, put there by a newer hub on another Mac, is left as it is.
 
-The number also tells which messages to speak: from 3 on `bridge 2`, before that `bridge 1`. So the helpers of 0.4.0 to 0.4.2 go on working for Claude, and are told as earlier ones; Codex comes with "Update Helper". The other way round, the helper of today speaks to an earlier hub as those did.
+The number also tells which messages to speak: from 4 on `bridge 3`, from 3 on `bridge 2`, before that `bridge 1`. So the helpers of 0.4.0 to 0.4.2 go on working for Claude, and are told as earlier ones; Codex comes with "Update Helper". In version 3 a request may say how long its hook waits; an earlier hub would refuse one with a label it does not know, so to that the helper leaves it out. The other way round, the helper of today speaks to an earlier hub as those did.
 
 ### The messages
 
@@ -94,12 +93,12 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 | From the helper | | From the hub | |
 | --- | --- | --- | --- |
 | `H` | hello, with the home folder | `A` | the answer for an id, as it is to be printed |
-| `R` | a request: `KEY=value` labels, an empty one, what the agent said | `L` | let that one go |
+| `R` | a request: `KEY=value` labels, from version 3 on `NOTCH_PATIENCE` among them, an empty one, what the agent said | `L` | let that one go |
 | `C` | the asker has left | `P` | sign of life, every 5 s |
 | `D` | the answer was written whole | | |
 | `G` | there is nobody with that id | | |
 | `S` | the time there (8 bytes, milliseconds since 1970) and all sessions, when something changed | | |
-| `X` | only in version 2: the time there, and all sessions of Codex with its processes, when something changed | | |
+| `X` | from version 2 on: the time there, and all sessions of Codex with its processes, when something changed | | |
 | `T` | another helper has taken over | | |
 | `P` | sign of life, every 5 s | | |
 

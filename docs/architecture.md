@@ -131,7 +131,7 @@ flowchart TD
   Adapter & Others --> RemoteHosts
   RemoteHosts --> Transport
   SSHLine --> RemoteHosts
-  Hook[notch-hook] --> Transport
+  Hook[notch-hook, notch-hook-claude] --> Transport
   App --> QuarF[QuarantineFeature]
   App --> Envai[EnvaiAdapter]
   QuarF --> Quarantine
@@ -155,7 +155,7 @@ flowchart TD
 | `CodexAdapter`, `AntigravityAdapter` | Translate the files in which each keeps its sessions, and Codex's requests ([integrations.md](integrations.md)) | that app changes a format | each other, views |
 | `SystemWatch` | Tell when files change and processes end, which programs run and what they hold open | macOS changes | any agent, views |
 | `Transport` | Carry framed bytes over a Unix socket and check the peer. What runs in an `onCancel` or `onTermination` never waits for a queue or for a lock under which somebody is woken: the runtime holds the task meanwhile, and both would wait for ever. So `SocketServer.serve` stops from a cancellation without waiting, and is over when it returns | the channel changes | what the bytes mean |
-| `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
+| `notch-hook`, `notch-hook-claude` | stdin to socket to stdout. The second is Claude's: the same source, with the time it waits. Codex keeps the first as the user has trusted it ([connect.md](connect.md)) | almost never | Claude's format, decisions |
 | `RemoteHosts` | Requests and sessions from another computer: the messages, one connection, keeping it up; the ports for lines, commands and setting up ([remote-sessions.md](remote-sessions.md)) | the messages or the rules of connecting change | `ssh`, programs, any agent, views |
 | `ServerSetup` | Put the helper on a server and have the agents there take in the plugin, or take all of it away ([remote-sessions.md](remote-sessions.md)) | what is put there changes | `ssh`, any agent, views |
 | `SSHLine` | Carry bytes to another computer, or run a command there, by the user's own `ssh` | `ssh` or how we start it changes | what the bytes mean, the hub |
@@ -211,7 +211,7 @@ enum Answer { case allow, deny, chosen(Choices), approvePlan, keepPlanning }
 enum Delivery { case sent, gone, uncertain }   // never "allowed": a write does not prove Claude applied it
 
 enum CardKind {
-  case answerable(deadline: ContinuousClock.Instant)
+  case answerable(deadline: ContinuousClock.Instant)   // while it is behind another: the last moment its asker waits
   case notice(NoticeReason)                    // no buttons, the hook is already released
 }
 
@@ -263,15 +263,15 @@ enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEven
 
 ## A request, step by step
 
-1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_ENTRYPOINT`, and who asks, if its command line says so (`--agent codex`): a project could set a variable.
+1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_ENTRYPOINT`, how long it waits, and who asks, if its command line says so (`--patience 670`, `--agent codex`): a project could set a variable.
 2. The app acknowledges (target 300 ms). No acknowledgement: the hook exits with 0 and no output.
 3. `ClaudeAdapter` decodes the request. Anything unknown, with a name twice in one JSON object (readers do not agree on which counts), without a folder, too large to show in full (over 64 KB of text, tool and folder included), or from a client that step 1 has not proven becomes a notice. A question (`AskUserQuestion`) or a plan (`ExitPlanMode`) gets a card of its own where it can be answered truly, and else a notice: [questions.md](questions.md). With the request goes the way its answers are written (`AnswerWording`).
 4. `RequestBroker` admits it under the id of its connection. Claude gives no `tool_use_id`, so session and command are never used to match an answer.
 5. On a click the broker checks the deadline and consumes the id, both before its first `await`, then writes once. No retry.
-6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice; news that began before the request came is about an earlier one and does not count. That notice stands 8 s, and goes at once when a later list has the session at work: whoever has answered there need not look again. Any other notice ends when its session leaves `waiting`, or after the time of a card of its agent. The end of a card may be a tenth of a second late, for macOS to wake for it together with other work; a click is held against the clock, not against that timer.
+6. The card ends on: an answer, "Leave to Claude", its deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice; news that began before the request came is about an earlier one and does not count. That notice stands 8 s, and goes at once when a later list has the session at work: whoever has answered there need not look again. A question or a plan whose time is up says so for 8 s ("Answer in Claude"), as soon as it is in front, unless its session has left `waiting`. Any other notice ends when its session leaves `waiting`, or after the time of a permission of its agent. The end of a card may be a tenth of a second late, for macOS to wake for it together with other work; a click is held against the clock, not against that timer.
 7. An answer that was `sent` takes the card away. After `gone` or `uncertain` the card says in one line to check in Claude, behind any request that can still be answered, until it is dismissed or the time of a card is over.
 
-The deadline starts at 60 s, or at the patience of the agent where that is shorter: 20 s for Codex, whose own question comes only after the hook. The hook waits 70 s for an answer, and Claude stops it after 90 s, so the app is the one to end a request. It is tuned per kind of client after step 1.
+The time of a card runs from when it is in front: 60 s, for questions and plans ten minutes. It never goes past what the asker waits, which the hook says with the request; for Codex, whose own question comes only after the hook, that is 20 s. The app is the first to be done with a request, then the hook gives up, and the agent would end it only after that: [the table](questions.md#how-long-a-card-stands).
 
 ## SOLID
 
@@ -318,7 +318,7 @@ macOS has no public way to ask whether a display is in full screen. `CoveredDisp
   - Questions and plans are read and never run, and have [a rule of their own](questions.md#the-words).
 - **The gate:** requests are taken in only while all of this holds: the user wants to answer from the notch, the module that draws the cards runs, a display has room for the hub, the Mac is awake, and the user's session is on the screen (`AnsweringGate`). When one of these ends, every open request goes back to Claude at once and new ones are not held for a moment. The socket stays open, since it is also the lock against a second copy. Changes are carried out one after the other and none is left out, so that off and on again still lets go. A locked screen lets go once and does not shut the gate: that sign is undocumented, and an unlocking never told would shut it for good.
 - **Traces:** commands and file contents stay out of logs, errors and the disk. The closed notch and what VoiceOver says by itself tell only that something is asked.
-- **Limits:** frame size (1 MiB to start), 32 connections, 2 s to send a request. When a client cannot be taken in, as with no file handles left, the server leaves its door for 1 s and tries again, for as long as it takes; open requests go on meanwhile, and whoever comes then is asked by Claude itself. Nothing on the screen says so. A second copy of the app is stopped by a lock taken before it touches the socket.
+- **Limits:** frame size (1 MiB to start), 32 connections, 2 s to send a request, 64 cards of one source. When a client cannot be taken in, as with no file handles left, the server leaves its door for 1 s and tries again, for as long as it takes; open requests go on meanwhile, and whoever comes then is asked by Claude itself. Nothing on the screen says so. A second copy of the app is stopped by a lock taken before it touches the socket.
 - **Not offered:** "always allow" and global hotkeys. A hotkey can hit a card nobody has read.
 
 Accepted risks: whoever may sign with the certificate can make an app the hook trusts, and macOS lets the user decide which programs may. A process of the same user can forge a card or edit Claude's settings, since it already has those rights. The files in `sessions/` are undocumented and may change; then the list is to fall back to `claude agents --json`, refreshed on request and shown with its age (not built).
@@ -360,4 +360,4 @@ Claude Code 2.1.358 in a terminal, 2026-12-28, the installed plugin, each button
 
 - The built app with a request from the desktop app, over a real sleep of the Mac, and with VoiceOver by ear.
 - The cases of step 1 marked as not tested.
-- The final values of 60 s, 300 ms, 0.4 s and 1 MiB.
+- The final values of 300 ms, 0.4 s and 1 MiB.
