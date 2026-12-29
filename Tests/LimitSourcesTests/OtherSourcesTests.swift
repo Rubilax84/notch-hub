@@ -7,7 +7,13 @@ import TestSupport
 
 private func ask(_ source: some LimitSource) async -> [LimitReading] {
     var all: [LimitReading] = []
-    for question in source.questions() { all += await question.ask() }
+    for question in source.questions() { all += await question.ask().readings }
+    return all
+}
+
+private func answers(_ source: some LimitSource) async -> [LimitAnswer] {
+    var all: [LimitAnswer] = []
+    for question in source.questions() { all.append(await question.ask()) }
     return all
 }
 
@@ -18,7 +24,7 @@ struct CodexLimitSourceTests {
     private let home: FakeHome
     init() throws {
         home = try FakeHome()
-        try home.make(".codex")
+        try home.useCodex()
     }
 
     private static let snapshot = #"{"limitId":"codex","limitName":null,"primary":{"usedPercent":12,"windowDurationMins":300,"resetsAt":1798404000},"secondary":{"usedPercent":34,"windowDurationMins":10080,"resetsAt":1798542000}}"#
@@ -49,13 +55,28 @@ struct CodexLimitSourceTests {
     @Test func oneThatFailsHangsOrIsNotThereTellsNothing() async throws {
         let source = CodexLimitSource(programs: home.programs(), limit: .milliseconds(500))
         #expect(source.questions().isEmpty)
-        for script in [server(#"{"error":{"code":-32600,"message":"authentication required"},"id":2}"#), "exit 1", "cat > /dev/null", server("junk"), server(reply(#"{"rateLimits":{}}"#))] {
+        for script in [server(#"{"error":{"code":-32603,"message":"failed to fetch"},"id":2}"#), server(#"{"error":{},"id":2}"#), "exit 1", "cat > /dev/null", server("junk"), server(reply("{}"))] {
             try home.program("codex", script)
-            #expect(source.questions().count == 1)
-            #expect(await ask(source).isEmpty, "\(script)")
+            #expect(await answers(source) == [.silent], "\(script)")
         }
+    }
+
+    @Test(arguments: [#"{"error":{"code":-32600,"message":"authentication required"},"id":2}"#, #"{"id":2,"result":{"rateLimits":{}}}"#])
+    func toHaveNoLimitsIsAnAnswer(said: String) async throws {
+        try home.program("codex", server(said))
+        #expect(await answers(CodexLimitSource(programs: home.programs())) == [.told([])])
+    }
+
+    @Test func onlyWhoeverWorksWithItIsAsked() throws {
+        try home.program("codex", "touch $HOME/started")
+        let source = CodexLimitSource(programs: home.programs())
+        #expect(source.questions().count == 1)
+        try FileManager.default.removeItem(at: home.folder.file(".codex/sessions"))
+        #expect(source.questions().isEmpty)
+        try home.useCodex(32)
+        #expect(source.questions().isEmpty, "not for a month")
         try FileManager.default.removeItem(at: home.folder.file(".codex"))
-        #expect(source.questions().isEmpty, "whoever has never used it")
+        #expect(source.questions().isEmpty && home.read("started") == nil)
     }
 
     @Test func theAnswerIsFoundOnlyWhenItIsWhole() {
@@ -64,7 +85,7 @@ struct CodexLimitSourceTests {
         #expect(windows(Self.noise + "\n" + answer + "\n")?.count == 2)
         #expect(windows(#"{"id":2,"method":"item/requestApproval"}"# + "\n") == nil, "a question of the server's own has an id too")
         #expect(windows(#"{"id":"2"}"# + "\n") == nil)
-        #expect(windows(reply("{}") + "\n") == [])
+        #expect(RateLimitsReply(in: Data((reply("{}") + "\n").utf8)) != nil && windows(reply("{}") + "\n") == nil, "it has answered, and nothing we understand")
     }
 
     @Test func everyLimitIsTakenWithItsModels() {
@@ -84,7 +105,8 @@ struct AntigravityLimitSourceTests {
     private let home: FakeHome
     init() throws {
         home = try FakeHome()
-        try home.make(".gemini/antigravity-cli")
+        try home.make(".gemini/antigravity-cli/conversations")
+        try home.write(".gemini/antigravity-cli/conversations/a.db", "")
     }
 
     private static let said = """
@@ -113,12 +135,26 @@ struct AntigravityLimitSourceTests {
     @Test func oneThatFailsHangsOrIsNotThereTellsNothing() async throws {
         let source = AntigravityLimitSource(programs: home.programs(), limit: .milliseconds(500))
         #expect(source.questions().isEmpty)
-        for script in ["echo 'Please sign in'; exit 1", printing(Self.said) + "\nexit 1", "sleep 60", printing("not signed in"), printing(#"{"status":"ERROR"}"#), printing(#"{"command":{"data":{"groups":[]}}}"#)] {
+        let strange = #"{"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"window":"soon"}]}]}}}"#
+        for script in ["echo 'Please sign in'; exit 1", printing(Self.said) + "\nexit 1", "sleep 60", printing("not signed in"), printing(#"{"status":"ERROR"}"#), printing(strange)] {
             try home.program("agy", script)
-            #expect(source.questions().count == 1)
-            #expect(await ask(source).isEmpty, "\(script)")
+            #expect(await answers(source) == [.silent], "\(script)")
         }
+    }
+
+    @Test(arguments: [#"{"command":{"data":{"groups":[]}}}"#, #"{"command":{"data":{"groups":[{"name":"Gemini Models"},{"name":"Other","buckets":[]}]}}}"#])
+    func toHaveNoLimitsIsAnAnswer(said: String) async throws {
+        try home.program("agy", printing(said))
+        #expect(await answers(AntigravityLimitSource(programs: home.programs())) == [.told([])])
+    }
+
+    @Test func onlyWhoeverWorksWithItIsAsked() throws {
+        try home.program("agy", "touch $HOME/started")
+        let source = AntigravityLimitSource(programs: home.programs())
+        #expect(source.questions().count == 1)
+        try home.setAge(".gemini/antigravity-cli/conversations/a.db", days: 31)
+        #expect(source.questions().isEmpty, "not for a month")
         try FileManager.default.removeItem(at: home.folder.file(".gemini"))
-        #expect(source.questions().isEmpty, "whoever has never used it")
+        #expect(source.questions().isEmpty && home.read("started") == nil)
     }
 }

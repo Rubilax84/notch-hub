@@ -2,7 +2,7 @@ import HubStyle
 import Limits
 import SwiftUI
 
-/// Half a tile: rings for those nearest to their limit. To look at it is what has the figures asked for.
+/// Half a tile: rings for those nearest to their limit. While it is on the screen the figures are kept up to date.
 struct LimitsTile: View {
     static let room = 4
     let store: LimitsStore
@@ -29,7 +29,7 @@ struct LimitsTile: View {
         }
         .frame(minHeight: 150, maxHeight: .infinity, alignment: .top)
         .accessibilityHidden(true) // the tile is one button, and says it all
-        .task { store.request() }
+        .task { await store.watch() }
     }
 
     /// What the rings do not tell: how old the oldest of them is, once that matters, or else that there are more.

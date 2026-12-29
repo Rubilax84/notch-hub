@@ -1,4 +1,5 @@
 import AgentLink
+import CodexProgram
 import Foundation
 import Programs
 
@@ -8,13 +9,12 @@ public struct CodexLinker: AgentLinker {
     static let catalogue = "notch-hub-local", plugin = "notch-hub@" + catalogue
     /// Codex has one login, in its usual folder.
     static let login = "codex"
-    /// In days.
-    private static let lately = 30
 
     /// Holds the catalogue and the plugin, as `build-app.sh` lays them out.
     private let folder: URL
     private let version: String
     private let programs: LocalPrograms
+    private var mine: CodexFolder { CodexFolder(home: programs.home) }
     private let limit: Duration
 
     /// `nil` where there is no plugin in `folder`. `limit` is for each command.
@@ -31,10 +31,10 @@ public struct CodexLinker: AgentLinker {
 
     public func logins() async -> [AgentLogin] {
         guard let list = await list() else { return [] }
-        return [AgentLogin(id: Self.login, name: nil, isLinked: list.runs(Self.plugin, version: version), isOutdated: list.runs(Self.plugin), isInUse: isInUse)]
+        return [AgentLogin(id: Self.login, name: nil, isLinked: list.runs(Self.plugin, version: version), isOutdated: list.runs(Self.plugin), isInUse: mine.isInUse)]
     }
 
-    public func absence() -> AgentAbsence { programs.find("codex") == nil ? .missing : hasFolder ? .silent : .unused }
+    public func absence() -> AgentAbsence { programs.find("codex") == nil ? .missing : mine.isThere ? .silent : .unused }
 
     public func link(_ id: AgentLogin.ID) async -> Bool {
         if await !run(["marketplace", "add", folder.path]) {
@@ -51,26 +51,13 @@ public struct CodexLinker: AgentLinker {
         return await list()?.has(Self.plugin) == false
     }
 
-    /// Codex puts each session into a folder for the day it was begun on.
-    private var isInUse: Bool {
-        let calendar = Calendar(identifier: .gregorian), sessions = programs.home.appending(path: ".codex/sessions")
-        return (0...Self.lately).contains { days in
-            guard let day = calendar.date(byAdding: .day, value: -days, to: .now) else { return false }
-            let parts = calendar.dateComponents([.year, .month, .day], from: day)
-            let path = String(format: "%04d/%02d/%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-            return FileManager.default.fileExists(atPath: sessions.appending(path: path).path)
-        }
-    }
-
-    private var hasFolder: Bool { FileManager.default.fileExists(atPath: programs.home.appending(path: ".codex").path) }
-
     /// Of our own catalogue only: for the others Codex 0.180 asks its server, and where that does not answer it waits for minutes.
     private func list() async -> PluginList? { await call(["list", "--json", "--marketplace", Self.catalogue]).flatMap(PluginList.init) }
     private func run(_ arguments: [String]) async -> Bool { await call(arguments) != nil }
 
     /// `nil` also where there is no Codex, or it has never been used: it would make its folder by being asked.
     private func call(_ arguments: [String]) async -> Data? {
-        guard let codex = programs.find("codex"), hasFolder else { return nil }
+        guard let codex = programs.find("codex"), mine.isThere else { return nil }
         return await ProgramCall(codex, ["plugin"] + arguments, environment: programs.environment(for: codex), within: limit).answer()
     }
 }

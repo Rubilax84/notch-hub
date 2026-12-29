@@ -6,11 +6,11 @@ Status: built, a module by [modules.md](modules.md), for version 1.1.
 
 - **Tile, half as wide as the hub:** two rings for each agent and login, outside the week, inside the short window, with the percentage of the fuller one and a name: the login's, or the agent's where it has only the usual one. Beside "Limits" stands "used", for a percentage alone may as well be what is left. Those nearest to their limit come first, four at most, then "2 more" in the corner. If a figure is old, its age stands there instead, that of the oldest.
 - **Page:** a tile for each agent and login with every window it has told of, also those of single models: a bar, the percentage and when it starts anew. A figure that is old tells its age. Over the first figures stands "used".
-- **Closed notch:** nothing while there is enough. From 90% a small gauge, below a request and a waiting session in importance. It never opens the notch, and it is gone once its window has started anew.
+- **Closed notch:** nothing while there is enough. From 90% a small gauge, below a request and a waiting session in importance. It never opens the notch, and it is gone once its window has started anew, or once the hub has been open with it: nothing can be done about a limit, and for days it would stand before agents at work. It comes again only when another limit gets there, or this one has begun anew and is near its end once more. In the open hub it stays as it is.
 - **Only the ring that is near its limit changes its colour**, yellow from 90% and red at 100%; the percentage says the same without it. It reads 100% only when nothing is left. Otherwise an agent has its own colours (`AgentColors`); one that is not known there, and every further login, gets a pair by its name, always the same.
 - **Several limits of one kind** (Claude's week for all models and the one of a single model, Antigravity's two groups of models): the rings and the gauge show the fullest, the page all of them, with the names of their models.
 - An agent that gives no figure is left out. A figure older than 5 minutes tells its age, one whose source does not tell says "age unknown", and one that is 5 hours old is dropped: a short window is another one by then. A window that has started anew is not shown.
-- When nobody gave a figure, one quiet line says so. With no agent that can be asked, the tile is not there.
+- When the figures could not be had, one quiet line says so. The tile is not there where no agent can be asked, and where all have answered and none of them has a limit, as with a key in place of an account.
 
 ## Where the figures come from
 
@@ -25,7 +25,8 @@ All three were tried for real on 2026-12-27, and their figures agreed with those
 | `AntigravityLimits` | `agy --log-file=/dev/null usage --json` | JSON with a share that is *left*. One login for the whole Mac |
 
 - **For each agent and login the freshest figure wins.** One without an age never wins over a dated one, and is shown only while there is no other.
-- Codex and Antigravity are asked only when their folder is in the home folder, so that nobody who never used them finds one there because of us. Not signed in, they answer with an error and open nothing (tried with an empty home folder).
+- **Only an agent that somebody works with is asked:** one with a session in the last 30 days, by the rule that also decides whether it is offered to be connected (`RecentUse` in `Programs`). Each says it by what it leaves behind: Claude by `history.jsonl` or a file of a session in `projects`, for each login; Codex by the folder it makes for each day; Antigravity by its files in `conversations`. Only names and dates are looked at. To be asked for the limits leaves none of these, so an agent does not stay in use because of us. Nor does anybody who never used one find its folder there.
+- **To have no limits is an answer** (`LimitAnswer.told([])`), to fail is none (`.silent`). Codex says the first with the error -32600, when it has a key in place of an account or nobody is signed in. What is not understood counts as a failure.
 - Text that does not match what is expected gives no figure, never a guessed one.
 - **The asking Claude is not a session.** It writes `sessions/<pid>.json` for a second in spite of `--no-session-persistence`. The list of sessions leaves out every Claude that the hub has started itself, also through envai.
 - **envai was tried as a fourth source and left out.** It told nothing that the agents did not, lacked two windows, asked the same agents a second time, and version 0.50.0 uses Claude's login itself. It can come back as one more adapter.
@@ -41,23 +42,24 @@ flowchart TD
 ```
 
 - `Limits` has the rules and the port, `LimitSource`: which questions there are now, each of one program. It is a target of its own and not a part of `Core`, which is about sessions and answers and changes for other reasons. `LimitBook` keeps the freshest figure of each owner, `LimitSurvey` asks a few programs at a time.
+- `LimitWarnings` knows which limits near their end the closed notch has still to tell of.
 - `LimitLedger`, in the feature, is the book and beside each of its lines all windows of the reading it was made of, since a `LimitLine` has only the fullest of each kind.
 - `Programs` finds a program and asks it something. It knows no agent.
 - An adapter knows one program and its format. Another agent is one more adapter and one line in `App/LimitsModule.swift`.
 - `App` hands Claude's folders to `ClaudeLimits`, from the same search that the list of sessions uses. To depend on `ClaudeAdapter` for them would bring sockets and hooks along.
-- The view only requests figures. `run` asks, so closing the hub does not break an asking off; its time limit does, or turning the module off.
+- The opening of the hub and the views only request figures. `run` asks, so closing the hub does not break an asking off; its time limit does, or turning the module off.
 
 ## When it asks
 
-- When the tile or the page comes on the screen and the last asking was 5 minutes ago or more, or a window has started anew since. Never by itself, never twice at once, at most three programs side by side. The figures from before stay meanwhile, and each answer is shown as it comes.
+- When the hub is opened, also where the tile is not there, and the last asking was 5 minutes ago or more, or a window has started anew since. Where none of them could tell anything, as before the network is there, 30 seconds are enough. While the tile or the page is on the screen it is asked again every 5 minutes (`LimitPace`). Never while the hub is closed, never twice at once, at most three programs side by side. The figures from before stay meanwhile, and each answer is shown as it comes.
 - The gauge of the closed notch lives on those same figures, so it can be late: whoever does not open the hub is not warned.
 - **Nothing is repeated.** One wait is held while there are figures: until the next moment at which one of them passes away. It starts no program. The time the Mac sleeps counts, so what passed meanwhile is put right on waking.
-- Which agents are here is looked up when the module starts and at every asking. Where there was none at all, the tile is not there and nobody can ask, so the first agent to be installed is noticed at the next start of the hub.
+- Which agents are here is looked up when the module starts and at every asking. Where there was none at all, the next opening of the hub looks again.
 - Asking once more after a session ends would keep the gauge fresher, and would tie this module to the sessions. It could come through the frame: `ModuleHub` would tell all modules that something in another one is over, without saying what, and this one would treat it like an opening.
 
 ## Performance
 
-Measured on 2026-12-27. Closed: no program, one sleeping task. Each opening after 5 minutes:
+Measured on 2026-12-27. Closed: no program, one sleeping task. Each opening after 5 minutes, and every 5 minutes while the hub stays open:
 
 | | Takes | Of the processor |
 | --- | --- | --- |
@@ -82,6 +84,6 @@ To look which agents are here takes about 9 ms, off the main thread. Time limits
 
 ## Tests
 
-`swift test --filter 'LimitsTests|LimitSourcesTests|LimitsFeatureTests'`: scripts stand in for the agents. Each source: present, missing, failing, hanging, broken output. The freshest of several, in either order. Claude's text in an unknown wording. A window that has started anew; 89, 90 and 100%; two openings in a row make one asking.
+`swift test --filter 'LimitsTests|LimitSourcesTests|LimitsFeatureTests'`: scripts stand in for the agents. Each source: present, missing, failing, hanging, broken output. The freshest of several, in either order. Claude's text in an unknown wording. A window that has started anew; 89, 90 and 100%; two openings in a row make one asking. An agent out of use, one without limits, one that fails.
 
 By hand: `NOTCH_LIVE=1 swift test --filter LiveLimits` asks the real programs and prints the figures, `NOTCH_PICTURES=<folder> swift test --filter LimitPictures` draws the tile and the page in the real shell.

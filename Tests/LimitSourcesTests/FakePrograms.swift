@@ -16,6 +16,13 @@ struct FakeHome {
     func write(_ path: String, _ text: String) throws { try Data(text.utf8).write(to: folder.file(path)) }
     func read(_ path: String) -> String? { try? String(contentsOf: folder.file(path), encoding: .utf8) }
 
+    /// As Codex does with the first session of a day.
+    func useCodex(_ days: Int = 0) throws { try make(".codex/sessions/" + dayFolder(days)) }
+
+    func setAge(_ path: String, days: Double) throws {
+        try FileManager.default.setAttributes([.modificationDate: Date.now - days * 86_400], ofItemAtPath: folder.file(path).path)
+    }
+
     func program(_ name: String, _ script: String, in place: String = "bin") throws {
         try make(place)
         try write("\(place)/\(name)", "#!/bin/sh\n\(script)\n")

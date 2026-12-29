@@ -315,9 +315,9 @@ private struct Agents: LimitSource {
                 ]
                 return LimitReading(owner: LimitOwner(agent: agent, profile: profile), windows: windows.compactMap(\.self), asOf: .now)
             }
-            return [
+            return .told([
                 reading("Claude", nil, 44, isNear ? 100 : 59), reading("Claude", "work", 93, 41), reading("Codex", nil, 30, 12), reading("Antigravity", nil, 10, 25),
-            ] + (isNear ? [reading("Claude", "a-client-with-a-long-name", 3, 5)] : [])
+            ] + (isNear ? [reading("Claude", "a-client-with-a-long-name", 3, 5)] : []))
         }]
     }
 }

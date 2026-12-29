@@ -19,8 +19,8 @@ struct LiveLimits {
             let looked = ContinuousClock.now, questions = source.questions()
             print("PRINT", type(of: source), questions.count, "to ask, found in", looked.duration(to: .now))
             for question in questions {
-                let began = ContinuousClock.now, readings = await question.ask()
-                print("PRINT", type(of: source), began.duration(to: .now), readings.isEmpty ? "nothing" : "")
+                let began = ContinuousClock.now, answer = await question.ask(), readings = answer.readings
+                print("PRINT", type(of: source), began.duration(to: .now), answer == .silent ? "silent" : readings.isEmpty ? "no limits" : "")
                 for reading in readings {
                     print("PRINT   ", reading.owner.agent, reading.owner.profile ?? "-", "as of", reading.asOf?.formatted(.iso8601) ?? "unknown")
                     for window in reading.windows { print("PRINT       ", window.minutes, window.models ?? "all", "\(window.percent)%", window.resets?.formatted(.iso8601) ?? "-") }

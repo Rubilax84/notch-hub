@@ -100,13 +100,15 @@ struct ClaudeLimitSourceTests {
         try home.make(".claude-work")
         try home.write(".claude-work/.claude.json", Self.account)
         try home.write(".claude.json", Self.account)
+        try home.make(".claude")
+        for folder in [".claude", ".claude-work"] { try home.write("\(folder)/history.jsonl", "") }
     }
 
     private func readings(_ script: String, profile name: String? = "work", limit: Duration = .seconds(20), environment: [String: String] = [:]) async throws -> [LimitReading] {
         try home.program("claude", script)
         let profile = ClaudeProfile(folder: home.folder.file(name.map { ".claude-\($0)" } ?? ".claude"), name: name)
         var all: [LimitReading] = []
-        for question in ClaudeLimitSource(profiles: { [profile] }, programs: home.programs(environment), limit: limit).questions() { all += await question.ask() }
+        for question in ClaudeLimitSource(profiles: { [profile] }, programs: home.programs(environment), limit: limit).questions() { all += await question.ask().readings }
         return all
     }
 
@@ -149,11 +151,38 @@ struct ClaudeLimitSourceTests {
         for other in ["", "{", "[]", #"{"is_error":false}"#, #"{"result":"x"}"#, #"{"is_error":false,"result":"Unknown command: /usage"}"#] {
             #expect(try await readings(printing(other)).isEmpty, "\(other)")
         }
+        let profile = ClaudeProfile(folder: home.folder.file(".claude-work"), name: "work"), source = ClaudeLimitSource(profiles: { [profile] }, programs: home.programs())
+        for script in ["exit 1", printing(#"{"is_error":false,"result":"Unknown command: /usage"}"#)] {
+            try home.program("claude", script)
+            #expect(await source.questions().first?.ask() == .silent, "none of it says that there is no limit")
+        }
+    }
+
+    /// A login that was tried once and never again costs a program at each look otherwise.
+    @Test func aLoginThatNobodyWorksWithIsNotAsked() throws {
+        try home.program("claude", "touch $HOME/started")
+        let profile = ClaudeProfile(folder: home.folder.file(".claude-work"), name: "work"), source = ClaudeLimitSource(profiles: { [profile] }, programs: home.programs())
+        #expect(source.questions().count == 1)
+        try home.setAge(".claude-work/history.jsonl", days: 31)
+        #expect(source.questions().isEmpty)
+        try home.make(".claude-work/projects/-a")
+        try home.write(".claude-work/projects/-a/notes.txt", "")
+        #expect(source.questions().isEmpty, "not a session")
+        try home.write(".claude-work/projects/-a/x.jsonl", "")
+        #expect(source.questions().count == 1, "written by an app that keeps no history")
+        try home.setAge(".claude-work/projects/-a/x.jsonl", days: 29)
+        #expect(source.questions().count == 1)
+        try FileManager.default.removeItem(at: home.folder.file(".claude-work/history.jsonl"))
+        try home.setAge(".claude-work/projects/-a/x.jsonl", days: 31)
+        #expect(source.questions().isEmpty && home.read("started") == nil)
     }
 
     @Test func onlyProfilesWithAnAccountAreAsked() throws {
         let profiles = ["work", "key", "broken", "none"].map { (name: String) in ClaudeProfile(folder: home.folder.file(".claude-\(name)"), name: name) }
-        for name in ["key", "broken"] { try home.make(".claude-\(name)") }
+        for name in ["key", "broken"] {
+            try home.make(".claude-\(name)")
+            try home.write(".claude-\(name)/history.jsonl", "")
+        }
         try home.write(".claude-key/.claude.json", #"{"oauthAccount":null,"cachedUsageUtilization":{}}"#)
         try home.write(".claude-broken/.claude.json", "{")
         let source = ClaudeLimitSource(profiles: { profiles }, programs: home.programs())

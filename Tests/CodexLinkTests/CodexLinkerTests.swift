@@ -54,9 +54,7 @@ struct CodexLinkerTests {
     func isInUseWithASessionOfLate(days: Int, isInUse: Bool) async throws {
         let linker = try linker()
         #expect(await linker.logins().map(\.isInUse) == [false])
-        let day = Date.now.addingTimeInterval(-86_400 * Double(days)).formatted(Date.VerbatimFormatStyle(
-            format: "\(year: .defaultDigits)/\(month: .twoDigits)/\(day: .twoDigits)", timeZone: .current, calendar: Calendar(identifier: .gregorian)))
-        try home.write(".codex/sessions/\(day)/rollout-x.jsonl")
+        try home.write(".codex/sessions/\(dayFolder(days))/rollout-x.jsonl")
         #expect(await linker.logins().map(\.isInUse) == [isInUse])
     }
 

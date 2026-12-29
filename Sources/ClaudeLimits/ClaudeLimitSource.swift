@@ -23,20 +23,20 @@ public struct ClaudeLimitSource: LimitSource {
 
     public func questions() -> [LimitQuestion] {
         guard let claude = ClaudeProgram(programs) else { return [] }
-        return profiles().filter { AccountFile(of: $0)?.isSignedIn == true }.map { profile in
+        return profiles().filter { AccountFile(of: $0)?.isSignedIn == true && $0.isInUse }.map { profile in
             LimitQuestion { await ask(claude, of: profile) }
         }
     }
 
-    private func ask(_ claude: ClaudeProgram, of profile: ClaudeProfile) async -> [LimitReading] {
+    private func ask(_ claude: ClaudeProgram, of profile: ClaudeProfile) async -> LimitAnswer {
         let call = claude.call(Self.arguments, for: profile, with: ["TZ": "UTC"], within: limit)
         guard let printed = await call.answer(), let answer = try? JSONDecoder().decode(Answer.self, from: printed), !answer.is_error
-        else { return [] }
+        else { return .silent }
         let windows = UsageText(answer.result, now: .now).windows
-        guard !windows.isEmpty else { return [] }
+        guard !windows.isEmpty else { return .silent }
         // Where the person has switched off what is not needed, Claude repeats what it was told before, which has its date.
         let asOf = AccountFile(of: profile)?.fetched ?? .now
-        return [LimitReading(owner: LimitOwner(agent: "Claude", profile: profile.name), windows: windows, asOf: asOf)]
+        return .told([LimitReading(owner: LimitOwner(agent: "Claude", profile: profile.name), windows: windows, asOf: asOf)])
     }
 
     private struct Answer: Decodable {

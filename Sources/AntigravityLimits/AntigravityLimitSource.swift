@@ -13,18 +13,17 @@ public struct AntigravityLimitSource: LimitSource {
         self.limit = limit
     }
 
-    /// Nothing for someone who has never used it: starting it would leave its folder behind.
+    /// Nothing for someone who does not use it: starting it would leave its folder behind, and nobody wants to know.
+    /// It writes each conversation into a file of its own; to be asked for the limits leaves none.
     public func questions() -> [LimitQuestion] {
-        guard let agy = programs.find("agy"),
-              FileManager.default.fileExists(atPath: programs.home.appending(path: ".gemini/antigravity-cli").path) else { return [] }
+        guard let agy = programs.find("agy"), RecentUse.wrote(in: programs.home.appending(path: ".gemini/antigravity-cli/conversations")) else { return [] }
         return [LimitQuestion { await ask(agy) }]
     }
 
-    private func ask(_ agy: URL) async -> [LimitReading] {
+    private func ask(_ agy: URL) async -> LimitAnswer {
         // It would keep a log of each time otherwise.
         let call = ProgramCall(agy, ["--log-file=/dev/null", "usage", "--json"], environment: programs.environment(for: agy), within: limit)
-        guard let printed = await call.answer() else { return [] }
-        let windows = QuotaAnswer.windows(in: printed)
-        return windows.isEmpty ? [] : [LimitReading(owner: LimitOwner(agent: "Antigravity"), windows: windows, asOf: .now)]
+        guard let printed = await call.answer(), let windows = QuotaAnswer.windows(in: printed) else { return .silent }
+        return .told(windows.isEmpty ? [] : [LimitReading(owner: LimitOwner(agent: "Antigravity"), windows: windows, asOf: .now)])
     }
 }

@@ -1,3 +1,4 @@
+import CodexProgram
 import Foundation
 import Limits
 import Programs
@@ -21,19 +22,18 @@ public struct CodexLimitSource: LimitSource {
         self.limit = limit
     }
 
-    /// Nothing for someone who has never used it: starting it would leave its folder behind.
+    /// Nothing for someone who does not use it: starting it would leave its folder behind, and nobody wants to know.
     public func questions() -> [LimitQuestion] {
-        guard let codex = programs.find("codex"), FileManager.default.fileExists(atPath: programs.home.appending(path: ".codex").path)
-        else { return [] }
+        guard let codex = programs.find("codex"), CodexFolder(home: programs.home).isInUse else { return [] }
         return [LimitQuestion { await ask(codex) }]
     }
 
-    private func ask(_ codex: URL) async -> [LimitReading] {
+    private func ask(_ codex: URL) async -> LimitAnswer {
         let call = ProgramCall(
             codex, ["app-server"], environment: programs.environment(for: codex), input: Data(Self.conversation.utf8), within: limit,
             until: { RateLimitsReply(in: $0) != nil }
         )
-        guard let printed = await call.answer(), let windows = RateLimitsReply(in: printed)?.windows, !windows.isEmpty else { return [] }
-        return [LimitReading(owner: LimitOwner(agent: "Codex"), windows: windows, asOf: .now)]
+        guard let printed = await call.answer(), let windows = RateLimitsReply(in: printed)?.windows else { return .silent }
+        return .told(windows.isEmpty ? [] : [LimitReading(owner: LimitOwner(agent: "Codex"), windows: windows, asOf: .now)])
     }
 }

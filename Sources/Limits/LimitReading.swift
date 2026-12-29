@@ -43,7 +43,7 @@ public struct LimitWindow: Hashable, Sendable {
     func isCurrent(at now: Date) -> Bool { resets.map { $0 > now } ?? true }
 
     /// The fuller one. Of two as full, the one that lasts longer: it is the one that holds the user up.
-    static func isLess(_ a: LimitWindow, _ b: LimitWindow) -> Bool {
+    public static func isLess(_ a: LimitWindow, _ b: LimitWindow) -> Bool {
         (a.percent, a.resets ?? .distantPast) < (b.percent, b.resets ?? .distantPast)
     }
 }

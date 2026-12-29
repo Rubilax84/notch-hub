@@ -32,7 +32,7 @@ struct ClaudeLinkerTests {
         home = try ScratchHome()
         try home.write("hub/.claude-plugin/marketplace.json", "{}")
         try home.write("hub/plugin/.claude-plugin/plugin.json", #"{"version":"2"}"#)
-        try home.write(".claude/x")
+        try home.write(".claude/history.jsonl")
         try home.write(".claude.json", "{}")
         try claude()
     }
@@ -110,6 +110,12 @@ struct ClaudeLinkerTests {
         #expect(log.count == 2)
         #expect(try await linker(["work", "backup"]).link(home.url.appending(path: ".claude-backup").path) == false)
         #expect(log.count == 2)
+    }
+
+    @Test func aLoginWithoutASessionOfLateIsNotInUse() async throws {
+        #expect(try await linker().logins().map(\.isInUse) == [true])
+        try FileManager.default.setAttributes([.modificationDate: Date.now - 31 * 86_400], ofItemAtPath: home.url.appending(path: ".claude/history.jsonl").path)
+        #expect(try await linker().logins().map(\.isInUse) == [false])
     }
 
     @Test func aLoginThatDoesNotAnswerIsLeftOut() async throws {

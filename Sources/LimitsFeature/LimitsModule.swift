@@ -7,8 +7,9 @@ extension HubModule {
     /// How much of its allowance each coding agent has used.
     public static func limits(_ store: LimitsStore, changes: ModuleChanges) -> HubModule {
         HubModule(
-            id: ID("limits"), name: "Limits", changes: changes, run: { await store.follow() }, glance: { Glance(store.lines) },
-            section: ModuleSection(tiles: { store.hasSource || !store.lines.isEmpty ? [.limits(store)] : [] }) { _ in LimitsPage(store: store) }
+            id: ID("limits"), name: "Limits", changes: changes, run: { await store.follow() }, glance: { store.warning.map(Glance.init) },
+            section: ModuleSection(tiles: { store.isShown ? [.limits(store)] : [] }, seen: { store.markSeen() }) { _ in LimitsPage(store: store) },
+            opened: { store.request() }
         )
     }
 }
@@ -22,14 +23,13 @@ extension ModuleTile {
 }
 
 extension Glance {
-    /// Only for the one that is nearest to its limit, and only when it is near.
-    init?(_ lines: [LimitLine]) {
-        guard let first = lines.first, first.front.isNear else { return nil }
-        let words = "\([first.owner.agent, first.owner.profile].compactMap(\.self).joined(separator: " ")) \(first.front.percent)%"
+    init(_ warning: LimitWarning) {
+        let owner = warning.owner, percent = warning.window.percent
+        let words = "\([owner.agent, owner.profile].compactMap(\.self).joined(separator: " ")) \(percent)%"
         self.init(
-            urgency: .warning, symbol: "gauge.with.needle.fill", color: first.front.color, text: first.front.percent.formatted(),
-            words: words, label: "\(first.owner.agent) has used \(first.front.percent) percent of its limit",
-            note: Note(id: "\(first.owner.agent) \(first.owner.profile ?? "") \(first.front.percent / 10)", title: words, detail: "Limit") // near, and again when it is used up
+            urgency: .warning, symbol: "gauge.with.needle.fill", color: warning.window.color, text: percent.formatted(),
+            words: words, label: "\(owner.agent) has used \(percent) percent of its limit",
+            note: Note(id: "\(owner.agent) \(owner.profile ?? "") \(percent / 10)", title: words, detail: "Limit") // near, and again when it is used up
         )
     }
 }

@@ -103,6 +103,7 @@ flowchart TD
   ClaudeLink --> ServerSetup
   ClaudeLink & Sources --> ClaudeProgram
   CodexLink --> AgentLink
+  CodexLink & Sources --> CodexProgram
   CodexLink --> ServerSetup
   ServerSetup --> RemoteHosts
   SparkleUpdates --> UpdateFeature
@@ -168,8 +169,9 @@ flowchart TD
 | `Limits` | Which figure of an allowance counts, and the port they come through ([limits.md](limits.md)) | the rules of limits change | any agent, programs, views |
 | `Programs` | Find a program, ask it something and end it | starting programs changes | any agent, what the answer means |
 | `ClaudeLimits`, `CodexLimits`, `AntigravityLimits` | Ask one program and translate its answer | that program changes | each other, views |
-| `ClaudeProgram` | Start Claude Code for one of its logins | how Claude is told its login changes | what it is asked, the hub, views |
+| `ClaudeProgram` | Start Claude Code for one of its logins, and tell whether somebody works with it | how Claude is told its login, or where it keeps its sessions, changes | what it is asked, the hub, views |
 | `AgentLink` | The port for connecting an agent to the notch ([connect.md](connect.md)) | what the hub must know of a login changes | any agent, programs, views |
+| `CodexProgram` | Tell whether somebody works with Codex | where it keeps its sessions changes | what it is asked, the hub, views |
 | `ClaudeLink`, `CodexLink` | Have the agent take in the plugin, or give it up, by its own commands, here and on a server | those commands change | each other, views, the hub |
 | `LinkFeature` | Offer the connection and show how it went | the offer changes | Claude, programs |
 | `UpdateFeature` | The port to whoever updates the app, and the line in the hub ([updates.md](updates.md)) | what is shown of an update changes | Sparkle |

@@ -9,12 +9,14 @@ import Synchronization
 
 /// Agents that say what a test wants, when it wants it.
 final class FakeAgents: LimitSource {
-    private struct State { var isHere = true, asked = 0, answers: [[LimitReading]] = [[]], heldFrom = Int.max }
+    private struct State { var isHere = true, asked = 0, answers: [[LimitReading]] = [[]], hasNone = false, heldFrom = Int.max }
     private let state = Mutex(State())
 
     var asked: Int { state.withLock { $0.asked } }
-    /// Each of the answers belongs to a program of its own.
-    func say(_ answers: [LimitReading]...) { state.withLock { $0.answers = answers } }
+    /// Each of the answers belongs to a program of its own. An empty one could not find out.
+    func say(_ answers: [LimitReading]...) { state.withLock { ($0.answers, $0.hasNone) = (answers, false) } }
+    /// An empty answer is one of somebody without limits from here on.
+    func haveNone() { state.withLock { $0.hasNone = true } }
     /// Has the programs from this one on wait with their answers.
     func hold(_ isHeld: Bool, from index: Int = 0) { state.withLock { $0.heldFrom = isHeld ? index : .max } }
     func leave() { state.withLock { $0.isHere = false } }
@@ -25,7 +27,7 @@ final class FakeAgents: LimitSource {
             LimitQuestion { [self] in
                 state.withLock { if index == 0 { $0.asked += 1 } }
                 while state.withLock({ $0.heldFrom <= index }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(1)) }
-                return answer
+                return answer.isEmpty && !state.withLock({ $0.hasNone }) ? .silent : .told(answer)
             }
         }
     }
@@ -75,7 +77,7 @@ final class Desk {
             Screen(id: 10, frame: CGRect(x: -17000, y: -20000, width: 1920, height: 1080)),
         ]
         let shell = NotchShell(
-            signal: hub.signal, surroundings: Surroundings(screens: { screens }, pointer: { CGPoint(x: -19244, y: -19500) }, announce: { _ in }), onClose: { hub.seen() }
+            signal: hub.signal, surroundings: Surroundings(screens: { screens }, pointer: { CGPoint(x: -19244, y: -19500) }, announce: { _ in }), onOpen: { hub.opened() }, onClose: { hub.seen() }
         ) { page, dismiss in
             AnyView(HubView(hub: hub, page: page, dismiss: dismiss).environment(\._colorSchemeContrast, isContrast ? .increased : .standard))
         }
@@ -98,5 +100,6 @@ final class Desk {
         LimitReading(owner: LimitOwner(agent: agent, profile: profile), windows: windows, asOf: minutes.map { start - $0 * 60 })
     }
 
+    static func warning(_ reading: LimitReading) -> LimitWarning { LimitWarning(owner: reading.owner, window: reading.windows[0]) }
     static func line(_ reading: LimitReading) -> LimitLine { LimitLine(owner: reading.owner, windows: reading.windows, asOf: reading.asOf)! }
 }

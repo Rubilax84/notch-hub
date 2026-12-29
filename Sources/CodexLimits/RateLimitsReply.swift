@@ -6,8 +6,11 @@ import Limits
 struct RateLimitsReply {
     private static let id = 2
 
-    /// Empty when it is an error, as when nobody is signed in.
-    let windows: [LimitWindow]
+    /// What it answers where there are no limits: with a key in place of an account, or when nobody is signed in. Another error is one of the way there.
+    private static let hasNone = -32600
+
+    /// Empty where there are none, `nil` when it could not find out.
+    let windows: [LimitWindow]?
 
     /// `nil` while it has not come.
     init?(in printed: Data) {
@@ -16,22 +19,26 @@ struct RateLimitsReply {
         let reply = printed[..<end].split(separator: UInt8(ascii: "\n")).lazy
             .compactMap { try? JSONDecoder().decode(Message.self, from: $0) }.first { $0.id == Self.id && $0.method == nil }
         guard let reply else { return nil }
-        windows = reply.result?.windows ?? []
+        windows = reply.error?.code == Self.hasNone ? [] : reply.result?.windows
     }
 
     private struct Message: Decodable {
-        private enum Key: CodingKey { case id, method, result }
+        private enum Key: CodingKey { case id, method, result, error }
         let id: Int?
         let method: String?
         let result: Result?
+        let error: Failure?
 
         init(from decoder: any Decoder) throws {
             let message = try decoder.container(keyedBy: Key.self)
             id = try? message.decode(Int.self, forKey: .id)
             method = try? message.decode(String.self, forKey: .method)
             result = try? message.decode(Result.self, forKey: .result)
+            error = try? message.decode(Failure.self, forKey: .error)
         }
     }
+
+    private struct Failure: Decodable { let code: Int }
 
     private struct Result: Decodable {
         let rateLimits: Snapshot

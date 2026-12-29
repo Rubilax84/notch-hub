@@ -25,7 +25,7 @@ struct LimitsPage: View {
                 }
             }
         }
-        .task { store.request() }
+        .task { await store.watch() }
     }
 
     static let tint = Tint(Palette.purple, Palette.pink, strength: 0.24)

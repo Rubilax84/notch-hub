@@ -17,10 +17,11 @@ struct QuotaAnswer: Decodable {
 
     private let command: Command
 
-    /// Empty when it is anything else, as when nobody is signed in.
-    static func windows(in printed: Data) -> [LimitWindow] {
-        let groups = (try? JSONDecoder().decode(QuotaAnswer.self, from: printed))?.command.data.groups ?? []
-        return groups.flatMap { group in (group.buckets ?? []).compactMap { window($0, of: name(group.name)) } }
+    /// Empty where there are no limits. `nil` when it is anything else, as when nobody is signed in, or none of it is understood.
+    static func windows(in printed: Data) -> [LimitWindow]? {
+        guard let groups = (try? JSONDecoder().decode(QuotaAnswer.self, from: printed))?.command.data.groups else { return nil }
+        let windows = groups.flatMap { group in (group.buckets ?? []).compactMap { window($0, of: name(group.name)) } }
+        return windows.isEmpty && groups.contains { $0.buckets?.isEmpty == false } ? nil : windows
     }
 
     private static func window(_ bucket: Bucket, of models: String) -> LimitWindow? {

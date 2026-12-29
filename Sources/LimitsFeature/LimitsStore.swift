@@ -4,27 +4,31 @@ import NotchShell
 import Observation
 import SwiftUI
 
-/// The limits as the screen shows them. It asks when it is requested to, and never by itself.
+/// The limits as the screen shows them. It asks when the hub is opened and while they are looked at, and never while it is closed.
 @MainActor @Observable
 public final class LimitsStore {
-    /// Figures younger than this are not asked for again.
-    static let fresh: TimeInterval = 5 * 60
-
     enum Phase { case unasked, asking, answered }
 
     private(set) var lines: [LimitLine] = []
     /// All that each of the owners has told, where a line has only the fullest.
     private(set) var windows: [LimitOwner: [LimitWindow]] = [:]
     private(set) var phase = Phase.unasked
-    /// There is an agent on this Mac that can be asked.
+    /// There is an agent on this Mac that somebody works with and that can be asked.
     private(set) var hasSource = false
+    /// All have answered, and none of them has a limit.
+    private(set) var isUnlimited = false
+    /// Whether there is anything to say of limits here. That the figures could not be had is worth saying.
+    var isShown: Bool { !lines.isEmpty || hasSource && !isUnlimited }
+    /// For the closed notch.
+    var warning: LimitWarning? { warnings.front }
 
     @ObservationIgnored private let survey: LimitSurvey
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let wait: @Sendable (TimeInterval) async throws -> Void
     @ObservationIgnored private let onChange: () -> Void
     @ObservationIgnored private var ledger = LimitLedger()
-    @ObservationIgnored private var asked: Date?
+    @ObservationIgnored private var pace = LimitPace()
+    @ObservationIgnored private var warnings = LimitWarnings()
     @ObservationIgnored private var requests: AsyncStream<Void>.Continuation?
     /// Waits for the moments at which figures pass away. One wait for each, and none when there are no figures.
     @ObservationIgnored private var passing: Task<Void, Never>?
@@ -41,8 +45,19 @@ public final class LimitsStore {
         self.onChange = onChange
     }
 
-    /// Somebody looks at the figures. What was requested during an asking is answered by it.
+    /// The hub was opened, whether the figures are in it or not. What is requested during an asking is answered by it.
     func request() { requests?.yield() }
+
+    /// Somebody looks at the figures, until this is cancelled.
+    func watch() async {
+        repeat { request() } while (try? await wait(pace.rest(at: now()))) != nil
+    }
+
+    /// The hub was open with them.
+    func markSeen() {
+        warnings.markSeen()
+        onChange()
+    }
 
     /// Works until it is cancelled; an asking under way ends with it, and its programs too.
     public func follow() async {
@@ -50,29 +65,29 @@ public final class LimitsStore {
         requests = continuation
         hasSource = await !survey.questions().isEmpty
         show()
-        for await _ in stream where isDue { await ask() }
+        for await _ in stream where pace.isDue(at: now(), ledger) { await ask() }
         passing?.cancel()
     }
 
-    private var isDue: Bool {
-        guard let asked else { return true }
-        let now = now()
-        // An asking that lies ahead is the work of a clock that was set back.
-        return !(0..<Self.fresh).contains(now.timeIntervalSince(asked)) || ledger.hasReset(since: asked, by: now)
-    }
-
     private func ask() async {
-        asked = now()
+        pace.begin(at: now())
         phase = .asking
         show()
         let questions = await survey.questions()
         hasSource = !questions.isEmpty
-        await survey.ask(questions) { readings in
-            ledger.hear(readings, at: now())
+        var answers: [LimitAnswer] = []
+        await survey.ask(questions) { answer in
+            answers.append(answer)
+            ledger.hear(answer.readings, at: now())
             show()
         }
         phase = .answered
-        if Task.isCancelled { asked = nil } // it was not answered
+        if Task.isCancelled {
+            pace = LimitPace() // it was not answered
+        } else {
+            pace.end(with: answers)
+            isUnlimited = !answers.isEmpty && answers.allSatisfy { $0 == .told([]) }
+        }
         show()
     }
 
@@ -91,6 +106,7 @@ public final class LimitsStore {
             lines = latest
             windows = Dictionary(uniqueKeysWithValues: latest.map { ($0.owner, ledger.windows(of: $0.owner, at: now)) })
         }
+        warnings.settle(latest.flatMap { line in (windows[line.owner] ?? []).map { LimitWarning(owner: line.owner, window: $0) } })
         onChange()
     }
 

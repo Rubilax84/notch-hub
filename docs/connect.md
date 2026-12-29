@@ -12,7 +12,7 @@ The requests of Claude Code and Codex come to the notch only when each has the h
 - **Without a login to show** the settings say why, one line for each agent: the app stands where it does not stay, as on a disk image ("Move Notch Hub to Applications to connect agents."), the program was not found, nobody has used it yet, or it did not answer. One that is not there, or not used, has its line only where there is no other agent.
 - **A failure** is said until it is tried again, or a look finds it as it was wanted, because somebody has done it by hand.
 - **An earlier plugin:** where a login has the plugin of an earlier hub, the line says "Update Codex Connection" with the button "Update", and so does the row in the settings. It counts as connected there: the switch stands on. One click brings all such logins of the agent up to date. It is offered also where the offer to connect was refused, and has no cross: whoever does not want it turns the switch off. In the hub and in the settings what is put into an agent is called a connection, because "Plugins" there are the parts of the hub.
-- **Not offered:** without the agent, a Codex with no session in the last 30 days (by the folders it makes for each day), without the plugin beside the app, with "Sessions" or "Answer Requests from the Notch" off, or once a login is connected: whoever has several has chosen.
+- **Not offered:** without the agent, a login with no session in the last 30 days (the same rule as for its [limits](limits.md)), without the plugin beside the app, with "Sessions" or "Answer Requests from the Notch" off, or once a login is connected: whoever has several has chosen.
 
 It works in sessions started afterwards. Only the usual login is connected from the hub, the others in the settings.
 
@@ -39,7 +39,7 @@ It works in sessions started afterwards. Only the usual login is connected from 
 ## Known gaps
 
 - Somebody who has only the desktop app of an agent reads that its program was not found, though its sessions are in the list.
-- Claude Code installed while the hub runs is offered at the next start, or once the settings are opened.
+- An agent that is installed, or used again, while the hub runs is offered at the next start, or once the settings are opened.
 - Codex: only its usual folder, `~/.codex`.
 - A login managed by a company may refuse plugins. Then connecting fails, and the hub cannot say why.
 

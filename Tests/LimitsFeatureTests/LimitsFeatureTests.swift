@@ -42,7 +42,7 @@ struct LimitsStoreTests {
         await start()
         desk.agents.say([Desk.reading("Claude", nil, Desk.window(20))])
         await look()
-        desk.now += LimitsStore.fresh - 1
+        desk.now += LimitPace.fresh - 1
         desk.store.request()
         await pause()
         #expect(desk.agents.asked == 1)
@@ -51,6 +51,84 @@ struct LimitsStoreTests {
         desk.now -= 3600 // the clock was set back
         await look()
         #expect(desk.agents.asked == 3)
+        await desk.stop()
+    }
+
+    /// As before the network is there.
+    @Test func whereNobodyCouldTellItIsAskedAgainSoon() async {
+        await start()
+        await look()
+        desk.now += LimitPace.retry - 1
+        desk.store.request()
+        await pause()
+        #expect(desk.agents.asked == 1, "but not at each opening")
+        desk.now += 1
+        desk.agents.say([], [Desk.reading("Claude", nil, Desk.window(20, in: nil))])
+        await look()
+        desk.now += LimitPace.retry
+        desk.store.request()
+        await pause()
+        #expect(desk.agents.asked == 2, "one has told: the other may never do")
+        desk.now += LimitPace.fresh
+        desk.agents.say([])
+        desk.agents.haveNone()
+        await look()
+        desk.now += LimitPace.retry
+        desk.store.request()
+        await pause()
+        #expect(desk.agents.asked == 3, "to have none is an answer")
+        await desk.stop()
+    }
+
+    @Test func whileItIsSeenItIsAskedEveryFiveMinutes() async {
+        await start()
+        let looking = Task { await desk.store.watch() }
+        #expect(await eventually { desk.agents.asked == 1 && desk.store.phase == .answered && desk.waited == [301] })
+        desk.now += 301
+        desk.endWait()
+        #expect(await eventually { desk.agents.asked == 2 && desk.waited.count == 2 })
+        looking.cancel()
+        await looking.value
+        desk.now += 301
+        desk.endWait()
+        await pause()
+        #expect(desk.agents.asked == 2, "nobody looks any more")
+        await desk.stop()
+    }
+
+    @Test func theNextQuestionIsFiveMinutesAfterTheLast() {
+        var pace = LimitPace()
+        #expect(pace.rest(at: Desk.start) == 301)
+        pace.begin(at: Desk.start)
+        #expect(pace.rest(at: Desk.start + 120) == 181 && pace.rest(at: Desk.start + 900) == 1 && pace.rest(at: Desk.start - 900) == 301)
+    }
+
+    @Test func whereNobodyHasALimitThereIsNothingToSay() async {
+        await start()
+        #expect(!SectionFrame.isEmpty(desk), "nobody has answered yet")
+        desk.agents.haveNone()
+        await look()
+        #expect(SectionFrame.isEmpty(desk) && ModuleContract.breaches(of: desk.module).isEmpty)
+        desk.now += LimitPace.fresh
+        desk.agents.say([])
+        desk.module.opened() // there is no tile that could ask
+        #expect(await eventually { desk.agents.asked == 2 && desk.store.phase == .answered })
+        #expect(!SectionFrame.isEmpty(desk), "that it could not be found out is worth a word")
+        await desk.stop()
+    }
+
+    @Test func aLimitNearItsEndIsToldUntilTheHubWasOpen() async {
+        await start()
+        desk.agents.say([Desk.reading("Claude", nil, Desk.window(95, in: 1))])
+        await look()
+        #expect(desk.module.glance()?.text == "95")
+        let told = desk.told
+        desk.module.section?.seen()
+        #expect(desk.module.glance() == nil && desk.told == told + 1 && desk.store.lines.map(\.front.percent) == [95], "only the closed notch is done with it")
+        desk.now += LimitPace.fresh
+        desk.agents.say([Desk.reading("Claude", nil, Desk.window(99, in: 0.9), ago: -5)])
+        await look()
+        #expect(desk.module.glance() == nil, "the same one")
         await desk.stop()
     }
 
@@ -110,12 +188,12 @@ struct LimitsStoreTests {
         desk.agents.say([Desk.reading("Claude", nil, Desk.window(95, in: 1), Desk.window(10, 10_080, in: 60))])
         await look()
         #expect(await eventually { desk.waited.last == 3601 })
-        #expect(Glance(desk.store.lines)?.text == "95")
+        #expect(desk.module.glance()?.text == "95")
         let told = desk.told
         desk.now += 2 * 3600
         desk.endWait()
         #expect(await eventually { desk.told > told })
-        #expect(Glance(desk.store.lines) == nil && desk.store.lines.map(\.front.percent) == [10])
+        #expect(desk.module.glance() == nil && desk.store.lines.map(\.front.percent) == [10])
         #expect(await eventually { desk.waited.last == 3 * 3600 + 1 }, "then until the figure is too old: \(desk.waited)")
         let waits = desk.waited.count
         desk.now += 3 * 3600
@@ -206,7 +284,7 @@ struct LimitsModuleTests {
             desk.agents.hold(false)
             #expect(await eventually { desk.store.phase == .answered })
             #expect(ModuleContract.breaches(of: desk.module).isEmpty && !SectionFrame.isEmpty(desk), "\(percent)")
-            #expect((Glance(desk.store.lines) != nil) == (percent >= 90))
+            #expect((desk.module.glance() != nil) == (percent >= 90))
             await desk.stop()
         }
         await show()
@@ -268,20 +346,20 @@ struct LimitsModuleTests {
 
     @Test func theGlanceSpeaksForTheOneNearestToItsLimit() throws {
         func glance(_ percents: Double...) -> Glance? {
-            var book = LimitBook()
-            book.hear(percents.enumerated().map { Desk.reading("Agent \($0)", "secret", Desk.window($1)) }, at: Desk.start)
-            return Glance(book.lines(at: Desk.start))
+            var warnings = LimitWarnings()
+            warnings.settle(percents.enumerated().map { Desk.warning(Desk.reading("Agent \($0)", "secret", Desk.window($1))) })
+            return warnings.front.map(Glance.init)
         }
         #expect(glance() == nil && glance(89) == nil)
         let warning = try #require(glance(20, 90))
         #expect(warning.urgency == .warning && warning.text == "90" && warning.color == Palette.yellow)
         #expect(warning.label == "Agent 1 has used 90 percent of its limit", "whose login it is stays out of what is read aloud")
-        #expect(warning.words == "Agent 1 secret 90%" && Glance([Desk.line(Desk.reading("Claude", nil, Desk.window(95)))])?.words == "Claude 95%")
+        #expect(warning.words == "Agent 1 secret 90%" && Glance(Desk.warning(Desk.reading("Claude", nil, Desk.window(95)))).words == "Claude 95%")
         #expect(glance(100)?.color == Palette.rose && glance(100)?.text == "100")
     }
 
-    @Test func everySymbolExists() throws {
-        let glance = try #require(Glance([Desk.line(Desk.reading("Claude", nil, Desk.window(95)))]))
+    @Test func everySymbolExists() {
+        let glance = Glance(Desk.warning(Desk.reading("Claude", nil, Desk.window(95))))
         #expect(NSImage(systemSymbolName: glance.symbol, accessibilityDescription: nil) != nil)
         #expect([0, 89, 90, 99, 100].map { Desk.window($0).color } == [.white, .white, Palette.yellow, Palette.yellow, Palette.rose])
         #expect([0, 89, 90, 99, 100].map { Desk.window($0).warning } == [nil, nil, [Palette.yellow], [Palette.yellow], [Palette.red]])
@@ -359,6 +437,39 @@ struct LimitLookTests {
         for tint in [ModuleTile.limits(desk.store).tint, LimitsPage.tint] {
             for color in [Palette.lilac, Palette.yellow, Palette.rose, .white] { #expect(Contrast.least(color, on: tint) >= Contrast.enough) }
             #expect(Contrast.leastQuiet(on: tint) >= Contrast.enough)
+        }
+    }
+}
+
+struct LimitWarningsTests {
+    private func warning(_ percent: Double, _ minutes: Int = 300, of agent: String = "Claude", _ profile: String? = nil, models: String? = nil) -> LimitWarning {
+        LimitWarning(owner: LimitOwner(agent: agent, profile: profile), window: LimitWindow(minutes: minutes, models: models, percent: percent, resets: nil)!)
+    }
+
+    @Test func eachIsToldUntilItWasSeen() {
+        var warnings = LimitWarnings()
+        warnings.settle([warning(89), warning(91, 10_080), warning(95, of: "Codex")])
+        #expect(warnings.front == warning(95, of: "Codex"))
+        warnings.markSeen()
+        #expect(warnings.front == nil)
+        warnings.settle([warning(92), warning(94, 10_080), warning(100, of: "Codex")])
+        #expect(warnings.front == warning(92), "that one alone has got there since")
+        for other in [warning(90, 10_080, "work"), warning(90, 10_080, models: "Fable")] {
+            warnings.markSeen()
+            warnings.settle([warning(92), warning(94, 10_080), other])
+            #expect(warnings.front == other)
+        }
+    }
+
+    @Test func oneThatHasBegunAnewIsToldAgain() {
+        var warnings = LimitWarnings()
+        for between in [[], [warning(3)]] {
+            warnings.settle([warning(95)])
+            warnings.markSeen()
+            warnings.settle(between)
+            #expect(warnings.front == nil)
+            warnings.settle([warning(90)])
+            #expect(warnings.front == warning(90))
         }
     }
 }

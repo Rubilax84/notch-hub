@@ -126,7 +126,7 @@ struct LimitSurveyTests {
                 state.withLock { $0.running += 1; $0.begun += 1; $0.most = max($0.most, $0.running) }
                 try? await Task.sleep(for: time)
                 state.withLock { $0.running -= 1 }
-                return [reading([window(percent)])]
+                return .told([reading([window(percent)])])
             }
         }
     }
@@ -136,7 +136,7 @@ struct LimitSurveyTests {
         let survey = LimitSurvey([Source(all: (0..<4).map { counter.question(Double($0)) }), Source(all: []), Source(all: (4..<7).map { counter.question(Double($0)) })])
         let questions = await survey.questions()
         var heard: [Int] = []
-        await survey.ask(questions) { heard += $0.flatMap(\.windows).map(\.percent) }
+        await survey.ask(questions) { heard += $0.readings.flatMap(\.windows).map(\.percent) }
         #expect(heard.sorted() == Array(0..<7) && counter.most == 3)
         await survey.ask([]) { _ in Issue.record("there was nothing to ask") }
         #expect(await LimitSurvey([]).questions().isEmpty)
