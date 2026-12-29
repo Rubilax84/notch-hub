@@ -62,6 +62,6 @@ The helper for servers is written in Rust. With [rustup](https://rustup.rs) and 
 
 ## Licence
 
-[GPL-3.0](LICENSE): use it, change it, pass it on; whoever passes on a changed version gives its source under the same licence. This covers the helper for servers as well. The app carries [Sparkle](https://sparkle-project.org), under a licence of its own that lies in the app.
+[GPL-3.0](LICENSE): use it, change it, pass it on; whoever passes on a changed version gives its source under the same licence. This covers the helper for servers as well. The app carries [Sparkle](https://sparkle-project.org), under a licence of its own that lies in the app. So do those of the parts of Rust and musl in the helper.
 
 Found a way to make the hub answer wrongly, or to show something other than what will run? Tell it privately, by "Report a vulnerability" under Security, not in an issue.

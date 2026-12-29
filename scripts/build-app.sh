@@ -51,6 +51,8 @@ rm -rf "$sparkle/"{,Versions/B/}{XPCServices,Headers,PrivateHeaders,Modules}
 # Both licences ask to go along with every copy.
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 cp .build/artifacts/sparkle/Sparkle/LICENSE "$app/Contents/Resources/Sparkle LICENSE.txt"
+# The helpers for servers have parts of Rust's own library and of musl in them.
+[ ${#servers[@]} = 0 ] || cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$app/Contents/Resources/Rust LICENSES.html"
 facts=$(mktemp -d)
 trap 'rm -rf "$facts"' EXIT
 xcrun actool assets/NotchHub.icon --compile "$app/Contents/Resources" --app-icon NotchHub --platform macosx --minimum-deployment-target 26.0 \

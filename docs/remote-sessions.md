@@ -113,6 +113,22 @@ One `ssh` for each server, one short process for each request, a sign of life ev
 | The connection stands still, "no" in the terminal, then the "allow" arrives | Refused, nothing ran |
 | The helper is killed | Claude went on asking |
 
+The same day all of it again with the helper and the code of the app as they are, through setting up and removing:
+
+| Case | What happened |
+| --- | --- |
+| Setting up, again over itself, removing, removing twice | 1.5 s; each ended well; Claude's own copy of the plugin stays in its cache, as after any `claude plugin uninstall` |
+| "Yes" in the terminal first | Claude leaves the hook waiting; the card turned into "Check in Claude" within the second, the hook was let go, a late "deny" was refused |
+| The helper is killed | The card went, Claude asked, the hub was connected again after 2 s |
+| Nothing is said to the helper for 20 s | It ended, Claude asked |
+| A second hub connects | The first was told, the second answered |
+| The server is turned off | Its card and its sessions went, nothing went on running there |
+| No Claude, a Claude that refuses, a link in the place of `~/.notch-hub` | Each said so, nothing was left there |
+| A `.bashrc` that never ends for whoever types | Set up after 10 s |
+| The user's own `ControlMaster auto` | Ending ours would have ended the user's session as well; with `ControlMaster=no` it does not |
+
+The program for x86_64 was started there and said hello; it has not carried a request.
+
 ## Known gaps
 
 - A server whose shell greets everybody, also where nobody reads it, says something before the helper does and counts as unreachable. Setting up works there.
