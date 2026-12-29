@@ -104,10 +104,14 @@ struct WaveTests {
 @MainActor
 struct NameLineTests {
     /// How far to the right something is drawn, in a line 200 wide.
-    private func ink(_ name: String, in place: String?) throws -> Int {
-        let renderer = ImageRenderer(content: NameLine(name, in: place, size: 13).frame(width: 200, alignment: .leading).foregroundStyle(.white).environment(\.colorScheme, .dark))
-        let picture = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+    private func ink(_ name: String, in place: String?, on whose: String? = nil) throws -> Int {
+        let picture = try picture(name, in: place, on: whose)
         return try #require((0..<picture.pixelsWide).last { x in (0..<picture.pixelsHigh).contains { (picture.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.3 } })
+    }
+
+    private func picture(_ name: String, in place: String?, on whose: String?) throws -> NSBitmapImageRep {
+        let renderer = ImageRenderer(content: NameLine(name, in: place, on: whose, size: 13).frame(width: 200, alignment: .leading).foregroundStyle(.white).environment(\.colorScheme, .dark))
+        return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
     }
 
     @Test func aLongPlaceIsCutAndNotLost() throws {
@@ -119,5 +123,15 @@ struct NameLineTests {
     @Test func aPlaceWithoutRoomIsLeftOut() throws {
         let name = "A name that takes nearly all of it"
         #expect(try ink(name, in: "a-project-with-a-name") == ink(name, in: nil))
+    }
+
+    /// Whatever there is no room for, where it runs is said.
+    @Test func whatItIsOnIsNeverLeftOut() throws {
+        let long = String(repeating: "a-long-name-", count: 6)
+        #expect(try ink("Checkout", in: "shop", on: "dev-vm") > ink("Checkout", in: "shop"))
+        for (name, place) in [("Checkout", long), (long, "shop"), (long, long)] {
+            let pictures = try ["dev-vm", "dev-wm"].map { try picture(name, in: place, on: $0).tiffRepresentation }
+            #expect(pictures[0] != pictures[1], "its last letters are seen: \(name.prefix(12)), \(place.prefix(12))")
+        }
     }
 }

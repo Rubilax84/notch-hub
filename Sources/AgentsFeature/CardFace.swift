@@ -34,7 +34,10 @@ public struct CardFace: Identifiable, Equatable {
 
     func with(_ kind: Kind) -> CardFace { CardFace(id: id, request: request, kind: kind) }
 
+    /// By its name alone, where there is no doubt of the place.
     var agent: String { request.source.name }
+    /// With the computer it asks on, by the name the user has given that.
+    var asker: String { request.source.called }
 }
 
 /// The words of a card. None of them says that something was allowed: that is not known here.
@@ -55,17 +58,17 @@ extension CardFace {
     var announcement: String {
         switch kind {
         case .request, .sending, .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient), .notice(.notAllTold):
-            "\(agent) asks for permission"
-        case .notice(.checkInAgent), .unconfirmed: "Check in \(agent)"
+            "\(asker) asks for permission"
+        case .notice(.checkInAgent), .unconfirmed: "Check in \(asker)"
         }
     }
 
     var title: String {
         let tool = request.tool.flatMap { Self.isFitForTitle($0) ? $0 : nil }
         switch kind {
-        case .notice(.needsMoreThanYesOrNo): return "\(agent) has a question for you"
-        case .notice(.checkInAgent), .unconfirmed: return tool.map { "\(agent) asked to use \($0)" } ?? "\(agent) asked for permission"
-        default: return tool.map { "\(agent) asks to use \($0)" } ?? "\(agent) asks for permission"
+        case .notice(.needsMoreThanYesOrNo): return "\(asker) has a question for you"
+        case .notice(.checkInAgent), .unconfirmed: return tool.map { "\(asker) asked to use \($0)" } ?? "\(asker) asked for permission"
+        default: return tool.map { "\(asker) asks to use \($0)" } ?? "\(asker) asks for permission"
         }
     }
 
@@ -85,14 +88,14 @@ extension CardFace {
     var explanation: String? {
         switch kind {
         case .request, .sending: nil
-        case .notice(.needsMoreThanYesOrNo): "It takes more than a yes or a no. Answer in \(agent)."
-        case .notice(.unreadable): "Notch Hub cannot make out this request. Answer in \(agent)."
-        case .notice(.tooLong): "It is too long to show in full. Read it and answer in \(agent)."
-        case .notice(.unprovenClient): "Notch Hub cannot answer this kind of session yet. Answer in \(agent)."
-        case .notice(.notAllTold): "\(agent) does not tell Notch Hub all that this would allow. Answer in \(agent)."
-        case .notice(.checkInAgent): "The session went on without an answer from here. Check in \(agent)."
-        case .unconfirmed(isCertain: true): "This request was already over. Check in \(agent)."
-        case .unconfirmed(isCertain: false): "The answer may not have arrived. Check in \(agent)."
+        case .notice(.needsMoreThanYesOrNo): "It takes more than a yes or a no. Answer in \(asker)."
+        case .notice(.unreadable): "Notch Hub cannot make out this request. Answer in \(asker)."
+        case .notice(.tooLong): "It is too long to show in full. Read it and answer in \(asker)."
+        case .notice(.unprovenClient): "Notch Hub cannot answer this kind of session yet. Answer in \(asker)."
+        case .notice(.notAllTold): "\(asker) does not tell Notch Hub all that this would allow. Answer in \(asker)."
+        case .notice(.checkInAgent): "The session went on without an answer from here. Check in \(asker)."
+        case .unconfirmed(isCertain: true): "This request was already over. Check in \(asker)."
+        case .unconfirmed(isCertain: false): "The answer may not have arrived. Check in \(asker)."
         }
     }
 }

@@ -7,8 +7,8 @@ extension AgentsStore {
     func notes(isAnsweringOff: Bool) -> [String] {
         failures.map { source, reason in
             switch reason {
-            case .noAccess: "No access to some of \(source.name)’s sessions"
-            case .unreadable: "\(source.name)’s sessions cannot be read"
+            case .noAccess: "No access to some of \(source.called)’s sessions"
+            case .unreadable: "\(source.called)’s sessions cannot be read"
             }
         } + (isAnsweringOff ? ["Answering is off"] : [])
     }
@@ -19,7 +19,7 @@ struct NoteLines: View {
     let notes: [String]
 
     var body: some View {
-        ForEach(notes, id: \.self) { note in
+        ForEach(Array(notes.enumerated()), id: \.offset) { _, note in // two may read the same
             HStack(spacing: 10) { // in line with the rows of the list
                 Image(systemName: "exclamationmark.triangle").frame(width: 24).accessibilityHidden(true)
                 Text(note)

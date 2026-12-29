@@ -46,7 +46,7 @@ struct AgentsStoreTests {
     @Test func theStripNamesWhoWaitsOrHasEnded() {
         func row(_ name: String, _ activity: Session.Activity, isFinished: Bool = false, since: Double = 0) -> SessionRow { SessionRow(session: session(name, activity, since: since), isFinished: isFinished) }
         #expect(Glance(rows: [row("w", .working)])?.note == nil && Glance(rows: []) == nil)
-        #expect(Glance(rows: [row("a", .waiting), row("e", .idle, isFinished: true)])?.note == .init(id: "waiting a", title: "a", detail: "Claude", stays: true))
+        #expect(Glance(rows: [row("a", .waiting), row("e", .idle, isFinished: true)])?.note == .init(id: "waiting Claude a", title: "a", detail: "Claude", stays: true))
         let ended = Glance(rows: [row("w", .working), row("e", .idle, isFinished: true, since: 7)])
         #expect(ended?.urgency == .ongoing && ended?.note?.title == "e" && ended?.note?.stays == false)
         #expect(ended?.note?.id != Glance(rows: [row("e", .idle, isFinished: true, since: 8)])?.note?.id, "it ends more than once")

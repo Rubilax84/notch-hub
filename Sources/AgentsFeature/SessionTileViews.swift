@@ -12,14 +12,16 @@ struct WaitingTile: View {
             Badge(row.status.symbol, row.status.plate, size: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.session.name).font(.system(size: 14, weight: .semibold))
-                Text("\(row.session.id.source.name) is waiting for you · \(row.project)").font(.system(size: 11.5)).foregroundStyle(.quiet)
+                Text("\(row.session.id.source.called) is waiting for you · \(row.project)").font(.system(size: 11.5)).foregroundStyle(.quiet)
             }
             .lineLimit(1)
             .accessibilityHidden(true) // the tile says it
             Spacer(minLength: 0)
-            Button("Open", action: open)
-                .buttonStyle(PillButtonStyle())
-                .accessibilityLabel("Open \(row.session.name)")
+            if !row.isElsewhere {
+                Button("Open", action: open)
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityLabel("Open \(row.session.name)")
+            }
         }
         .padding(.horizontal, 12)
         .frame(height: 56)

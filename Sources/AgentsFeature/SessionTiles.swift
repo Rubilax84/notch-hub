@@ -26,7 +26,7 @@ struct SessionTiles {
     @MainActor
     func tiles(notes: [String], open: @escaping (Session, _ dismiss: () -> Void) -> Void) -> [ModuleTile] {
         var tiles = waiting.map { row in
-            ModuleTile(id: "waiting \(row.id.session.source.name) \(row.id.session.value) \(row.id.processID)", width: .full, tint: .waiting, opensPage: true, label: { row.waitingWords }) { dismiss in
+            ModuleTile(id: "waiting \(row.id.session.source.key) \(row.id.session.value) \(row.id.processID)", width: .full, tint: .waiting, opensPage: true, label: { row.waitingWords }) { dismiss in
                 WaitingTile(row: row) { open(row.session, dismiss) }
             }
         }
@@ -45,5 +45,5 @@ struct SessionTiles {
 }
 
 private extension SessionRow {
-    var waitingWords: String { "\(session.name), \(session.id.source.name) is waiting for you, \(project)" }
+    var waitingWords: String { "\(session.name), \(session.id.source.called) is waiting for you, \(project)" }
 }

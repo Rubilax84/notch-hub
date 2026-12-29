@@ -11,7 +11,7 @@ extension Session {
 extension SessionRow {
     var project: String { session.project }
     /// The project, and whose session it is where that is a question.
-    var place: String { [project, agent].compactMap(\.self).joined(separator: " · ") }
+    var place: String { [project, whose].compactMap(\.self).joined(separator: " · ") }
 
     /// Where there is room for one word: how long it works, or what has become of it.
     func state(at now: Date, locale: Locale = .current) -> String {

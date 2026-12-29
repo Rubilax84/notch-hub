@@ -63,14 +63,14 @@ private struct Card: View {
         HStack(spacing: 8) {
             Spacer()
             CardButton("Dismiss", .leave, on: face.id, store)
-            if let session { CardButton("Open Session", .open { open(session) }, on: face.id, store) }
+            if let session, session.id.source.computer == nil { CardButton("Open Session", .open { open(session) }, on: face.id, store) }
         }
     }
 
     private var requestButtons: some View {
         HStack(spacing: 8) {
             CardButton("Leave to \(face.agent)", .leave, on: face.id, store)
-                .accessibilityHint("Takes this card away. \(face.agent) asks in its own window.")
+                .accessibilityHint("Takes this card away. \(face.asker) asks in its own window.")
             TimeLeft(deadline: deadline)
             Spacer(minLength: 0)
             CardButton("Deny", .deny, on: face.id, store)

@@ -51,10 +51,10 @@ final class Desk {
     @discardableResult
     func ask(
         _ text: String = "swift test --filter Checkout", as label: String = "command", tool: String? = "Bash", session: String? = "s", agent: String? = nil,
-        profile: String? = nil, obstacle: NoticeReason? = nil, folder: String = "~/work/shop", more: [PermissionRequest.Part] = [], reply: FakeReply = FakeReply()
+        profile: String? = nil, obstacle: NoticeReason? = nil, folder: String = "~/work/shop", more: [PermissionRequest.Part] = [], source: AgentSource = .test, reply: FakeReply = FakeReply()
     ) async -> RequestID {
         let request = PermissionRequest(
-            source: .test, sessionID: session, agentID: agent, profile: profile, folder: folder, tool: tool,
+            source: source, sessionID: session, agentID: agent, profile: profile, folder: folder, tool: tool,
             parts: [.init(label: label, text: text)] + more
         )
         let id = RequestID()

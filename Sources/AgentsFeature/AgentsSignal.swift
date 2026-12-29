@@ -7,9 +7,9 @@ extension Glance {
     init?(rows: [SessionRow]) {
         self.init(rows.map(\.status))
         if let row = rows.first(where: { $0.status == .waiting }) {
-            note = Note(id: "waiting \(row.session.id.value)", title: row.session.name, detail: row.session.id.source.name, stays: true)
+            note = Note(id: "waiting \(row.session.id.source.key) \(row.session.id.value)", title: row.session.name, detail: row.session.id.source.called, stays: true)
         } else if let row = rows.first(where: { $0.status == .finished }) {
-            note = Note(id: "finished \(row.session.id.value) \(row.session.since.timeIntervalSince1970)", title: row.session.name, detail: "Done")
+            note = Note(id: "finished \(row.session.id.source.key) \(row.session.id.value) \(row.session.since.timeIntervalSince1970)", title: row.session.name, detail: "Done")
         }
     }
 
