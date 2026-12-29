@@ -17,7 +17,7 @@ Everything is on at first, but for idle and background sessions. A session that 
 ## How it is built
 
 - `SettingsWindow` shows the panes it is given (`SettingsPane`: title, symbol, content) and does not know what is set there. `App` composes the panes. Another tab is one more pane in `Wiring.swift`.
-- `Preferences` keeps what was chosen in `UserDefaults`. A missing or broken value is the usual one. Of plugins it keeps those that are off, so a new one is on. Of servers it keeps the name, whether it is on, and whether something of ours may be on it.
+- `Preferences` keeps what was chosen in `UserDefaults`. A missing or broken value is the usual one. The choice of [Keep Mac Awake](keep-awake.md), which stands on the page of Mac, is kept here too. Of plugins it keeps those that are off, so a new one is on. Of servers it keeps the name, whether it is on, and whether something of ours may be on it.
 - `Plugins` makes a module when it is on and drops it when it is off; `ModuleHub.set` takes the new list, leaves the others undisturbed and starts a new module of the same id only after the old one has let go.
 - **No request may hang unseen.** "Answer Requests from the Notch" and the switch of Sessions shut the gate of [architecture.md](architecture.md), Security, before anything leaves the screen.
 - Sessions are left out of the list only where it is drawn: the broker and the cards know them all.

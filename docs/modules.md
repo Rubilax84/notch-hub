@@ -79,6 +79,8 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 - **A time beside a word** is the time of what the word says. Where the source does not tell it, name what it is ("Updated 5 min. ago") or leave it out.
 - **A page that can grow long** makes only the rows in sight (`LazyVStack`) and gives the list its height, as `SessionPage` does: a thousand rows made at once took 10 s, now 0.05 s.
 - **`lack`** is for a module that shows nothing because something is not on this Mac, such as a program: one sentence in the settings, in the place of its summary, for as long as it is on. It tells what the module knows already and starts nothing. Without it a switch is on, nothing comes, and nobody knows why.
+- **What one module must know of another** comes through a port with a name of its own, joined in `App`: Mac asks "is something at work" (`WorkSource`) and never hears of agents. When the other module is off, the port says that nobody can tell.
+- **What a module does to the Mac** ends with its `run`, and shows for as long as it is so: nothing may go on that the user cannot see and stop.
 - **A failure** of the module itself is a quiet line on its tile, never a glance.
 
 ## The planned modules, held against the interface
@@ -87,7 +89,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 | --- | --- | --- | --- | --- | --- |
 | Sessions (built) | Waiting, working, finished | One for each that waits, one with rows; all of them | Permission request | Session files | - |
 | Limits (built) | `warning` from 90% | Half with rings; every window | - | One wait, until a known reset | Asked if older than 5 min |
-| Mac load (built) | `warning` when it chokes | Half with the last minute; dials and culprits | - | The system's notices, a look at the load every 30 s, the use of the processor every 2 s | A sample every 2 s |
+| Mac load, [Keep Mac Awake](keep-awake.md) (built) | `warning` when it chokes | Half with the last minute; dials, culprits, the choice to stay awake | - | The system's notices, also of power, a look at the load every 30 s, the use of the processor every 2 s | A sample every 2 s |
 | [Code](code-hosts.md) (built) | `warning` while something of mine needs fixing, `news` for reviews asked | One full line, the most urgent; all in groups | - | Asked every 5 min, each minute while a build of mine runs | Asked every minute |
 | [envai](envai.md) (built) | `warning` when something was moved away, `waiting` while a start is held back | One full line; all of it with the reasons | Something was moved to quarantine; an agent waits to start | The change of its folder | - |
 | [Connect](connect.md) (built) | `news` until the hub was opened once | One full line with a button; what it does and changes | - | One look at the start | - |

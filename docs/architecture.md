@@ -83,6 +83,9 @@ flowchart TD
   App --> Transport
   App --> Load[LoadFeature]
   App --> MacLoad
+  App --> MacPower
+  MacPower --> KeepAwake
+  Load --> KeepAwake
   Load --> LoadCore
   Load --> Kit
   Load --> Shell
@@ -167,7 +170,9 @@ flowchart TD
 | `HubStyle` | The parts every module draws with: palette, tile, badge, ring, wave, bar | the look changes | anybody: it has only SwiftUI |
 | `HubKit` | The interface of a module, and one hub made of many | a module needs another way to speak | any module by name, how a display is shaped |
 | `AgentsFeature` | Tiles and page of the sessions, and the request card | the agents screen changes | sockets, files, Claude's formats |
-| `LoadCore`, `MacLoad`, `LoadFeature` | The load of the Mac: rules, reading, view ([mac-load.md](mac-load.md)) | its figures change | each other's part, agents |
+| `LoadCore`, `MacLoad`, `LoadFeature` | The load of the Mac: rules, reading, view ([mac-load.md](mac-load.md)); the last one also draws the choice of `KeepAwake` | its figures change | each other's part, agents |
+| `KeepAwake` | When the Mac is kept awake, and the ports for power, work and the request to macOS ([keep-awake.md](keep-awake.md)) | the rule changes | macOS, agents, views |
+| `MacPower` | What this Mac runs on, and the request not to sleep | macOS changes | the rule, agents, views |
 | `Limits` | Which figure of an allowance counts, and the port they come through ([limits.md](limits.md)) | the rules of limits change | any agent, programs, views |
 | `Programs` | Find a program, ask it something and end it | starting programs changes | any agent, what the answer means |
 | `ClaudeLimits`, `CodexLimits`, `AntigravityLimits` | Ask one program and translate its answer | that program changes | each other, views |

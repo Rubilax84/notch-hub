@@ -7,7 +7,7 @@ A small gauge of the Mac in the notch: how hard it works, how hot it is, and **w
 ## What is shown
 
 - **Tile, half as wide as the hub:** the use of the processor, large, with its last minute as a wave over the same grid as on the page, the temperature, and the heaviest job: "swift-test, 2.4 cores". While the Mac chokes the tile is yellow, or red when it is hot, and says why in place of its name: "Mac is overloaded", "Mac lacks memory", "Mac is too hot".
-- **Page:** four dials (processor, heat, memory, power of the whole Mac), the last minute with its peak, a second row of dials (each kind of core with its frequency, graphics with its power, the fan as a share of the most it can), and at the end the three heaviest jobs with a bar each.
+- **Page:** four dials (processor, heat, memory, power of the whole Mac), the last minute with its peak, a second row of dials (each kind of core with its frequency, graphics with its power, the fan as a share of the most it can), the three heaviest jobs with a bar each, and at the end [the choice to keep the Mac awake](keep-awake.md), whose sign on the tile is a small cup.
 - **What a full ring is:** all cores, 100 °C, all memory. For power there is no figure for the most a chip can draw: the ring is full at 2.5 W for each core, as measured on an M5, and stays full beyond.
 - **A job is counted in cores**, 1.0 is one in full use. Its bar is compared with the heaviest one. A hammer marks a job in a project, a window an app, the apple what remains.
 - **The last minute is there when the hub opens.** How busy the processor is, and nothing else, is read every two seconds all the time (`UseSource`): 0.08 ms, 0.004% of a core. It does not run at the low priority of the other figures, or it would come too late when every core is busy. While somebody looks, the full sample gives the points, so that all on the page changes at one moment. Only the first minute after the start of the hub, and a sleep, leave a gap.
@@ -79,7 +79,7 @@ Measured in the real shell on the display, release build, in percent of one core
 | --- | --- | --- |
 | `LoadCore` | What can be told of a load, when a Mac chokes, the ports `LoadSource` and `StrainSource` | macOS, views |
 | `MacLoad` | Read this Mac. One `Instrument` for each source; a new figure is a new instrument | views, the hub |
-| `LoadFeature` | Store, tile, page and `HubModule.load` | where figures come from |
+| `LoadFeature` | Store, tile, page and `HubModule.load`; the choice of [Keep Mac Awake](keep-awake.md) on them | where figures come from |
 
 `LoadCore` is a target of its own and not a part of `Core`: nobody else uses it, `Core` changes when the rules of answering change, and in the feature it would make the adapter depend on views. There are two ports since they have two users: the tile and the page want figures each second, the closed notch wants to be left alone.
 

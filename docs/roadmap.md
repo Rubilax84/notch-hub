@@ -22,7 +22,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 ## Version 1.1: everyday use
 
 12. [Limits of the agents](limits.md) (built): how much of its allowance each agent has used and when it starts anew. Claude, Codex and Antigravity, every profile.
-13. [Mac load](mac-load.md) (built): power, processor, temperature, memory, and which job is choking the machine.
+13. [Mac load](mac-load.md) (built): power, processor, temperature, memory, and which job is choking the machine. [Keep Mac Awake](keep-awake.md) (built): while agents work, or always.
 14. [Open at login](open-at-login.md) (built): a switch in the settings, off until the user turns it on.
 15. [The layer for outside programs](clients.md) (built): a program knows the hub, connects by itself and decides what to show and how. Some of the later items become its clients.
 16. [Built-in integrations](integrations.md): sessions of Codex and Antigravity in the same list, and answers to Codex (built).
