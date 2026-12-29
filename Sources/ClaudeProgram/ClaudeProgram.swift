@@ -6,12 +6,15 @@ public struct ClaudeProgram: Sendable {
     /// What the person has switched off stays off.
     private static let switches = ["DISABLE_TELEMETRY", "DO_NOT_TRACK", "DISABLE_ERROR_REPORTING", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"]
 
+    /// Where its own installer once put it for one person, and only an alias of their shell led to it.
+    private static let folder = ".claude/local"
+
     private let file: URL
     private let programs: LocalPrograms
 
     /// `nil` when it is not here.
     public init?(_ programs: LocalPrograms) {
-        guard let file = programs.find("claude") else { return nil }
+        guard let file = programs.find("claude", orIn: Self.folder) else { return nil }
         self.file = file
         self.programs = programs
     }

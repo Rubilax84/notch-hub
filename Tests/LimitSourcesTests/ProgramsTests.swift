@@ -211,13 +211,22 @@ struct LocalProgramsTests {
             home.programs().find(name)?.path.replacing(home.url.path + "/", with: "")
         }
         #expect(found() == nil)
-        for place in [".nvm/versions/node/v9.1.0/bin", ".nvm/versions/node/v24.2.0/bin", ".npm-global/bin", ".local/bin", "bin"] {
+        // From the last to the first. The new ones stand before the older in this list: none of them may take the place of one that was found so far.
+        let later = [
+            ".nix-profile/bin", ".fnm/aliases/default/bin", ".local/share/fnm/aliases/default/bin", "Library/Application Support/fnm/aliases/default/bin", ".asdf/shims",
+            ".local/share/mise/shims", ".yarn/bin", ".local/share/pnpm", "Library/pnpm/bin", "Library/pnpm",
+        ]
+        for place in later + [".nvm/versions/node/v9.1.0/bin", ".nvm/versions/node/v24.2.0/bin", ".npm-global/bin", ".local/bin", "bin"] {
             try home.program("agent", "", in: place)
             #expect(found() == place + "/agent")
         }
         try home.write("bin/plain", "")
         try home.make("bin/folder")
         #expect(found("plain") == nil && found("folder") == nil)
+        try home.program("private", "", in: ".tool/local")
+        #expect(found("private") == nil && home.programs().find("private", orIn: ".tool/local") != nil)
+        try home.program("agent", "", in: ".tool/local")
+        #expect(home.programs().find("agent", orIn: ".tool/local")?.path.hasSuffix("/bin/agent") == true, "the last of all")
         let nowhere = URL(filePath: "/nowhere"), bin = home.folder.file("bin").path
         #expect(LocalPrograms(home: nowhere, environment: [:], places: [bin]).find("agent")?.path == bin + "/agent")
         let fromHere = String(repeating: "../", count: 40) + bin.dropFirst() // leads there from any folder
@@ -226,12 +235,30 @@ struct LocalProgramsTests {
         #expect(LocalPrograms(home: URL(filePath: "/nowhere"), environment: [:], places: []).find("agent") == nil)
     }
 
+    /// As one that `npm` has installed, with the `node` of another installer.
+    @Test func whatAProgramIsWrittenForIsFoundInTheUsualPlaces() async throws {
+        let home = try FakeHome()
+        try home.program("kitten", #"echo "$2""#, in: ".local/share/mise/shims")
+        try home.make(".npm-global/bin")
+        try home.write(".npm-global/bin/agent", "#!/usr/bin/env kitten\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.folder.file(".npm-global/bin/agent").path)
+        let programs = home.programs(), agent = try #require(programs.find("agent"))
+        let path = programs.environment(for: agent)["PATH"]?.split(separator: ":") ?? []
+        #expect(path.count { $0.contains(".npm-global/bin") } == 1, "\(path)")
+        #expect(await ProgramCall(agent, ["mew"], environment: programs.environment(for: agent), within: .seconds(20)).answer() == Data("mew\n".utf8))
+    }
+
     @Test func aProgramIsToldLittle() {
         let programs = LocalPrograms(home: URL(filePath: "/Users/me/", directoryHint: .isDirectory), environment: [
             "HOME": "/elsewhere", "PATH": "/x", "USER": "me", "HTTPS_PROXY": "p", "ANTHROPIC_API_KEY": "k", "CLAUDECODE": "1", "DO_NOT_TRACK": "1",
         ])
-        let little = programs.environment(for: URL(filePath: "/opt/tools/agent"))
-        #expect(little == ["HOME": "/Users/me", "USER": "me", "HTTPS_PROXY": "p", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/tools"])
+        var little = programs.environment(for: URL(filePath: "/opt/tools/agent"))
+        let path = little.removeValue(forKey: "PATH")?.split(separator: ":").map(String.init) ?? []
+        #expect(little == ["HOME": "/Users/me", "USER": "me", "HTTPS_PROXY": "p"])
+        #expect(path.prefix(6) == ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/tools", "/Users/me/.local/bin"], "the system's own first, then what lies beside it")
+        #expect(!path.contains("/x") && path.contains("/opt/homebrew/bin") && path.contains("/Users/me/.asdf/shims") && path.contains("/nix/var/nix/profiles/default/bin"))
+        let beside = programs.environment(for: URL(filePath: "/opt/homebrew/bin/agent"))["PATH"]?.split(separator: ":") ?? []
+        #expect(beside[4] == "/opt/homebrew/bin" && Set(beside).count == beside.count)
         #expect(programs.environment(for: URL(filePath: "/a"), keeping: ["DO_NOT_TRACK"])["DO_NOT_TRACK"] == "1")
     }
 }
