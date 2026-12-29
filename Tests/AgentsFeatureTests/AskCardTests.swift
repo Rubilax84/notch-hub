@@ -110,6 +110,29 @@ extension RequestCardTests {
             }
         }
 
+        /// Whoever does not see the colour hears it, and whoever cannot rely on it has a symbol.
+        @Test func theToneOfAnOptionIsSaid() async throws {
+            let options = Question.Option.Tone.allCases.map { Question.Option(label: "\($0)", detail: "d", tone: $0) } + [.init(label: "plain", detail: "")]
+            let (shell, panel) = try await show(.questions([Question(topic: "", text: "Which?", options: options, takesSeveral: false)]), FakeReply())
+            defer { stage.end(shell) }
+            for name in ["Stop, refusal, d", "Warning, warning, d", "Good, approval, d", "Information, information, d", "plain"] {
+                #expect(await eventually { stage.button(name, in: panel) != nil }, "\(name)")
+            }
+            for tone in Question.Option.Tone.allCases { #expect(NSImage(systemSymbolName: tone.symbol, accessibilityDescription: nil) != nil) }
+            #expect(Set(Question.Option.Tone.allCases.map(\.symbol)).count == 4 && Set(Question.Option.Tone.allCases.map(\.color)).count == 4)
+        }
+
+        /// Chosen or not is told by the mark and the edge, and never by the colour, which stays that of the option.
+        @Test func aChosenOptionKeepsItsToneAndSaysThatItIsChosen() async throws {
+            let options = ["a", "b"].map { Question.Option(label: $0, detail: "", tone: .warning) }
+            let (shell, panel) = try await show(.questions([Question(topic: "", text: "Which?", options: options, takesSeveral: true)]), FakeReply())
+            defer { stage.end(shell) }
+            #expect(await eventually { desk.store.isRead })
+            desk.pass()
+            try await stage.click("Warning, a", in: panel)
+            #expect(await eventually { value("Warning, a", in: panel) == "Chosen, 1 of 2" && value("Warning, b", in: panel) == "Not chosen, 2 of 2" })
+        }
+
         /// VoiceOver presses without a mouse.
         @Test func voiceOverCanChoose() async throws {
             let reply = FakeReply(), (shell, panel) = try await show(.questions([.test()]), reply)

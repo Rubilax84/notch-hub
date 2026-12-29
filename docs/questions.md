@@ -21,13 +21,20 @@ The card says "Claude has a question for you. It takes more than a yes or a no. 
 - **Another client than the terminal** (`CLAUDE_CODE_ENTRYPOINT` is not `cli`). The desktop app has forms of its own, and what it sends by hand was not seen.
 - **A question that is not understood to its last field:** a preview, another kind, one without a description, a field nobody knows, more than four at once, the same question or the same option twice, fewer than two options.
 - **A question or an option with a character that is not seen,** a line break or a space around it. Claude's own dialog changes such a label and then takes it for the user's own words. The invisible parts of an emoji (`⚠️`, `👩‍💻`) do not count.
-- **Two options of one question that look the same,** such as `Yes` with a Latin and with a Cyrillic "е", or `1-2` and `1–2`: nobody could know which one they choose.
+- **A question or an option of nothing but emoji:** there is nothing to read.
+- **Two options of one question that look the same,** such as `Yes` with a Latin and with a Cyrillic "е", or `1-2` and `1–2`: nobody could know which one they choose. So are those that differ only in the emoji around them ("✅ Tests", "❌ Tests").
 - **A plan without a text,** as when plan mode is left before anything was written, or with a field nobody knows: it could allow something the card does not say.
 - **More than 64 KB** of text, or one from a helper of the session or a server of tools, which has not been seen.
 
 Not offered: an answer in one's own words and notes, since the keyboard belongs to the terminal, and any other mode after a plan.
 
 Codex does not bring its questions to a hook.
+
+### Emoji and colours
+
+**The emoji before and after the words of an option, a description, a topic and a question are not shown,** nor the space beside them (`BareWords` in `VisibleText`). One among the words stays: without it a sentence could say something else. Digits and signs that are text on their own (`1`, `#`, `©`, `→`, `✓`) stay unless they are written to be drawn as emoji. What is hidden in an emoji is spelled out as anywhere else. A plan keeps all of its text. What is sent never changes: Claude gets its own label back, with the emoji.
+
+**An option that begins with an emoji of a known meaning has a quiet colour** (`Question.Option.Tone`): red for ⛔ 🛑 ❌ 🚫 🔴, yellow for ⚠️ 🟡 🟠 🚧, green for ✅ ✔️ 🟢, blue for ℹ️ 🔵 💡. By the first emoji only, and never by words: the colour is what Claude has said. VoiceOver says it before the option ("Warning, Delete it"). A symbol stands there only when macOS is told to differentiate without colour. What is chosen has an orange edge and a filled mark, and keeps its colour.
 
 ## How it works
 
@@ -53,7 +60,7 @@ Those of [every card](architecture.md#security): a click counts only when the mo
 
 ### The words
 
-Questions, options and plans are read, not run. So they have a rule of their own beside that for commands (`Prose` in `VisibleText`): dashes, quotes, arrows, the no-break space, letters of any alphabet in any mix and emoji stand as they are. What is not seen is spelled out as in a command: controls of direction, signs without a width outside an emoji, tags, control characters, other spaces. The file of a plan is a path and keeps the rule for commands.
+Questions, options and plans are read, not run. So they have a rule of their own beside that for commands (`Prose` in `VisibleText`): dashes, quotes, arrows, the no-break space, letters of any alphabet in any mix and emoji among the words stand as they are. What is not seen is spelled out as in a command: controls of direction, signs without a width outside an emoji, tags, control characters, other spaces. The file of a plan is a path and keeps the rule for commands.
 
 They are in the system font, laid out by the system, also where they are written from the right (`ProseText`). Very long ones, those with many lines and rare alphabets are drawn sign by sign.
 

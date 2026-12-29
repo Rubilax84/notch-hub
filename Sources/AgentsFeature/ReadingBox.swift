@@ -72,18 +72,25 @@ struct ReadingBox<Content: View>: View {
 
 extension View {
     /// The quiet surface that lies on a card, with a clear edge where more contrast is asked for.
-    func sheet(isDrawn: Bool = true, isMarked: Bool = false) -> some View { modifier(QuietSheet(isDrawn: isDrawn, isMarked: isMarked)) }
+    func sheet(isDrawn: Bool = true, isMarked: Bool = false, _ tone: Color? = nil) -> some View { modifier(QuietSheet(isDrawn: isDrawn, isMarked: isMarked, tone: tone)) }
 }
 
 private struct QuietSheet: ViewModifier {
     let isDrawn: Bool
     let isMarked: Bool
+    /// Its own colour, which it keeps when it is chosen: that is told by the edge and the mark.
+    let tone: Color?
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         content
-            .background(isMarked ? AnyShapeStyle(Palette.orange.opacity(0.2)) : AnyShapeStyle(.white.opacity(isDrawn ? 0.07 : 0)), in: TileSurface.shape)
+            .background(ground, in: TileSurface.shape)
             .overlay { if isDrawn { TileSurface.shape.strokeBorder(edge) } }
+    }
+
+    private var ground: Color {
+        if let tone { return tone.opacity(0.2) }
+        return isMarked ? Palette.orange.opacity(0.2) : .white.opacity(isDrawn ? 0.07 : 0)
     }
 
     private var edge: Color {

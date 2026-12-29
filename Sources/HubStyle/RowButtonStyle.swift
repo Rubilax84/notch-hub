@@ -57,31 +57,42 @@ public struct PillButtonStyle: ButtonStyle {
 /// A button as wide as its place, for words that may take several lines. While it cannot be pressed it lies flat, and its words are
 /// as clear as ever: they may have to be read first.
 public struct WideButtonStyle: ButtonStyle {
-    public init() {}
+    private let color: Color?
+    /// `color` is what the button says of itself. It has the usual grey without one.
+    public init(_ color: Color? = nil) { self.color = color }
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(ButtonSurface(shape: TileSurface.shape, isPressed: configuration.isPressed))
+            .modifier(ButtonSurface(shape: TileSurface.shape, isPressed: configuration.isPressed, color: color))
     }
 }
 
 /// Lighter than what lies around it, and lighter still under the pointer and under a press.
 struct ButtonSurface<S: InsettableShape>: ViewModifier {
     nonisolated static var rest: Double { 0.2 }
+    /// A colour is darker than white, and takes more to be as light. More than under a press, and words were hard to read on it.
+    nonisolated static var colored: [Double] { [0.24, 0.29, 0.34] }
 
     let shape: S
     let isPressed: Bool
+    var color: Color?
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         content
-            .background(.white.opacity(!isEnabled ? 0.07 : isPressed ? 0.36 : isHovered ? 0.28 : Self.rest), in: shape)
+            .background(light, in: shape)
             .overlay { if contrast == .increased { shape.strokeBorder(.white.opacity(0.7)) } }
             .contentShape(shape)
             .animation(.easeOut(duration: 0.12), value: isHovered)
             .onHover { isHovered = $0 }
+    }
+
+    private var light: Color {
+        guard isEnabled else { return (color ?? .white).opacity(color == nil ? 0.07 : 0.14) }
+        let steps = color == nil ? [Self.rest, 0.28, 0.36] : Self.colored
+        return (color ?? .white).opacity(steps[isPressed ? 2 : isHovered ? 1 : 0])
     }
 }

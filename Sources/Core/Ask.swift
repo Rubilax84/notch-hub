@@ -11,12 +11,17 @@ public enum Ask: Equatable, Sendable {
 /// A question with the options there are. Every text is as it is to be shown: an option is named by its place, never by its words.
 public struct Question: Equatable, Sendable {
     public struct Option: Equatable, Sendable {
+        /// What the asker says of an option beside its words. Never made up here.
+        public enum Tone: CaseIterable, Sendable { case refusal, warning, approval, information }
+
         public let label: String
         public let detail: String
+        public let tone: Tone?
 
-        public init(label: String, detail: String) {
+        public init(label: String, detail: String, tone: Tone? = nil) {
             self.label = label
             self.detail = detail
+            self.tone = tone
         }
     }
 

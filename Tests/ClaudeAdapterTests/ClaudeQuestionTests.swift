@@ -57,13 +57,13 @@ struct ClaudeQuestionTests {
     }
 
     @Test func sendsTheVeryQuestionsItGot() throws {
-        let given = #"[{"question":"a/b — “q” \"x\" \\ é?","header":"H\u200b","options":[{"label":"1−2","description":"\ttab\nline"},{"label":"🙂","description":"\u202e"}],"multiSelect":false}]"#
+        let given = #"[{"question":"a/b — “q” \"x\" \\ é?","header":"H\u200b","options":[{"label":"1−2","description":"\ttab\nline"},{"label":"🙂 b","description":"\u202e"}],"multiSelect":false}]"#
         let sent = try JSONSerialization.jsonObject(with: Data(try answer(read("AskUserQuestion", #"{"questions":\#(given)}"#), [[0]]).utf8)) as? NSDictionary
         #expect(sent?.value(forKeyPath: "hookSpecificOutput.decision.updatedInput.questions") as? NSArray == (try JSONSerialization.jsonObject(with: Data(given.utf8)) as? NSArray))
     }
 
-    /// Words in any language, with their dashes and emoji, are shown as they are, and Claude gets the label it has asked with.
-    @Test(arguments: ["1–2 дня", "«Так» — “yes”…", "⚠️ Delete", "✅ Yes", "👩‍💻", "a\u{A0}b", "а", "שרת"])
+    /// Words in any language, with their dashes and what emoji stand among them, are shown as they are, and Claude gets the label it has asked with.
+    @Test(arguments: ["1–2 дня", "«Так» — “yes”…", "Say 👍 or 👎 to it", "a\u{A0}b", "а", "שרת"])
     func showsAndSendsALabelAsItIs(label: String) throws {
         let request = ask(question("\(label)?", [label, "c"]))
         #expect(try questions(request)[0].text == "\(label)?" && questions(request)[0].options[0].label == label)
@@ -71,13 +71,43 @@ struct ClaudeQuestionTests {
         #expect(sent.unicodeScalars.elementsEqual(label.unicodeScalars))
     }
 
+    /// The words are for the person. Claude gets each byte back as it has written it.
+    @Test(arguments: [("⚠️ Delete it", "Delete it", .warning), ("Ask 👩‍💻", "Ask", nil), ("🚀 Go 🎉🎉", "Go", nil), ("❌ No ✅", "No", .refusal)] as [(String, String, Question.Option.Tone?)])
+    func emojiAroundWordsAreSentAndNotShown(label: String, shown: String, tone: Question.Option.Tone?) throws {
+        let request = read("AskUserQuestion", #"{"questions":[{"question":"🤔 Which?","header":"🎨 Color","options":[{"label":"\#(label)","description":"✨ Bright 1️⃣"},{"label":"c","description":"💡"}],"multiSelect":true}]}"#)
+        let read = try questions(request)[0]
+        #expect(read == Question(topic: "Color", text: "Which?", options: [.init(label: shown, detail: "Bright", tone: tone), .init(label: "c", detail: "")], takesSeveral: true))
+        let sent = try #require(try told(request, [[0, 1]])["🤔 Which?"])
+        #expect(sent.unicodeScalars.elementsEqual("\(label), c".unicodeScalars))
+        #expect(try answer(request, [[0]]).contains("✨ Bright 1️⃣"))
+    }
+
+    @Test(arguments: [
+        (["⛔", "⛔️", "🛑", "❌", "🚫", "🔴"], .refusal), (["⚠️", "🟡", "🟠", "🚧"], .warning), (["✅", "✔️", "🟢"], .approval), (["ℹ️", "🔵", "💡"], .information),
+        (["🚀", "👩‍💻", "1️⃣", "🚀 ❌", ""], nil),
+    ] as [([String], Question.Option.Tone?)])
+    func theFirstEmojiOfALabelTellsItsTone(emoji: [String], tone: Question.Option.Tone?) throws {
+        for one in emoji {
+            #expect(try questions(ask(question("q", ["\(one) Do it".trimmingCharacters(in: .whitespaces), "c"])))[0].options.map(\.tone) == [tone, nil], "\(one)")
+        }
+        #expect(try questions(ask(question("q", ["Do it ❌", "Do ⚠️ it", "Danger: delete", "✓ Done"])))[0].options.allSatisfy { $0.tone == nil }, "nothing is guessed from what stands elsewhere, or from words")
+    }
+
+    /// By words alone nobody could choose between them, and by the colour alone not everybody.
+    @Test(arguments: [["✅ Tests", "❌ Tests"], ["✅ Tests", "Tests"], ["🚀 Go", "Go 🎉"], ["👩‍💻", "Ask"], ["a", "✅"]])
+    func labelsThatDifferOnlyInEmojiAreANotice(labels: [String]) {
+        #expect(isNotice(ask(question("q", labels))) && isNotice(ask(question("q", labels, several: true))))
+    }
+
+    @Test func aQuestionOfNothingButEmojiIsANotice() { #expect(isNotice(ask(question("🤔")))) }
+
     @Test func whatIsHiddenInADescriptionIsSpelledOut() throws {
         let request = read("AskUserQuestion", #"{"questions":[{"question":"q","header":"a\nb–","options":[{"label":"x","description":"1–\n\u202e2"},{"label":"y","description":""}],"multiSelect":false}]}"#)
         #expect(try questions(request)[0].topic == "a⟨U+000A⟩b–" && questions(request)[0].options[0].detail == "1–\n⟨U+202E⟩2")
     }
 
     /// Whoever chooses could not know which of the two it is.
-    @Test(arguments: [["Yes", "Y\u{435}s"], ["1-2", "1–2"], ["⚠️", "⚠"], ["é", "e\u{301}"], ["a b", "a\u{A0}b"], ["x", "A", "\u{FF21}"]])
+    @Test(arguments: [["Yes", "Y\u{435}s"], ["1-2", "1–2"], ["é", "e\u{301}"], ["a b", "a\u{A0}b"], ["x", "A", "\u{FF21}"]])
     func twoLabelsThatLookTheSameAreANotice(labels: [String]) {
         #expect(isNotice(ask(question("q", labels))) && isNotice(ask(question("q", labels, several: true))))
         #expect(!isNotice(ask(question("q", Array(labels.dropLast()) + ["other"]))))

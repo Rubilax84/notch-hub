@@ -90,6 +90,8 @@ private struct OptionRow: View {
     let isRead: Bool
     let store: RequestStore
 
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var isColourNotEnough
+
     private var option: Question.Option { sheet.question.options[index] }
     private var isMarked: Bool { sheet.isMarked(index) }
 
@@ -97,7 +99,7 @@ private struct OptionRow: View {
         look
             .guarded { store.pressed(on: face.id) } pressEnded: { store.pressEnded() }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: option.detail.isEmpty ? option.label : "\(option.label), \(option.detail)"))
+            .accessibilityLabel(Text(verbatim: option.spoken))
             .accessibilityValue((sheet.isOneClick ? "" : isMarked ? "Chosen, " : "Not chosen, ") + "\(index + 1) of \(sheet.question.options.count)")
             .accessibilityHint(isRead ? (sheet.isOneClick ? "Sends this answer to \(face.asker)" : "") : "Read all options first")
             .accessibilityAddTraits(isMarked ? [.isButton, .isSelected] : .isButton)
@@ -107,25 +109,35 @@ private struct OptionRow: View {
 
     @ViewBuilder private var look: some View {
         if sheet.isOneClick {
-            Button(action: choose) { words.padding(.horizontal, Self.inset).padding(.vertical, 9) }
-                .buttonStyle(WideButtonStyle())
+            Button(action: choose) { said.padding(.horizontal, Self.inset).padding(.vertical, 9) }
+                .buttonStyle(WideButtonStyle(option.tone?.color))
                 .overlay { if isMarked { TileSurface.shape.strokeBorder(Palette.orange, lineWidth: 1) } } // on its way
         } else {
             Button(action: choose) {
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
                     mark
-                    words
+                    said
                 }
                 .padding(.horizontal, Self.inset)
                 .padding(.vertical, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .sheet(isMarked: isMarked)
+                .sheet(isMarked: isMarked, option.tone?.color)
             }
             .buttonStyle(MarkStyle())
         }
     }
 
     private func choose() { store.click(.mark(index, page: sheet.place), on: face.id) }
+
+    /// The colour alone says it, but to whoever has asked macOS not to rely on that.
+    private var said: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            if isColourNotEnough, sheet.question.options.contains(where: { $0.tone != nil }) { // the words of all begin at one edge
+                Image(systemName: option.tone?.symbol ?? "circle").foregroundStyle(option.tone?.color ?? .clear).font(.system(size: 13, weight: .medium)).frame(width: 16)
+            }
+            words
+        }
+    }
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {

@@ -16,7 +16,7 @@ struct ClaudeQuestions: AnswerWording {
     /// In the same order.
     private let known: [Known]
 
-    /// The words as they came. In `questions` some may be spelled out.
+    /// The words as they came. In `questions` some may be spelled out, and the emoji around them are left out.
     private struct Known {
         let text: String
         let labels: [String]
@@ -40,17 +40,20 @@ struct ClaudeQuestions: AnswerWording {
         guard let fields = value.object, fields.count == 4, let text = fields["question"]?.string, isPlain(text), let topic = fields["header"]?.string,
               let takesSeveral = fields["multiSelect"]?.bool, let all = fields["options"]?.array, all.count > 1
         else { return nil }
-        var options: [Question.Option] = [], labels: [String] = []
+        let shown = BareWords(text).text
+        guard !shown.isEmpty else { return nil }
+        var options: [Question.Option] = [], labels: [String] = [], looks: Set<String> = []
         for value in all {
             guard let option = value.object, option.count == 2, let label = option["label"]?.string, isPlain(label), let detail = option["description"]?.string
             else { return nil }
-            options.append(.init(label: Prose(label).visibleInLine, detail: Prose(detail).visible))
+            let words = BareWords(label)
+            // Whoever chooses has to see which one it is, by its words and not only by its colour.
+            guard !words.text.isEmpty, looks.insert(Prose(words.text).look).inserted else { return nil }
+            options.append(.init(label: Prose(words.text).visibleInLine, detail: Prose(BareWords(detail).text).visible, tone: .init(words.opening)))
             labels.append(label)
         }
-        // Whoever chooses has to see which one it is.
-        guard Set(labels.map { Prose($0).look }).count == labels.count else { return nil }
         return (
-            Question(topic: Prose(topic).visibleInLine, text: Prose(text).visibleInLine, options: options, takesSeveral: takesSeveral),
+            Question(topic: Prose(BareWords(topic).text).visibleInLine, text: Prose(shown).visibleInLine, options: options, takesSeveral: takesSeveral),
             Known(text: text, labels: labels, takesSeveral: takesSeveral)
         )
     }

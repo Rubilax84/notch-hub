@@ -23,6 +23,12 @@ struct PaletteTests {
         #expect(Contrast.leastQuiet(on: Tint(color, color, strength: strength)) >= Contrast.enough)
     }
 
+    /// An option of a question that has a colour of its own, also under a press.
+    @Test(arguments: [Palette.red, Palette.yellow, Palette.green, Palette.blue])
+    func quietWordsCanBeReadOnAColouredButton(color: Color) {
+        for strength in ButtonSurface<Capsule>.colored { #expect(Contrast.leastQuiet(on: Tint(color, color, strength: strength)) >= Contrast.enough, "\(strength): \(Contrast.leastQuiet(on: Tint(color, color, strength: strength)))") }
+    }
+
     @Test func aTintIsNeverTooStrongForWords() {
         #expect(Tint(.blue, .red, strength: 3).strength == Tint.strongest && Tint(.blue, .red, strength: -1).strength == 0)
         #expect(Tint(.blue, .red, strength: 0.2).strength == 0.2)

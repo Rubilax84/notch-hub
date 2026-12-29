@@ -16,12 +16,13 @@ private let pictureFolder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct AskHubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case one, several, second = "2-of-3", last = "3-of-3", long, scrolled, other = "other-letters", russian, emoji, plan, longPlan = "plan-long", planRead = "plan-long-read", russianPlan = "plan-russian"
+        case one, several, second = "2-of-3", last = "3-of-3", long, scrolled, other = "other-letters", russian, emoji, tones, chosen = "tones-chosen", plan, longPlan = "plan-long", planRead = "plan-long-read", russianPlan = "plan-russian"
 
         /// Options to click before the picture, and "Next" by its name.
         var clicks: [String] {
             switch self {
             case .several: ["Unit tests", "Docs, with examples"]
+            case .chosen: ["Warning", "Good"]
             case .second: ["Postgres", "Next", "Staging"]
             case .last: ["Postgres", "Next", "Staging", "Next"]
             default: []
@@ -31,14 +32,18 @@ struct AskHubPictures {
 
     private static let away = Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), camera: .notch(CGRect(x: -19336.5, y: -19050, width: 185, height: 32)))
 
-    @Test(arguments: Kind.allCases, [false, true])
-    func card(kind: Kind, hasMoreContrast: Bool) async throws {
+    /// The way macOS is told to draw.
+    enum Sight: String, CaseIterable, Sendable { case usual = "", contrast = "-contrast", withoutColour = "-without-colour" }
+
+    @Test(arguments: Kind.allCases, Sight.allCases)
+    func card(kind: Kind, sight: Sight) async throws {
+        guard sight != .withoutColour || kind == .tones || kind == .chosen else { return }
         let broker = RequestBroker(), changes = ModuleChanges()
         let sessions = AgentsStore { changes.tell() }, requests = RequestStore(broker: broker) { changes.tell() }
         let hub = ModuleHub([.agents(sessions: sessions, requests: requests, changes: changes, isAnsweringOff: false, open: { _ in true }, run: { await requests.follow() })])
         let screen = Self.away
         let shell = NotchShell(signal: hub.signal, surroundings: Surroundings(screens: { [screen] }, pointer: { CGPoint(x: screen.frame.midX, y: screen.frame.midY) }, announce: { _ in }), onClose: {}) {
-            AnyView(HubView(hub: hub, page: $0, dismiss: $1).environment(\._colorSchemeContrast, hasMoreContrast ? .increased : .standard))
+            AnyView(HubView(hub: hub, page: $0, dismiss: $1).environment(\._colorSchemeContrast, sight == .contrast ? .increased : .standard).environment(\._accessibilityDifferentiateWithoutColor, sight == .withoutColour))
         }
         shell.arrange()
         hub.start { shell.show($0) }
@@ -64,7 +69,7 @@ struct AskHubPictures {
         try await Task.sleep(for: .milliseconds(500))
         let content = try #require(panel.contentView), bitmap = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
         content.cacheDisplay(in: content.bounds, to: bitmap)
-        let name = "ask-\(kind.rawValue)\(hasMoreContrast ? "-contrast" : "").png"
+        let name = "ask-\(kind.rawValue)\(sight.rawValue).png"
         try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: try #require(pictureFolder)).appending(path: name))
     }
 }
@@ -81,6 +86,8 @@ private extension AskHubPictures.Kind {
         case .other: questions([ask("Куди викладати нову версію, коли тести пройдуть?", "Місце", [("Спочатку на перевірку", "Нова версія стане на dev, і її можна буде подивитися."), ("שרת", "בדיקה תחילה"), ("a\u{2212}b", "1–2 дні")])])
         case .russian: questions([ask("Как быть со старыми заказами — перенести все или только за год?", "Перенос", [("Все — с первого дня", "Займёт 2–3 часа; «корзины» без заказа не переносятся…"), ("Только за год", "Остальные останутся в архиве № 2 → их можно открыть, но не изменить."), ("Решить позже", "Пока ничего не трогать.")])])
         case .emoji: questions([ask("The old table is still there. What now?", "Clean-up", [("⚠️ Delete it", "There is no way back"), ("✅ Keep it", "It takes 2 GB"), ("👩‍💻 Ask the team 🇺🇦", "1️⃣ first, then decide")])])
+        case .tones: questions([tones(several: false)])
+        case .chosen: questions([tones(several: true)])
         case .russianPlan:
             plan("# Перенос магазина — новая оплата\n\n## Зачем\n\nСтарая хранит «корзину» в браузере, и заказ теряется, если закрыть вкладку…\n\n1. Добавить таблицу `orders_v2`\n2. Неделю писать в **обе** таблицы, а расхождения собирать в отчёт, который видно всей команде\n   - сверять суммы\n   - сверять адреса\n\n```sh\nmake migrate TABLE=orders_v2\n```\n\n⚠️ Ничего не удаляется.\n")
         case .plan: plan("# Move the shop to the new checkout\n\n1. Add the table `orders_v2`\n2. Write to both tables for a week\n3. Switch reading over\n\nNothing is deleted.\n")
@@ -93,6 +100,12 @@ private extension AskHubPictures.Kind {
         ask("Which database should the new service use?", "Database", [
             ("Postgres", "The one the other services have already. Backups are set up."), ("SQLite", "One file, nothing to run. No access from a second machine."), ("Decide later", "Start with files."),
         ])
+    }
+
+    private func tones(several: Bool) -> String {
+        ask("The old table is still there. What now?", "Clean-up", [
+            ("🛑 Delete it", "There is no way back"), ("⚠️ Empty it", "The rows are kept in a file for a week"), ("✅ Keep it", "It takes 2 GB"), ("ℹ️ Show me its size first", "Nothing is changed"), ("Decide later", "It stays as it is"),
+        ], several: several)
     }
 
     private var place: String { ask("Where should it run first?", "Place", [("Staging", "Only the team sees it"), ("Production", "Behind a switch that is off")]) }
