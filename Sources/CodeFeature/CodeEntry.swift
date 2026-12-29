@@ -35,7 +35,7 @@ struct CodeEntry: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(row.state.title).foregroundStyle(row.state.kind.color)
+                Text(row.state.title).foregroundStyle(row.kind.color)
                 Text(row.time(at: now)).monospacedDigit().foregroundStyle(.quiet)
             }
             .fixedSize()

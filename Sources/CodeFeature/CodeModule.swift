@@ -18,9 +18,9 @@ extension HubModule {
 }
 
 extension Glance {
-    /// What needs fixing, for as long as it does. Else the reviews asked since the hub was last open. It says how many, and nothing of what they are called.
+    /// What needs fixing, for as long as it does and somebody still works at it. Else the reviews asked since the hub was last open. It says how many, and nothing of what they are called.
     init?(_ list: CodeList, _ tidings: CodeTidings) {
-        let broken = list.rows.count { $0.state.kind == .broken }, asked = tidings.reviews.count
+        let broken = list.count(of: .broken), asked = list.rows.count { $0.kind == .asked && tidings.reviews.contains($0.id) }
         if broken > 0 {
             self.init(.broken, .warning, broken, "to fix", "\(broken) \(broken == 1 ? "request or build needs" : "requests or builds need") fixing")
         } else if asked > 0 {

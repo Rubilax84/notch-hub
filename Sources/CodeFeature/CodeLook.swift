@@ -70,5 +70,5 @@ extension CodeState {
 
 extension CodeRow {
     @MainActor
-    func badge(size: CGFloat = 24) -> Badge { Badge(state.symbol, state.kind.plate, size: size) }
+    func badge(size: CGFloat = 24) -> Badge { Badge(state.symbol, kind.plate, size: size) }
 }

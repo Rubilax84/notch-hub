@@ -137,6 +137,22 @@ struct CodeListTests {
         ])
     }
 
+    /// One of long ago asks nothing of the user any more, whatever is wrong with it. It is still open, so it is still there.
+    @Test func aRequestThatNobodyHasTouchedForTwoWeeksIsAmongTheRest() {
+        let day = 24 * 60.0
+        let rows = rows(report(
+            mine: [
+                request(1, build(.failed, 14 * day), ago: 14 * day), request(2, nil, .conflict, ago: 14 * day - 1), request(3, nil, .changesRequested, ago: 800 * day), request(4, nil, .ready, ago: 20 * day),
+                request(5, build(.failed, 60), ago: 30 * day), request(6, nil, .conflict, ago: 1100 * day), request(9, build(.failed, 20 * day), ago: day),
+            ],
+            asked: [request(7, role: .reviewer, ago: 90 * day), request(8, role: .reviewer, ago: 90 * day, since: day)]
+        )), list = CodeList(rows)
+        #expect(list.groups.map(\.kind) == [.broken, .asked, .rest])
+        #expect(list.groups.map { names($0.rows) } == [["#5", "#2", "#9"], ["#8"], ["#1", "#4", "#7", "#3", "#6"]], "a build that failed an hour ago, a word of yesterday and a review asked then are something new")
+        #expect(list.count(of: .broken) == 3 && list.count(of: .ready) == 0)
+        #expect(rows.last?.state == .conflict, "it says what it is")
+    }
+
     @Test func equalOnesKeepTheirPlaces() {
         #expect(names(rows(report(mine: [request(2), request(1), request(3)]))) == ["#1", "#2", "#3"])
     }

@@ -63,12 +63,17 @@ public enum CodeState: CaseIterable, Sendable {
 }
 
 public struct CodeRow: Identifiable, Equatable, Sendable {
+    /// Somebody may keep a request open for years. After this it asks nothing of the user any more.
+    static let stands: TimeInterval = 14 * 24 * 60 * 60
+
     public let item: CodeItem
     public let state: CodeState
     /// When that began. `nil` where the host does not tell: most of them keep only the time of the last change of any kind.
     public let began: Date?
     /// Of all that is known the last: the beginning of the state, or else any change.
     public let latest: Date
+    /// Where it stands in the list: by its state, or among the rest once nobody has touched it for so long.
+    public let kind: CodeGroup.Kind
     public var id: CodeItem.ID { item.id }
 
     init(_ item: CodeItem, at now: Date) {
@@ -80,6 +85,8 @@ public struct CodeRow: Identifiable, Equatable, Sendable {
         case .conflict, .ready, .running, .inReview, .open, .draft, .unknown: nil
         }
         latest = began ?? (state == .running ? item.build?.since : nil) ?? item.changed
+        // A build that failed just now is something new, also where nobody has written for long.
+        kind = now.timeIntervalSince(max(latest, item.changed)) >= Self.stands ? .rest : state.kind
     }
 }
 
@@ -115,10 +122,10 @@ public struct CodeList: Equatable, Sendable {
     /// Those that have rows, in the order of their kinds.
     public var groups: [CodeGroup] {
         CodeGroup.Kind.allCases.compactMap { kind in
-            let rows = rows.filter { $0.state.kind == kind }
+            let rows = rows.filter { $0.kind == kind }
             return rows.isEmpty ? nil : CodeGroup(kind: kind, rows: rows)
         }
     }
 
-    public func count(of kind: CodeGroup.Kind) -> Int { rows.count { $0.state.kind == kind } }
+    public func count(of kind: CodeGroup.Kind) -> Int { rows.count { $0.kind == kind } }
 }

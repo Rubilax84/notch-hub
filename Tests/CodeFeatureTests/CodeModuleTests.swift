@@ -96,6 +96,19 @@ struct CodeModuleTests {
         await desk.stop()
     }
 
+    @Test func whatIsOfLongAgoIsNotInTheClosedNotchAndHasNoColour() async throws {
+        host.say(.told(CodeReport(mine: [], asked: [], builds: [])))
+        let desk = CodeDesk(host), day = 24 * 60.0
+        await asked(desk)
+        host.say(mine: [CodeDesk.item(1, "Router", nil, .conflict, ago: 800 * day), CodeDesk.item(2, "Tyres", .failed, ago: 15 * day)], asked: [CodeDesk.item(3, role: .reviewer, ago: 40 * day)])
+        desk.pass(300)
+        #expect(await eventually { desk.store.list.rows.count == 3 })
+        #expect(desk.module.glance() == nil)
+        let summary = try #require(desk.store.summary)
+        #expect(summary.kind == .rest && summary.counts.isEmpty)
+        await desk.stop()
+    }
+
     @Test func toOpenTheHubKeepsItFreshAndToCloseItIsToHaveSeenIt() async throws {
         let desk = CodeDesk(host)
         let shell = desk.shell()

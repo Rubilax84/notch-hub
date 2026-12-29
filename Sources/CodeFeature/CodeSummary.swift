@@ -36,7 +36,7 @@ struct CodeSummary {
     /// What it is about, and so its colour.
     var kind: CodeGroup.Kind {
         switch front {
-        case .row(let row): row.state.kind
+        case .row(let row): row.kind
         case .notes: .rest
         }
     }

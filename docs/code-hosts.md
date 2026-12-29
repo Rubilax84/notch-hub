@@ -26,6 +26,8 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 4. Running now.
 5. Everything else is one line with a number, which unfolds, and is unfolded from the start when there is nothing above it: in review, open, drafts, builds that passed, were stopped or told nothing.
 
+**A request that nobody has touched for 14 days** stands under "Everything else", grey and with its state in words: many keep one open for years, and it asks nothing of the user any more. A push, a word, a review asked or a build that ended counts as a touch.
+
 The newest comes first in each group, by the time that its row shows. A row: a badge for the state, the title, the project with the number, the state in words, the time. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. Every row is there; the page scrolls. A click opens it in the browser; a row without a usable link only shows.
 
 **The time beside a state is the time of that state**, "2 hr. ago", or it is called what it is, "Updated 2 hr. ago": the last change of any kind, a comment for instance.
@@ -37,7 +39,7 @@ The newest comes first in each group, by the time that its row shows. A row: a b
 | Changes requested | GitHub: the last review that did so and still stands. GitLab does not tell |
 | Building, conflict, ready to merge, in review, open, draft | No host tells: "Updated" |
 
-**Closed notch:** `warning` with the number of my requests and builds that need fixing (a failed build, a conflict, changes requested), for as long as they do: it stands before agents at work, and only somebody who waits for the user stands before it. Else `news` with the number of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
+**Closed notch:** `warning` with the number of my requests and builds that need fixing (a failed build, a conflict, changes requested), for as long as they do and were touched in the last 14 days: it stands before agents at work, and only somebody who waits for the user stands before it. Else `news` with the number of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
 
 **Empty:** no section without a host the user is signed in to, and none when there is nothing to show. That nobody is signed in is said in the settings, under Plugins. A host that does not answer, asks to wait or tells only a part is a quiet line at the end of the page, and only if it has told something before; its rows stay. The tile tells of it only when there is nothing else to tell.
 
