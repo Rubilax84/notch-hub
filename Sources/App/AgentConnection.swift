@@ -10,7 +10,7 @@ import LinkFeature
 struct AgentConnection: Identifiable {
     /// The settings remember by this that it is not to be offered: it never changes.
     let id: String
-    let words: LinkWords
+    let words: ConnectionWords
     let store: LinkStore
 
     /// By the plugins on the shelf. Without them, there is nothing to connect with.
@@ -25,10 +25,22 @@ struct AgentConnection: Identifiable {
 
     /// Not a plugin of its own in the settings: it is a part of answering, and gone once that works.
     func offer(_ plugins: Plugins, _ preferences: Preferences) -> HubModule {
-        .link(store, words, isWanted: { [id] in !preferences.offersOff.contains(id) && preferences.answers && plugins.isOn("agents") }) {
+        .link(store, words.offer, isWanted: { preferences.answers && plugins.isOn("agents") }, isRefused: { [id] in preferences.offersOff.contains(id) }) {
             preferences.offersOff.insert(id)
         }
     }
+}
+
+/// What the settings say of an agent, and what the offer says in the hub.
+struct ConnectionWords {
+    let offer: LinkWords
+    /// What is looked for on this Mac.
+    let program: String
+    /// To be looked at when nothing comes though it is connected, where the hub cannot see that by itself.
+    var ifNothingComes: String?
+
+    static let claude = ConnectionWords(offer: .claude, program: "Claude Code")
+    static let codex = ConnectionWords(offer: .codex, program: "Codex", ifNothingComes: "trust the hook in Codex")
 }
 
 extension LinkWords {

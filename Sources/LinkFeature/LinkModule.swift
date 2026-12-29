@@ -23,10 +23,12 @@ public struct LinkWords: Equatable, Sendable {
 }
 
 extension HubModule {
-    /// Offers to bring an agent's requests to the notch, for as long as none come and `isWanted`. `refuse` ends the offer for good.
-    public static func link(_ store: LinkStore, _ words: LinkWords, isWanted: @escaping @MainActor @Sendable () -> Bool, refuse: @escaping () -> Void) -> HubModule {
+    /// Offers to bring an agent's requests to the notch, for as long as none come and `isWanted`. `refuse` ends the offer for good, and `isRefused` afterwards.
+    public static func link(
+        _ store: LinkStore, _ words: LinkWords, isWanted: @escaping @MainActor @Sendable () -> Bool, isRefused: @escaping @MainActor @Sendable () -> Bool, refuse: @escaping () -> Void
+    ) -> HubModule {
         let changes = ModuleChanges()
-        let offer: @MainActor @Sendable () -> LinkOffer? = { LinkOffer(store, words, isWanted: isWanted()) }
+        let offer: @MainActor @Sendable () -> LinkOffer? = { LinkOffer(store, words, isWanted: isWanted(), isRefused: isRefused()) }
         return HubModule(
             id: ID("link \(words.agent)"), name: words.agent, changes: changes,
             run: {
@@ -56,13 +58,13 @@ struct LinkOffer: Equatable, Sendable {
     let isUpdate: Bool
     var agent: String { words.agent }
 
-    /// `nil` when there is nothing to offer.
+    /// `nil` when there is nothing to offer. A refusal is meant for connecting: what is connected all the same has to be kept working.
     @MainActor
-    init?(_ store: LinkStore, _ words: LinkWords, isWanted: Bool) {
+    init?(_ store: LinkStore, _ words: LinkWords, isWanted: Bool, isRefused: Bool) {
         self.words = words
         isUpdate = store.offered?.isOutdated == true
         if let login = store.offered {
-            guard isWanted else { return nil }
+            guard isWanted, isUpdate || !isRefused else { return nil }
             state = switch store.steps[login.id] {
             case nil: .open
             case .working: .working
@@ -76,8 +78,8 @@ struct LinkOffer: Equatable, Sendable {
 
     var title: String {
         switch state {
-        case .open, .failed: isUpdate ? "Update \(agent) Plugin" : words.title
-        case .working: isUpdate ? "Updating \(agent) plugin…" : "Connecting \(agent)…"
+        case .open, .failed: isUpdate ? "Update \(agent) Connection" : words.title
+        case .working: isUpdate ? "Updating \(agent) connection…" : "Connecting \(agent)…"
         case .done: "\(agent) is connected"
         }
     }
@@ -95,6 +97,8 @@ struct LinkOffer: Equatable, Sendable {
 
     /// Whether a click can bring it about.
     var canAccept: Bool { state == .open || state == .failed }
+    /// An update cannot be refused, only the connection as a whole, in the settings.
+    var canRefuse: Bool { canAccept && !isUpdate }
 }
 
 extension Glance {

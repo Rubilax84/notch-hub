@@ -151,6 +151,7 @@ struct PreferencesTests {
     @Test func anAgentIsOfferedOnlyWhereItsRequestsWouldBeShown() async {
         struct One: AgentLinker {
             func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false)] }
+            func absence() -> AgentAbsence { .missing }
             func link(_ id: String) async -> Bool { true }
             func unlink(_ id: String) async -> Bool { true }
         }
@@ -169,6 +170,7 @@ struct PreferencesTests {
         #expect(offer.glance() != nil)
         preferences.offersOff = ["one"]
         #expect(offer.glance() == nil)
+        #expect(AgentConnection(id: "one", words: .claude, store: store).offer(Plugins([agents], Preferences(shelf.defaults)), Preferences(shelf.defaults)).glance() == nil, "for good")
     }
 
     /// The ids are what the settings remember, so each module has to be the one it is called.

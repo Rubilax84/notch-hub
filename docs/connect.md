@@ -6,10 +6,12 @@ Status: built.
 
 The requests of Claude Code and Codex come to the notch only when each has the hub's plugin. This puts it there by a click instead of a command in Terminal.
 
-- **In the open hub:** for each of the two a line, "Connect Claude" or "Connect Codex", with the button "Connect", as long as no login of it is connected. The cross beside it ends the offer for good. A click beside the button opens a page that says what it does and what it changes, with "Not Now", which ends the offer for good. Afterwards the line says "Claude is connected" until the hub is closed. If it fails, it says so and can be tried again.
+- **In the open hub:** for each of the two a line, "Connect Claude" or "Connect Codex", with the button "Connect", as long as no login of it is connected. The cross beside it ends the offer for good. A click beside the button opens a page that says what it does and what it changes, with "Don't Offer Again", which does the same. Afterwards the line says "Claude is connected" until the hub is closed. If it fails, it says so and can be tried again.
 - **In the closed notch:** a quiet sign until the hub has been opened once after the start, so that a new user finds the offer.
-- **In the settings, under Sessions:** a switch for each login, at any time. On means connected. Turning one off also ends the offer, turning it on takes that back.
-- **An earlier plugin:** where a login has the plugin of an earlier hub, the line says "Update Codex Plugin" with the button "Update", and so does the row in the settings. It counts as connected there: the switch stands on. One click brings all such logins of the agent up to date.
+- **In the settings, under Sessions:** a switch for each login, at any time. On means connected. Turning one off also ends the offer, turning it on takes that back. What has to be done once is said only when it was connected since the app was started; later the line is "Connected.", for Codex with "If nothing comes, trust the hook in Codex.", because the hub cannot see that. Where nothing can come it says so: "Connected, but answering is off." or "Connected, but Sessions is off."
+- **Without a login to show** the settings say why, one line for each agent: the app stands where it does not stay, as on a disk image ("Move Notch Hub to Applications to connect agents."), the program was not found, nobody has used it yet, or it did not answer. One that is not there, or not used, has its line only where there is no other agent.
+- **A failure** is said until it is tried again, or a look finds it as it was wanted, because somebody has done it by hand.
+- **An earlier plugin:** where a login has the plugin of an earlier hub, the line says "Update Codex Connection" with the button "Update", and so does the row in the settings. It counts as connected there: the switch stands on. One click brings all such logins of the agent up to date. It is offered also where the offer to connect was refused, and has no cross: whoever does not want it turns the switch off. In the hub and in the settings what is put into an agent is called a connection, because "Plugins" there are the parts of the hub.
 - **Not offered:** without the agent, a Codex with no session in the last 30 days (by the folders it makes for each day), without the plugin beside the app, with "Sessions" or "Answer Requests from the Notch" off, or once a login is connected: whoever has several has chosen.
 
 It works in sessions started afterwards. Only the usual login is connected from the hub, the others in the settings.
@@ -18,7 +20,7 @@ It works in sessions started afterwards. Only the usual login is connected from 
 
 ## How it is built
 
-`LinkFeature` (offer, tile, page) and the settings know only the port `AgentLink`. `ClaudeLink` answers it with Claude Code's own commands: `plugin list --json`, `plugin marketplace add`, `plugin install`, `plugin update`, `plugin uninstall`, `plugin marketplace remove`. `CodexLink` does the same by `codex plugin list --json --marketplace notch-hub-local`, `marketplace add`, `add`, `remove` and `marketplace remove`. `AgentConnection` in `App` holds what belongs to one agent: its words, its store, and the name under which a "no" is remembered. A further agent is one more entry there. `ClaudeProgram` starts Claude for a login, for this and for the limits.
+`LinkFeature` (offer, tile, page) and the settings know only the port `AgentLink`. `ClaudeLink` answers it with Claude Code's own commands: `plugin list --json`, `plugin marketplace add`, `plugin install`, `plugin update`, `plugin uninstall`, `plugin marketplace remove`. `CodexLink` does the same by `codex plugin list --json --marketplace notch-hub-local`, `marketplace add`, `add`, `remove` and `marketplace remove`. `AgentConnection` in `App` holds what belongs to one agent: its words, its store, and the name under which a "no" is remembered. `LoginFace` makes the line of a login, `AbsenceLines` those for agents without one. A further agent is one more entry there. `ClaudeProgram` starts Claude for a login, for this and for the limits.
 
 - **The hub never writes or reads the settings of either.** Each does it itself, by its commands, and tells how it stands.
 - **Connected** means: on for the whole login, without an error, and of the version that lies beside this app. A command that ended well is no proof; the list is asked again afterwards.
@@ -36,6 +38,7 @@ It works in sessions started afterwards. Only the usual login is connected from 
 
 ## Known gaps
 
+- Somebody who has only the desktop app of an agent reads that its program was not found, though its sessions are in the list.
 - Claude Code installed while the hub runs is offered at the next start, or once the settings are opened.
 - Codex: only its usual folder, `~/.codex`.
 - A login managed by a company may refuse plugins. Then connecting fails, and the hub cannot say why.

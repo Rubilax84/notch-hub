@@ -22,8 +22,9 @@ struct SettingsTests {
     private struct Logins: AgentLinker {
         let isLinked: Bool
         var names: [String?] = [nil, "work"]
-        var isOutdated = false
+        var isOutdated = false, absent = AgentAbsence.missing
         func logins() async -> [AgentLogin] { names.map { AgentLogin(id: $0 ?? "usual", name: $0, isLinked: isLinked && $0 == nil && !isOutdated, isOutdated: isOutdated) } }
+        func absence() -> AgentAbsence { absent }
         func link(_ id: String) async -> Bool { true }
         func unlink(_ id: String) async -> Bool { true }
     }
@@ -113,6 +114,32 @@ struct SettingsTests {
         try await Task.sleep(for: .milliseconds(300))
         #expect(view.fittingSize.width == 440 && view.fittingSize.height < 560)
         try picture(of: view, "servers-sheet-\(name)")
+    }
+
+    enum Agents: String, CaseIterable { case nowhere, missing, silent, vain, late }
+
+    @Test(arguments: Agents.allCases)
+    func thePaneOfTheSessionsSaysHowItStandsWithEachAgent(kind: Agents) async throws {
+        let scratch = try ScratchSettings(), preferences = Preferences(scratch.defaults)
+        defer { withExtendedLifetime(scratch) {} }
+        let codex = Logins(isLinked: false, names: kind == .missing || kind == .silent ? [] : [nil], absent: kind == .silent ? .silent : .missing)
+        let connections = [
+            AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: true, names: kind == .missing ? [] : [nil]))),
+            AgentConnection(id: "codex", words: .codex, store: LinkStore(codex)),
+        ]
+        for connection in connections { await connection.store.look() }
+        if kind == .vain || kind == .late {
+            connections[1].store.turn(connections[1].store.logins[0], on: true)
+            #expect(await eventually { !connections[1].store.linkedLately.isEmpty })
+        }
+        let answering = Answering(preferences, gate: RequestEngine().gate, hasFailed: false)
+        answering.turn(on: kind != .vain)
+        let settings = SettingsWindow([.sessions(preferences, answering, kind == .nowhere ? [] : connections) { true }], onLook: {}, leave: {})
+        settings.prepare()
+        let window = try #require(settings.window), view = try #require(window.contentView?.superview)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500)
+        try picture(of: view, "agents-\(kind)")
     }
 
     /// Pictures to look at, where asked for: `NOTCH_PICTURES=<folder>`.

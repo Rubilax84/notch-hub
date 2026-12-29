@@ -121,10 +121,10 @@ struct AgentsStoreTests {
 
     @Test func saysQuietlyWhatDoesNotWork() async {
         let store = AgentsStore {}
-        #expect(store.notes(isAnsweringOff: false).isEmpty && store.notes(isAnsweringOff: true) == ["Answering is off"])
+        #expect(store.notes(isAnsweringOff: false).isEmpty && store.notes(isAnsweringOff: true) == ["Answering could not start"])
         await store.follow(ListSource([.failing(.noAccess)]))
         await store.follow(ListSource([.failing(.unreadable)], source: AgentSource(name: "Codex")))
-        #expect(store.notes(isAnsweringOff: true) == ["No access to some of Claude’s sessions", "Codex’s sessions cannot be read", "Answering is off"])
+        #expect(store.notes(isAnsweringOff: true) == ["No access to some of Claude’s sessions", "Codex’s sessions cannot be read", "Answering could not start"])
     }
 
     @Test func saysInOneWordWhatHasBecomeOfASession() {
@@ -164,7 +164,7 @@ struct SessionTilesTests {
         let many = SessionTiles(rows(.waiting, .working, .working, .idle, .idle, .idle, .unknown))
         #expect(many.others.map(\.session.id.value) == ["1", "2", "3"] && many.moreOthers == 3)
         #expect((0...6).map(SessionTiles.othersRoom) == [4, 3, 2, 1, 1, 1, 1], "the more wait, the less room")
-        #expect(many.tiles(notes: ["Answering is off"]) { _, _ in }.last?.label() == "Sessions, 3 more, Answering is off")
+        #expect(many.tiles(notes: ["Answering could not start"]) { _, _ in }.last?.label() == "Sessions, 3 more, Answering could not start")
     }
 
     @Test func restingOnesDoNotCrowdOutTheLiving() async {
@@ -176,8 +176,8 @@ struct SessionTilesTests {
 
     @Test func aNoteIsSeenEvenWhenNothingElseIsThere() {
         #expect(ids([], notes: ["Claude’s sessions cannot be read"]) == ["others"])
-        let tile = SessionTiles(rows(.waiting)).tiles(notes: ["Answering is off"]) { _, _ in }[1]
-        #expect(tile.id == "others" && tile.label() == "Sessions, Answering is off")
+        let tile = SessionTiles(rows(.waiting)).tiles(notes: ["Answering could not start"]) { _, _ in }[1]
+        #expect(tile.id == "others" && tile.label() == "Sessions, Answering could not start")
     }
 
     @Test func aTileSaysWhoWaits() {

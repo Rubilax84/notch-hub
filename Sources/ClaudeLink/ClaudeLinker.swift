@@ -37,6 +37,8 @@ public struct ClaudeLinker: AgentLinker {
         return logins
     }
 
+    public func absence() -> AgentAbsence { ClaudeProgram(programs) == nil ? .missing : known().isEmpty ? .unused : .silent }
+
     public func link(_ id: AgentLogin.ID) async -> Bool {
         guard let (claude, profile) = find(id) else { return false }
         // Both may be done more than once. The first also leads an older catalogue of this name to this folder.

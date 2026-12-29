@@ -46,7 +46,7 @@ struct HubPictures {
             case .code: "Build failed, "
             case .envai: "2 things in quarantine"
             case .link: "Connect Claude"
-            case .codexLink: "Update Codex Plugin"
+            case .codexLink: "Update Codex Connection"
             default: nil
             }
         }
@@ -146,6 +146,7 @@ private final class Cast {
         let works: Bool
         var isOutdated = false
         func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false, isOutdated: isOutdated)] }
+        func absence() -> AgentAbsence { .missing }
         func link(_ id: String) async -> Bool { works }
         func unlink(_ id: String) async -> Bool { works }
     }
@@ -177,12 +178,12 @@ private final class Cast {
             all.insert(.update(updates), at: 0)
         }
         if kind == .offers || kind == .codexLink {
-            for words in [LinkWords.codex, .claude] { all.insert(.link(LinkStore(DrawnLinker(works: true, isOutdated: words == .codex)), words, isWanted: { true }) {}, at: 0) }
+            for words in [LinkWords.codex, .claude] { all.insert(.link(LinkStore(DrawnLinker(works: true, isOutdated: words == .codex)), words, isWanted: { true }, isRefused: { false }) {}, at: 0) }
         }
         if [.offer, .link, .failed, .linked].contains(kind) {
             let store = LinkStore(DrawnLinker(works: kind != .failed))
             link = store
-            all.insert(.link(store, .claude, isWanted: { true }) {}, at: 0)
+            all.insert(.link(store, .claude, isWanted: { true }, isRefused: { false }) {}, at: 0)
         }
         if [.programs, .line, .told].contains(kind) {
             let changes = ModuleChanges(), store = ActivityStore(door: DrawnDoor(hasFailure: kind != .line), choices: DrawnChoices()) { changes.tell() }

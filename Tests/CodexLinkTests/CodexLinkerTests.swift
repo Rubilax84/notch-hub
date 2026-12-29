@@ -91,10 +91,14 @@ struct CodexLinkerTests {
     @Test func withoutCodexOrAPluginThereIsNothing() async throws {
         try home.write("says", "Please sign in")
         #expect(try await linker().logins().isEmpty)
+        #expect(try linker().absence() == .silent)
         let count = log.count
         try FileManager.default.removeItem(at: home.url.appending(path: ".codex"))
         #expect(try await linker().logins().isEmpty)
         #expect(try await linker().link("codex") == false)
+        #expect(try linker().absence() == .unused)
+        try FileManager.default.removeItem(at: home.url.appending(path: "bin/codex"))
+        #expect(try linker().absence() == .missing)
         #expect(log.count == count) // it is not even asked
         #expect(CodexLinker(folder: home.url) == nil)
         try FileManager.default.removeItem(at: URL(filePath: hub).appending(path: ".agents"))

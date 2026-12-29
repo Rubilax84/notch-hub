@@ -14,14 +14,16 @@ private actor Linker: AgentLinker {
     var works = true
     var looks = 0, clicks = 0
     private var isHeld = false
-    private let ids: [String], idle: Set<String>
+    private var ids: [String]
+    private let idle: Set<String>
     /// Nobody works with the `idle` ones.
     init(_ ids: [String], linked: Set<String> = [], old: Set<String> = [], idle: Set<String> = []) {
         (self.ids, self.linked, self.old, self.idle) = (ids, linked, old, idle)
     }
 
     func set(works: Bool) { self.works = works }
-    func set(linked: Set<String>) { self.linked = linked }
+    func set(linked: Set<String>, old: Set<String> = []) { (self.linked, self.old) = (linked, old) }
+    func set(ids: [String]) { self.ids = ids }
     func hold(_ isHeld: Bool) { self.isHeld = isHeld }
     private func wait() async { while isHeld { try? await Task.sleep(for: .milliseconds(5)) } }
 
@@ -31,12 +33,13 @@ private actor Linker: AgentLinker {
         await wait()
         return now
     }
+    nonisolated func absence() -> AgentAbsence { .silent }
     func link(_ id: String) async -> Bool { clicks += 1; await wait(); if works { linked.insert(id) }; return works }
     func unlink(_ id: String) async -> Bool { clicks += 1; await wait(); if works { linked.remove(id) }; return works }
 }
 
 @MainActor @Observable
-private final class Wish { var isWanted = true }
+private final class Wish { var isWanted = true; var isRefused = false }
 
 private let words = LinkWords(agent: "Claude", afterwards: "Later", note: "Later.")
 
@@ -45,9 +48,9 @@ struct LinkTests {
     private let wish = Wish()
 
     private func module(_ store: LinkStore, refuse: @escaping () -> Void = {}) -> HubModule {
-        .link(store, words, isWanted: { [wish] in wish.isWanted }, refuse: refuse)
+        .link(store, words, isWanted: { [wish] in wish.isWanted }, isRefused: { [wish] in wish.isRefused }, refuse: refuse)
     }
-    private func offer(_ store: LinkStore) -> LinkOffer? { LinkOffer(store, words, isWanted: wish.isWanted) }
+    private func offer(_ store: LinkStore) -> LinkOffer? { LinkOffer(store, words, isWanted: wish.isWanted, isRefused: wish.isRefused) }
 
     @Test func offersTheUsualLoginAndSaysHowItWent() async {
         let linker = Linker(["usual", "work"]), store = LinkStore(linker), module = module(store)
@@ -69,13 +72,13 @@ struct LinkTests {
     @Test func anEarlierPluginIsOfferedTheNewest() async {
         let linker = Linker(["usual", "work", "third", "none"], linked: ["third"], old: ["usual", "work"]), store = LinkStore(linker), module = module(store)
         await store.look()
-        #expect(offer(store)?.title == "Update Claude Plugin" && offer(store)?.consent == "Update" && offer(store)?.detail == "It is from an earlier Notch Hub")
-        #expect(module.glance()?.words == "Update Claude Plugin" && ModuleContract.breaches(of: module).isEmpty)
+        #expect(offer(store)?.title == "Update Claude Connection" && offer(store)?.consent == "Update" && offer(store)?.detail == "It is from an earlier Notch Hub")
+        #expect(module.glance()?.words == "Update Claude Connection" && ModuleContract.breaches(of: module).isEmpty)
         await linker.set(works: false)
         store.accept()
-        #expect(offer(store)?.title == "Updating Claude plugin…")
-        #expect(await eventually { store.steps == ["usual": .failed, "work": .failed] })
-        #expect(offer(store)?.title == "Update Claude Plugin" && offer(store)?.consent == "Try Again")
+        #expect(offer(store)?.title == "Updating Claude connection…")
+        #expect(await eventually { store.steps == ["usual": .failed(on: true), "work": .failed(on: true)] })
+        #expect(offer(store)?.title == "Update Claude Connection" && offer(store)?.consent == "Try Again")
         await linker.set(works: true)
         store.accept()
         #expect(await eventually { offer(store)?.state == .done && store.steps.isEmpty })
@@ -171,13 +174,77 @@ struct LinkTests {
         #expect(await linker.looks == 3 && store.logins[0].isLinked)
     }
 
+    /// Done all the same, though the agent has said no.
     @Test func aFailureLooksAnew() async {
         let linker = Linker(["usual"]), store = LinkStore(linker)
         await store.look()
         await linker.set(works: false)
         await linker.set(linked: ["usual"]) // done all the same
         store.turn(store.logins[0], on: true)
-        #expect(await eventually { store.logins[0].isLinked && store.steps == ["usual": .failed] })
+        #expect(await eventually { store.logins[0].isLinked && store.steps.isEmpty })
+        #expect(store.linkedLately == ["usual"])
+    }
+
+    /// By hand, in a terminal: "Try again" beside a switch that stands as it was wanted would send them in circles.
+    @Test func whatWasWantedAndIsSoIsNoFailureAnyMore() async {
+        let linker = Linker(["usual"], old: ["usual"]), store = LinkStore(linker)
+        await store.look()
+        await linker.set(works: false)
+        for (isOn, wrong, right) in [(true, ([], ["usual"]), ["usual"]), (false, ([], ["usual"]), []), (false, (["usual"], []), [])] as [(Bool, (Set<String>, Set<String>), Set<String>)] {
+            await linker.set(linked: wrong.0, old: wrong.1)
+            store.turn(store.logins[0], on: isOn)
+            #expect(await eventually { store.steps == ["usual": .failed(on: isOn)] })
+            await store.look()
+            #expect(store.steps == ["usual": .failed(on: isOn)], "nothing has changed")
+            await linker.set(linked: right)
+            await store.look()
+            #expect(store.steps.isEmpty && store.linkedLately == right)
+        }
+        await linker.set(linked: ["usual"])
+        await store.look()
+        store.turn(store.logins[0], on: true) // it was so before the click
+        #expect(await eventually { await linker.clicks == 4 && store.steps.isEmpty })
+    }
+
+    /// What is to be done once after it is of no use later.
+    @Test func onlyWhatWasLinkedSinceTheStartIsLate() async {
+        let linker = Linker(["usual", "work"], linked: ["usual"]), store = LinkStore(linker)
+        await store.look()
+        #expect(store.linkedLately.isEmpty)
+        store.turn(store.logins[1], on: true)
+        #expect(await eventually { store.linkedLately == ["work"] })
+        await store.look()
+        #expect(store.linkedLately == ["work"])
+        store.turn(store.logins[1], on: false)
+        #expect(await eventually { store.linkedLately.isEmpty })
+    }
+
+    @Test func tellsWhyThereIsNoLogin() async {
+        let linker = Linker([]), store = LinkStore(linker)
+        #expect(store.absence == nil && LinkStore(nil).absence == .unsupported)
+        await store.look()
+        #expect(store.absence == .silent)
+        await linker.set(ids: ["usual"])
+        await store.look()
+        #expect(store.absence == nil && store.logins.count == 1)
+    }
+
+    /// A "no" is meant for connecting. One that is connected has to be kept working, and has no cross: it would do nothing.
+    @Test func aRefusalDoesNotHoldBackAnUpdate() async {
+        let old = LinkStore(Linker(["usual", "work"], old: ["usual"])), new = LinkStore(Linker(["usual"]))
+        await old.look()
+        await new.look()
+        #expect(offer(new)?.canRefuse == true && offer(old)?.canRefuse == false)
+        wish.isRefused = true
+        #expect(offer(new) == nil && offer(old)?.title == "Update Claude Connection")
+        wish.isWanted = false
+        #expect(offer(old) == nil, "where nothing would be shown it is of no use")
+        wish.isWanted = true
+        old.accept()
+        #expect(offer(old)?.canRefuse == false && module(old).section?.tiles().count == 1)
+        #expect(await eventually { offer(old)?.state == .done })
+        wish.isWanted = false
+        #expect(offer(old) == nil)
     }
 
     @Test func theModuleLooksAndHearsOfTheWish() async {

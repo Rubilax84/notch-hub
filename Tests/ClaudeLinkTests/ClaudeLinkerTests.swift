@@ -115,13 +115,23 @@ struct ClaudeLinkerTests {
     @Test func aLoginThatDoesNotAnswerIsLeftOut() async throws {
         try home.write("says", "Please sign in")
         #expect(try await linker().logins().isEmpty)
+        #expect(try linker().absence() == .silent)
+        try FileManager.default.removeItem(at: home.url.appending(path: ".claude.json"))
+        #expect(try linker().absence() == .unused)
+    }
+
+    /// Where only an alias of their shell leads to it.
+    @Test func claudeInItsOwnFolderIsFound() async throws {
+        try FileManager.default.createDirectory(at: home.url.appending(path: ".claude/local"), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: home.url.appending(path: "bin/claude"), to: home.url.appending(path: ".claude/local/claude"))
+        #expect(try await linker().logins().count == 1)
     }
 
     @Test func withoutClaudeOrAPluginThereIsNothing() async throws {
         let programs = LocalPrograms(home: home.url, environment: [:], places: []), folder = home.url.appending(path: "hub")
         let profile = ClaudeProfile(folder: home.url.appending(path: ".claude"), name: nil)
         let made = ClaudeLinker(folder: folder, profiles: { [profile] }, programs: programs), linker = try #require(made)
-        #expect(await linker.logins().isEmpty)
+        #expect(await linker.logins().isEmpty && linker.absence() == .missing)
         #expect(await linker.link(usual) == false)
         #expect(await linker.unlink(usual) == false)
         #expect(ClaudeLinker(folder: home.url, profiles: { [] }) == nil)

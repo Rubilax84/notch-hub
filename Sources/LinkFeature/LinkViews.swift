@@ -11,14 +11,16 @@ extension ModuleTile {
                 switch offer.state {
                 case .open, .failed:
                     Button(offer.consent) { store.accept() }.buttonStyle(PillButtonStyle())
-                    Button("Do Not Offer \(offer.agent)", systemImage: "xmark", action: refuse)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.quiet)
-                        .frame(width: 20, height: 28)
-                        .contentShape(.rect)
-                        .help("Do not offer this again")
+                    if offer.canRefuse {
+                        Button("Don’t Offer \(offer.agent) Again", systemImage: "xmark", action: refuse)
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.quiet)
+                            .frame(width: 20, height: 28)
+                            .contentShape(.rect)
+                            .help("Don’t offer this again")
+                    }
                 case .working: ProgressView().controlSize(.small).accessibilityHidden(true)
                 case .done: EmptyView()
                 }
@@ -39,12 +41,12 @@ struct LinkPage: View {
         VStack(alignment: .leading, spacing: 12) {
             OfferTitle(offer: offer).accessibilityElement(children: .combine)
             Text("When \(offer.agent) asks for permission, the notch opens with the request, and you allow or deny it there. Nothing is ever allowed by itself.")
-            Text("This \(offer.isUpdate ? "puts the newest" : "adds the") Notch Hub plugin \(offer.isUpdate ? "into" : "to") \(offer.agent)’s settings. \(offer.words.note) You can turn it off in Settings, under Sessions.")
+            Text("This \(offer.isUpdate ? "puts the newest" : "adds the") Notch Hub connection \(offer.isUpdate ? "into" : "to") \(offer.agent)’s settings. \(offer.words.note) You can turn it off in Settings, under Sessions.")
                 .foregroundStyle(.quiet)
             if offer.canAccept {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
-                    Button("Not Now", action: refuse)
+                    if offer.canRefuse { Button("Don’t Offer Again", action: refuse) }
                     Button(offer.consent) { store.accept() }
                 }
                 .buttonStyle(.glass)

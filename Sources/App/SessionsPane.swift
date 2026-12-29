@@ -18,9 +18,9 @@ private struct SessionsPane: View {
 
     var body: some View {
         Form {
-            let logins = ConnectedLogin.all(of: connections)
-            if !logins.isEmpty {
-                Section("Agents") { ForEach(logins) { LoginRow(login: $0.login, connection: $0.connection, preferences: preferences) } }
+            Section("Agents") {
+                ForEach(ConnectedLogin.all(of: connections)) { LoginRow(login: $0.login, connection: $0.connection, preferences: preferences, hindrance: hindrance) }
+                ForEach(AbsenceLines.all(of: connections), id: \.self) { Text($0).foregroundStyle(.secondary) }
             }
             Section {
                 SwitchRow(
@@ -36,6 +36,8 @@ private struct SessionsPane: View {
             .disabled(!isRunning())
         }
     }
+
+    private var hindrance: LoginFace.Hindrance? { !isRunning() ? .sessionsOff : !answering.isOn ? .answeringOff : answering.hasFailed ? .answeringFailed : nil }
 }
 
 /// A login and whose it is. Two agents may call theirs the same, and rows of one id would be drawn as one.
@@ -59,39 +61,22 @@ private struct LoginRow: View {
     let login: AgentLogin
     let connection: AgentConnection
     let preferences: Preferences
+    let hindrance: LoginFace.Hindrance?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            row
+            SwitchRow(name, face.detail, isOn: Binding { face.isOn } set: { isOn in
+                if isOn { preferences.offersOff.remove(connection.id) } else { preferences.offersOff.insert(connection.id) } // who takes it out does not want it offered again
+                connection.store.turn(login, on: isOn)
+            })
+            .disabled(step?.isUnderWay == true)
             if login.isOutdated, step == nil {
-                Button("Update") { connection.store.turn(login, on: true) }.accessibilityLabel("Update the plugin, \(name)")
+                Button("Update") { connection.store.turn(login, on: true) }.accessibilityLabel("Update the connection, \(name)")
             }
         }
     }
 
-    private var name: String { login.name.map { "\(connection.words.agent), \($0)" } ?? connection.words.agent }
-
-    private var row: some View {
-        SwitchRow(name, detail, isOn: Binding { isOn } set: { isOn in
-            if isOn { preferences.offersOff.remove(connection.id) } else { preferences.offersOff.insert(connection.id) } // who takes it out does not want it offered again
-            connection.store.turn(login, on: isOn)
-        })
-        .disabled(isWorking)
-    }
-
+    private var name: String { login.name.map { "\(connection.words.offer.agent), \($0)" } ?? connection.words.offer.agent }
     private var step: LinkStore.Step? { connection.store.steps[login.id] }
-
-    private var isWorking: Bool { if case .working = step { true } else { false } }
-
-    /// Under way it stands where the user has put it.
-    private var isOn: Bool { if case .working(let on) = step { on } else { login.isLinked || login.isOutdated } }
-
-    private var detail: String {
-        switch step {
-        case .working(let on): !on ? "Disconnecting…" : login.isOutdated ? "Updating…" : "Connecting…"
-        case .failed: "\(connection.words.agent) did not take the change. Try again."
-        case nil where login.isOutdated: "Connected. Its plugin is from an earlier Notch Hub."
-        case nil: login.isLinked ? "Connected. \(connection.words.afterwards)." : "Not connected. It asks in its own window."
-        }
-    }
+    private var face: LoginFace { LoginFace(login, step, connection.words, isLately: connection.store.linkedLately.contains(login.id), hindrance) }
 }

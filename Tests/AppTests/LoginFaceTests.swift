@@ -1,0 +1,63 @@
+import AgentLink
+import LinkFeature
+@testable import NotchHub
+import Testing
+
+@MainActor
+struct LoginFaceTests {
+    private struct Agent: AgentLinker {
+        var names: [String] = []
+        var absent = AgentAbsence.missing
+        func logins() async -> [AgentLogin] { names.map { AgentLogin(id: $0, name: nil, isLinked: false) } }
+        func absence() -> AgentAbsence { absent }
+        func link(_ id: String) async -> Bool { true }
+        func unlink(_ id: String) async -> Bool { true }
+    }
+
+    private func detail(_ words: ConnectionWords, isLately: Bool = false, _ hindrance: LoginFace.Hindrance? = nil) -> String {
+        LoginFace(AgentLogin(id: "u", name: nil, isLinked: true), nil, words, isLately: isLately, hindrance).detail
+    }
+
+    @Test func whatIsToBeDoneOnceIsSaidOnce() {
+        #expect(detail(.claude, isLately: true) == "Connected. In sessions you start from now on." && detail(.claude) == "Connected.")
+        #expect(detail(.codex, isLately: true) == "Connected. Start it anew and choose to trust the hook.")
+        #expect(detail(.codex) == "Connected. If nothing comes, trust the hook in Codex.", "nobody can tell from here whether that was done")
+    }
+
+    @Test func oneThatIsConnectedInVainSaysWhy() {
+        for isLately in [true, false] {
+            #expect(LoginFace.Hindrance.allCases.map { detail(.codex, isLately: isLately, $0) }
+                == ["Connected, but Sessions is off.", "Connected, but answering is off.", "Connected, but answering could not start."])
+        }
+    }
+
+    @Test func aStepAndAnEarlierConnectionSpeakFirst() {
+        let old = AgentLogin(id: "u", name: nil, isLinked: false, isOutdated: true), none = AgentLogin(id: "u", name: nil, isLinked: false)
+        func face(_ login: AgentLogin, _ step: LinkStore.Step? = nil) -> [String] {
+            let face = LoginFace(login, step, .codex, isLately: true, .sessionsOff)
+            return [face.detail, face.isOn ? "on" : "off"]
+        }
+        #expect(face(old) == ["Its connection is from an earlier Notch Hub.", "on"] && face(none) == ["Not connected. It asks in its own window.", "off"])
+        #expect(face(old, .working(on: true)) == ["Updating…", "on"] && face(none, .working(on: true)) == ["Connecting…", "on"] && face(old, .working(on: false)) == ["Disconnecting…", "off"])
+        #expect(face(none, .failed(on: true)) == ["Codex did not take the change. Try again.", "off"] && face(old, .failed(on: false))[1] == "on")
+    }
+
+    private func lines(_ claude: Agent?, _ codex: Agent?, isLooked: Bool = true) async -> [String] {
+        let all = [AgentConnection(id: "claude", words: .claude, store: LinkStore(claude)), AgentConnection(id: "codex", words: .codex, store: LinkStore(codex))]
+        if isLooked { for one in all { await one.store.look() } }
+        return AbsenceLines.all(of: all)
+    }
+
+    @Test func whoeverFindsNoAgentLearnsWhy() async {
+        let here = Agent(names: ["u"]), silent = Agent(absent: .silent), missing = Agent(), unused = Agent(absent: .unused)
+        #expect(AbsenceLines.all(of: []) == ["Move Notch Hub to Applications to connect agents."])
+        #expect(await lines(here, missing) == [], "not everybody has all of them")
+        #expect(await lines(here, unused) == [])
+        #expect(await lines(here, silent) == ["Codex did not answer."])
+        #expect(await lines(silent, missing) == ["Claude Code did not answer."])
+        #expect(await lines(missing, missing) == ["Claude Code was not found on this Mac.", "Codex was not found on this Mac."])
+        #expect(await lines(unused, missing) == ["Claude Code was not used on this Mac yet.", "Codex was not found on this Mac."])
+        #expect(await lines(nil, nil) == ["This copy of Notch Hub cannot connect Claude Code.", "This copy of Notch Hub cannot connect Codex."])
+        #expect(await lines(here, here, isLooked: false) == ["Looking for agents…"])
+    }
+}

@@ -10,7 +10,7 @@ extension AgentsStore {
             case .noAccess: "No access to some of \(source.called)’s sessions"
             case .unreadable: "\(source.called)’s sessions cannot be read"
             }
-        } + (isAnsweringOff ? ["Answering is off"] : [])
+        } + (isAnsweringOff ? ["Answering could not start"] : [])
     }
 }
 

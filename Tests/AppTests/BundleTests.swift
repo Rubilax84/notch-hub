@@ -1,4 +1,5 @@
 import Foundation
+@testable import NotchHub
 import Testing
 import TestSupport
 
@@ -15,5 +16,13 @@ struct BundleTests {
         try Data(facts.utf8).write(to: app.appending(path: "Contents/Info.plist"))
         let bundle = try #require(Bundle(url: app))
         #expect(bundle.bundleIdentifier != nil && bundle.developmentLocalization == "en")
+    }
+
+    /// "How to open.txt" sends people to places in the settings: they have to be called so there.
+    @Test @MainActor func theGuideNamesWhatIsInTheSettings() throws {
+        let guide = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../docs/how-to-open.txt"), encoding: .utf8)
+        #expect(guide.contains("turn off \(ConnectionWords.claude.offer.agent) and \(ConnectionWords.codex.offer.agent) under Sessions"))
+        #expect(guide.contains("remove your servers, if any, under Servers"))
+        #expect(!guide.contains("\"Connect Claude\""))
     }
 }

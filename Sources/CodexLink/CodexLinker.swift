@@ -34,6 +34,8 @@ public struct CodexLinker: AgentLinker {
         return [AgentLogin(id: Self.login, name: nil, isLinked: list.runs(Self.plugin, version: version), isOutdated: list.runs(Self.plugin), isInUse: isInUse)]
     }
 
+    public func absence() -> AgentAbsence { programs.find("codex") == nil ? .missing : hasFolder ? .silent : .unused }
+
     public func link(_ id: AgentLogin.ID) async -> Bool {
         if await !run(["marketplace", "add", folder.path]) {
             // Known from another folder, where an older hub was.
@@ -60,13 +62,15 @@ public struct CodexLinker: AgentLinker {
         }
     }
 
+    private var hasFolder: Bool { FileManager.default.fileExists(atPath: programs.home.appending(path: ".codex").path) }
+
     /// Of our own catalogue only: for the others Codex 0.180 asks its server, and where that does not answer it waits for minutes.
     private func list() async -> PluginList? { await call(["list", "--json", "--marketplace", Self.catalogue]).flatMap(PluginList.init) }
     private func run(_ arguments: [String]) async -> Bool { await call(arguments) != nil }
 
     /// `nil` also where there is no Codex, or it has never been used: it would make its folder by being asked.
     private func call(_ arguments: [String]) async -> Data? {
-        guard let codex = programs.find("codex"), FileManager.default.fileExists(atPath: programs.home.appending(path: ".codex").path) else { return nil }
+        guard let codex = programs.find("codex"), hasFolder else { return nil }
         return await ProgramCall(codex, ["plugin"] + arguments, environment: programs.environment(for: codex), within: limit).answer()
     }
 }
