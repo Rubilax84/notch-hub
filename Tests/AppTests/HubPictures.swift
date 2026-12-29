@@ -1,7 +1,7 @@
 import Activities
 import ActivitiesFeature
 import AgentLink
-import AgentsFeature
+@testable import AgentsFeature
 import AppKit
 @testable import CodeFeature
 @testable import CodeHosts
@@ -35,16 +35,17 @@ private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct HubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case programs, line, told, update, codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link"
+        case programs, line, told, update, codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link", seen, away, idle, some = "idle-some", hidden = "idle-page", windowless, thing = "page-envai-thing", signedOut = "signed-out", always
 
         /// The words its tile begins with.
         var page: String? {
             switch self {
             case .sessions: "Sessions"
+            case .hidden: "3 idle sessions"
             case .mac: "Mac, "
             case .limits: "Limits."
             case .code: "Build failed, "
-            case .envai: "2 things in quarantine"
+            case .envai, .thing: "2 things in quarantine"
             case .link: "Connect Claude"
             case .codexLink: "Update Codex Connection"
             default: nil
@@ -54,20 +55,25 @@ struct HubPictures {
 
     @Test(arguments: Kind.allCases, demoFolder == nil ? [NSColor.black] : [NSColor(white: 0.08, alpha: 1), .white])
     func hub(kind: Kind, wallpaper: NSColor) async throws {
-        let screen = kind == .capsule ? Self.withoutCamera : Self.screen, middle = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let screen = kind == .capsule || kind == .always ? Self.withoutCamera : Self.screen, middle = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
         let sheet = demoFolder.map { _ in Self.sheet(wallpaper, on: screen) }
         defer { sheet?.orderOut(nil) }
         let cast = Cast(kind), hub = ModuleHub(cast.modules)
         let shell = NotchShell(signal: hub.signal, surroundings: Surroundings(screens: { [screen] }, pointer: { middle }, announce: { _ in }), onClose: {}) {
-            AnyView(HubView(hub: hub, page: $0, dismiss: $1))
+            AnyView(HubView(hub: hub, page: $0, dismiss: $1).environment(\.showsTileButtons, kind == .seen || kind == .away))
         }
+        if kind == .always { shell.capsule = .always }
         shell.arrange()
         hub.start { shell.show($0) }
         defer { shell.surfaces.values.forEach { $0.remove() } }
         await cast.play()
+        if kind == .away {
+            #expect(await eventually { hub.tiles.contains { $0.tile.putAway != nil } })
+            hub.tiles.first { $0.tile.putAway != nil }?.tile.putAway?()
+        }
         #expect(await eventually { shell.surfaces[screen.id] != nil })
         let surface = try #require(shell.surfaces[screen.id]), panel = try #require(surface.panel)
-        if ![.closed, .line, .told, .capsule, .card, .codex, .untold, .moved, .stopped].contains(kind) {
+        if ![.closed, .line, .told, .capsule, .always, .card, .codex, .untold, .moved, .stopped].contains(kind) {
             surface.handle(.clicked)
             try await cast.measure()
         }
@@ -76,6 +82,13 @@ struct HubPictures {
                 ($0.value(forKey: "accessibilityRole") as? String) == "AXButton" && ($0.value(forKey: "accessibilityLabel") as? String)?.hasPrefix(page) == true
             }
             try #require(tile, "no tile \(page)").perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        }
+        if kind == .thing {
+            func row() -> NSObject? {
+                AccessibleTree(panel).elements.first { ($0.value(forKey: "accessibilityRole") as? String) == "AXButton" && ($0.value(forKey: "accessibilityLabel") as? String)?.contains("deploy-helper") == true && ($0.value(forKey: "accessibilityValue") as? String) == "Collapsed" }
+            }
+            #expect(await eventually { row() != nil })
+            row()?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
         }
         try await Task.sleep(for: .milliseconds(1000))
         let name = "\(try #require(pictureFolder))/\(kind.rawValue)\(sheet == nil ? "" : wallpaper == .white ? "-light" : "-dark").png"
@@ -156,7 +169,7 @@ private final class Cast {
     init(_ kind: HubPictures.Kind) {
         self.kind = kind
         let agentChanges = ModuleChanges(), limitChanges = ModuleChanges()
-        let sessions = AgentsStore { agentChanges.tell() }, requests = RequestStore(broker: broker) { agentChanges.tell() }
+        let sessions = AgentsStore(hasWindow: { kind != .windowless || $0.name != "Checkout tests" }) { agentChanges.tell() }, requests = RequestStore(broker: broker) { agentChanges.tell() }
         let limits = LimitsStore(survey: LimitSurvey(kind == .nothing || kind == .alone ? [] : [Agents(isNear: kind == .everything)])) { limitChanges.tell() }
         (self.sessions, self.requests, self.limits) = (sessions, requests, limits)
         let agents = HubModule.agents(
@@ -166,8 +179,8 @@ private final class Cast {
         let loadModule = HubModule.load(LoadStore(Source(load), uses: NoUse(), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, changes: loadChanges)
         let codeChanges = ModuleChanges(), envaiChanges = ModuleChanges(), projects = Projects(kind)
         let code = CodeStore(hosts: { projects.map { [$0] } ?? [] }, news: NoNews()) { codeChanges.tell() }
-        var all = kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges, needs: "") { _ in true }]
-        if kind == .envai || kind == .moved || kind == .stopped { all.append(.quarantine(QuarantineStore(keeper: DrawnKeeper(kind)) { envaiChanges.tell() }, starts: StartStore(keeper: DrawnGate(isAsking: kind == .stopped)) { envaiChanges.tell() }, changes: envaiChanges) { _ in }) }
+        var all = kind == .always ? [] : kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges, needs: "") { _ in true }]
+        if [.envai, .thing, .moved, .stopped, .seen].contains(kind) { all.append(.quarantine(QuarantineStore(keeper: DrawnKeeper(kind)) { envaiChanges.tell() }, starts: StartStore(keeper: DrawnGate(isAsking: kind == .stopped)) { envaiChanges.tell() }, changes: envaiChanges) { _ in }) }
         if kind == .capsule { // the limits are asked about only once a hub has been open
             let near = Glance(urgency: .warning, symbol: "gauge.with.needle.fill", color: Palette.rose, text: "100", words: "Claude work 100%", label: "Near")
             all = [HubModule(id: .init("limits"), name: "Limits", changes: limitChanges, run: {}, glance: { near })]
@@ -222,7 +235,12 @@ private final class Cast {
             session("Older one", "app", .idle, 2000),
         ]
         switch kind {
-        case .nothing, .alone, .line, .told: break
+        case .nothing, .alone, .line, .told, .always: break
+        case .idle, .hidden: await sessions.follow(ListSource(lists: [more.filter { $0.activity == .idle }]))
+        case .some: await sessions.follow(ListSource(lists: [Array(usual.dropFirst()) + more.filter { $0.activity == .idle }]))
+        case .windowless:
+            await sessions.follow(ListSource(lists: [usual]))
+            sessions.miss(usual[0])
         case .everything: await sessions.follow(ListSource([.sessions(usual + more), .failing(.noAccess, showing: ended + more)]))
         case .sessions: await sessions.follow(ListSource(lists: [usual + more, ended + more]))
         default: await sessions.follow(ListSource(lists: [usual, Array(ended)]))
@@ -247,7 +265,7 @@ private final class Cast {
     }
 
     func measure() async throws {
-        guard kind != .nothing else { return }
+        guard kind != .nothing && kind != .always else { return }
         #expect(await eventually { load.isHeard })
         let course = [22, 25, 20, 34, 30, 42, 38, 60, 52, 48, 66, 58, 40, 36, 30, 33, 28, 24, 31, 44, 52, 71, 64, 46, 38].map { $0 / 100.0 }
         for use in course {
@@ -329,9 +347,10 @@ private struct NoNews: CodeNews {
 /// A host with a build that failed, or with nothing that needs the user.
 private struct Projects: CodeHost {
     let login = CodeLogin(host: "GitHub")
-    private let isBusy: Bool
+    private let isBusy: Bool, isSignedOut: Bool
 
     init?(_ kind: HubPictures.Kind) {
+        isSignedOut = kind == .signedOut
         if kind == .alone { return nil }
         isBusy = kind != .calm
     }
@@ -344,6 +363,7 @@ private struct Projects: CodeHost {
             )
         }
         let calm = [item(31, "Darker footer", .passed, ago: 200), item(28, "Fewer fonts", .passed, ago: 3000)]
+        if isSignedOut { return .signedOut }
         guard isBusy else { return .told(CodeReport(mine: [item(35, "Faster search", .passed, .ready, ago: 25)] + calm, asked: [], builds: [])) }
         let main = CodeItem(
             id: .init(host: login.host, project: "acme/shop", name: "main"), title: "main", link: nil, commit: "m", changed: .now - 130,

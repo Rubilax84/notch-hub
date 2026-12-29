@@ -27,6 +27,7 @@ private struct GeneralPane: View {
                     Picker("On Displays without a Notch", selection: $preferences.capsule) {
                         Text("While Something Goes On").tag(CapsuleRule.whenBusy)
                         Text("Only When You Are Needed").tag(CapsuleRule.whenNeeded)
+                        Text("Always").tag(CapsuleRule.always)
                     }
                 }
                 if let updates { UpdateSection(updates: updates) }

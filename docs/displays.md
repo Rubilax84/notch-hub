@@ -40,6 +40,7 @@ From macOS 27.3, Live Activities of Mac apps also show in the menu bar of Macs w
 - **Notch:** the surface grows out of it, on its real edges: on some Macs it is half a point off the centre. Corners are a share of the notch's height, not fixed points. Heights and positions may be halves of a point.
 - **Island** (a gap under 120 pt): the system's island is never covered. The hub's capsule stands below it and opens from there.
 - **Neither, or a scale "below the notch":** the capsule, as on an external display.
+- **When the capsule is there** is chosen in the settings (`CapsuleRule`): while something goes on, only when the user is needed, or always. With nothing to tell it is a plain black one, 56 pt wide, that opens as the notch does. A full screen app hides it in any case.
 
 ## A swipe between Spaces
 

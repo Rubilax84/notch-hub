@@ -34,6 +34,12 @@ public struct SocketFolder: Sendable {
     var socketPath: String { path + "/" + name }
     private var lockPath: String { path + "/lock" }
 
+    /// Something stands in its place, whatever it is.
+    public var isThere: Bool {
+        var facts = stat()
+        return lstat(path, &facts) == 0
+    }
+
     /// Makes the folder if there is none and refuses one that others could reach into.
     func prepare(for user: uid_t = getuid()) throws {
         guard mkdir(path, 0o700) == 0 || errno == EEXIST else { throw Failure.cannotCreate }

@@ -10,6 +10,7 @@ import NotchShell
 import SwiftUI
 import Testing
 import TestSupport
+import Transport
 
 @MainActor
 struct AnsweringGateTests {
@@ -101,7 +102,25 @@ struct PreferencesTests {
         }
         let preferences = Preferences(shelf.defaults)
         #expect(!preferences.answers && preferences.showsBackground && preferences.showsIdle && preferences.capsule == .whenNeeded && preferences.pluginsOff == ["code"] && preferences.offersOff == ["codex"])
-        #expect(preferences.putAway(for: "code").marks.isEmpty)
+        #expect(!preferences.isUntouched && preferences.putAway(for: "code").marks.isEmpty)
+    }
+
+    /// Nobody who comes from an earlier version is here for the first time, though they never changed a setting.
+    @Test func onlyTheVeryFirstStartIsTheFirst() throws {
+        let scratch = try ScratchFolder(), new = SocketFolder(scratch.file("new")), old = SocketFolder(scratch.url)
+        #expect(FirstStart(Preferences(shelf.defaults), new).isNow && !FirstStart(Preferences(shelf.defaults), old).isNow)
+        let preferences = Preferences(shelf.defaults)
+        preferences.showsIdle = true
+        #expect(preferences.isUntouched && !Preferences(shelf.defaults).isUntouched && !FirstStart(Preferences(shelf.defaults), new).isNow)
+        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff", "servers", "putAway"] {
+            let other = try ScratchSettings()
+            other.defaults.set("x", forKey: key)
+            #expect(!Preferences(other.defaults).isUntouched, "\(key)")
+        }
+        let engine = RequestEngine()
+        try engine.start(in: new)
+        engine.stop()
+        #expect(!FirstStart(Preferences(try ScratchSettings().defaults), new).isNow, "the start itself leaves the folder behind")
     }
 
     @Test func whatMakesNoSenseIsTheUsual() {

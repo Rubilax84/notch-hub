@@ -48,9 +48,16 @@ public enum CapsuleRule: String, CaseIterable, Sendable {
     case whenBusy
     /// Only for what waits for the user.
     case whenNeeded
+    /// As in a notch: also with nothing to tell, for whoever wants to open it at any time.
+    case always
 
     fileprivate func shows(_ signal: HubSignal) -> Bool {
-        signal.attention != nil || (self == .whenBusy ? signal.glance != nil : signal.glance?.urgency == .waiting)
+        guard signal.attention == nil else { return true }
+        return switch self {
+        case .whenBusy: signal.glance != nil
+        case .whenNeeded: signal.glance?.urgency == .waiting
+        case .always: true
+        }
     }
 }
 

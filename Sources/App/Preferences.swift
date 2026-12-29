@@ -8,6 +8,7 @@ import Observation
 final class Preferences {
     private enum Key {
         static let answers = "answersFromNotch", background = "showsBackgroundSessions", idle = "showsIdleSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff", servers = "servers", putAway = "putAway"
+        static let all = [answers, background, idle, capsule, off, offersOff, servers, putAway]
     }
 
     var answers: Bool { didSet { defaults.set(answers, forKey: Key.answers) } }
@@ -21,10 +22,13 @@ final class Preferences {
     var servers: [Server] { didSet { defaults.set(try? JSONEncoder().encode(servers), forKey: Key.servers) } }
     /// What the user has seen and is done with, by the module that shows it. Ids and states only.
     @ObservationIgnored private var putAway: [String: [PutAway.Mark]] { didSet { defaults.set(try? JSONEncoder().encode(putAway), forKey: Key.putAway) } }
+    /// Nothing had ever been chosen when the app was started.
+    let isUntouched: Bool
     @ObservationIgnored private let defaults: UserDefaults
 
     init(_ defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        isUntouched = Key.all.allSatisfy { defaults.object(forKey: $0) == nil }
         answers = defaults.object(forKey: Key.answers) as? Bool ?? true
         showsBackground = defaults.object(forKey: Key.background) as? Bool ?? false
         showsIdle = defaults.object(forKey: Key.idle) as? Bool ?? false

@@ -2,13 +2,13 @@
 
 ## What it does
 
-"Settings…" in the menu of the hub ("…" or a right click) opens an ordinary macOS settings window. Opening the app again, from Finder or Spotlight, shows it as well: on a Mac with neither a notch nor a capsule on the screen there is no other way in. So does opening a second copy, as from the disk image while the one in Applications runs: it has macOS open the first once more, and quits. While it is in front the hub has a menu bar with Command-comma, Command-W and Command-Q.
+"Settings…" in the menu of the hub ("…" or a right click) opens an ordinary macOS settings window. Opening the app again, from Finder or Spotlight, shows it as well: on a Mac with neither a notch nor a capsule on the screen there is no other way in. So does opening a second copy, as from the disk image while the one in Applications runs: it has macOS open the first once more, and quits. At the very first start it opens by itself, once: without a notch nothing else would be seen of the hub. Whoever comes from an earlier version is not at a first start (`FirstStart`: nothing was ever chosen, and the folder that each version makes is not there). While it is in front the hub has a menu bar with Command-comma, Command-W and Command-Q.
 
 | Tab | What is in it |
 | --- | --- |
-| General | [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, or only when the user is needed; [updates](updates.md), in the app that others get; the version; Quit |
+| General | [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, only when the user is needed, or always; [updates](updates.md), in the app that others get; the version; Quit |
 | Plugins | Every module of the hub with a switch. One that is off does not run at all: it reads nothing, asks nobody and draws nothing. One that is on and lacks something says so under its name: "Needs gh or glab, signed in." for Code, "envai is not on this Mac." |
-| Sessions | [Which agents bring their requests](connect.md), or why there is none to connect; answer requests from the notch, or leave them to Claude; show idle sessions, in which nothing happens now; show background sessions, which a program has started for itself |
+| Sessions | [Which agents bring their requests](connect.md), or why there is none to connect; answer requests from the notch, or leave them to Claude; show idle sessions, in which nothing happens now (else the hub only says how many there are, and its page has them); show background sessions, which a program has started for itself |
 | Servers | [Other computers](remote-sessions.md) with Claude Code or Codex: add, how it stands with each, a switch, remove. Not there in an app that was built without the helpers |
 | Programs | [Other programs and scripts](clients.md) that have asked to show something, each with a switch |
 

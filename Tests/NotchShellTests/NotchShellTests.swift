@@ -46,6 +46,12 @@ struct PlacementPolicyTests {
         #expect(!shown(quiet).keys.contains(2) && shown(.busy(.news, attention: attention)).keys.contains(2))
     }
 
+    @Test func aCapsuleMayAlwaysBeThere() {
+        let shown = PlacementPolicy.place(on: [macBook, external], signal: quiet, capsule: .always, pointer: onMacBook, current: nil)
+        #expect(shown == Placement(surfaces: [1: .notch(notch), 2: capsule]))
+        #expect(PlacementPolicy.place(on: [covered], signal: asking, capsule: .always, pointer: .zero, current: nil).surfaces.isEmpty, "but not over a full screen app")
+    }
+
     @Test func thereIsRoomInANotchAndWhereNoAppHasTheWholeDisplay() {
         let coveredNotch = Screen(id: 1, frame: macBook.frame, camera: .notch(notch), isCovered: true)
         #expect(PlacementPolicy.hasRoom(on: [covered, coveredNotch]) && PlacementPolicy.hasRoom(on: [external]))
@@ -222,7 +228,8 @@ struct SurfaceLayoutTests {
 
 struct CompactTests {
     @Test func attentionElsewhereIsADot() {
-        #expect(SurfaceLayout(surface: capsule, signal: quiet).compact == .nothing)
+        let rest = SurfaceLayout(surface: capsule, signal: quiet)
+        #expect(rest.compact == .nothing && rest.compactWidth == 56 && rest.windowFrame(isOpen: false).width == 56, "it can be seen and clicked")
         #expect(SurfaceLayout(surface: capsule, signal: HubSignal.busy(.ongoing, "1")).compact == .glance)
         #expect(SurfaceLayout(surface: capsule, signal: asking).compact == .dot)
     }

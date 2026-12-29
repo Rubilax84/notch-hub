@@ -25,6 +25,8 @@ struct SurfaceLayout: Equatable {
     static let noteHeight: CGFloat = 17, lineHeight: CGFloat = 7
     private static let capsuleHeight: CGFloat = 26 // with the gap it stays inside the 30 pt menu bar
     private static let capsuleGap: CGFloat = 2
+    /// Of a capsule with nothing to tell: plain and black as a notch, and as wide as the two sides of one.
+    private static let restWidth = 2 * sideWidth
 
     /// How much the closed surface tells.
     enum Compact {
@@ -82,7 +84,8 @@ struct SurfaceLayout: Equatable {
 
     var compactWidth: CGFloat {
         switch (compact, surface) {
-        case (.nothing, _): cameraWidth
+        case (.nothing, .notch): cameraWidth
+        case (.nothing, .capsule): Self.restWidth
         case (.dot, .capsule): Self.capsuleHeight // a circle
         case (.glance, .capsule):
             2 * Self.capsulePadding + Self.capsuleSymbolWidth + (wordsWidth > 0 ? Self.capsuleGapToWords + wordsWidth : 0)

@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let first = FirstStart(preferences, socketFolder)
         // Before anything is on the screen, so that a copy that is not needed leaves unseen. Whoever has opened it sees that one is there.
         let start = AnsweringStart { try engine.start(in: socketFolder) }
         if start == .notNeeded {
@@ -63,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.servers = servers
         self.hub = hub
         self.settings = settings
+        if first.isNow { settings.show() }
     }
 
     /// The app was opened again, as from Finder. With no notch and no capsule on the screen there is no other way in.
