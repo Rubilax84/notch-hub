@@ -351,8 +351,9 @@ struct CardWordsTests {
     @Test(arguments: [(599.9, 70), (600, 71), (130, 63), (120, 63), (90, 62), (60, 62), (20.5, 22), (0, 1), (-5, 1)])
     func isDrawnOnlyWhenItSaysSomethingElse(left: Double, count: Int) {
         let now = ContinuousClock.now, date = Date(timeIntervalSince1970: 1000), deadline = now + .seconds(left)
-        let changes = Remaining.changes(until: deadline, from: now, date: date)
-        #expect(changes.first == date && changes == changes.sorted() && changes.count == count)
+        let all = Remaining.changes(until: deadline, from: now, date: date), changes = all.dropLast()
+        #expect(all.last == .distantFuture, "at the end of its list SwiftUI would draw without end")
+        #expect(changes.first == date && all == all.sorted() && changes.count == count)
         let words = { (date: Date, early: Double) in Remaining(until: deadline, from: now + .seconds(date.timeIntervalSince1970 - 1000 - early)) }
         for (one, next) in zip(changes, changes.dropFirst()) where next > one.addingTimeInterval(0.03) { #expect(words(one, 0) == words(next, 0.03), "nothing in between") }
         if left > 0 { #expect(words(changes.last!, 0) == .seconds(0)) }

@@ -20,7 +20,6 @@ struct CardTimeTests {
         #expect(!time.begin(at: at(70)) && time.deadline == at(660))
         var exact = CardTime(own: .seconds(60), latest: at(60))
         #expect(!exact.begin(at: start) && exact.deadline == at(60))
-        #expect(!exact.begin(at: at(-30)) && exact.deadline == at(60))
     }
 }
 

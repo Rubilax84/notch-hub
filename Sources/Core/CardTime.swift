@@ -3,18 +3,15 @@ struct CardTime {
     private let own: Duration
     /// Before the card has been in front, the last moment there is.
     private(set) var deadline: ContinuousClock.Instant
-    private var wasInFront = false
 
     init(own: Duration, latest: ContinuousClock.Instant) {
         self.own = own
         deadline = latest
     }
 
-    /// The card is in front. Only the first time counts: one that went behind another and comes again gets no second time.
-    /// `true` when it has another deadline by that.
+    /// The card is in front. `true` when it ends sooner by that. A deadline never moves back, so only the first time counts: one that went behind
+    /// another and comes again gets no second time.
     mutating func begin(at now: ContinuousClock.Instant) -> Bool {
-        guard !wasInFront else { return false }
-        wasInFront = true
         let end = now.advanced(by: own)
         guard end < deadline else { return false }
         deadline = end

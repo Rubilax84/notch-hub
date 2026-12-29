@@ -1,4 +1,4 @@
-import Core
+import Foundation
 import HubStyle
 import SwiftUI
 
@@ -45,11 +45,12 @@ enum Remaining: Equatable {
     }
 
     /// When it says something else, by the clock on the wall, `date` being `now`: a moment after each full minute, and in the last one after each second.
+    /// The last one never comes: once such a list is at its end, SwiftUI draws the view over and over and keeps a processor busy (macOS 27.3).
     static func changes(until deadline: ContinuousClock.Instant, from now: ContinuousClock.Instant, date: Date) -> [Date] {
         let left = now.duration(to: deadline) / .seconds(1)
-        guard left > 0 else { return [date] }
+        guard left > 0 else { return [date, .distantFuture] }
         let seconds = Array(0...Int(min(left, 60))), minutes = left >= 120 ? (2...Int(left / 60)).map { $0 * 60 } : []
-        return [date] + (seconds + minutes).sorted(by: >).map { date.addingTimeInterval(left - Double($0) + moment) }
+        return [date] + (seconds + minutes).sorted(by: >).map { date.addingTimeInterval(left - Double($0) + moment) } + [.distantFuture]
     }
 
     /// Enough for a timer that comes a little early.
