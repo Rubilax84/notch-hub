@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CALM, LENGTH, life, power, shift } from '../js/view/breath.js';
-import { closedForm } from '../js/view/shape.js';
+import { closedForm, formOf } from '../js/view/shape.js';
 import { spring } from '../js/view/spring.js';
 import { awakeWords } from '../js/view/awake.js';
 
@@ -46,4 +46,12 @@ test('the switch says what came of the choice', async () => {
   assert.equal(awakeWords({ ...idle, awake: 'always' }), 'Awake now');
   assert.equal(awakeWords({ ...idle, awake: 'agents' }), 'No agent is at work');
   assert.equal(awakeWords({ ...busy, awake: 'agents' }), 'Awake now');
+});
+
+test('the size that is seen is read back from the cut, in the middle of a move too', () => {
+  const body = { width: 460, height: 60 };
+  assert.deepEqual(formOf('inset(0px 137.5px 28px round 0px 0px 9px 9px)', body), { width: 185, height: 32, radius: 9 });
+  assert.deepEqual(formOf('inset(0px 109.5px 8px 109.5px round 0px 0px 12.5px 12.5px)', body), { width: 241, height: 52, radius: 12.5 });
+  assert.deepEqual(formOf('inset(0px round 16px)', body), { width: 460, height: 60, radius: 16 });
+  assert.equal(formOf('inset(0px 10px -4px round 0px 0px -1px -1px)', body).height, 64);
 });

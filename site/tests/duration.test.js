@@ -1,20 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inShort, inWords } from '../js/core/duration.js';
+import { inShort } from '../js/core/duration.js';
 
-test('says a duration in words, one unit or two', () => {
-  assert.equal(inWords(0), '1 second');
-  assert.equal(inWords(9_400), '9 seconds');
-  assert.equal(inWords(60_000), '1 minute');
-  assert.equal(inWords(61_000), '1 minute 1 second');
-  assert.equal(inWords(3_600_000), '1 hour');
-  assert.equal(inWords(7_260_000), '2 hours 1 minute');
-});
-
-test('says the same in short', () => {
-  assert.equal(inShort(200), '1 s');
-  assert.equal(inShort(72_000), '1 min 12 s');
-  assert.equal(inShort(120_000), '2 min');
-  assert.equal(inShort(3_600_000), '1 hr');
-  assert.equal(inShort(7_500_000), '2 hr 5 min');
+test('a time is one number, and never more than it was', () => {
+  for (const [milliseconds, words] of [[0, '1 s'], [9999, '9 s'], [119_999, '119 s'], [120_000, '2 min'], [7_199_999, '119 min'], [7_200_000, '2 hr'], [10_799_999, '2 hr']]) assert.equal(inShort(milliseconds), words);
 });

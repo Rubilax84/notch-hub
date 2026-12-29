@@ -12,7 +12,7 @@
 .notch { position: fixed; z-index: 50; top: 0; left: 50%; width: 0; height: 0; color: #fff; font: 400 12px/1.25 var(--face); --open: min(460px, calc(100vw - 16px)); }
 .notch .body { position: absolute; top: 0; left: calc(var(--open) / -2); width: var(--open); background: #000; clip-path: inset(0 calc((var(--open) - 185px) / 2) calc(100% - 32px) round 0 0 9px 9px); min-height: 32px; overflow: hidden; }
 .notch[data-state="open"] .body { background: linear-gradient(#000 32px, #0d0e14 60%); }
-.notch[data-state="open"] .body::after { content: ""; position: absolute; inset: 32px 0 0; border-radius: 0 0 16px 16px; border: 1px solid rgb(255 255 255 / 0.22); border-top: 0; pointer-events: none; mask-image: linear-gradient(transparent, #000); }
+.notch[data-state="open"] .body::after { content: ""; position: absolute; inset: 32px 0 auto; height: calc(var(--seen) - 32px); border-radius: 0 0 16px 16px; border: 1px solid rgb(255 255 255 / 0.22); border-top: 0; pointer-events: none; mask-image: linear-gradient(transparent, #000); }
 .notch .flare { position: absolute; top: 0; width: 10px; height: 10px; }
 .notch .flare-left { left: -10px; transform-origin: 100% 0; background: radial-gradient(circle at 0 100%, transparent 9.6px, #000 10px); }
 .notch .flare-right { left: 0; transform-origin: 0 0; background: radial-gradient(circle at 100% 100%, transparent 9.6px, #000 10px); }

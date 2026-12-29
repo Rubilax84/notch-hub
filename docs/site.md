@@ -1,0 +1,71 @@
+# The landing page
+
+`site/` is the page of Notch Hub for the root of `https://notch.layerflow3d.com/`. It is plain HTML, CSS and JavaScript modules: no build, no dependency, nothing from another host.
+
+## What it is for
+
+It is for people who run Claude Code, Codex or Antigravity on a MacBook. They should first download the app, then look at the source.
+
+The notch at the top of the visitor's own window is the product. The page under it is a picture book, seven paintings by Winslow Homer of people who are busy with something else, and the notch calls. What a visitor meets:
+
+| Section | What it says | What the notch does |
+| --- | --- | --- |
+| First screen | Keep reading. The notch calls you. | An agent works; after 7 seconds it asks for one permission. This is the only thing that opens by itself, once. |
+| Asked twice, seen once | The same request in the notch and in a buried terminal | Nothing. Both times are those of this very visit. |
+| It calls, you answer | Permission, question, plan | A question waits; three buttons open the three cards. |
+| The light says what happened | Orange, red, green, purple | Four buttons light it up. |
+| The build broke after you left | Builds and reviews on GitHub and GitLab | A failed build. |
+| What your Mac is busy with | Load and limits, two pictures of the app | A limit at 93%. |
+| Your Mac may sleep | Keep Mac Awake | The switch on the page and the one in the hub are the same. |
+| Far away, in the same notch | Servers over ssh | A request from a server. |
+| Your own script, too | `notch-hub show --progress` | A bar as wide as the page moves the line in the notch. |
+| What it can do for whom, Questions, Download, macOS stops it once | Facts, answers, the file, the steps of `how-to-open.txt` | Goes on with what was left open. |
+
+- Whoever does not touch the notch can read the whole page. Escape, a click elsewhere or reading on folds it up.
+- On a phone the page has the top of a MacBook's display with the notch in it, and offers the link instead of the file.
+- With less motion the light is a still edge. Without a script the notch is a plain black one, and pictures of the app stand where the live parts would be.
+- The app is not notarized. The page says so beside the download and gives the steps.
+
+All sessions, folders and figures are invented. The two large pictures in "What your Mac is busy with" are taken from the app itself with such figures.
+
+## How it is built
+
+```
+core/    store, clock, one duration in words
+hub/     world (what goes on), glance (what the closed notch tells), surface (closed or open, with which page), hub (both)
+story/   cast, the first request, what follows an answer, what each section tells, the time of a card
+view/    draws hub/ into the notch: parts, tiles, pages, cards, light, shape; touch.js turns pointer and keys into events
+page/    parts of the page that are not the hub: the two waits, the bar, the newest version, the link, how sections come in
+main.js  joins all of them
+```
+
+- `hub/` and `story/` know no DOM and take their clock from outside. `view/` decides nothing. Only `main.js` knows everybody.
+- `css/hub.css` is the product: sizes, radii, colours and light of `Sources/NotchShell` and `Sources/HubStyle`, one point to one pixel. When the app changes its look, change it there and in `view/`. `css/base.css` and `css/sections.css` are the page.
+- The curves come from `Motion.swift` and `Breath.swift`. The browser gets each move as a whole; nothing runs between two events, and there is no timer that goes on for ever. The time of a card counts only while the card is open.
+- No heading stands in the middle 260 px of the page on a desktop, because the notch hangs there.
+- Everything visible is text put in as text. There is no markup in strings and no style attribute, so the policy in the page forbids both.
+
+### Safety
+
+- The policy (`Content-Security-Policy` in `index.html`) allows only what the page brings along. No cookie, no storage, no tracker, no form.
+- The newest version is read from `/mac/appcast.xml`, only on the page's own host. A link is taken only if it is exactly `https://notch.layerflow3d.com/mac/notchHubMac_<version>.dmg`; else the link in the page stands.
+
+## Work on it
+
+```
+python3 -m http.server 8741 --bind 127.0.0.1 --directory site    # then http://127.0.0.1:8741/
+node --test site/tests/*.test.js
+```
+
+To publish, upload everything in `site/` except `tests/` to the root of the host, beside `mac/`. With a new version, change the number, the size and the link in `index.html`: they are what a visitor without a script gets.
+
+## Pictures
+
+Winslow Homer, public domain, from Wikimedia Commons: The New Novel, The Dinner Horn, Snap the Whip, Eight Bells, The Lookout "All's Well", The Fog Warning, Breezing Up. The footer links to each source. `img/og.jpg` is a picture of the page itself.
+
+## Known gaps
+
+- The icons are drawn for the page; the app uses SF Symbols, which may not be put on a site.
+- On a computer without the system face of Apple the page uses that system's own.
+- The pages of Mac and Limits in the live notch are shorter than those of the app.
+- In a narrow landscape phone the open hub scrolls inside itself.

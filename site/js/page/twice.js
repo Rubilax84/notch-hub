@@ -25,12 +25,14 @@ export function tellTwice({ section, measured, clock }) {
   return tell;
 }
 
-/** Both waits, large and in a sentence. The notch counts until it was answered, the terminal until it was found. */
-export function twiceInWords({ askedAt, answeredAt, answer }, now, isFound) {
-  const waited = inShort(now - askedAt);
+/** Both waits, large and in a sentence. The notch counts until it was answered or left, the terminal until it was found. */
+export function twiceInWords({ askedAt, answeredAt, answer, leftAt = null }, now, isFound) {
+  const end = answeredAt ?? leftAt, waited = inShort(now - askedAt);
   return {
-    notchTook: answeredAt === null ? waited : inShort(answeredAt - askedAt),
-    notch: answeredAt === null ? 'it has been glowing that long. You can still answer up there.' : `you said ${answer === 'deny' ? 'no' : 'yes'} that fast, and went on reading.`,
+    notchTook: end === null ? waited : inShort(end - askedAt),
+    notch: answeredAt !== null ? `you said ${answer === 'deny' ? 'no' : 'yes'} that fast, and went on reading.`
+      : leftAt !== null ? 'it asked for that long, then left the question to the terminal. Nothing was decided for you.'
+        : 'it has been glowing that long. You can still answer up there.',
     terminalTook: waited,
     terminal: isFound ? 'it took you that long to find it. Nobody had told you.' : 'it has been waiting that long, and nobody has told you.',
   };

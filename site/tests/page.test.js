@@ -91,5 +91,9 @@ test('both waits are told from what was measured', () => {
   assert.notEqual(allowed.terminalTook, '4 s');
   assert.match(allowed.notch, /you said yes/);
   assert.match(allowed.terminal, /to find it/);
+  const left = twiceInWords({ askedAt: 0, answeredAt: null, answer: null, leftAt: 60_000 }, 95_000, false);
+  assert.equal(left.notchTook, '60 s');
+  assert.match(left.notch, /Nothing was decided/);
+  assert.match(twiceInWords({ askedAt: 0, answeredAt: 90_000, answer: 'allow', leftAt: 60_000 }, 95_000, false).notch, /you said yes/);
   assert.match(twiceInWords({ askedAt: 0, answeredAt: 4000, answer: 'deny' }, 5000, false).notch, /you said no/);
 });

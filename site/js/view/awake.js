@@ -1,5 +1,5 @@
 import { icon, make } from './dom.js';
-import { isAtWork, isKeptAwake } from '../hub/world.js';
+import { isKeptAwake } from '../hub/world.js';
 
 const CHOICES = [['off', 'Off'], ['agents', 'While Agents Work'], ['always', 'Always']];
 
@@ -28,5 +28,5 @@ export function awakeTile(name, choose) {
 /** What came of the choice. */
 export function awakeWords(world) {
   if (isKeptAwake(world)) return 'Awake now';
-  return world.awake === 'agents' && !isAtWork(world) ? 'No agent is at work' : '';
+  return world.awake === 'agents' ? 'No agent is at work' : '';
 }

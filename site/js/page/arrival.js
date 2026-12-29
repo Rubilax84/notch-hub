@@ -6,20 +6,25 @@ export function watchSections(page, arrives) {
   page.querySelectorAll('[data-section]').forEach((section) => watcher.observe(section));
 }
 
-/** Parts of a section that come in one after the other, once. What is in sight at the beginning stands there from the start. */
+const GROUPS = '.field-words, .answers-words, .shade-field > div:last-child, .code-card, .mac-words, .awake-words, .servers-words, .script-words, .paper, .cards, .first, .foot-top';
+const PICTURES = '.answers figure, .awake figure, .servers figure, .mac-words figure, .plate';
+
+/** Parts of a section that come in one after the other, once. Everything stands there; only what is about to come up is put off for a moment. */
 export function letEnter(page) {
-  const groups = page.querySelectorAll('.field-words, .answers-words, .shade-field > div:last-child, .code-card, .mac-words, .awake-words, .servers-words, .script-words, .paper, .cards, .first, .foot-top');
-  const parts = [...groups].flatMap((group) => [...group.children].map((part, turn) => ({ part, turn })));
-  const pictures = [...page.querySelectorAll('.answers figure, .awake figure, .servers figure, .mac-words figure, .plate')];
-  const watcher = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) if (isIntersecting) { target.classList.add('is-in'); watcher.unobserve(target); }
+  const come = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) if (isIntersecting) { target.classList.add('is-in'); come.unobserve(target); }
   }, { rootMargin: '0px 0px -8% 0px' });
-  for (const { part, turn } of parts) {
-    if (pictures.includes(part)) continue;
-    part.classList.add('enters');
-    part.style.setProperty('--turn', Math.min(turn, 5));
-    watcher.observe(part);
+  const near = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting, boundingClientRect } of entries) {
+      if (!isIntersecting) continue;
+      near.unobserve(target);
+      if (boundingClientRect.top < innerHeight) continue; // seen already: it stays as it is
+      target.classList.add(target.matches(PICTURES) ? 'opens' : 'enters');
+      come.observe(target);
+    }
+  }, { rootMargin: '0px 0px 40% 0px' });
+  for (const part of page.querySelectorAll(`${PICTURES}, :is(${GROUPS}) > *`)) {
+    part.style.setProperty('--turn', Math.min([...part.parentElement.children].indexOf(part), 5));
+    near.observe(part);
   }
-  for (const picture of pictures) { picture.classList.add('opens'); watcher.observe(picture); }
-  document.documentElement.classList.add('moves');
 }

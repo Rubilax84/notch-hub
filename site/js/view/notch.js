@@ -28,11 +28,12 @@ export function createNotch({ root, send, answer, clock, isStill }) {
   let shown = { key: null, update: null, tellTime: null }, wasOpen = false, heard = null, litFor = null, stillTone = null, endStill = () => {};
 
   function draw(hub) {
-    const isOpen = hub.surface.page !== null, telling = glance(hub.world);
+    const isOpen = hub.surface.page !== null, telling = glance(hub.world), stood = wasOpen ? body.offsetHeight : 0;
     if (isOpen) drawOpen(hub); else drawClosed(telling);
     swap(isOpen);
     const form = isOpen ? { width: body.offsetWidth, height: open.offsetHeight, flare: 10, radius: 16 } : closedForm(telling);
-    body.style.height = `${Math.max(form.height, isOpen || wasOpen ? open.offsetHeight : 0, 60)}px`;
+    body.style.height = `${Math.max(form.height, stood, 60)}px`;
+    body.style.setProperty('--seen', `${form.height}px`);
     shape.become(form, isOpen, wasOpen);
     drawLight(hub, isOpen, telling, form);
     shade.style.height = `${isOpen ? form.height : 32}px`;

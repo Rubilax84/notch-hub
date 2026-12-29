@@ -68,7 +68,7 @@ test('only the first answer is measured, and none before it was asked', () => {
   s.first.wasAnswered('deny');
   s.clock.pass(3000);
   s.first.wasAnswered('allow');
-  assert.deepEqual(s.first.measured, { askedAt: 1000, answeredAt: 4000, answer: 'deny' });
+  assert.deepEqual(s.first.measured, { askedAt: 1000, answeredAt: 4000, answer: 'deny', leftAt: null });
 });
 
 test('planning on is no end, and asked again it is not done either', () => {

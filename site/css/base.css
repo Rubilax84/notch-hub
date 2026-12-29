@@ -15,6 +15,7 @@
 
   --display: clamp(2.125rem, 5.55vw, 6.25rem);
   --heading: clamp(2.125rem, 3.9vw, 4.25rem);
+  --heading-small: clamp(1.875rem, 2.8vw, 3rem);
   --lead: clamp(1.125rem, 1.5vw, 1.5rem);
   --body: clamp(1.0625rem, 1.2vw, 1.25rem);
   --small: 0.9375rem;
@@ -30,7 +31,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
-html { overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 4rem; }
+html { overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 0; }
 body { background: var(--paper); color: var(--ink); font: 400 var(--body)/1.5 var(--face); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.18em; }
@@ -44,7 +45,7 @@ p { text-wrap: pretty; }
 [hidden] { display: none !important; }
 ::selection { background: var(--orange); color: var(--ink); }
 
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--white); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--white); /* taste-skill-ignore: the light half of the focus ring */ }
 
 .sprite { position: absolute; width: 0; height: 0; }
 .icon { width: 1em; height: 1em; display: block; flex: none; }
@@ -82,11 +83,11 @@ figure { position: relative; overflow: clip; }
 figcaption, .label { font-size: var(--small); line-height: 1.4; }
 
 /* Parts of a section come one after the other. Without a script, or with less motion, they are simply there. */
-@media (prefers-reduced-motion: no-preference) {
-  .moves .enters { opacity: 0; transform: translateY(24px); }
-  .moves .enters.is-in { opacity: 1; transform: none; transition: opacity 700ms var(--ease-expo), transform 900ms var(--ease-expo); transition-delay: calc(var(--turn, 0) * 80ms); }
-  .moves .opens { clip-path: inset(12% 0 0 0); }
-  .moves .opens img { transform: scale(1.06); }
-  .moves .opens.is-in { clip-path: inset(0); transition: clip-path 1200ms var(--ease-expo); }
-  .moves .opens.is-in img { transform: none; transition: transform 1600ms var(--ease-expo); }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .enters { opacity: 0; transform: translateY(24px); }
+  .enters.is-in { opacity: 1; transform: none; transition: opacity 700ms var(--ease-expo), transform 900ms var(--ease-expo); transition-delay: calc(var(--turn, 0) * 80ms); }
+  .opens { clip-path: inset(12% 0 0 0); }
+  .opens img { transform: scale(1.06); }
+  .opens.is-in { clip-path: inset(0); transition: clip-path 1200ms var(--ease-expo); }
+  .opens.is-in img { transform: none; transition: transform 1600ms var(--ease-expo); }
 }
