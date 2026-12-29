@@ -81,10 +81,16 @@ private struct ServerRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 SwitchRow(server.host.name, face.detail, isOn: Binding { server.isOn } set: { turn($0) })
-                Button("Remove \(server.host.name)", systemImage: "minus.circle", action: remove)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .help("Remove")
+                Menu {
+                    Button("Set Up Again", systemImage: "arrow.clockwise") { act(.setUp) } // also for an agent that has been installed there since
+                    Button("Remove…", systemImage: "trash", role: .destructive, action: remove)
+                } label: {
+                    Label("More about \(server.host.name)", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("More")
             }
             .disabled(face.action == .cancel)
             if let action = face.action {

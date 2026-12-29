@@ -6,7 +6,7 @@ Status: built. Setting up, answering and taking back are tested with a shell in 
 
 Claude Code and Codex that run on a server, with Linux or macOS, stand in the same list as those on this Mac, with the name of the server. Their permission requests come to the notch and are answered there. Where the connection is lost, the agent asks in its terminal, as it does without the hub.
 
-The user names a server in the settings, under Servers, or chooses one of those that have a name in `~/.ssh/config`; nothing is connected without that. Of that file, and those it includes, only the names are taken, without patterns and without places for code (`User git`); it is read when the pane is opened, and never written. "Add Server…" opens one sheet, as "Connect to Server" of the Finder: the name above, those from `ssh` below it, and what is put there: `~/.notch-hub` with the helper and the files of its plugins, and the plugin `notch-hub-remote` in Claude Code and in Codex, whichever is there. Each server has a line that says how it stands, a switch and a button to remove it. Three states have a button that goes on: "Set Up Again", where the helper is missing or speaks another version, "Update Helper", where it works but was put there by an earlier Notch Hub, and "Connect Here", where another Notch Hub has connected. A server that is not reached says why, as far as `ssh` tells: no such name, no answer, not known to `ssh` yet, not the one that was known, or no way in for this user.
+The user names a server in the settings, under Servers, or chooses one of those that have a name in `~/.ssh/config`; nothing is connected without that. Of that file, and those it includes, only the names are taken, without patterns and without places for code (`User git`); it is read when the pane is opened, and never written. "Add Server…" opens one sheet, as "Connect to Server" of the Finder: the name above, those from `ssh` below it, and what is put there: `~/.notch-hub` with the helper and the files of its plugins, and the plugin `notch-hub-remote` in Claude Code and in Codex, whichever is there. Each server has a line that says how it stands, a switch, and a menu to set it up again or to remove it. Three states have a button that goes on: "Set Up Again", where the helper is missing or speaks another version, "Update Helper", where it works but was put there by an earlier Notch Hub, and "Connect Here", where another Notch Hub has connected. A server that is not reached says why, as far as `ssh` tells: no such name, no answer, not known to `ssh` yet, not the one that was known, or no way in for this user.
 
 **Codex has to be told to trust the hook.** At its next start on the server it asks, as on this Mac; until the user has said yes there, its sessions are listed and its requests stay in the terminal. The sheet says so, and nobody says yes for them.
 
@@ -52,7 +52,7 @@ The helper is tested by `cargo test` in `helper`, also on a Mac: what stands for
 
 Which there are is known by the files that a running `codex` of this user holds open, as on this Mac: by `/proc/<pid>/fd` on Linux, by `libproc` on macOS. A rollout may have hundreds of megabytes and holds the conversation, so it stays where it is. The helper reads on from where it was, looks at the first 256 bytes of each line, and tells of each session its id, folder and title, who has started it, whether it works and since when, and which process holds it. Of the processes it tells whether they have a terminal, whether they serve on their own and when they began. What follows from that is decided on the Mac.
 
-Where the system does not let the helper see what a `codex` holds, it says that something cannot be read, and the list has its quiet line for that. A program can close itself to others of the same user (`PR_SET_DUMPABLE` on Linux), and then this is what happens.
+Where the system does not let the helper see what a `codex` holds, it says that something cannot be read, and the list has its quiet line for that. A program can close itself to others of the same user (`PR_SET_DUMPABLE` on Linux), and then this is what happens. By its source Codex 0.180 does that only in its sandbox, its proxy and its voice, not in the program that holds the sessions.
 
 It looks every 2 s, on a thread of its own, so that a long rollout holds up nothing of Claude.
 
@@ -178,13 +178,13 @@ A Mac with a processor of Apple's has only run the tests of the helper, not been
 
 Codex, on 2026-12-29 with 0.180.0 on this Mac, in a home folder of its own and with a shell in the place of `ssh`: its own commands took the plugin in, twice, and gave it up again, and nothing of ours was left in its settings. With stand-ins for the processes and for Codex, a session was listed, and an answer from the notch reached the hook.
 
-**Not tried with Codex:** a real server, neither with Linux nor macOS; whether Codex on Linux lets its open files be seen by others of its user; the question whether to trust the hook, and a request of a running Codex by way of a server.
+**Not tried with Codex:** a real server, neither with Linux nor macOS; the question whether to trust the hook, and a request of a running Codex by way of a server.
 
 ## Known gaps
 
 - A server that asks for a password or a code at each login needs a connection the user has opened already.
 - Where the shell on the server exports `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the plugin still goes to the usual login.
-- An agent that is installed on a server later gets the plugin only when the server is removed and added again.
+- An agent that is installed on a server later gets the plugin by "Set Up Again" in the menu of the server; the hub does not notice it by itself.
 - A program of Codex that is not called `codex`, as one that was unpacked and never renamed, is not found.
 - A setting up that was cancelled may go on there to its end. "Set Up Again" and "Remove" work after it.
 - csh gives 1 and not 127 for a program that is not there; the helper is started by `sh` for that reason too.
