@@ -68,6 +68,39 @@ struct CodeModuleTests {
         #expect(await ModuleContract.endsWhenCancelled(asking.module))
     }
 
+    @Test func theWordsNameTheMostUrgentAndLeadToItsPage() async throws {
+        host.say(.told(CodeReport(mine: [], asked: [], builds: [])))
+        let desk = CodeDesk(host)
+        await asked(desk)
+        func look(_ mine: [CodeItem] = [], asked: [CodeItem] = [], builds: [CodeItem] = []) async -> Glance.Note? {
+            host.say(mine: mine, asked: asked, builds: builds)
+            let waits = desk.waited.count
+            desk.pass(300)
+            #expect(await eventually { desk.waited.count > waits })
+            #expect(ModuleContract.breaches(of: desk.module).isEmpty)
+            return desk.module.glance()?.note
+        }
+        #expect(await look([CodeDesk.item(1, "x", .running)]) == nil && desk.module.happenings().isEmpty, "work is no event")
+        let review = CodeDesk.item(9, "Larger pictures", role: .reviewer, since: 7), lilac = await look(asked: [review])
+        #expect(lilac?.title == "Larger pictures" && lilac?.state == "Review" && lilac?.color == Palette.lilac && lilac?.stays == false)
+        #expect(desk.module.happenings().map(\.weight) == [.news] && desk.module.happenings()[0].time == .began((CodeDesk.start - 420).timeIntervalSince1970) && desk.module.happenings()[0].color == Palette.purple)
+        let old = CodeDesk.item(2, "Older", .failed, ago: 60), late = CodeDesk.item(3, "Pay by card", .failed, ago: 5)
+        let note = try #require(await look([old, late], asked: [review]))
+        #expect(note.title == "Pay by card" && note.state == "To fix" && note.color == Palette.rose)
+        #expect(desk.module.happenings().map(\.weight) == [.failure, .failure, .news] && Set(desk.module.happenings().map(\.what)).count == 3)
+        #expect(desk.module.happenings()[0].time == .moved((CodeDesk.start - 300).timeIntervalSince1970))
+        #expect(desk.module.openNote(note.id) && desk.opened.map(\.absoluteString) == ["https://example.org/3"])
+        desk.canOpen = false
+        #expect(!desk.module.openNote(note.id) && !desk.module.openNote("gone") && desk.opened.count == 2)
+        #expect(await look(builds: [CodeDesk.branch(.failed)])?.title == "Build on main")
+        let unlinked = CodeItem(id: .init(host: "GitHub", project: "acme/rocket", name: "#4"), title: "x", link: nil, commit: "c", changed: desk.now, build: CodeBuild(.failed, since: desk.now), request: nil)
+        let silent = try #require(await look(builds: [unlinked]))
+        #expect(!desk.module.openNote(silent.id) && desk.opened.count == 2)
+        desk.module.section?.tiles().first?.putAway?()
+        #expect(desk.module.happenings().isEmpty && desk.module.glance() == nil, "what is put away gives no light")
+        await desk.stop()
+    }
+
     @Test func theGlanceSaysHowManyAndNeverWhat() async throws {
         host.say(.told(CodeReport(mine: [], asked: [], builds: [])))
         let desk = CodeDesk(host)

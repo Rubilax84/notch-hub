@@ -21,7 +21,8 @@ struct LimitWarnings {
     private var seen: Set<Limit> = []
 
     /// The fullest of those not seen yet.
-    var front: LimitWarning? { near.filter { !seen.contains(Limit($0)) }.max { LimitWindow.isLess($0.window, $1.window) } }
+    var front: LimitWarning? { unseen.max { LimitWindow.isLess($0.window, $1.window) } }
+    var unseen: [LimitWarning] { near.filter { !seen.contains(Limit($0)) } }
 
     /// `all` are the windows that hold now, always in the same order: of two that are as full one is told, not now this and now that one.
     mutating func settle(_ all: [LimitWarning]) {

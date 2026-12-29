@@ -1,6 +1,7 @@
 import AgentLink
 @testable import HubKit
 @testable import LinkFeature
+import HubStyle
 import NotchShell
 import Observation
 import Testing
@@ -137,9 +138,10 @@ struct LinkTests {
     @Test func theClosedNotchTellsUntilTheHubWasOpened() async {
         let store = LinkStore(Linker(["usual"])), module = module(store)
         await store.look()
-        #expect(module.glance()?.urgency == .news && module.glance()?.words == "Connect Claude")
+        #expect(module.glance()?.urgency == .news && module.glance()?.words == "Connect Claude" && module.glance()?.note?.state == "New")
+        #expect(module.happenings() == [Happening("offer", .news, Palette.blue)] && ModuleContract.breaches(of: module) == [])
         store.closed()
-        #expect(module.glance() == nil && offer(store)?.state == .open) // the tile stays
+        #expect(module.glance() == nil && module.happenings().isEmpty && offer(store)?.state == .open) // the tile stays
     }
 
     @Test func aLoginIsTurnedOnAndOffInTheSettings() async {

@@ -13,6 +13,9 @@ struct PaletteTests {
     }
 
     @Test func theColourOfAnAlarmCanBeReadOnItsTile() {
+        for words in [Color.white, Palette.orange, Palette.yellow, Palette.rose, Palette.green, Palette.sky, Palette.lilac, Palette.cyan] {
+            #expect(Contrast.leastOnCapsule(words) >= Contrast.enough, "\(words): \(Contrast.leastOnCapsule(words))")
+        }
         #expect(Contrast.least(Palette.yellow, on: .warning) >= Contrast.enough)
         #expect(Contrast.least(Palette.rose, on: .failure) >= Contrast.enough, "\(Contrast.least(Palette.rose, on: .failure))")
     }

@@ -17,7 +17,8 @@ extension HubModule {
         }
         return HubModule(
             id: ID("agents"), name: "Sessions", changes: changes, run: run,
-            glance: { Glance(rows: sessions.rows) },
+            glance: { Glance(rows: sessions.rows) }, happenings: { sessions.rows.compactMap(\.happening) },
+            openNote: { id in sessions.rows.first { $0.noteID == id && $0.opens }.map { show($0.session) {} } ?? false },
             section: ModuleSection(
                 tiles: {
                     // Answering that is off is worth a line, not a tile of its own.

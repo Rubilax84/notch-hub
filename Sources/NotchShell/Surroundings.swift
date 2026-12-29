@@ -8,6 +8,7 @@ struct Surroundings {
         return NSScreen.screens.compactMap { Screen($0, windows: windows) }
     }
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }
+    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     /// Has VoiceOver say something, wherever its cursor is.
     var announce: (String) -> Void = { words in
         NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [

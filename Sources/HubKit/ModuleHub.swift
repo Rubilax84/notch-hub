@@ -75,6 +75,14 @@ public final class ModuleHub {
         withAnimation(Motion.change) { pages.open(module.id, in: visit) }
     }
 
+    /// The words of the closed notch were clicked. Tells whether that has opened something outside of the hub; else the module's page is open in this visit.
+    public func followNote(_ id: String, in visit: HubVisit) -> Bool {
+        guard let module = modules.first(where: { $0.glance()?.notes.contains(id) == true }) else { return false } // it was just over
+        if module.openNote(id) { return true }
+        if module.section?.page != nil { open(module, in: visit) }
+        return false
+    }
+
     func goBack(in visit: HubVisit) { withAnimation(Motion.change) { pages.close(in: visit) } }
 
     /// Those with a tile in the overview.
@@ -99,7 +107,7 @@ public final class ModuleHub {
 
         hasClosed = modules.contains { $0.section?.closed?.areThere() == true }
 
-        let next = HubSignal(title: Self.name, glance: glance(voices), attention: front.flatMap { voices[$0].attention })
+        let next = HubSignal(title: Self.name, glance: glance(voices), happenings: modules.flatMap(\.ownHappenings), attention: front.flatMap { voices[$0].attention })
         guard next != signal else { return }
         signal = next
         onSignal(next)
@@ -115,6 +123,17 @@ public final class ModuleHub {
             }
         }
         return glance
+    }
+}
+
+private extension HubModule {
+    /// Two modules may call something the same.
+    var ownHappenings: [Happening] {
+        happenings().map { happening in
+            var own = happening
+            own.what = "\(id.value) \(happening.what)"
+            return own
+        }
     }
 }
 

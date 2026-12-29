@@ -17,12 +17,16 @@ private final class Fake {
         set { tiles = newValue ? [] : [.plain("tile")] }
     }
     var hasClosed = false
+    var happenings: [Happening] = [], opensNotes = false, hasPage = true
+    private(set) var asked: [String] = []
     private(set) var shown = 0, seen = 0, runs = 0, opened = 0
 
     func module(_ id: String) -> HubModule {
-        HubModule(
+        let closed = ClosedTiles(areThere: { self.hasClosed }, show: { self.shown += 1 })
+        return HubModule(
             id: .init(id), name: id.capitalized, changes: changes, run: { self.runs += 1 }, glance: { self.glance },
-            section: ModuleSection(tiles: { self.tiles }, seen: { self.seen += 1 }, closed: ClosedTiles(areThere: { self.hasClosed }, show: { self.shown += 1 })) { _ in Text("Page of \(id)") },
+            happenings: { self.happenings }, openNote: { self.asked.append($0); return self.opensNotes },
+            section: hasPage ? ModuleSection(tiles: { self.tiles }, seen: { self.seen += 1 }, closed: closed) { _ in Text("Page of \(id)") } : ModuleSection(tiles: { self.tiles }, closed: closed),
             attention: ModuleAttention(current: { self.attention }) { _ in Text(id) }, opened: { self.opened += 1 }
         )
     }
@@ -221,6 +225,22 @@ struct ModuleContractTests {
         #expect(ModuleContract.breaches(of: restless).count == 1)
     }
 
+    @Test func whatTheWordsOweTheHub() {
+        func breaches(_ title: String, _ state: String) -> Int {
+            var glance = glance(.news, "a")
+            glance.note = .init(id: "n", title: title, state: state, color: .red)
+            return ModuleContract.breaches(of: module(glance: glance)).count
+        }
+        #expect(breaches("Checkout", "Done") == 0 && breaches("", "Done") == 1 && breaches("Checkout", "") == 1 && breaches("Checkout", "Waits for you") == 1)
+        func happen(_ all: @escaping () -> [Happening], glance: Glance?) -> Int {
+            ModuleContract.breaches(of: HubModule(id: .init("m"), name: "M", changes: ModuleChanges(), run: {}, glance: { glance }, happenings: all)).count
+        }
+        let one = Happening("a", .news, .green)
+        var asked = 0
+        #expect(happen({ [one] }, glance: glance(.news, "a")) == 0 && happen({ [one, one] }, glance: glance(.news, "a")) == 1 && happen({ [one] }, glance: nil) == 1)
+        #expect(happen({ asked += 1; return [Happening("\(asked)", .news, .green)] }, glance: glance(.news, "a")) == 1)
+    }
+
     @Test func whatATileOwesTheHub() {
         func breaches(_ tiles: [ModuleTile], hasPage: Bool = true) -> [String] {
             let section = hasPage ? ModuleSection(tiles: { tiles }) { _ in Text("") } : ModuleSection(tiles: { tiles })
@@ -241,6 +261,49 @@ struct ModuleContractTests {
         #expect(await ModuleContract.endsWhenCancelled(module(run: { try? await Task.sleep(for: .seconds(60)) })))
         let stubborn = module(run: { await withCheckedContinuation { go in Task.detached { try? await Task.sleep(for: .milliseconds(600)); go.resume() } } })
         #expect(await !ModuleContract.endsWhenCancelled(stubborn, within: .milliseconds(100)))
+    }
+}
+
+/// A click on the words of the closed notch, and what lights it up.
+@MainActor
+struct HubWordsTests {
+    private let first = Fake(), second = Fake(), visit = HubVisit(on: 1)
+
+    private func hub() -> ModuleHub { ModuleHub([first.module("first"), second.module("second")]) }
+    private func says(_ fake: Fake, _ note: String? = nil, progress: String? = nil) {
+        fake.isEmpty = false
+        fake.glance = glance(.news, "a")
+        fake.glance?.note = note.map { .init(id: $0, title: "Checkout", state: "Done", color: .green) }
+        fake.glance?.progress = progress.map { .init(0.4, .blue, id: $0, title: "Export") }
+    }
+
+    @Test(arguments: [true, false]) func aClickGoesToTheModuleWhoseWordsTheyAre(opens: Bool) {
+        says(first, "one")
+        says(second, "two", progress: "work")
+        second.opensNotes = opens
+        let hub = hub()
+        for (count, note) in ["two", "work"].enumerated() {
+            #expect(hub.followNote(note, in: visit) == opens && first.asked.isEmpty && second.asked.count == count + 1)
+            #expect(hub.page(in: visit)?.name == (opens ? nil : "Second"), "else its page is what the hub opens with")
+            hub.goBack(in: visit)
+        }
+    }
+
+    @Test func whatIsOverOrHasNoPageLeadsToTheOverview() {
+        says(first, "one")
+        first.hasPage = false
+        let hub = hub()
+        #expect(!hub.followNote("gone", in: visit) && first.asked.isEmpty && !hub.followNote("one", in: visit) && first.asked == ["one"])
+        #expect(hub.page(in: visit) == nil)
+    }
+
+    @Test func theShellHearsWhatHasHappenedInEveryModule() {
+        let hub = hub()
+        var heard: [[Happening]] = []
+        hub.start { heard.append($0.happenings) }
+        first.set { $0.happenings = [Happening("a", .news, .green)] }
+        second.set { $0.happenings = [Happening("a", time: .began(1), .waiting, .orange)] }
+        #expect(heard == [[], [Happening("first a", .news, .green)], [Happening("first a", .news, .green), Happening("second a", time: .began(1), .waiting, .orange)]], "two may call something the same")
     }
 }
 

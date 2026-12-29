@@ -22,6 +22,7 @@ final class SurfaceModel {
     var surface: Surface
     var place: DisplayPlace
     var visit: HubVisit
+    var light = SurfaceLight.Phase.none
     /// While the displays sleep nobody sees the overview, and nothing would hold back what moves in it: it would take a whole core.
     var isAwake = true
     /// What is drawn now, without the empty rest of the window.
@@ -35,25 +36,35 @@ final class SurfaceModel {
     }
 
     var layout: SurfaceLayout { SurfaceLayout(surface: surface, signal: signal, floor: place.frame.minY) }
+
+    /// The colour of the still edge: of the most important thing that lasts, or what stands in place of a breath.
+    var edge: Color? {
+        switch light {
+        case _ where mode.isOpen: nil
+        case .none: signal.happenings.filter(\.weight.lasts).foremost?.color
+        case .breathing: nil
+        case .still(let color): color
+        }
+    }
+}
+
+/// What the user does with the closed surface.
+struct SurfaceTouch {
+    let hover: (Bool) -> Void
+    let click: () -> Void
+    let words: WordsTouch
 }
 
 /// The black surface around the camera: a compact row, and the content under it when open.
 struct SurfaceView<Content: View>: View {
     let model: SurfaceModel
     let commands: [MenuCommand]
-    let onHover: (Bool) -> Void
-    let onClick: () -> Void
+    let touch: SurfaceTouch
     @ViewBuilder let content: (HubPage) -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOpen: Bool { model.mode.isOpen }
-    private var shape: NotchShape {
-        NotchShape(
-            flare: model.layout.flare(isOpen: isOpen),
-            bottomRadius: model.layout.bottomRadius(isOpen: isOpen),
-            roundsTop: model.surface.housing == nil
-        )
-    }
+    private var shape: NotchShape { model.layout.shape(isOpen: isOpen) }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -75,10 +86,11 @@ struct SurfaceView<Content: View>: View {
         .background {
             SurfaceBackground(shape: shape, isOpen: isOpen, housingHeight: model.layout.cameraWidth > 0 ? model.layout.rowHeight(isOpen: isOpen) : 0)
         }
+        .overlay { StillEdge(shape: shape, color: model.edge) }
         .contentShape(shape)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { model.drawnSize = $0 }
-        .onHover(perform: onHover)
-        .onTapGesture(perform: onClick)
+        .onHover(perform: touch.hover)
+        .onTapGesture(perform: touch.click)
         .contextMenu { SurfaceMenu(commands: commands) }
         .animation(isOpen ? Motion.opening : Motion.closing, value: model.mode)
         .animation(Motion.change, value: model.signal)
@@ -112,12 +124,15 @@ struct SurfaceView<Content: View>: View {
 
     private var compactRow: some View {
         VStack(spacing: 0) {
-            CompactRow(signal: model.signal, layout: model.layout).frame(height: model.layout.rowHeight(isOpen: false))
-            if model.layout.stripHeight > 0, let glance = model.signal.glance { StatusStrip(glance: glance).transition(Motion.compact) }
+            CompactRow(signal: model.signal, layout: model.layout, touch: touch.words).frame(height: model.layout.rowHeight(isOpen: false))
+            if model.layout.stripHeight > 0, let glance = model.signal.glance { StatusStrip(glance: glance, touch: touch.words).transition(Motion.compact) }
         }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(model.signal.label)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default, onClick)
+            .accessibilityAction(.default, touch.click)
+            .accessibilityActions {
+                if let telling = model.signal.telling { Button("Open \(telling.title)", action: touch.words.click) }
+            }
     }
 }

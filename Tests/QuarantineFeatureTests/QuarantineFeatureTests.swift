@@ -233,7 +233,8 @@ struct QuarantineStoreTests {
         let desk = await Desk(QuarantineShelf())
         desk.keeper.set(QuarantineShelf(things: [thing("a")]), .changed)
         #expect(await eventually { desk.glance?.text == "1" })
-        #expect(desk.attention == nil)
+        #expect(desk.attention == nil && desk.glance?.note?.title == "envai quarantine" && desk.glance?.note?.state == "New" && ModuleContract.breaches(of: desk.module) == [])
+        #expect(desk.module.happenings() == [Happening("moved a", .warning, Palette.yellow)])
         desk.keeper.set(QuarantineShelf(things: [thing("a")]), .notice)
         #expect(await eventually { desk.attention != nil }, "the notice may come after the change")
     }
@@ -243,9 +244,10 @@ struct QuarantineStoreTests {
         desk.keeper.set(QuarantineShelf(left: [LeftThing(place: "~/CLAUDE.md", why: "w")]), .notice)
         #expect(await eventually { desk.glance != nil })
         #expect(desk.glance?.text == nil && desk.attention == nil && desk.tiles.count == 1)
+        #expect(desk.glance?.note?.state == "Danger" && desk.module.happenings() == [Happening("danger", .warning, Palette.yellow)])
         #expect(ModuleContract.breaches(of: desk.module) == [])
         desk.store.closed()
-        #expect(desk.glance == nil)
+        #expect(desk.glance == nil && desk.module.happenings().isEmpty)
     }
 
     @Test func aCardThatNobodySawLeavesItsMark() async {
@@ -358,6 +360,8 @@ struct StartStoreTests {
         let start = stopped(), desk = await desk(asking: start)
         #expect(desk.attention?.id == start.id && desk.glance?.urgency == .waiting)
         #expect(desk.attention?.announcement.contains("shop") == false, "said aloud to the whole room")
+        #expect(desk.glance?.note == .init(id: start.id.uuidString, title: "Start of \(start.agent)", state: "Waiting", color: Palette.orange, stays: true))
+        #expect(desk.module.happenings() == [Happening("start \(start.id)", .waiting, Palette.orange)] && !desk.module.openNote(start.id.uuidString), "a click on the words trusts nothing")
         #expect(ModuleContract.breaches(of: desk.module) == [])
         desk.starts.answer(start, isTrusted: isTrusted)
         #expect(desk.attention != nil, "it has only just come")

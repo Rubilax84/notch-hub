@@ -14,15 +14,17 @@ struct SurfaceLayout: Equatable {
     /// Before the symbol of the capsule and after its words.
     static let capsulePadding: CGFloat = 11
     static let capsuleGapToWords: CGFloat = 6
+    /// Between what the words are about and its state.
+    static let gapToState: CGFloat = 8
     static let capsuleSymbolWidth: CGFloat = 18
-    /// Longer ones are cut in the middle.
+    /// Longer ones are cut, their state never.
     private static let longestWords: CGFloat = 200
     /// Room for the shadow of the open surface.
     static let shadowMargin = CGSize(width: 44, height: 52)
     /// Below this the open row would cut its button. It stays black, so a lower housing is still one piece with it.
     private static let openRowLimit: CGFloat = 28
     /// The words under the camera, and the line of progress with the room below it.
-    static let noteHeight: CGFloat = 17, lineHeight: CGFloat = 7
+    static let noteHeight: CGFloat = 20, lineHeight: CGFloat = 7
     private static let capsuleHeight: CGFloat = 26 // with the gap it stays inside the 30 pt menu bar
     private static let capsuleGap: CGFloat = 2
     /// Of a capsule with nothing to tell: plain and black as a notch, and as wide as the two sides of one.
@@ -46,26 +48,30 @@ struct SurfaceLayout: Equatable {
     /// The lower edge of the display.
     private let floor: CGFloat
 
-    init(surface: Surface, compact: Compact, words: String? = nil, hasNote: Bool = false, hasLine: Bool = false, floor: CGFloat = -.infinity) {
+    init(surface: Surface, compact: Compact, words: [String] = [], hasNote: Bool = false, hasLine: Bool = false, floor: CGFloat = -.infinity) {
         self.surface = surface
         self.compact = compact
         self.floor = floor
         stripHeight = surface.housing != nil && compact == .glance ? (hasNote ? Self.noteHeight : 0) + (hasLine ? Self.lineHeight : 0) : 0
-        wordsWidth = surface.housing == nil && compact == .glance ? words.map(Self.width) ?? 0 : 0
+        wordsWidth = surface.housing == nil && compact == .glance ? Self.width(of: words) : 0
     }
 
     init(surface: Surface, signal: HubSignal, floor: CGFloat = -.infinity) {
+        let telling = signal.telling
         self.init(
-            surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance, words: signal.glance?.inCapsule,
-            hasNote: signal.glance?.note != nil, hasLine: signal.glance?.progress != nil, floor: floor
+            surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance,
+            words: telling.map { [$0.title, $0.state] } ?? [signal.glance?.inCapsule].compactMap(\.self),
+            hasNote: telling != nil, hasLine: signal.glance?.progress != nil, floor: floor
         )
     }
 
     /// In the font of `CompactRow`.
-    private static func width(of words: String) -> CGFloat {
+    private static func width(of words: [String]) -> CGFloat {
+        guard !words.isEmpty else { return 0 }
         let base = NSFont.monospacedDigitSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize, weight: .bold)
         let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 0) } ?? base
-        return min((words as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1, longestWords)
+        let widths = words.map { ($0 as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1 }
+        return min(widths.reduce(0, +) + CGFloat(words.count - 1) * gapToState, longestWords)
     }
 
     /// How tall the open surface may be: as tall as the display lets it, so that little has to be scrolled.
@@ -99,6 +105,10 @@ struct SurfaceLayout: Equatable {
         return isOpen ? 10 : housing.height * 6 / 32
     }
 
+    func shape(isOpen: Bool) -> NotchShape {
+        NotchShape(flare: flare(isOpen: isOpen), bottomRadius: bottomRadius(isOpen: isOpen), roundsTop: surface.housing == nil)
+    }
+
     func bottomRadius(isOpen: Bool) -> CGFloat {
         if isOpen { return Self.openRadius }
         return surface.housing.map { $0.height * 9 / 32 } ?? Self.capsuleHeight / 2
@@ -112,12 +122,16 @@ struct SurfaceLayout: Equatable {
         }
     }
 
+    /// What is drawn of the closed surface, in screen coordinates.
+    var closedForm: CGRect {
+        let width = compactWidth + 2 * flare(isOpen: false), height = rowHeight(isOpen: false) + stripHeight
+        return CGRect(x: top.x - width / 2, y: top.y - height, width: width, height: height)
+    }
+
     /// The window, no larger than what is drawn in it at the time, in whole points: AppKit rounds a window down to them.
     func windowFrame(isOpen: Bool) -> CGRect {
-        let width = isOpen
-            ? Self.openWidth + 2 * flare(isOpen: true) + 2 * Self.shadowMargin.width
-            : compactWidth + 2 * flare(isOpen: false)
-        let height = isOpen ? openHeightLimit + Self.shadowMargin.height : rowHeight(isOpen: false) + stripHeight
+        let width = isOpen ? Self.openWidth + 2 * flare(isOpen: true) + 2 * Self.shadowMargin.width : closedForm.width
+        let height = isOpen ? openHeightLimit + Self.shadowMargin.height : closedForm.height
         let half = (width / 2 + topInWindow.width).rounded(.up)
         let bottom = (top.y - height).rounded(.down)
         return CGRect(x: top.x.rounded(.down) - half, y: bottom, width: 2 * half, height: top.y.rounded(.up) - bottom)

@@ -1,25 +1,20 @@
 import SwiftUI
 
-/// What the closed notch has to say below the camera: words, how far something is, or both.
+/// What the closed notch has to say below the camera: words, and how far something is.
 struct StatusStrip: View {
     let glance: Glance
+    let touch: WordsTouch
     /// The corner of the notch takes the ends.
-    private static let margin: CGFloat = 11
+    private static let margin: CGFloat = 12
 
     var body: some View {
         VStack(spacing: 0) {
-            if let note = glance.note {
-                HStack(spacing: 8) {
-                    Text(verbatim: note.title).layoutPriority(1)
-                    Spacer(minLength: 0)
-                    if let detail = note.detail { Text(verbatim: detail).opacity(0.7) }
-                }
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .frame(height: SurfaceLayout.noteHeight, alignment: .top)
-                .id(note.id)
-                .transition(Motion.compact)
+            if let note = glance.telling {
+                NoteWords(note: note, touch: touch)
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(height: SurfaceLayout.noteHeight)
+                    .id(note.id)
+                    .transition(Motion.compact)
             }
             if let progress = glance.progress {
                 line(progress).frame(height: SurfaceLayout.lineHeight, alignment: .top)

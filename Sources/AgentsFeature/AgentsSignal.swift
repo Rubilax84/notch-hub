@@ -6,10 +6,8 @@ extension Glance {
     /// With a name: whom the user is waited for by, or who has ended last.
     init?(rows: [SessionRow]) {
         self.init(rows.map(\.status))
-        if let row = rows.first(where: { $0.status == .waiting }) {
-            note = Note(id: "waiting \(row.session.id.source.key) \(row.session.id.value)", title: row.session.name, detail: row.session.id.source.called, stays: true)
-        } else if let row = rows.first(where: { $0.status == .finished }) {
-            note = Note(id: "finished \(row.session.id.source.key) \(row.session.id.value) \(row.session.since.timeIntervalSince1970)", title: row.session.name, detail: "Done")
+        if let row = rows.first(where: { $0.status == .waiting }) ?? rows.first(where: { $0.status == .finished }), let id = row.noteID {
+            note = Note(id: id, title: row.session.name, state: row.status == .waiting ? "Waiting" : "Done", color: row.status.color, stays: row.status == .waiting)
         }
     }
 
@@ -29,6 +27,20 @@ extension Glance {
             }
         }
         return nil
+    }
+}
+
+extension SessionRow {
+    /// `nil` where there is nothing to tell. The same session waits, and ends, more than once.
+    var noteID: String? { happening.map { "\($0.what) \(session.since.timeIntervalSince1970)" } }
+
+    var happening: Happening? {
+        let name = "\(session.id.source.key) \(session.id.value)", since = session.since.timeIntervalSince1970
+        return switch status {
+        case .waiting: Happening("waiting \(name)", time: .began(since), .waiting, status.color)
+        case .finished: Happening("finished \(name)", time: .began(since), .news, status.color)
+        case .working, .background, .idle, .unknown: nil
+        }
     }
 }
 

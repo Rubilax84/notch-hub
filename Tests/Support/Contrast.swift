@@ -11,6 +11,12 @@ public enum Contrast {
     public static func least(_ words: Color, on tint: Tint) -> Double { least(words.resolve(in: EnvironmentValues()), on: tint) }
     public static func leastQuiet(on tint: Tint) -> Double { least(QuietStyle().resolve(in: EnvironmentValues()), on: tint) }
 
+    /// On the closed capsule over something white, without the glass, which only makes it darker.
+    public static func leastOnCapsule(_ words: Color) -> Double {
+        let ground = RGB(1, 1, 1) * (1 - SurfaceBackground.capsuleCover)
+        return ratio(over(ground, words.resolve(in: EnvironmentValues()), 1), ground)
+    }
+
     private typealias RGB = SIMD3<Double>
 
     private static func least(_ words: Color.Resolved, on tint: Tint) -> Double {

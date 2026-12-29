@@ -11,7 +11,12 @@ extension HubModule {
         return HubModule(
             id: ID("update"), name: "Update", changes: changes,
             run: { for await _ in Observations({ store.offered }) { changes.tell() } },
-            glance: { store.offered.flatMap { $0 == store.seen ? nil : Glance(update: $0) } },
+            glance: { store.unseen.map(Glance.init(update:)) }, happenings: { store.unseen.map { [Happening($0, .news, Palette.blue)] } ?? [] },
+            openNote: { id in
+                guard id == store.unseen else { return false }
+                store.check()
+                return true
+            },
             section: ModuleSection(tiles: { store.offered.map { [.update($0) { store.check() }] } ?? [] }, seen: { store.closed(); changes.tell() })
         )
     }
@@ -21,7 +26,7 @@ private enum Look { static let symbol = "arrow.down" }
 
 extension Glance {
     init(update version: String) {
-        self.init(urgency: .news, symbol: Look.symbol, color: Palette.blue, words: "Version \(version)", label: "Version \(version) of Notch Hub is ready")
+        self.init(urgency: .news, symbol: Look.symbol, color: Palette.sky, words: "Version \(version)", label: "Version \(version) of Notch Hub is ready", note: Note(id: version, title: "Version \(version)", state: "Ready", color: Palette.sky))
     }
 }
 

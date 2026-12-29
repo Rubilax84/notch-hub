@@ -37,7 +37,7 @@ struct OtherComputersTests {
         #expect(Set(rows.map(\.id)).count == 2 && Set(tiles.map(\.id)).count == 2)
         #expect(tiles.map { $0.label() } == ["Checkout, Claude on build-vm is waiting for you, shop", "Checkout, Claude on dev-vm is waiting for you, shop"])
         #expect(Glance(rows: Array(rows.prefix(1)))?.note?.id != Glance(rows: Array(rows.suffix(1)))?.note?.id)
-        #expect(Glance(rows: Array(rows.suffix(1)))?.note?.detail == "Claude on dev-vm")
+        #expect(Glance(rows: Array(rows.suffix(1)))?.note?.state == "Waiting")
         let ended = [server, other].map { SessionRow(session: session($0, .idle), isFinished: true) }
         #expect(Set(ended.map { Glance(rows: [$0])?.note?.id }).count == 2)
     }

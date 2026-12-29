@@ -1,7 +1,8 @@
 import Activities
 @testable import ActivitiesFeature
 @testable import HubKit
-import NotchShell
+import HubStyle
+@testable import NotchShell
 import Testing
 import TestSupport
 
@@ -54,7 +55,7 @@ private struct ClosedDoor: ClientDoor {
         _ = await show(activity("a", .working, 1))
         #expect(store.glance?.text == nil)
         _ = await show(activity("a", .finished, 1))
-        #expect(store.glance?.words == "Stand")
+        #expect(store.glance?.words == "1 done")
     }
 
     @Test func theStripSaysWhatHappenedAndHowFarTheRestIs() async {
@@ -62,12 +63,43 @@ private struct ClosedDoor: ClientDoor {
         #expect(store.glance?.note == nil && store.glance?.progress?.share == 0.4)
         _ = await show(activity("b", .failed, 0.9))
         let failed = store.glance
-        #expect(failed?.note?.title == "Stand" && failed?.note?.detail == "Print Farm" && failed?.note?.stays == false && failed?.progress?.share == 0.4)
+        #expect(failed?.note?.title == "Stand" && failed?.note?.state == "Failed" && failed?.note?.stays == false && failed?.progress?.share == 0.4)
         _ = await show(activity("b", .working))
         _ = await show(activity("b", .failed))
         #expect(store.glance?.note != nil && store.glance?.note?.id != failed?.note?.id, "it has happened again")
         _ = await show(activity("c", .waiting))
         #expect(store.glance?.note?.stays == true)
+    }
+
+    @Test func whatHasHappenedLightsTheNotchUpUntilItIsSeen() async {
+        _ = await show(activity("w", .working, 0.4))
+        #expect(store.happenings.isEmpty && store.glance?.progress?.note == .init(id: "\(farm.id)/w", title: "Stand", state: "40%", color: Palette.sky, stays: true), "work is none")
+        _ = await store.answer(.end(id: "w"), of: farm)
+        for state in [Activity.State.finished, .failed, .waiting] { _ = await show(activity(state.rawValue, state)) }
+        _ = await show(activity(), of: script)
+        #expect(store.happenings.map(\.weight) == [.waiting, .failure, .news, .news] && store.happenings.map(\.color) == [Palette.orange, Palette.red, Palette.green, Palette.blue])
+        let before = store.happenings
+        _ = await show(activity("failed", .failed, 0.5))
+        #expect(store.happenings == before, "told again")
+        _ = await show(activity("failed", .working))
+        _ = await show(activity("failed", .failed))
+        #expect(store.happenings.map(\.what) == before.map(\.what) && store.happenings[1].time != before[1].time, "it has failed again")
+        #expect(ModuleContract.breaches(of: module) == [])
+        store.seen()
+        #expect(store.happenings.map(\.weight) == [.waiting])
+    }
+
+    @Test func theNumberSaysHowManyStandAsTheOneThatIsNamed() async {
+        for id in ["a", "b"] { _ = await show(activity(id, .failed, 0.5)) }
+        _ = await show(activity("c", .finished))
+        #expect(store.glance?.text == "2" && store.glance?.words == "2 failed" && store.glance?.note?.state == "Failed" && store.glance?.note?.color == Palette.rose)
+        _ = await store.answer(.end(id: "c"), of: farm)
+        _ = await show(activity("d", .waiting, 0.5))
+        #expect(store.glance?.text == "1")
+        store.seen()
+        for id in ["a", "b", "d"] { _ = await store.answer(.end(id: id), of: farm) }
+        _ = await show(activity(), of: script)
+        #expect(store.glance?.text == "1" && store.glance?.note?.title == "script" && store.glance?.note?.state == "New")
     }
 
     @Test func whatIsOverIsToldUntilItIsSeen() async {

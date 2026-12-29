@@ -20,7 +20,7 @@ extension HubModule {
                 await strain.follow()
                 await minute
             },
-            glance: { strain.shown.map(Glance.init) },
+            glance: { strain.shown.map(Glance.init) }, happenings: { strain.shown.map { [Happening($0)] } ?? [] },
             section: ModuleSection(tiles: { [.load(load, strain)] }) { _ in LoadPage(store: load, strain: strain) }
         )
     }

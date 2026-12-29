@@ -6,8 +6,16 @@ import SwiftUI
 extension Glance {
     /// The symbol tells the reason. There is no number: one that changes all the time would draw the eye again and again.
     init(_ strain: Strain) {
-        self.init(urgency: .warning, symbol: strain.symbol, color: strain.colors[0], words: strain.title, label: strain.title, note: Note(id: strain.name, title: strain.name))
+        let words = strain.words
+        self.init(
+            urgency: .warning, symbol: strain.symbol, color: strain.colors[0], words: strain.title, label: strain.title,
+            note: Note(id: strain.name, title: words.what, state: words.state, color: strain.colors[0])
+        )
     }
+}
+
+extension Happening {
+    init(_ strain: Strain) { self.init(strain.name, strain == .heat ? .failure : .warning, strain == .heat ? Palette.red : Palette.yellow) }
 }
 
 extension Strain {
@@ -29,6 +37,15 @@ extension Strain {
         case .heat: "Mac is too hot"
         case .memory: "Mac lacks memory"
         case .work: "Mac is overloaded"
+        }
+    }
+
+    /// For the closed notch.
+    var words: (what: String, state: String) {
+        switch self {
+        case .heat: ("Mac", "Too hot")
+        case .memory: ("Mac memory", "Low")
+        case .work: ("Mac", "Overloaded")
         }
     }
 

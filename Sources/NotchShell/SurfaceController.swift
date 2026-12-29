@@ -5,26 +5,26 @@ import SwiftUI
 @MainActor
 final class SurfaceController {
     struct Delays {
-        /// The pointer crosses the notch on its way to a display above; only a stop opens it.
-        var rest = Duration.milliseconds(140)
-        var leave = Duration.milliseconds(300)
+        var pointer = PointerRest.Delays()
         var shrink = Motion.settled
     }
 
     let model: SurfaceModel
-    private let delays: Delays
     private let onChange: (_ old: NotchMode, _ new: NotchMode) -> Void
+    private let onWords: (_ note: String, _ visit: HubVisit) -> Bool
     private(set) var commands: [MenuCommand] = []
     private var window: SurfaceWindow?
-    private var pointerTimer: Task<Void, Never>?
+    private(set) var light: SurfaceLight!
+    private var pointer: PointerRest!
 
+    /// `onWords` follows a click on the words, and tells whether what they are about is seen outside of the hub. Else the hub opens, for that visit.
     init(
         screen: Screen, surface: Surface, signal: HubSignal, commands: [MenuCommand] = [], delays: Delays = Delays(),
-        onChange: @escaping (_ old: NotchMode, _ new: NotchMode) -> Void,
+        onChange: @escaping (_ old: NotchMode, _ new: NotchMode) -> Void, onWords: @escaping (_ note: String, _ visit: HubVisit) -> Bool = { _, _ in false },
         content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> some View
     ) {
-        self.delays = delays
         self.onChange = onChange
+        self.onWords = onWords
         model = SurfaceModel(signal: signal, surface: surface, place: DisplayPlace(screen))
         self.commands = commands.map { command in
             command.staysOpen ? command : MenuCommand(command.title, isThere: command.isThere) { [weak self] in
@@ -32,10 +32,14 @@ final class SurfaceController {
                 command.action()
             }
         }
+        light = SurfaceLight { [model] in model.light = $0 }
+        pointer = PointerRest(delays.pointer) { [weak self] in self?.handle($0) }
         let view = SurfaceView(
             model: model, commands: self.commands,
-            onHover: { [weak self] in self?.pointer(isInside: $0) },
-            onClick: { [weak self] in self?.handle(.clicked) },
+            touch: SurfaceTouch(
+                hover: { [weak self] in self?.pointer.moved(isInside: $0) }, click: { [weak self] in self?.handle(.clicked) },
+                words: WordsTouch(hover: { [weak self] in self?.pointer.moved(isOnWords: $0) }, click: { [weak self] in self?.followWords() })
+            ),
             content: { [weak self] page in content(page) { self?.handle(.dismissed) } }
         )
         window = SurfaceWindow(content: view, frame: model.layout.windowFrame(isOpen: false), shrinkDelay: delays.shrink)
@@ -44,26 +48,33 @@ final class SurfaceController {
     var panel: NotchPanel? { window?.panel }
 
     func remove() {
-        pointerTimer?.cancel()
+        pointer.stop()
+        light.end()
         window?.remove()
     }
 
     func update(screen: Screen, surface: Surface, signal: HubSignal) {
         let place = DisplayPlace(screen)
-        let frame = SurfaceLayout(surface: surface, signal: signal, floor: screen.frame.minY).windowFrame(isOpen: model.mode.isOpen)
+        let layout = SurfaceLayout(surface: surface, signal: signal, floor: screen.frame.minY), frame = layout.windowFrame(isOpen: model.mode.isOpen)
+        if layout.closedForm != model.layout.closedForm { light.end() } // it would go on around a form that is no more
         window?.fit(to: frame, atOnce: place != model.place || surface != model.surface)
         if model.place != place { model.place = place }
         if model.surface != surface { model.surface = surface }
         if model.signal != signal { model.signal = signal }
     }
 
-    func pointer(isInside: Bool) {
-        pointerTimer?.cancel()
-        let (delay, event) = isInside ? (delays.rest, NotchEvent.pointerRested) : (delays.leave, .pointerLeft)
-        pointerTimer = Task { [weak self] in
-            try? await Task.sleep(for: delay)
-            if !Task.isCancelled { self?.handle(event) }
-        }
+    func pointer(isInside: Bool) { pointer.moved(isInside: isInside) }
+
+    /// The user is to notice that something has happened. Not where nobody can see it, and not over what is open.
+    func shine(for happening: Happening, isStill: Bool) {
+        guard model.isAwake, !model.mode.isOpen, let panel else { return }
+        light.breathe(happening, around: model.layout.shape(isOpen: false), model.layout.closedForm, below: model.place.frame.maxY, behind: panel, isStill: isStill)
+    }
+
+    /// A click on the words of the closed surface.
+    func followWords() {
+        if !model.mode.isOpen, let telling = model.signal.telling, onWords(telling.id, model.visit.next) { return }
+        handle(.clicked)
     }
 
     /// The mouse went down anywhere on the Mac, in screen coordinates. What the pointer has opened stays once something in it is clicked:
@@ -77,6 +88,7 @@ final class SurfaceController {
         if event == .clicked || event == .pointerRested, !model.isAwake { model.isAwake = true }
         let old = model.mode, new = NotchModeReducer.reduce(old, event)
         guard new != old else { return }
+        if new.isOpen { light.end() }
         if new.isOpen != old.isOpen { window?.fit(to: model.layout.windowFrame(isOpen: new.isOpen)) }
         if old.overview == .closed, new.overview != .closed { model.visit = model.visit.next }
         model.mode = new

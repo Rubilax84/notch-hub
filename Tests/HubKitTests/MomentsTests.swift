@@ -7,7 +7,7 @@ struct MomentsTests {
     private let a = Key(), b = Key(), start = ContinuousClock.now
 
     private func voice(_ key: Key, _ urgency: Glance.Urgency?, _ note: String? = nil, stays: Bool = false, _ progress: Double? = nil) -> (of: ObjectIdentifier, voice: Voice) {
-        let glance = urgency.map { Glance(urgency: $0, symbol: "\($0)", color: .red, label: "x", note: note.map { .init(id: $0, title: $0, stays: stays) }, progress: progress.map { .init($0, .red) }) }
+        let glance = urgency.map { Glance(urgency: $0, symbol: "\($0)", color: .red, label: "x", note: note.map { .init(id: $0, title: $0, state: "Done", color: .red, stays: stays) }, progress: progress.map { .init($0, .red, id: "work", title: "Work") }) }
         return (ObjectIdentifier(key), Voice(glance: glance))
     }
 

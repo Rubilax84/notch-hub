@@ -1,11 +1,13 @@
 @testable import HubKit
-import NotchShell
+@testable import NotchShell
 
 /// What every module owes the hub. Each module's tests ask this in each of its states; an empty answer means it keeps its word.
 @MainActor
 public enum ModuleContract {
     /// Beside the camera there is room for this many characters.
     static let room = 3
+    /// The state is never cut, so what it is about has to have room beside it.
+    static let mostOfState = 10
 
     public static func breaches(of module: HubModule) -> [String] {
         var breaches: [String] = []
@@ -14,6 +16,10 @@ public enum ModuleContract {
             if glance.symbol.isEmpty { breaches.append("its glance has no symbol") }
             if (glance.words ?? "").isEmpty { breaches.append("its glance does not say what it is about where there is room") }
             if glance.label.isEmpty { breaches.append("its glance says nothing to VoiceOver") }
+            for note in [glance.note, glance.progress?.note].compactMap(\.self) {
+                if note.id.isEmpty || note.title.isEmpty { breaches.append("its note does not say what it is about") }
+                if note.state.isEmpty || note.state.count > mostOfState { breaches.append("“\(note.state)” is no state in a word") }
+            }
             if (glance.text ?? "").count > room { breaches.append("“\(glance.text ?? "")” does not fit beside the camera") }
         }
         if let attention = module.attention?.current() {
@@ -21,6 +27,10 @@ public enum ModuleContract {
             if attention.announcement.isEmpty { breaches.append("its page says nothing to VoiceOver") }
         }
         breaches += section(of: module)
+        let happenings = module.happenings(), names = happenings.map(\.what)
+        if Set(names).count < names.count { breaches.append("two of its happenings are called the same: \(names)") }
+        if happenings != module.happenings() { breaches.append("asked twice it tells of other happenings, so the notch would light up again and again") }
+        if !happenings.isEmpty, module.glance() == nil { breaches.append("the notch would light up and say nothing") }
         if module.glance() != module.glance() || module.attention?.current() != module.attention?.current() {
             breaches.append("asked twice it answers differently, so the hub would never come to rest")
         }

@@ -13,7 +13,8 @@ struct SurfaceBackground: View {
     /// How much of the glass an open surface covers.
     static let openCover = 0.94
     static let openColor = Color(red: 0.05, green: 0.055, blue: 0.08)
-    private static let capsuleCover = 0.5
+    /// Of the closed capsule: the small coloured words on it can be read over any wallpaper too.
+    static let capsuleCover = 0.75
 
     /// A closed notch is one piece with the housing: no glass, no edge of its own.
     private var isGlass: Bool { isOpen || housingHeight == 0 }

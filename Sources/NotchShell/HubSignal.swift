@@ -8,17 +8,22 @@ public struct HubSignal: Equatable, Sendable {
     public var title: String
     /// `nil` while there is nothing worth a place beside the camera.
     public var glance: Glance?
+    /// All that has come to be so, also what does not stand beside the camera.
+    public var happenings: [Happening]
     /// Set while something cannot wait: the hub opens for it by itself, on one display.
     public var attention: Attention?
 
-    public init(title: String, glance: Glance? = nil, attention: Attention? = nil) {
+    public init(title: String, glance: Glance? = nil, happenings: [Happening] = [], attention: Attention? = nil) {
         self.title = title
         self.glance = glance
+        self.happenings = happenings
         self.attention = attention
     }
 
     /// The closed surface in words, for VoiceOver.
-    var label: String { attention?.announcement ?? glance?.label ?? title }
+    var label: String { attention?.announcement ?? glance?.spoken ?? title }
+    /// What the closed surface says in words now. A dot says none.
+    var telling: Glance.Note? { attention == nil ? glance?.telling : nil }
 }
 
 /// One symbol and a few characters, one on each side of the camera.
@@ -42,33 +47,43 @@ public struct Glance: Equatable, Sendable {
     public var color: Color
     /// Three characters at most have room.
     public var text: String?
-    /// What it is about, in two or three words with its number. Shown where no camera takes the room.
+    /// What it is about, in two or three words with its number. Shown where no camera takes the room, while there is no note.
     public let words: String?
-    /// The same in words, for VoiceOver.
+    /// The same in words, for VoiceOver, with how many. One that names what the note does says its state too.
     public var label: String
-    /// A line of words on the strip under the camera.
+    /// The line of words under the camera, or beside the symbol where there is none.
     public var note: Note?
     /// How far something is, as a line on that strip.
     public var progress: Progress?
 
     public struct Note: Equatable, Sendable {
-        /// Another one for each event: what was told once is not told again.
+        /// Another one for each event: what was told once is not told again. By it the module knows what a click on the words is about.
         public let id: String
+        /// What it is about. Cut where it is too long.
         public let title: String
-        /// At the other end, and cut first.
-        public let detail: String?
+        /// How that stands, in a word. Never cut.
+        public let state: String
+        /// Of the state.
+        public let color: Color
         /// As long as the glance has it. Else it is told for a moment.
         public let stays: Bool
 
-        public init(id: String, title: String, detail: String? = nil, stays: Bool = false) { (self.id, self.title, self.detail, self.stays) = (id, title, detail, stays) }
+        public init(id: String, title: String, state: String, color: Color, stays: Bool = false) {
+            (self.id, self.title, self.state, self.color, self.stays) = (id, title, state, color, stays)
+        }
     }
 
     public struct Progress: Equatable, Sendable {
         /// 0 to 1.
         public let share: Double
         public let color: Color
+        /// What it is that goes on, and how far it is. Said for as long as it does, whenever there is nothing else to say.
+        let note: Note
 
-        public init(_ share: Double, _ color: Color) { (self.share, self.color) = (share, color) }
+        public init(_ share: Double, _ color: Color, id: String, title: String) {
+            (self.share, self.color) = (share, color)
+            note = Note(id: id, title: title, state: "\(Int((share * 100).rounded(.down)))%", color: color, stays: true)
+        }
     }
 
     public init(urgency: Urgency, symbol: String, color: Color, text: String? = nil, words: String? = nil, label: String, note: Note? = nil, progress: Progress? = nil) {
@@ -84,8 +99,20 @@ public struct Glance: Equatable, Sendable {
 }
 
 extension Glance {
-    /// What the capsule says beside the symbol.
+    /// The words of the closed surface: what has happened or waits goes before what goes on.
+    var telling: Note? { note ?? progress?.note }
+
+    /// What the capsule says beside the symbol while it has no words to tell.
     var inCapsule: String? { words ?? text }
+
+    /// What, its state and how many, and nothing twice.
+    var spoken: String {
+        guard let note = telling, !label.contains(note.title) else { return label }
+        return [note.title, note.state, label].joined(separator: ", ")
+    }
+
+    /// The id of each thing it has words for.
+    public var notes: [String] { [note?.id, progress?.note.id].compactMap(\.self) }
 }
 
 /// Something that wants the user now. Its owner draws it; the shell opens for it and names it in the top row.

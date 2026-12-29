@@ -43,6 +43,7 @@ extension HubModule {
                 _ = await (look, telling)
             },
             glance: { store.isSeen ? nil : offer().flatMap(Glance.init) },
+            happenings: { !store.isSeen && offer()?.state == .open ? [Happening("offer", .news, Palette.blue)] : [] },
             section: ModuleSection(tiles: { offer().map { [.link($0, store, refuse: refuse)] } ?? [] }, seen: { store.closed(); changes.tell() }) { _ in
                 if let offer = offer() { LinkPage(offer: offer, store: store, refuse: refuse) }
             }
@@ -114,7 +115,10 @@ extension Glance {
     /// Until the hub has been opened once: only then does the user know of it.
     init?(_ offer: LinkOffer) {
         guard offer.state == .open else { return nil }
-        self.init(urgency: .news, symbol: LinkLook.symbol, color: Palette.blue, words: offer.title, label: offer.isUpdate ? offer.title : "\(offer.title) to answer it from the notch")
+        self.init(
+            urgency: .news, symbol: LinkLook.symbol, color: Palette.sky, words: offer.title, label: offer.isUpdate ? offer.title : "\(offer.title) to answer it from the notch",
+            note: Note(id: offer.title, title: offer.title, state: "New", color: Palette.sky)
+        )
     }
 }
 

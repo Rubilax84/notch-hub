@@ -1,6 +1,7 @@
 @testable import AgentsFeature
 import AppKit
 import Core
+import HubStyle
 @testable import HubKit
 @testable import NotchShell
 import SwiftUI
@@ -93,10 +94,35 @@ struct AgentsStoreTests {
     @Test func theStripNamesWhoWaitsOrHasEnded() {
         func row(_ name: String, _ activity: Session.Activity, isFinished: Bool = false, since: Double = 0) -> SessionRow { SessionRow(session: session(name, activity, since: since), isFinished: isFinished) }
         #expect(Glance(rows: [row("w", .working)])?.note == nil && Glance(rows: []) == nil)
-        #expect(Glance(rows: [row("a", .waiting), row("e", .idle, isFinished: true)])?.note == .init(id: "waiting Claude a", title: "a", detail: "Claude", stays: true))
+        #expect(Glance(rows: [row("a", .waiting), row("e", .idle, isFinished: true)])?.note == .init(id: "waiting Claude a \(row("a", .waiting).session.since.timeIntervalSince1970)", title: "a", state: "Waiting", color: Palette.orange, stays: true))
         let ended = Glance(rows: [row("w", .working), row("e", .idle, isFinished: true, since: 7)])
         #expect(ended?.urgency == .ongoing && ended?.note?.title == "e" && ended?.note?.stays == false)
         #expect(ended?.note?.id != Glance(rows: [row("e", .idle, isFinished: true, since: 8)])?.note?.id, "it ends more than once")
+        #expect(ended?.note?.state == "Done" && ended?.note?.color == Palette.green, "in its own colour, whatever the others do")
+    }
+
+    @Test func whoWaitsOrHasEndedLightsTheNotchUp() {
+        let all = [Session.Activity.waiting, .working, .background, .idle, .unknown].map { SessionRow(session: session("a", $0, since: 7), isFinished: $0 == .idle) }
+        #expect(all.map(\.happening) == [
+            Happening("waiting Claude a", time: .began(7), .waiting, Palette.orange), nil, nil, Happening("finished Claude a", time: .began(7), .news, Palette.green), nil,
+        ])
+        #expect(SessionRow(session: session("a", .idle), isFinished: false).happening == nil)
+        #expect(all.map { $0.noteID != nil } == [true, false, false, true, false])
+    }
+
+    @Test func aClickOnTheWordsOpensThatSession() async {
+        var opened: [String] = [], canOpen = true
+        let store = AgentsStore(hasWindow: { $0.name != "tmux" }) {}, requests = RequestStore(broker: RequestBroker(lifetime: .seconds(1))) {}
+        let module = HubModule.agents(sessions: store, requests: requests, changes: ModuleChanges(), isAnsweringOff: false, open: { opened.append($0.name); return canOpen }, run: {})
+        await store.follow(ListSource(lists: [[session("a", .waiting, since: 1), session("b", .waiting, since: 2), session("tmux", .waiting)]]))
+        let ids = Dictionary(uniqueKeysWithValues: store.rows.map { ($0.session.name, $0.noteID!) })
+        #expect(module.glance()?.notes == [ids["b"]!] && module.happenings().count == 3 && ModuleContract.breaches(of: module) == [])
+        #expect(module.openNote(ids["a"]!) && opened == ["a"], "the one that was named, though another is in front by now")
+        #expect(!module.openNote(ids["tmux"]!) && !module.openNote("waiting Claude a 9") && opened == ["a"], "without a window, or over")
+        canOpen = false
+        #expect(!module.openNote(ids["b"]!) && store.missed?.name == "b", "the page says so")
+        store.markSeen()
+        #expect(module.happenings().count == 3, "who waits goes on waiting")
     }
 
     @Test func tellsTheShellOfEveryChange() async {

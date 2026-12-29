@@ -21,6 +21,11 @@ public struct HubModule: Identifiable {
     let run: () async -> Void
     /// What it would put beside the camera now.
     let glance: () -> Glance?
+    /// All that has come to be so and was neither seen nor put away. The hub decides what of it is new, and has the edge of the notch light up once.
+    let happenings: () -> [Happening]
+    /// Somebody has clicked on the words of the note or the progress with this id. Opens that very thing, as a click in the hub does, and tells whether
+    /// it did. If not, the hub opens with the module's page. It never answers or allows anything.
+    let openNote: (_ id: String) -> Bool
     let section: ModuleSection?
     let attention: ModuleAttention?
     /// Somebody has opened the hub, whether this module has anything in it or not. A tile that is not there cannot ask by being looked at.
@@ -30,7 +35,7 @@ public struct HubModule: Identifiable {
 
     public init(
         id: ID, name: String, changes: ModuleChanges, run: @escaping () async -> Void,
-        glance: @escaping () -> Glance? = { nil }, section: ModuleSection? = nil, attention: ModuleAttention? = nil,
+        glance: @escaping () -> Glance? = { nil }, happenings: @escaping () -> [Happening] = { [] }, openNote: @escaping (_ id: String) -> Bool = { _ in false }, section: ModuleSection? = nil, attention: ModuleAttention? = nil,
         opened: @escaping () -> Void = {}, lack: @escaping () -> String? = { nil }
     ) {
         self.id = id
@@ -38,6 +43,8 @@ public struct HubModule: Identifiable {
         self.changes = changes
         self.run = run
         self.glance = glance
+        self.happenings = happenings
+        self.openNote = openNote
         self.section = section
         self.attention = attention
         self.opened = opened

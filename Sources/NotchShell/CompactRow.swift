@@ -4,6 +4,7 @@ import SwiftUI
 struct CompactRow: View {
     let signal: HubSignal
     let layout: SurfaceLayout
+    let touch: WordsTouch
 
     var body: some View {
         if layout.compact == .dot {
@@ -27,8 +28,7 @@ struct CompactRow: View {
                 } else {
                     symbol(glance).frame(width: SurfaceLayout.capsuleSymbolWidth)
                     if layout.wordsWidth > 0 {
-                        text(glance.inCapsule, glance.color)
-                            .truncationMode(.middle)
+                        words(glance)
                             .frame(width: layout.wordsWidth)
                             .padding(.leading, SurfaceLayout.capsuleGapToWords)
                     }
@@ -39,6 +39,19 @@ struct CompactRow: View {
             .transition(Motion.compact)
         } else {
             Color.clear
+        }
+    }
+
+    @ViewBuilder
+    private func words(_ glance: Glance) -> some View {
+        if let note = glance.telling {
+            NoteWords(note: note, touch: touch, alignment: .center)
+                .fontDesign(.rounded)
+                .monospacedDigit()
+                .id(note.id)
+                .transition(Motion.compact)
+        } else {
+            text(glance.inCapsule, glance.color).transition(Motion.compact)
         }
     }
 

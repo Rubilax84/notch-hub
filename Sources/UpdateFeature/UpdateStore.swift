@@ -12,6 +12,8 @@ public final class UpdateStore {
     var offered: String? { looksByItself ? waiting : nil }
     /// The version that was in the hub while it was open.
     private(set) var seen: String?
+    /// What the closed notch has still to tell of.
+    var unseen: String? { offered == seen ? nil : offered }
     @ObservationIgnored private let updater: any Updater
 
     public init(_ updater: any Updater) {

@@ -21,6 +21,7 @@ public final class LimitsStore {
     var isShown: Bool { !lines.isEmpty || hasSource && !isUnlimited }
     /// For the closed notch.
     var warning: LimitWarning? { warnings.front }
+    var unseen: [LimitWarning] { warnings.unseen }
 
     @ObservationIgnored private let survey: LimitSurvey
     @ObservationIgnored private let now: () -> Date

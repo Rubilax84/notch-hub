@@ -1,4 +1,6 @@
 @testable import HubKit
+import HubStyle
+import NotchShell
 import Testing
 import TestSupport
 @testable import UpdateFeature
@@ -33,7 +35,19 @@ struct UpdateTests {
         module.section?.seen()
         #expect(module.glance() == nil && module.section?.tiles().count == 1)
         updates.tell("0.4.0")
-        #expect(module.glance()?.words == "Version 0.4.0")
+        #expect(module.glance()?.words == "Version 0.4.0" && module.happenings() == [Happening("0.4.0", .news, Palette.blue)])
+    }
+
+    @Test func aClickOnTheWordsBringsUpTheWindowOfTheUpdate() throws {
+        let store = UpdateStore(updates), module = HubModule.update(store)
+        store.start()
+        #expect(module.happenings().isEmpty && !module.openNote("0.3.0"))
+        updates.tell("0.3.0")
+        let note = try #require(module.glance()?.note)
+        #expect(note.title == "Version 0.3.0" && note.state == "Ready" && !module.openNote("0.2.0") && updates.checks == 0)
+        #expect(module.openNote(note.id) && updates.checks == 1)
+        module.section?.seen()
+        #expect(module.happenings().isEmpty && !module.openNote(note.id))
     }
 
     /// "Leave me alone" counts at once and not only for the next version.

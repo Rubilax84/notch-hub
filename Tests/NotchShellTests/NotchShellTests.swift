@@ -244,11 +244,11 @@ struct CompactTests {
 }
 
 struct StripLayoutTests {
-    @Test(arguments: [(false, false, 0), (true, false, 17), (false, true, 7), (true, true, 24)] as [(Bool, Bool, CGFloat)])
+    @Test(arguments: [(false, false, 0), (true, false, 20), (false, true, 27), (true, true, 27)] as [(Bool, Bool, CGFloat)])
     func theClosedNotchReachesDownForWhatItSays(hasNote: Bool, hasLine: Bool, height: CGFloat) {
         let hole = CGRect(x: 663, y: 950, width: 185, height: 32)
         func layout(_ surface: Surface, attention: Attention? = nil) -> SurfaceLayout {
-            let glance = Glance(urgency: .ongoing, symbol: "x", color: .red, text: "1", words: "1", label: "x", note: hasNote ? .init(id: "a", title: "a") : nil, progress: hasLine ? .init(0.4, .red) : nil)
+            let glance = Glance(urgency: .ongoing, symbol: "x", color: .red, text: "1", words: "1", label: "x", note: hasNote ? .init(id: "a", title: "a", state: "Done", color: .red) : nil, progress: hasLine ? .init(0.4, .red, id: "b", title: "b") : nil)
             return SurfaceLayout(surface: surface, signal: HubSignal(title: "Hub", glance: glance, attention: attention))
         }
         let notch = layout(.notch(hole)), frame = notch.windowFrame(isOpen: false)
@@ -315,7 +315,7 @@ struct SurfaceControllerTests {
     private final class Counter { var value = 0 }
 
     private func make(_ closes: Counter = Counter()) -> SurfaceController {
-        let delays = SurfaceController.Delays(rest: .milliseconds(40), leave: .milliseconds(40), shrink: .milliseconds(40))
+        let delays = SurfaceController.Delays(pointer: .init(rest: .milliseconds(40), restOnWords: .milliseconds(40), leave: .milliseconds(40)), shrink: .milliseconds(40))
         return SurfaceController(screen: away, surface: hole, signal: working, delays: delays,
                                  onChange: { if $1.overview == .closed, $0.overview != .closed { closes.value += 1 } }) { _, _ in Text("Content") }
     }
@@ -404,6 +404,13 @@ struct SurfaceControllerTests {
         #expect(surface.model.mode == .collapsed)
     }
 
+    @Test func aRemovedSurfaceLeavesNoWindowBehind() async throws {
+        let surface = make(), panel = try #require(surface.panel)
+        surface.remove()
+        #expect(surface.panel == nil && panel.ignoresMouseEvents)
+        #expect(await eventually { !panel.isVisible }, "also while the displays sleep")
+    }
+
     /// The window is never the one with the keyboard, and buttons would look switched off for it.
     @Test func buttonsLookAlive() async throws {
         struct Probe: View {
@@ -445,6 +452,7 @@ struct NotchShellTests {
         var pointer: CGPoint
         var spoken: [String] = []
         var opens = 0, closes = 0
+        var reducesMotion = false
         init(_ screens: [Screen], pointer: CGPoint) { (self.screens, self.pointer) = (screens, pointer) }
     }
 
@@ -453,7 +461,7 @@ struct NotchShellTests {
     private let onInner = CGPoint(x: -19500, y: -19500), onOuter = CGPoint(x: -20000, y: -18500)
 
     private func shell(_ world: World, _ signal: HubSignal = quiet) -> NotchShell<Text> {
-        let surroundings = Surroundings(screens: { world.screens }, pointer: { world.pointer }, announce: { world.spoken.append($0) })
+        let surroundings = Surroundings(screens: { world.screens }, pointer: { world.pointer }, reducesMotion: { world.reducesMotion }, announce: { world.spoken.append($0) })
         let shell = NotchShell(signal: signal, surroundings: surroundings, onOpen: { world.opens += 1 }, onClose: { world.closes += 1 }) { page, _ in Text(page == .attention ? "attention" : "overview") }
         shell.arrange()
         return shell
@@ -597,6 +605,57 @@ struct NotchShellTests {
         #expect(modes(shell) == [1: called, 2: .pinned]) // exactly one display has the buttons
         shell.surfaces[2]?.handle(.dismissed)
         #expect(modes(shell) == [1: called])
+    }
+
+    private func telling(_ happenings: Happening..., text: String = "1") -> HubSignal {
+        var signal = HubSignal.busy(.waiting, text)
+        signal.happenings = happenings
+        return signal
+    }
+
+    private func lit(_ shell: NotchShell<Text>) -> Set<Screen.ID> { Set(shell.surfaces.filter { $0.value.light.panel != nil }.keys) }
+
+    @Test func oneLightForEachEventOnEveryDisplay() {
+        let world = World([inner, outer], pointer: onInner), shell = shell(world), waits = Happening("w", .waiting, .orange), done = Happening("d", .news, .green)
+        defer { end(shell) }
+        shell.show(telling(waits))
+        #expect(lit(shell) == [1, 2])
+        shell.surfaces.values.forEach { $0.light.end() }
+        shell.show(telling(waits, text: "2"))
+        world.screens = [outer]
+        shell.arrange()
+        world.screens = [inner, outer]
+        shell.arrange()
+        shell.displaysChanged(areAwake: false)
+        shell.displaysChanged(areAwake: true)
+        #expect(lit(shell) == [] && shell.surfaces.count == 2, "the same thing told again, another display, a wake")
+        shell.show(telling(waits, done))
+        #expect(lit(shell) == [1, 2])
+    }
+
+    @Test func noLightWhileTheHubIsOpenNorAfterwards() {
+        let world = World([inner, outer], pointer: onInner), shell = shell(world), waits = Happening("w", .waiting, .orange), done = Happening("d", .news, .green)
+        defer { end(shell) }
+        shell.show(telling(waits))
+        shell.surfaces[1]?.handle(.clicked)
+        #expect(lit(shell) == [], "on no display once it is open on one")
+        shell.show(telling(waits, done))
+        shell.surfaces[1]?.handle(.dismissed)
+        #expect(lit(shell) == [] && shell.surfaces[1]?.model.edge == .orange)
+        var asking = telling(waits, Happening("w2", .waiting, .orange))
+        asking.attention = attention
+        shell.show(asking)
+        #expect(lit(shell) == [], "it opens by itself")
+        shell.show(telling(waits, Happening("w2", .waiting, .orange)))
+        #expect(lit(shell) == [])
+    }
+
+    @Test func withReduceMotionNothingBreathes() {
+        let world = World([inner], pointer: onInner), shell = shell(world)
+        defer { end(shell) }
+        world.reducesMotion = true
+        shell.show(telling(Happening("d", .news, .green)))
+        #expect(lit(shell) == [] && shell.surfaces[1]?.model.edge == .green)
     }
 
     @Test func saysOnceThatSomethingIsAsked() {

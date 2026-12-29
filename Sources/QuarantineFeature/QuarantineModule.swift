@@ -9,7 +9,8 @@ extension HubModule {
     /// What envai has moved away, with a card for each when it happens, and the agent it holds back. `copy` puts a text on the clipboard.
     public static func quarantine(_ store: QuarantineStore, starts: StartStore, changes: ModuleChanges, copy: @escaping (String) -> Void) -> HubModule {
         HubModule(
-            id: ID("envai"), name: "envai", changes: changes, run: { await follow(store, starts) }, glance: { Glance(starts) ?? Glance(store) },
+            id: ID("envai"), name: "envai", changes: changes, run: { await follow(store, starts) },
+            glance: { Glance(starts) ?? Glance(store) }, happenings: { [Happening(starts)].compactMap(\.self) + store.happenings },
             section: ModuleSection(
                 tiles: { ModuleTile.quarantine(store).map { [$0] } ?? [] }, seen: { store.closed() },
                 closed: ClosedTiles(areThere: { store.isPutAway }, show: { store.takeBack() })
@@ -45,8 +46,11 @@ extension Glance {
     /// As long as an agent waits.
     @MainActor
     init?(_ store: StartStore) {
-        guard store.start != nil else { return nil }
-        self.init(urgency: .waiting, symbol: QuarantineWords.symbol, color: Palette.yellow, words: "Trust it?", label: "An agent waits for you to let it start")
+        guard let start = store.start else { return nil }
+        self.init(
+            urgency: .waiting, symbol: QuarantineWords.symbol, color: Palette.orange, text: "1", words: "Trust it?", label: "An agent waits for you to let it start",
+            note: Note(id: start.id.uuidString, title: "Start of \(start.agent)", state: "Waiting", color: Palette.orange, stays: true)
+        )
     }
 
     /// Until the user has looked. It says how many, and nothing of what they are called.
@@ -58,9 +62,21 @@ extension Glance {
         self.init(
             urgency: .warning, symbol: QuarantineWords.symbol, color: Palette.yellow, text: count > 0 ? min(count, 99).formatted() : nil, words: words,
             label: count > 0 ? "envai moved \(QuarantineWords.things(count)) to quarantine" : "envai found something dangerous",
-            note: Note(id: words, title: words, detail: "envai")
+            note: Note(id: words, title: count > 0 ? "envai quarantine" : "Found by envai", state: count > 0 ? "New" : "Danger", color: Palette.yellow)
         )
     }
+}
+
+extension Happening {
+    @MainActor
+    init?(_ store: StartStore) {
+        guard let start = store.start else { return nil }
+        self.init("start \(start.id)", .waiting, Palette.orange)
+    }
+}
+
+private extension QuarantineStore {
+    var happenings: [Happening] { news.sorted().map { Happening("moved \($0)", .warning, Palette.yellow) } + (hasWord ? [Happening("danger", .warning, Palette.yellow)] : []) }
 }
 
 extension Attention {

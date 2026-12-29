@@ -6,7 +6,7 @@ import Foundation
 @testable import HubKit
 import LinkFeature
 @testable import NotchHub
-import NotchShell
+@testable import NotchShell
 import SwiftUI
 import Testing
 import TestSupport
@@ -93,6 +93,17 @@ struct PreferencesTests {
         let second = Preferences(shelf.defaults)
         #expect(second.putAway(for: "code").has("GitHub acme/rocket #1", "changes requested", since: now) && !second.putAway(for: "envai").has("GitHub acme/rocket #1", "changes requested"))
         #expect(second.putAway(for: "envai").has("a", "in quarantine"))
+    }
+
+    @Test func whatTheNotchHasLitUpForIsKeptAndIsNoChoice() {
+        let preferences = Preferences(shelf.defaults)
+        var novelty = preferences.novelty
+        let waits = Happening("agents waiting Checkout tests", .waiting, .orange)
+        #expect(novelty.take([waits], isSeen: false) != nil)
+        let kept = shelf.defaults.stringArray(forKey: "told") ?? []
+        #expect(kept.count == 1 && !kept[0].contains("Checkout") && Preferences(shelf.defaults).isUntouched)
+        var next = Preferences(shelf.defaults).novelty
+        #expect(next.take([waits], isSeen: false) == nil)
     }
 
     /// As 0.5.1 has written them.

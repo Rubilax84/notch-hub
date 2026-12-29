@@ -27,7 +27,7 @@ struct StrainStoreTests {
         bench.pass(20)
         bench.wake()
         #expect(await eventually { bench.strainStore.shown == .work })
-        #expect(bench.told == 1 && bench.module.glance()?.urgency == .warning)
+        #expect(bench.told == 1 && bench.module.glance()?.urgency == .warning && bench.module.happenings().count == 1)
 
         bench.pass(5)
         bench.strain.told.say(StrainSigns())
@@ -36,7 +36,7 @@ struct StrainStoreTests {
         bench.pass(20)
         bench.wake()
         #expect(await eventually { bench.strainStore.shown == nil })
-        #expect(bench.told == 2 && bench.module.glance() == nil)
+        #expect(bench.told == 2 && bench.module.glance() == nil && bench.module.happenings().isEmpty)
         run.cancel()
     }
 
@@ -242,6 +242,9 @@ struct LoadModuleTests {
             #expect(NSImage(systemSymbolName: glance.symbol, accessibilityDescription: nil) != nil, "\(strain)")
         }
         #expect(Set(Strain.allCases.map(\.symbol)).count == 3 && Set(Strain.allCases.map(\.title)).count == 3)
+        #expect(Strain.allCases.map { "\($0.words.what), \($0.words.state)" }.sorted() == ["Mac memory, Low", "Mac, Overloaded", "Mac, Too hot"])
+        let happenings = Strain.allCases.map(Happening.init)
+        #expect(Set(happenings.map(\.what)).count == 3 && happenings.filter { $0.color == Palette.red }.map(\.weight) == [.failure] && happenings.filter { $0.color == Palette.yellow }.map(\.weight) == [.warning, .warning])
     }
 }
 

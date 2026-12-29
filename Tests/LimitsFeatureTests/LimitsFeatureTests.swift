@@ -356,6 +356,21 @@ struct LimitsModuleTests {
         #expect(warning.label == "Agent 1 has used 90 percent of its limit", "whose login it is stays out of what is read aloud")
         #expect(warning.words == "Agent 1 secret 90%" && Glance(Desk.warning(Desk.reading("Claude", nil, Desk.window(95)))).words == "Claude 95%")
         #expect(glance(100)?.color == Palette.rose && glance(100)?.text == "100")
+        #expect(warning.note == .init(id: "Agent 1 secret 9", title: "Agent 1 secret", state: "90% used", color: Palette.yellow))
+    }
+
+    @Test func eachLimitLightsTheNotchUpNearItsEndAndWhenItIsUsedUp() {
+        var warnings = LimitWarnings()
+        func happen(_ percents: Double...) -> [Happening] {
+            warnings.settle(percents.enumerated().map { Desk.warning(Desk.reading("Agent \($0)", nil, Desk.window($1))) })
+            return warnings.unseen.map(Happening.init)
+        }
+        let near = happen(20, 90, 95)
+        #expect(near.map(\.weight) == [.warning, .warning] && near.map(\.color) == [Palette.yellow, Palette.yellow] && happen(20, 91, 99) == near, "a few percent more are the same")
+        let full = happen(20, 91, 100)
+        #expect(full[0] == near[0] && full[1].what != near[1].what && full[1].weight == .failure && full[1].color == Palette.red)
+        warnings.markSeen()
+        #expect(happen(20, 91, 100).isEmpty)
     }
 
     @Test func everySymbolExists() {
