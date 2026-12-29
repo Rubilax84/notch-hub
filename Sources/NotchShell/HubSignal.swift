@@ -105,6 +105,9 @@ extension Glance {
     /// What the capsule says beside the symbol while it has no words to tell.
     var inCapsule: String? { words ?? text }
 
+    /// What stands beside the camera. Not what the words below say already: 93 above "93% used".
+    var besideCamera: String? { text.flatMap { telling?.state.hasPrefix($0) == true ? nil : $0 } }
+
     /// What, its state and how many, and nothing twice.
     var spoken: String {
         guard let note = telling, !label.contains(note.title) else { return label }

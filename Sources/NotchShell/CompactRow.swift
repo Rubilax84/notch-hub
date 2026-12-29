@@ -21,7 +21,7 @@ struct CompactRow: View {
                 if layout.cameraWidth > 0 {
                     symbol(glance).frame(width: SurfaceLayout.sideWidth)
                     Color.clear.frame(width: layout.cameraWidth)
-                    text(glance.text, glance.color)
+                    text(glance.besideCamera, glance.color)
                         .minimumScaleFactor(0.7)
                         .padding(.horizontal, 3) // three figures would touch the edge
                         .frame(width: SurfaceLayout.sideWidth)
