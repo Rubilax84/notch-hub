@@ -1,4 +1,5 @@
 import Foundation
+import IOKit.pwr_mgt
 import KeepAwake
 @testable import MacPower
 import Testing
@@ -82,5 +83,23 @@ struct MacPowerSourceTests {
             #expect(state.charge.map { (0...100).contains($0) } != false)
             break
         }
+    }
+}
+
+/// The real request to this Mac, for a moment. It changes no setting, and macOS forgets it with the process of the tests.
+struct MacSleepBlockerTests {
+    /// What macOS says that this process holds, by the kind and the reason.
+    private func held(_ reason: String) -> [String] {
+        var all: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&all) == kIOReturnSuccess, let mine = (all?.takeRetainedValue() as? [Int32: [[String: Any]]])?[getpid()] else { return [] }
+        return mine.filter { $0[kIOPMAssertionNameKey] as? String == reason }.compactMap { $0[kIOPMAssertionTypeKey] as? String }
+    }
+
+    @Test func holdsForAsLongAsTheBlockIsKept() {
+        let reason = "Notch Hub: a test, \(UUID().uuidString)"
+        var block = MacSleepBlocker().block(reason)
+        #expect(block != nil && held(reason) == ["PreventUserIdleSystemSleep"], "the display may still go dark")
+        block = nil
+        #expect(held(reason).isEmpty)
     }
 }

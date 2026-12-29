@@ -78,6 +78,28 @@ struct AwakeViewTests {
         #expect(surface.model.drawnSize.height == height)
     }
 
+    /// By VoiceOver. A control of the system waits for the end of a click by itself, which no test can give it.
+    @Test func aPressChooses() async throws {
+        let bench = Bench()
+        let shell = bench.shell(Surroundings(screens: { [screen] }, pointer: { .zero }, announce: { _ in }))
+        shell.arrange()
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
+        surface.handle(.clicked)
+        func element(_ role: String, _ words: String) -> NSObject? {
+            AccessibleTree(panel).elements.first { element in
+                (element.value(forKey: "accessibilityRole") as? String) == role
+                    && ["accessibilityLabel", "accessibilityTitle"].contains { (element.value(forKey: $0) as? String)?.hasPrefix(words) == true }
+            }
+        }
+        #expect(await eventually { element("AXButton", "Mac") != nil })
+        element("AXButton", "Mac")?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        #expect(await eventually { element("AXRadioButton", "Always") != nil })
+        #expect(element("AXRadioGroup", "Keep Mac Awake") != nil && element("AXRadioButton", "While Printers Print") != nil)
+        element("AXRadioButton", "Always")?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        #expect(await eventually { bench.choice == .always && bench.blocker.standing.count == 1 })
+    }
+
     /// Nothing may keep the Mac awake that the user cannot see and stop.
     @Test func aPluginThatIsTurnedOffLetsTheMacSleep() async {
         let bench = Bench()
