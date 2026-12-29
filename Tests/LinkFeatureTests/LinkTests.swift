@@ -56,7 +56,7 @@ struct LinkTests {
         let linker = Linker(["usual", "work"]), store = LinkStore(linker), module = module(store)
         #expect(offer(store) == nil && ModuleContract.breaches(of: module).isEmpty)
         await store.look()
-        #expect(offer(store)?.state == .open && ModuleContract.breaches(of: module).isEmpty)
+        #expect(offer(store)?.state == .open && offer(store)?.outlook == nil && ModuleContract.breaches(of: module).isEmpty)
         await linker.hold(true)
         store.accept()
         #expect(offer(store)?.state == .working && offer(store)?.canAccept == false && module.glance() == nil)
@@ -64,6 +64,7 @@ struct LinkTests {
         await linker.hold(false)
         #expect(await eventually { offer(store)?.state == .done })
         #expect(await linker.linked == ["usual"] && ModuleContract.breaches(of: module).isEmpty)
+        #expect(module.section?.tiles().first?.label() == "Claude is connected, Later, Its sessions show here while they run")
         store.closed()
         #expect(offer(store) == nil)
     }

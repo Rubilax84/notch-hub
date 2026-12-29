@@ -10,7 +10,8 @@ struct LoginFace: Equatable {
     let isOn: Bool
 
     /// `isLately`: connected since the app was started, so that what is to be done once may still have to be done.
-    init(_ login: AgentLogin, _ step: LinkStore.Step?, _ words: ConnectionWords, isLately: Bool, _ hindrance: Hindrance?) {
+    /// `isRunning`: whether the agent has a session now, `nil` where nobody can tell.
+    init(_ login: AgentLogin, _ step: LinkStore.Step?, _ words: ConnectionWords, isLately: Bool, isRunning: Bool? = nil, _ hindrance: Hindrance?) {
         switch step {
         case .working(let on):
             detail = !on ? "Disconnecting…" : login.isOutdated ? "Updating…" : "Connecting…"
@@ -22,6 +23,7 @@ struct LoginFace: Equatable {
         case nil:
             detail = if let hindrance { "Connected, but \(hindrance.words)." }
                 else if isLately { "Connected. \(words.offer.afterwards)." }
+                else if isRunning == false { "Connected. No session is running." }
                 else if let hint = words.ifNothingComes { "Connected. If nothing comes, \(hint)." }
                 else { "Connected." }
         }

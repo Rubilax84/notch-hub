@@ -14,8 +14,8 @@ struct LoginFaceTests {
         func unlink(_ id: String) async -> Bool { true }
     }
 
-    private func detail(_ words: ConnectionWords, isLately: Bool = false, _ hindrance: LoginFace.Hindrance? = nil) -> String {
-        LoginFace(AgentLogin(id: "u", name: nil, isLinked: true), nil, words, isLately: isLately, hindrance).detail
+    private func detail(_ words: ConnectionWords, isLately: Bool = false, isRunning: Bool? = nil, _ hindrance: LoginFace.Hindrance? = nil) -> String {
+        LoginFace(AgentLogin(id: "u", name: nil, isLinked: true), nil, words, isLately: isLately, isRunning: isRunning, hindrance).detail
     }
 
     @Test func whatIsToBeDoneOnceIsSaidOnce() {
@@ -34,6 +34,14 @@ struct LoginFaceTests {
             #expect(LoginFace.Hindrance.allCases.map { detail(.codex, isLately: isLately, $0) }
                 == ["Connected, but Sessions is off.", "Connected, but answering is off.", "Connected, but answering could not start."])
         }
+    }
+
+    /// The hub has nothing of an agent that does not run, and a switch that is on beside an empty hub looks broken.
+    @Test func oneWithoutASessionSaysSo() {
+        #expect([ConnectionWords.claude, .codex].map { detail($0, isRunning: false) } == ["Connected. No session is running.", "Connected. No session is running."])
+        #expect(detail(.claude, isRunning: true) == "Connected." && detail(.codex, isRunning: true).contains("trust the hook"))
+        #expect(detail(.codex, isLately: true, isRunning: false).contains("choose to trust the hook"), "what is to be done comes first")
+        #expect(detail(.codex, isRunning: false, .sessionsOff) == "Connected, but Sessions is off.")
     }
 
     @Test func aStepAndAnEarlierConnectionSpeakFirst() {

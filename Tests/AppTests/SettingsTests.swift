@@ -1,6 +1,8 @@
 import Activities
 import AgentLink
+import AgentsFeature
 import AppKit
+import Core
 import LinkFeature
 import RemoteHosts
 import SwiftUI
@@ -122,7 +124,7 @@ struct SettingsTests {
         try picture(of: view, "servers-sheet-\(name)")
     }
 
-    enum Agents: String, CaseIterable { case nowhere, missing, silent, vain, late }
+    enum Agents: String, CaseIterable { case nowhere, missing, silent, vain, late, idle }
 
     @Test(arguments: Agents.allCases)
     func thePaneOfTheSessionsSaysHowItStandsWithEachAgent(kind: Agents) async throws {
@@ -139,8 +141,13 @@ struct SettingsTests {
             #expect(await eventually { !connections[1].store.linkedLately.isEmpty })
         }
         let answering = Answering(preferences, gate: RequestEngine().gate, hasFailed: false)
+        let running = RunningSessions(), sessions = AgentsStore {}
+        if kind == .idle {
+            for agent in ["Claude", "Codex"] { await sessions.follow(ListSource(lists: [[]], source: AgentSource(name: agent))) }
+            running.sessions = sessions
+        }
         answering.turn(on: kind != .vain)
-        let settings = SettingsWindow([.sessions(preferences, answering, kind == .nowhere ? [] : connections) { true }], onLook: {}, leave: {})
+        let settings = SettingsWindow([.sessions(preferences, answering, kind == .nowhere ? [] : connections, running) { true }], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)
         try await Task.sleep(for: .milliseconds(400))
@@ -161,15 +168,15 @@ struct SettingsTests {
             clients.set(.signed(team: "T", identifier: "org.farm", name: "Print Farm"), isAllowed: true)
             clients.set(try #require(.named("my-script")), isAllowed: false)
         }
-        let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences, clients, nil), preferences)
-        let answering = Answering(preferences, gate: engine.gate, hasFailed: false)
+        let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences, clients, nil, RunningSessions()), preferences)
+        let answering = Answering(preferences, gate: engine.gate, hasFailed: false), running = RunningSessions()
         let connections = [AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: isOn))), AgentConnection(id: "codex", words: .codex, store: LinkStore(Logins(isLinked: isOn, names: [nil], isOutdated: isOn)))]
         for connection in connections { await connection.store.look() }
         #expect(Set(ConnectedLogin.all(of: connections).map(\.id)).count == 3) // else two rows are drawn as one
         let updates = isOn ? UpdateStore(Updates()) : nil // a build of one's own has none
         updates?.start()
         let settings = SettingsWindow([
-            .general(login, preferences, updates, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
+            .general(login, preferences, updates, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections, running) { plugins.isOn("agents") },
             .programs(clients) { isOn },
         ], onLook: {}, leave: {})
         settings.prepare()

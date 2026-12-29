@@ -21,7 +21,7 @@ public struct RequestCardView: View {
     public var body: some View {
         ZStack(alignment: .top) {
             if let face = store.front {
-                Card(face: face, session: sessions.session(face.request.session), store: store, open: open)
+                Card(face: face, session: sessions.session(face.request.session), sessions: sessions, store: store, open: open)
                     .id(face.id)
                     .transition(Motion.swap)
             }
@@ -35,6 +35,7 @@ public struct RequestCardView: View {
 private struct Card: View {
     let face: CardFace
     let session: Session?
+    let sessions: AgentsStore
     let store: RequestStore
     let open: (Session) -> Bool
 
@@ -43,7 +44,7 @@ private struct Card: View {
             CardTitle(face: face, session: session)
             if let explanation = face.explanation {
                 CardNote(explanation).padding(.horizontal, 6)
-                NoticeButtons(face: face, session: session, store: store, open: open)
+                NoticeButtons(face: face, session: session, sessions: sessions, store: store, open: open)
             } else if let progress = store.progress {
                 asked(progress)
             }

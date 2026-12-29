@@ -2,7 +2,7 @@ import Core
 import HubStyle
 import SwiftUI
 
-/// Every session, those that wait first, and what does not work.
+/// Every session, also those that the overview only counts: those that wait first, and what does not work.
 struct SessionPage: View {
     static let tint = Tint(Palette.blue, Palette.purple, strength: 0.24)
 
@@ -11,7 +11,7 @@ struct SessionPage: View {
     let open: (Session) -> Void
 
     var body: some View {
-        let rows = store.rows, notes = store.notes(isAnsweringOff: isAnsweringOff)
+        let rows = store.rows + store.resting, notes = store.notes(isAnsweringOff: isAnsweringOff)
         let waiting = rows.filter { $0.status == .waiting }, others = rows.filter { $0.status != .waiting }
         VStack(spacing: TileSurface.spacing) {
             if !waiting.isEmpty { list(waiting).onTile(.waiting) }

@@ -1,6 +1,5 @@
 import AgentsFeature
 import AntigravityAdapter
-import AppKit
 import ClaudeAdapter
 import CodexAdapter
 import Core
@@ -9,18 +8,15 @@ import Observation
 
 extension HubModule {
     /// The agents' module: Claude Code, which it also answers, the sessions of Codex and Antigravity, and Claude on the user's servers. `isAnsweringOff` when the engine could not start.
-    static func agents(answeredBy engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ servers: Servers?) -> HubModule {
+    static func agents(answeredBy engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ servers: Servers?, _ running: RunningSessions) -> HubModule {
         let changes = ModuleChanges()
-        let sessions = AgentsStore { changes.tell() }
-        let requests = RequestStore(broker: engine.broker) { changes.tell() }
         let opener = SessionOpener()
+        let sessions = AgentsStore(hasWindow: { opener.hasWindow($0) }) { changes.tell() }
+        running.sessions = sessions
+        let requests = RequestStore(broker: engine.broker) { changes.tell() }
         return .agents(
             sessions: sessions, requests: requests, changes: changes, isAnsweringOff: isAnsweringOff,
-            open: { session in
-                let isOpen = opener.open(session)
-                if !isOpen { NSSound.beep() }
-                return isOpen
-            },
+            open: { opener.open($0) },
             run: {
                 engine.gate.set(.drawn, true)
                 defer { engine.gate.set(.drawn, false) }

@@ -43,7 +43,7 @@ struct SessionEntry: View {
 }
 
 /// What a session is behind each of its looks: a badge and a button, which VoiceOver calls by all that is known of it.
-/// One on another computer cannot be opened from here, and so is no button.
+/// One without a window here cannot be opened, and so is no button.
 private struct SessionButton<Content: View>: View {
     let row: SessionRow
     let height: CGFloat
@@ -53,7 +53,7 @@ private struct SessionButton<Content: View>: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in // the time goes on
             let words = "\(row.session.name), \(row.place), \(row.status.title), \(row.time(at: context.date))"
-            if row.isElsewhere {
+            if !row.opens {
                 line(at: context.date).accessibilityElement(children: .ignore).accessibilityLabel(words)
             } else {
                 Button(action: action) { line(at: context.date) }

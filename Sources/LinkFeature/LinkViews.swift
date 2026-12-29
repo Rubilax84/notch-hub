@@ -4,7 +4,7 @@ import SwiftUI
 
 extension ModuleTile {
     static func link(_ offer: LinkOffer, _ store: LinkStore, refuse: @escaping () -> Void) -> ModuleTile {
-        ModuleTile(id: "link", width: .full, tint: offer.tint, opensPage: true, label: { "\(offer.title), \(offer.detail)" }) { _ in
+        ModuleTile(id: "link", width: .full, tint: offer.tint, opensPage: true, label: { [offer.title, offer.detail, offer.outlook].compactMap(\.self).joined(separator: ", ") }) { _ in
             HStack(spacing: 10) {
                 OfferTitle(offer: offer).accessibilityHidden(true) // the tile says it
                 Spacer(minLength: 0)
@@ -13,12 +13,8 @@ extension ModuleTile {
                     Button(offer.consent) { store.accept() }.buttonStyle(PillButtonStyle())
                     if offer.canRefuse {
                         Button("Don’t Offer \(offer.agent) Again", systemImage: "xmark", action: refuse)
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.quiet)
-                            .frame(width: 20, height: 28)
-                            .contentShape(.rect)
+                            .buttonStyle(CrossButtonStyle())
+                            .padding(.trailing, -4) // its light needs room, and the cross stands in line with the edge
                             .help("Don’t offer this again")
                     }
                 case .working: ProgressView().controlSize(.small).accessibilityHidden(true)
@@ -26,7 +22,7 @@ extension ModuleTile {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(height: 50)
+            .frame(height: offer.outlook == nil ? 50 : 64)
         }
     }
 }
@@ -68,7 +64,7 @@ private struct OfferTitle: View {
             Badge(offer.state == .done ? "checkmark" : LinkLook.symbol, offer.state == .done ? [Palette.green, Palette.mint] : [Palette.blue, Palette.cyan], size: 26)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: offer.title).font(.system(size: 13, weight: .semibold))
-                Text(verbatim: offer.detail).font(.system(size: 11)).foregroundStyle(.quiet)
+                ForEach([offer.detail, offer.outlook].compactMap(\.self), id: \.self) { Text(verbatim: $0).font(.system(size: 11)).foregroundStyle(.quiet) }
             }
             .lineLimit(1)
         }

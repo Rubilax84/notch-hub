@@ -12,7 +12,7 @@ extension HubModule {
     ) -> HubModule {
         let show = { (session: Session, dismiss: () -> Void) in
             let isOpen = open(session)
-            if isOpen { dismiss() }
+            if isOpen { dismiss() } else { sessions.miss(session) }
             return isOpen
         }
         return HubModule(
@@ -21,8 +21,9 @@ extension HubModule {
             section: ModuleSection(
                 tiles: {
                     // Answering that is off is worth a line, not a tile of its own.
-                    guard !sessions.rows.isEmpty || !sessions.failures.isEmpty else { return [] }
-                    return SessionTiles(sessions.rows).tiles(notes: sessions.notes(isAnsweringOff: isAnsweringOff)) { _ = show($0, $1) }
+                    let rows = sessions.rows, resting = sessions.resting
+                    guard !rows.isEmpty || !resting.isEmpty || !sessions.failures.isEmpty else { return [] }
+                    return SessionTiles(rows, resting: resting.count).tiles(notes: sessions.notes(isAnsweringOff: isAnsweringOff)) { _ = show($0, $1) }
                 },
                 seen: { sessions.markSeen() }
             ) { dismiss in

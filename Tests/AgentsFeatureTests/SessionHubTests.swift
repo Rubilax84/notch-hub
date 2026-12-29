@@ -44,9 +44,19 @@ struct SessionHubTests {
         await press("Open Checkout", panel)
         #expect(await eventually { log.opened == ["Checkout"] })
         #expect(shell.surfaces[9]?.model.mode == .pinned)
+        #expect(await eventually { words(panel, "Checkout has no window to open") && AccessibleTree(panel).button("Open Checkout") == nil }, "said, and not offered again")
         log.works = true
         await press("Landing, shop, Working, 5 min", panel)
         #expect(await eventually { log.opened == ["Checkout", "Landing"] && shell.surfaces[9]?.model.mode == .collapsed })
+    }
+
+    @Test func theLineOfTheIdleOnesLeadsToThem() async throws {
+        let (shell, panel) = try await open([session("One", .idle), session("Two", .idle)])
+        defer { shell.surfaces.values.forEach { $0.remove() } }
+        #expect(await eventually { words(panel, "2 idle sessions") } && !words(panel, "One"))
+        #expect(shell.surfaces[9]?.model.signal.glance == nil, "the closed notch says nothing of them")
+        await press("2 idle sessions", panel)
+        #expect(await eventually { words(panel, "One, ") && words(panel, "Two, ") })
     }
 
     @Test func thePageHasEverySession() async throws {

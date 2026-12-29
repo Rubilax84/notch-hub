@@ -52,14 +52,16 @@ struct PlanButtons: View {
 struct NoticeButtons: View {
     let face: CardFace
     let session: Session?
+    let sessions: AgentsStore
     let store: RequestStore
     let open: (Session) -> Bool
 
     var body: some View {
         HStack(spacing: 8) {
+            if let session, sessions.missed?.id == session.id { Text("It has no window to open.").font(.subheadline).foregroundStyle(.quiet).padding(.leading, 6) }
             Spacer()
             CardButton("Dismiss", .leave, on: face.id, store)
-            if let session, session.id.source.computer == nil { CardButton("Open Session", .open { open(session) }, on: face.id, store) }
+            if let session, sessions.hasWindow(session) { CardButton("Open Session", .open { open(session) }, on: face.id, store) }
         }
     }
 }

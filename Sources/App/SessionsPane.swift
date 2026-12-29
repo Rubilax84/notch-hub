@@ -4,9 +4,9 @@ import SettingsWindow
 import SwiftUI
 
 extension SettingsPane {
-    /// `isRunning` tells whether the sessions are in the hub at all.
-    static func sessions(_ preferences: Preferences, _ answering: Answering, _ connections: [AgentConnection], isRunning: @escaping () -> Bool) -> SettingsPane {
-        SettingsPane(title: "Sessions", symbol: "sparkles") { SessionsPane(preferences: preferences, answering: answering, connections: connections, isRunning: isRunning) }
+    /// `running` has the sessions of now, and `isRunning` tells whether they are in the hub at all.
+    static func sessions(_ preferences: Preferences, _ answering: Answering, _ connections: [AgentConnection], _ running: RunningSessions, isRunning: @escaping () -> Bool) -> SettingsPane {
+        SettingsPane(title: "Sessions", symbol: "sparkles") { SessionsPane(preferences: preferences, answering: answering, connections: connections, running: running, isRunning: isRunning) }
     }
 }
 
@@ -14,12 +14,13 @@ private struct SessionsPane: View {
     @Bindable var preferences: Preferences
     let answering: Answering
     let connections: [AgentConnection]
+    let running: RunningSessions
     let isRunning: () -> Bool
 
     var body: some View {
         Form {
             Section("Agents") {
-                ForEach(ConnectedLogin.all(of: connections)) { LoginRow(login: $0.login, connection: $0.connection, preferences: preferences, hindrance: hindrance) }
+                ForEach(ConnectedLogin.all(of: connections)) { LoginRow(login: $0.login, connection: $0.connection, preferences: preferences, running: running, hindrance: hindrance) }
                 ForEach(AbsenceLines.all(of: connections), id: \.self) { Text($0).foregroundStyle(.secondary) }
             }
             Section {
@@ -61,6 +62,7 @@ private struct LoginRow: View {
     let login: AgentLogin
     let connection: AgentConnection
     let preferences: Preferences
+    let running: RunningSessions
     let hindrance: LoginFace.Hindrance?
 
     var body: some View {
@@ -78,5 +80,5 @@ private struct LoginRow: View {
 
     private var name: String { login.name.map { "\(connection.words.offer.agent), \($0)" } ?? connection.words.offer.agent }
     private var step: LinkStore.Step? { connection.store.steps[login.id] }
-    private var face: LoginFace { LoginFace(login, step, connection.words, isLately: connection.store.linkedLately.contains(login.id), hindrance) }
+    private var face: LoginFace { LoginFace(login, step, connection.words, isLately: connection.store.linkedLately.contains(login.id), isRunning: running.isRunning(connection.words.offer.agent), hindrance) }
 }

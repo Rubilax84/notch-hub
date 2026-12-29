@@ -75,7 +75,7 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 - **The list of Antigravity** is opened to read, asked and closed at once. Held open it would keep the CLI from tidying it up. When it is locked, what was known stays and it is tried again. A row that says "running" with nobody holding its lock was left by a crash and does not count. Nobody here tries the lock.
 - **Never a client of Codex's service** (`codex app-server`, in which its terminals run their sessions). It would tell of approvals too, but the first client to greet it gives it its own name, and the user's sessions then carry the name of the hub. A terminal started with settings of its own does not use the service anyway.
 - **What the service leaves behind:** it holds a session for some time after its terminal has been closed, and does not tell. With no Codex in any terminal, its resting sessions are left out. With another one open, such a session stays in the list until the service lets go of it.
-- **Which terminal:** for a session in the service it is known only when there is just one. With more, a click cannot find it and beeps.
+- **Which terminal:** for a session in the service it is known only when there is just one. With more it cannot be found, and the session is no button.
 - **A turn cut off with its process** has no end in the file. A turn older than the process is over.
 - **On a server** the same rules hold for Codex, by what a helper there tells of the files ([remote-sessions.md](remote-sessions.md)).
 - **Their sessions go past the broker.** It takes each list it is given for all sessions there are, and one without Claude's would end Claude's requests.

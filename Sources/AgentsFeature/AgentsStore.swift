@@ -12,19 +12,26 @@ public final class AgentsStore {
     public var showsBackground = false { didSet { if showsBackground != oldValue { onChange() } } }
     /// Whether the list has the sessions too in which nothing happens. One that has just ended is news until it was seen.
     public var showsIdle = false { didSet { if showsIdle != oldValue { onChange() } } }
+    private var windows: SessionWindows
     @ObservationIgnored private let onChange: () -> Void
 
-    public init(onChange: @escaping () -> Void) {
+    /// `hasWindow` tells whether a session can be brought to the front. It is asked once for each.
+    public init(hasWindow: @escaping (Session) -> Bool = { _ in true }, onChange: @escaping () -> Void) {
+        windows = SessionWindows(hasWindow)
         self.onChange = onChange
     }
 
-    public var rows: [SessionRow] {
-        let shown = tracker.sessions
-            .filter { showsBackground || !$0.isBackground || $0.activity == .waiting } // whoever waits for the user is never hidden
-            .filter { showsIdle || $0.activity != .idle || tracker.finished.contains($0.id) }
-        let isMixed = Set(shown.map(\.id.source.name)).count > 1
-        return shown
-            .map { SessionRow(session: $0, isFinished: tracker.finished.contains($0.id), namesAgent: isMixed) }
+    public var rows: [SessionRow] { rows(of: wanted.filter { showsIdle || !isResting($0) }) }
+    /// Those in which nothing happens and that the list leaves out. The page has them, or the hub would say nothing of them at all.
+    var resting: [SessionRow] { showsIdle ? [] : rows(of: wanted.filter(isResting)) }
+
+    private var wanted: [Session] { tracker.sessions.filter { showsBackground || !$0.isBackground || $0.activity == .waiting } } // whoever waits for the user is never hidden
+    private func isResting(_ session: Session) -> Bool { session.activity == .idle && !tracker.finished.contains(session.id) }
+
+    private func rows(of sessions: [Session]) -> [SessionRow] {
+        let isMixed = Set(wanted.map(\.id.source.name)).count > 1
+        return sessions
+            .map { SessionRow(session: $0, isFinished: tracker.finished.contains($0.id), namesAgent: isMixed, hasWindow: windows.has($0)) }
             .sorted { ($0.status.rank, $1.session.since, $0.session.id.value, $0.session.id.source.key) < ($1.status.rank, $0.session.since, $1.session.id.value, $1.session.id.source.key) }
     }
 
@@ -33,6 +40,22 @@ public final class AgentsStore {
         reports
             .compactMap { source, report in if case .failing(let reason, _) = report { (source, reason) } else { nil } }
             .sorted { $0.source.key < $1.source.key }
+    }
+
+    /// Whether the agent has a session on this Mac, of whatever kind. `nil` where that cannot be told.
+    public func hasSession(of agent: String) -> Bool? {
+        let mine = reports.filter { $0.key.name == agent && $0.key.computer == nil }.values
+        if mine.contains(where: { !$0.sessions.isEmpty }) { return true }
+        return mine.isEmpty || mine.contains { if case .failing = $0 { true } else { false } } ? nil : false
+    }
+
+    func hasWindow(_ session: Session) -> Bool { windows.has(session) }
+    /// A click did not find its window. That is said until it was seen, and it is no button any more.
+    var missed: Session? { windows.missed }
+
+    func miss(_ session: Session) {
+        windows.miss(session)
+        onChange()
     }
 
     func session(_ id: SessionID?) -> Session? { tracker.sessions.first { $0.id == id } }
@@ -50,13 +73,16 @@ public final class AgentsStore {
     private func set(_ report: SourceReport?, of source: AgentSource) {
         withAnimation(Motion.change) {
             reports[source] = report
-            tracker.update(reports.values.flatMap(\.sessions))
+            let sessions = reports.values.flatMap(\.sessions)
+            windows.follow(sessions)
+            tracker.update(sessions)
         }
         onChange()
     }
 
     public func markSeen() {
         tracker.markSeen()
+        windows.markSeen()
         onChange()
     }
 }
@@ -78,12 +104,15 @@ public struct SessionRow: Identifiable, Equatable {
     public let status: Status
     /// Whose session it is and where, as far as that is a question.
     let whose: String?
-    /// It is on another computer: there is nothing here to open.
+    /// It is on another computer.
     var isElsewhere: Bool { session.id.source.computer != nil }
+    /// A click can bring it to the front.
+    let opens: Bool
     public var id: ID { ID(session: session.id, processID: session.processID) }
 
-    init(session: Session, isFinished: Bool, namesAgent: Bool = false) {
+    init(session: Session, isFinished: Bool, namesAgent: Bool = false, hasWindow: Bool = true) {
         self.session = session
+        opens = hasWindow && session.id.source.computer == nil
         whose = session.id.source.distinction(amongSeveral: namesAgent)
         status = switch session.activity {
         case .waiting: .waiting

@@ -92,6 +92,9 @@ struct LinkOffer: Equatable, Sendable {
         }
     }
 
+    /// Said once it is done: without a session nothing of the agent is in the hub, and that would look as if it had not worked.
+    var outlook: String? { state == .done ? "Its sessions show here while they run" : nil }
+
     /// What the button says that brings it about.
     var consent: String { state == .failed ? "Try Again" : isUpdate ? "Update" : "Connect" }
 

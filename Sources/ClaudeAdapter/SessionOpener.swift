@@ -24,6 +24,9 @@ public struct SessionOpener {
         return true
     }
 
+    /// Whether there is an app to bring to the front.
+    public func hasWindow(_ session: Session) -> Bool { owner(of: session) != nil }
+
     func owner(of session: Session) -> NSRunningApplication? {
         // On another computer: here its process id is that of somebody else.
         guard session.id.source.computer == nil else { return nil }

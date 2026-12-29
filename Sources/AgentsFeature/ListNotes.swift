@@ -3,14 +3,14 @@ import HubStyle
 import SwiftUI
 
 extension AgentsStore {
-    /// What does not work, in words.
+    /// What does not work, in words, and what a click did not find.
     func notes(isAnsweringOff: Bool) -> [String] {
         failures.map { source, reason in
             switch reason {
             case .noAccess: "No access to some of \(source.called)’s sessions"
             case .unreadable: "\(source.called)’s sessions cannot be read"
             }
-        } + (isAnsweringOff ? ["Answering could not start"] : [])
+        } + (missed.map { ["\($0.name) has no window to open"] } ?? []) + (isAnsweringOff ? ["Answering could not start"] : [])
     }
 }
 

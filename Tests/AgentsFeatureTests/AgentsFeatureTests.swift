@@ -34,13 +34,59 @@ struct AgentsStoreTests {
             [session("ends", .working), session("rests", .idle)], [session("ends", .idle), session("rests", .idle), session("odd", .unknown), session("asks", .waiting)],
         ]))
         #expect(store.rows.map(\.session.name) == ["asks", "ends", "odd"], "one that has just ended is news")
+        #expect(store.resting.map(\.session.name) == ["rests"])
         store.markSeen()
-        #expect(store.rows.map(\.session.name) == ["asks", "odd"])
+        #expect(store.rows.map(\.session.name) == ["asks", "odd"] && Set(store.resting.map(\.session.name)) == ["ends", "rests"])
         changes = 0
         store.showsIdle = true
-        #expect(Set(store.rows.map(\.session.name)) == ["asks", "odd", "ends", "rests"] && changes == 1)
+        #expect(Set(store.rows.map(\.session.name)) == ["asks", "odd", "ends", "rests"] && store.resting.isEmpty && changes == 1)
         store.showsIdle = true
         #expect(changes == 1)
+    }
+
+    /// One of a program's own is told only when those are asked for.
+    @Test func ofBackgroundSessionsNoneIsCounted() async {
+        let store = AgentsStore {}
+        let job = Session(id: SessionID(source: .test, value: "job"), name: "job", folder: URL(filePath: "/"), activity: .idle, since: .distantPast, processID: 1, isBackground: true)
+        await store.follow(ListSource(lists: [[job, session("mine", .idle)]]))
+        #expect(store.resting.map(\.session.name) == ["mine"])
+        store.showsBackground = true
+        #expect(store.resting.count == 2)
+    }
+
+    @Test func aSessionWithoutAWindowIsNoButton() async {
+        var asked: [String] = [], changes = 0
+        let store = AgentsStore(hasWindow: { asked.append($0.name); return $0.name != "tmux" }) { changes += 1 }
+        await store.follow(ListSource(lists: [[session("tmux", .working), session("term", .working)], [session("tmux", .waiting), session("term", .working)]]))
+        #expect(store.rows.map(\.opens) == [false, true] && asked.sorted() == ["term", "tmux"], "each is looked for once")
+        #expect(store.notes(isAnsweringOff: false).isEmpty, "that it cannot be opened is no trouble")
+        changes = 0
+        let term = store.rows[1].session
+        store.miss(term) // its app has gone since
+        #expect(store.rows.map(\.opens) == [false, false] && store.missed == term && changes == 1)
+        #expect(store.notes(isAnsweringOff: true) == ["term has no window to open", "Answering could not start"])
+        store.markSeen()
+        #expect(store.missed == nil && store.rows.map(\.opens) == [false, false] && store.notes(isAnsweringOff: false).isEmpty)
+        store.miss(term)
+        await store.follow(ListSource(lists: [[session("tmux", .waiting)]]))
+        #expect(store.missed == nil, "it is over")
+        await store.follow(ListSource(lists: [[session("term", .working)]]))
+        #expect(store.rows.map(\.opens) == [true] && asked.count == 3, "begun again it is another one")
+    }
+
+    @Test func tellsWhetherAnAgentHasASession() async {
+        let store = AgentsStore {}
+        #expect(store.hasSession(of: "Claude") == nil, "nobody has looked yet")
+        await store.follow(ListSource(lists: [[session("a", .idle)]]))
+        await store.follow(ListSource(lists: [[]], source: AgentSource(name: "Codex")))
+        #expect(store.hasSession(of: "Claude") == true && store.hasSession(of: "Codex") == false && store.hasSession(of: "Other") == nil)
+        await store.follow(ListSource([.failing(.unreadable)]))
+        #expect(store.hasSession(of: "Claude") == nil)
+        let there = AgentSource(name: "Codex", computer: "dev-vm")
+        await store.follow(ListSource(lists: [[Session(id: SessionID(source: there, value: "x"), name: "x", folder: URL(filePath: "/"), activity: .working, since: .now, processID: 1)]], source: there))
+        #expect(store.hasSession(of: "Codex") == false, "not on this Mac")
+        await store.follow(ListSource([.nothing]))
+        #expect(store.hasSession(of: "Claude") == false)
     }
 
     @Test func theStripNamesWhoWaitsOrHasEnded() {
@@ -172,6 +218,16 @@ struct SessionTilesTests {
         let resting = (0..<9).map { session("idle \($0)", .idle, since: 100) }
         await store.follow(ListSource(lists: [resting + [session("alive", .working, since: 1)]]))
         #expect(SessionTiles(store.rows).others.first?.session.name == "alive")
+    }
+
+    /// They are hidden, and yet it is said that they are there.
+    @Test func theOnesThatRestAreCounted() {
+        func label(_ shown: [SessionRow], _ resting: Int) -> [String] { SessionTiles(shown, resting: resting).tiles(notes: []) { _, _ in }.map { "\($0.id): \($0.label())" } }
+        #expect(label([], 0) == [] && label([], 1) == ["resting: 1 idle session"] && label([], 3) == ["resting: 3 idle sessions"])
+        #expect(label(rows(.working), 3) == ["others: Sessions, 3 idle"])
+        #expect(label(rows(.working, .working, .working, .working, .working), 3) == ["others: Sessions, 1 more, 3 idle"])
+        #expect(label(rows(.waiting), 3).last == "resting: 3 idle sessions")
+        #expect(SessionTiles([], resting: 3).tiles(notes: ["Answering could not start"]) { _, _ in }.map(\.id) == ["others"])
     }
 
     @Test func aNoteIsSeenEvenWhenNothingElseIsThere() {

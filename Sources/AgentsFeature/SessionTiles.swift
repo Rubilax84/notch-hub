@@ -13,13 +13,16 @@ struct SessionTiles {
     /// The living first, as the rows come: those that rest are the ones there is no room for.
     let others: ArraySlice<SessionRow>
     let moreOthers: Int
+    /// Those that the list leaves out, since nothing happens in them.
+    let resting: Int
 
-    init(_ rows: [SessionRow]) {
+    init(_ rows: [SessionRow], resting: Int = 0) {
         let waiting = rows.filter { $0.status == .waiting }, others = rows.filter { $0.status != .waiting }
         self.waiting = waiting.prefix(Self.waitingRoom)
         self.others = others.prefix(Self.othersRoom(waiting: waiting.count))
         moreWaiting = waiting.count - self.waiting.count
         moreOthers = others.count - self.others.count
+        self.resting = resting
     }
 
     /// `notes` tell what does not work. They stand below the sessions, or alone.
@@ -32,13 +35,17 @@ struct SessionTiles {
         }
         if moreWaiting > 0 {
             let words = "+\(moreWaiting) waiting"
-            tiles.append(ModuleTile(id: "more waiting", width: .full, tint: .waiting, opensPage: true, label: { words }) { _ in MoreWaiting(words: words) })
+            tiles.append(ModuleTile(id: "more waiting", width: .full, tint: .waiting, opensPage: true, label: { words }) { _ in CountTile(status: .waiting, words: words) })
         }
+        let more = (moreOthers > 0 ? ["\(moreOthers) more"] : []) + (resting > 0 ? ["\(resting) idle"] : [])
         if !others.isEmpty || !notes.isEmpty {
-            let label = (["Sessions"] + (moreOthers > 0 ? ["\(moreOthers) more"] : []) + notes).joined(separator: ", ")
+            let label = (["Sessions"] + more + notes).joined(separator: ", ")
             tiles.append(ModuleTile(id: "others", width: .full, tint: SessionPage.tint, opensPage: true, label: { label }) { dismiss in
-                OthersTile(rows: others, more: moreOthers, notes: notes) { open($0, dismiss) }
+                OthersTile(rows: others, more: more.isEmpty ? nil : more.joined(separator: " · "), notes: notes) { open($0, dismiss) }
             })
+        } else if resting > 0 {
+            let words = "\(resting) idle \(resting == 1 ? "session" : "sessions")"
+            tiles.append(ModuleTile(id: "resting", width: .full, tint: SessionPage.tint, opensPage: true, label: { words }) { _ in CountTile(status: .idle, words: words) })
         }
         return tiles
     }

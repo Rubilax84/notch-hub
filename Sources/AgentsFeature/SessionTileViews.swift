@@ -17,7 +17,7 @@ struct WaitingTile: View {
             .lineLimit(1)
             .accessibilityHidden(true) // the tile says it
             Spacer(minLength: 0)
-            if !row.isElsewhere {
+            if row.opens {
                 Button("Open", action: open)
                     .buttonStyle(PillButtonStyle())
                     .accessibilityLabel("Open \(row.session.name)")
@@ -29,12 +29,14 @@ struct WaitingTile: View {
     }
 }
 
-struct MoreWaiting: View {
+/// One line for sessions of one kind that there is no more to say of.
+struct CountTile: View {
+    let status: SessionRow.Status
     let words: String
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: SessionRow.Status.waiting.symbol).foregroundStyle(SessionRow.Status.waiting.color)
+        HStack(spacing: 10) { // the words begin where those of the sessions do
+            Image(systemName: status.symbol).foregroundStyle(status.color).frame(width: 24)
             Text(words)
         }
         .font(.system(size: 12, weight: .semibold))
@@ -47,7 +49,8 @@ struct MoreWaiting: View {
 /// All that do not wait, each a line, and what does not work.
 struct OthersTile: View {
     let rows: ArraySlice<SessionRow>
-    let more: Int
+    /// How many are not in sight.
+    let more: String?
     let notes: [String]
     let open: (Session) -> Void
 
@@ -57,7 +60,7 @@ struct OthersTile: View {
                 SessionLine(row: row) { open(row.session) }.transition(.opacity)
             }
             Group {
-                if more > 0 { Text("\(more) more").font(.system(size: 11.5)).foregroundStyle(.quiet).padding(.leading, 46).frame(height: 24) }
+                if let more { Text(more).font(.system(size: 11.5)).foregroundStyle(.quiet).padding(.leading, 46).frame(height: 24) }
                 NoteLines(notes: notes)
             }
             .accessibilityHidden(true) // the tile says it
