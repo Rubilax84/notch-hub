@@ -2,7 +2,7 @@ import Foundation
 
 /// One message between the hub and its helper on a server, as `helper/src/frame.rs` has it: length, kind, id, payload.
 struct RemoteFrame: Equatable {
-    enum Kind: UInt8, CaseIterable {
+    enum Kind: UInt8 {
         case hello = 0x48 // H
         case request = 0x52 // R
         /// The asker has left.

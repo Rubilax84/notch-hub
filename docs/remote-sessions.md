@@ -28,6 +28,8 @@ Claude on the server -> hook -> socket in a closed folder -> helper == ssh == hu
 | `SSHLine` | Starts `/usr/bin/ssh` and ends it |
 | `RemoteClaudeSessions` in `ClaudeAdapter` | The list of sessions, by the rules for the files on this Mac |
 
+The helper is tested by `cargo test` in `helper`, also on a Mac: what stands for `/proc` can be named as a last word on its command line. Where it has been built, `swift test` sends a request the whole way through it, with a shell in the place of `ssh`. For a server it is built by `cargo build --release --target aarch64-unknown-linux-musl`, or `x86_64-unknown-linux-musl`.
+
 ### The messages
 
 Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), payload. At most 1 MiB and 64 KiB; anything else ends the connection. The same bytes stand in the tests of both sides.

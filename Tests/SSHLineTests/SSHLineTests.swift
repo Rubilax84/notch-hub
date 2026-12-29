@@ -91,8 +91,9 @@ struct ProgramLineTests {
 
     /// Somebody else may have been given the other end. When the program is over, so is the line.
     @Test func aChildThatStaysDoesNotKeepItOpen() async throws {
-        let line = try line("sleep 5 & echo said; exit 0")
+        let line = try line("sleep 40 & echo said; exit 0"), start = ContinuousClock.now
         #expect(await readAll(line) == "said\n")
+        #expect(start.duration(to: .now) < .seconds(20))
     }
 
     /// One that is not read does not fill our memory, and one that does not listen does not hold us up.
