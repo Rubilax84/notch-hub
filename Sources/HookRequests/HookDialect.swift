@@ -6,7 +6,8 @@ import Transport
 public protocol HookDialect: Sendable {
     /// What `notch-hook` is told to say of who asks, `nil` for the one whose plugin says nothing.
     var agent: String? { get }
-    /// How long the agent can be kept waiting, `nil` for as long as a card stands. Short where its own dialog comes only afterwards.
+    /// How long the agent can be kept waiting where its hook has not told, `nil` for as long as the card of a permission stands.
+    /// Short where its own dialog comes only afterwards.
     var patience: Duration? { get }
     func read(_ envelope: Envelope) -> HookRequest
 }

@@ -207,6 +207,18 @@ struct ClaudeRequestSourceTests {
         #expect(stranger.closed == 1)
     }
 
+    /// The hook says how long it waits; the hub is to be done a little sooner. What no hook of ours says counts as nothing said.
+    @Test(arguments: [
+        (nil, nil, nil), ("670", nil, 660), ("60", nil, 50), ("3600", nil, 3590), ("59", nil, nil), ("3601", nil, nil), ("-670", nil, nil), ("soon", nil, nil), ("", nil, nil),
+        (nil, "slow", 3), ("670", "slow", 660), ("soon", "slow", 3),
+    ] as [(String?, String?, Int?)])
+    func aCardGoesByWhatItsHookSaysOfItself(told: String?, agent: String?, seconds: Int?) async throws {
+        var labels = ["CLAUDE_CODE_ENTRYPOINT": "cli"]
+        (labels["NOTCH_PATIENCE"], labels["NOTCH_AGENT"]) = (told, agent)
+        guard case .arrived(let request) = await events([.received(FakeConnection(), try message(labels))]).first else { Issue.record("no request"); return }
+        #expect(request.patience == seconds.map { .seconds($0) })
+    }
+
     private func events(_ given: [ServerEvent]) async -> [RequestEvent] {
         let stream = AsyncStream<ServerEvent> { continuation in
             given.forEach { continuation.yield($0) }

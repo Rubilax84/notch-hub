@@ -7,7 +7,11 @@ import Transport
 struct HookRun {
     static let inputLimit = 1_048_576
     /// Tells the app which login and which client is asking. Nothing else of the environment is sent.
+#if TELLS_PATIENCE
+    static let passedOn = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT", Patience.label]
+#else
     static let passedOn = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT"]
+#endif
 
     let folder: SocketFolder
     let requirementFile: URL

@@ -38,23 +38,24 @@ public func eventually(isolation: isolated (any Actor)? = #isolation, tries: Int
     return false
 }
 
-/// The built `notch-hook`, copied beside a requirement as the plugin has it, and run as Claude runs it.
+/// A built hook, copied beside a requirement as the plugin has it, and run as an agent runs it.
 public final class HelperRun: @unchecked Sendable { // set up before it runs, read after it has ended
     public let process = Process()
     public let input = Pipe()
     private let output = Pipe()
     private let errors = Pipe()
 
-    public init(in folder: ScratchFolder, requirement: String?, environment: [String: String] = [:]) throws {
-        let copy = folder.file("notch-hook")
+    /// `words` stand before the folder on its command line.
+    public init(of program: String = "notch-hook", _ words: [String] = [], in folder: ScratchFolder, requirement: String?, environment: [String: String] = [:]) throws {
+        let copy = folder.file(program)
         if !FileManager.default.fileExists(atPath: copy.path) {
-            let built = Bundle(for: ScratchFolder.self).bundleURL.deletingLastPathComponent().appending(path: "notch-hook")
+            let built = Bundle(for: ScratchFolder.self).bundleURL.deletingLastPathComponent().appending(path: program)
             try FileManager.default.copyItem(at: built, to: copy)
         }
         try? FileManager.default.removeItem(at: folder.file("requirement.txt"))
         try requirement?.write(to: folder.file("requirement.txt"), atomically: true, encoding: .utf8)
         process.executableURL = copy
-        process.arguments = [folder.url.path(percentEncoded: false)]
+        process.arguments = words + [folder.url.path(percentEncoded: false)]
         process.environment = environment
         process.standardInput = input
         process.standardOutput = output

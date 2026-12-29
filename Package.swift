@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .executable(name: "NotchHub", targets: ["NotchHub"]),
         .executable(name: "notch-hook", targets: ["notch-hook"]),
+        .executable(name: "notch-hook-claude", targets: ["notch-hook-claude"]),
         .executable(name: "notch-envai", targets: ["notch-envai"]),
         .executable(name: "notch-hub", targets: ["notch-hub"]),
     ],
@@ -70,6 +71,10 @@ let package = Package(
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .executableTarget(name: "notch-hook", dependencies: ["Transport"], path: "Sources/Hook"),
+        // The same but for the time it waits. A program of its own, so that Codex's stays as the user has trusted it: docs/connect.md.
+        .executableTarget(
+            name: "notch-hook-claude", dependencies: ["Transport"], path: "Sources/ClaudeHook", swiftSettings: [.define("TELLS_PATIENCE")]
+        ),
         .executableTarget(name: "notch-hub", dependencies: ["Transport"], path: "Sources/Client"),
         .executableTarget(name: "notch-envai", dependencies: ["Transport"], path: "Sources/EnvaiHelper"),
         .executableTarget(
@@ -89,9 +94,9 @@ let package = Package(
         .testTarget(name: "SystemWatchTests", dependencies: ["SystemWatch", "Core", "TestSupport"]),
         .testTarget(name: "CodexAdapterTests", dependencies: ["HookRequests", "Transport", "CodexAdapter", "RemoteHosts", "SystemWatch", "Core", "TestSupport"]),
         .testTarget(name: "AntigravityAdapterTests", dependencies: ["AntigravityAdapter", "SystemWatch", "Core", "TestSupport"]),
-        .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
+        .testTarget(name: "HookTests", dependencies: ["notch-hook", "notch-hook-claude", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "Activities", "ActivitiesFeature", "ClaudeAdapter", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "UpdateFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature", "RemoteHosts", "SSHLine",
+            "NotchHub", "notch-hook", "notch-hook-claude", "Activities", "ActivitiesFeature", "ClaudeAdapter", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "UpdateFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature", "RemoteHosts", "SSHLine",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow", "TestSupport"]),

@@ -6,6 +6,10 @@ import Transport
 public struct HookRequestSource: RequestSource {
     /// The label that names the agent. Left out by the hook where nobody has told it.
     static let agentLabel = "NOTCH_AGENT"
+    /// How many seconds the hook waits. Left out by one of an earlier hub.
+    static let patienceLabel = "NOTCH_PATIENCE"
+    /// The hub is done with a request so much before its hook gives up, however late the request has come here.
+    static let margin = Duration.seconds(10)
 
     private let connections: AsyncStream<ServerEvent>
     private let dialects: [any HookDialect]
@@ -39,10 +43,16 @@ public struct HookRequestSource: RequestSource {
             }
             let input = dialect.read(envelope)
             return .arrived(IncomingRequest(
-                id: RequestID(connection.id), request: input.request, obstacle: input.obstacle, patience: dialect.patience,
+                id: RequestID(connection.id), request: input.request, obstacle: input.obstacle, patience: patience(told: envelope.labels[patienceLabel]) ?? dialect.patience,
                 reply: HookReplyChannel(connection: connection, wording: input.wording)
             ))
         }
+    }
+
+    /// `nil` for nothing told, and for what no hook of ours says: more than an hour is not for a card.
+    static func patience(told: String?) -> Duration? {
+        guard let seconds = told.flatMap(Int.init), (60...3600).contains(seconds) else { return nil }
+        return .seconds(seconds) - margin
     }
 }
 

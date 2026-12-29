@@ -36,7 +36,7 @@ if ! has_rust; then
   servers=()
 fi
 swift build -c release --product NotchHub
-swift build -c release --product notch-hook
+for hook in notch-hook notch-hook-claude; do swift build -c release --product $hook; done
 products=$(swift build -c release --show-bin-path)
 
 app=$dist/NotchHub.app
@@ -144,20 +144,26 @@ fi
 
 plugin=$shelf/plugin
 rm -rf "$plugin"
-mkdir -p "$plugin/.claude-plugin" "$plugin/hooks" "$plugin/helper"
-cp "$products/notch-hook" "$plugin/helper/"
-bare "$plugin/helper/notch-hook"
-# Ad hoc in any case: a certificate would add the time, and make other bytes of the same helper each time.
-codesign --force --options runtime --sign - "$plugin/helper/notch-hook"
-echo "$requirement" > "$plugin/helper/requirement.txt"
-# Seconds: longer than the helper waits (70), which waits longer than a card stands in the app (60).
+mkdir -p "$plugin/.claude-plugin" "$plugin/hooks"
+# lay_helper <program> <folder>: under one name in both plugins. A session that runs already starts it by that one.
+lay_helper() {
+  mkdir -p "$2"
+  cp "$products/$1" "$2/"
+  bare "$2/$1"
+  [ "$1" = notch-hook ] || mv "$2/$1" "$2/notch-hook"
+  # Ad hoc in any case: a certificate would add the time, and make other bytes of the same helper each time.
+  codesign --force --options runtime --sign - "$2/notch-hook"
+  echo "$requirement" > "$2/requirement.txt"
+}
+lay_helper notch-hook-claude "$plugin/helper"
+# Seconds: Claude waits longer than the helper, and that longer than any card stands: the table in docs/questions.md.
 cat > "$plugin/hooks/hooks.json" <<'P'
 {
   "hooks": {
     "PermissionRequest": [
       {
         "hooks": [
-          { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": [], "timeout": 90 }
+          { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": ["--patience", "670"], "timeout": 690 }
         ]
       }
     ]
@@ -192,11 +198,11 @@ cat > "$shelf/.claude-plugin/marketplace.json" <<'P'
 }
 P
 
-# The same helper for Codex, which has a catalogue and a manifest of its own.
+# The helper for Codex, which has a catalogue and a manifest of its own. Codex has the user trust these very bytes: nothing here changes with Claude's.
 codex=$shelf/codex
 rm -rf "$codex"
 mkdir -p "$codex/.agents/plugins" "$codex/plugin/.codex-plugin" "$codex/plugin/hooks"
-cp -R "$plugin/helper" "$codex/plugin/"
+lay_helper notch-hook "$codex/plugin/helper"
 # Codex asks by itself only after the hook. The card stands 20 s; should the app hang, Codex goes on after 30.
 cat > "$codex/plugin/hooks/hooks.json" <<'P'
 {
