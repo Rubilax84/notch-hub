@@ -209,4 +209,24 @@ struct ProcessArgumentsTests {
         #expect(system.wasStarted(id, withAnyOf: ["-p"]) && !system.wasStarted(id, withAnyOf: ["--print"]))
         #expect(!system.wasStarted(0, withAnyOf: ["-p"]) && !system.wasStarted(Int32.max, withAnyOf: ["-p"]))
     }
+
+    /// `/usr/bin/script` starts a program in a terminal of its own, as a tab does.
+    @Test func theSystemTellsTheTerminalOfAProcess() async throws {
+        let script = Process()
+        script.executableURL = URL(filePath: "/usr/bin/script")
+        script.arguments = ["-q", "/dev/null", "/bin/sleep", "60"]
+        (script.standardInput, script.standardOutput) = (FileHandle.nullDevice, FileHandle.nullDevice)
+        try script.run()
+        defer { script.terminate() }
+        let system = SystemProcessInspector(), programs = SystemPrograms(hub: 1_000_000)
+        func sleeper() -> Int32? { programs.running("sleep").first { system.parent(of: $0.id) == script.processIdentifier }?.id }
+        #expect(await eventually { sleeper().flatMap(system.terminal) != nil })
+        let id = try #require(sleeper()), terminal = try #require(system.terminal(of: id))
+        #expect(terminal.path.hasPrefix("/dev/ttys") && terminal.path.dropFirst(9).allSatisfy(\.isNumber) && access(terminal.path, F_OK) == 0)
+        #expect(terminal.started == system.startTime(of: id))
+    }
+
+    @Test(arguments: [Int32(-1), 0, 1, 99_999_999]) func withoutATerminalThereIsNone(process: Int32) {
+        #expect(SystemProcessInspector().terminal(of: process) == nil)
+    }
 }

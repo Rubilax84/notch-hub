@@ -17,13 +17,34 @@ extension ProcessInspecting {
     }
 }
 
+/// The terminal a process is controlled by, as `/dev/ttys003`, and which process it was: its number may be another's by the next look.
+public struct ProcessTerminal: Equatable, Sendable {
+    public let path: String
+    public let started: Date
+
+    public init(path: String, started: Date) { (self.path, self.started) = (path, started) }
+}
+
+public protocol TerminalFinding: Sendable {
+    /// `nil` when there is no such process, or none that a window could show.
+    func terminal(of processID: Int32) -> ProcessTerminal?
+}
+
+extension SystemProcessInspector: TerminalFinding {
+    public func terminal(of processID: Int32) -> ProcessTerminal? {
+        guard let info = info(processID), info.kp_eproc.e_tdev != -1 else { return nil }
+        var name = [CChar](repeating: 0, count: 64)
+        guard devname_r(info.kp_eproc.e_tdev, S_IFCHR, &name, Int32(name.count)) != nil else { return nil }
+        let path = "/dev/" + String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        return path.wholeMatch(of: /\/dev\/ttys[0-9]+/) == nil ? nil : ProcessTerminal(path: path, started: Self.start(of: info))
+    }
+}
+
 public struct SystemProcessInspector: ProcessInspecting {
     public init() {}
 
     public func startTime(of processID: Int32) -> Date? {
-        guard let info = info(processID) else { return nil }
-        let start = info.kp_proc.p_un.__p_starttime
-        return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
+        info(processID).map(Self.start)
     }
 
     public func parent(of processID: Int32) -> Int32? {
@@ -45,6 +66,11 @@ public struct SystemProcessInspector: ProcessInspecting {
         var name = [CTL_KERN, KERN_ARGMAX], most: Int32 = 0, size = MemoryLayout<Int32>.size
         return sysctl(&name, 2, &most, &size, nil, 0) == 0 && most > 0 ? Int(most) : 1_048_576
     }()
+
+    private static func start(of info: kinfo_proc) -> Date {
+        let start = info.kp_proc.p_un.__p_starttime
+        return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
+    }
 
     private func info(_ processID: Int32) -> kinfo_proc? {
         guard processID > 0 else { return nil }

@@ -5,12 +5,13 @@ import CodexAdapter
 import Core
 import HubKit
 import Observation
+import SessionOpening
 
 extension HubModule {
     /// The agents' module: Claude Code, which it also answers, the sessions of Codex and Antigravity, and Claude on the user's servers. `isAnsweringOff` when the engine could not start.
     static func agents(answeredBy engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ servers: Servers?, _ running: RunningSessions) -> HubModule {
         let changes = ModuleChanges()
-        let opener = SessionOpener()
+        let opener = SessionOpener(.known)
         let sessions = AgentsStore(marks: preferences.turnMarks, hasWindow: { opener.hasWindow($0) }) { changes.tell() }
         running.sessions = sessions
         let requests = RequestStore(broker: engine.broker) { changes.tell() }
@@ -32,6 +33,11 @@ extension HubModule {
             }
         )
     }
+}
+
+extension [any TerminalTabs] {
+    /// Those in which a click chooses the tab of the session. Another one is one more entry.
+    static var known: Self { [ITermTabs()] }
 }
 
 private extension AgentsStore {
