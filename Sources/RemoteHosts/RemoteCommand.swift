@@ -2,9 +2,10 @@
 /// into it, and what differs from server to server goes over its input.
 public struct RemoteCommand: Sendable {
     /// The helper, for as long as the connection holds, behind a line that says which one it is (`HelperStart`).
-    /// The number at the end is that of the messages: `RemoteFrame` here, `helper/src/bridge.rs` there. A helper before the third knows only the first.
+    /// The number at the end is that of the messages: `RemoteFrame` here, `helper/src/bridge.rs` there. A helper before the third knows only the first,
+    /// and one before the fourth not the third.
     public static let bridge = RemoteCommand("""
-        h="$HOME/.notch-hub/notch-remote"; n=$("$h" version </dev/null 2>/dev/null); v=1; [ "$n" -ge 3 ] 2>/dev/null && v=2; \
+        h="$HOME/.notch-hub/notch-remote"; n=$("$h" version </dev/null 2>/dev/null); v=1; [ "$n" -ge 3 ] 2>/dev/null && v=2; [ "$n" -ge 4 ] 2>/dev/null && v=3; \
         echo; printf "notch-hub:helper=%s" "$n"; echo; exec "$h" bridge "$v"
         """)
 

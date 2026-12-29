@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "test -x \"$HOME/.notch-hub/notch-remote\" || exit 0; exec \"$HOME/.notch-hub/notch-remote\" hook",
-            "timeout": 90
+            "command": "test -x \"$HOME/.notch-hub/notch-remote\" || exit 0; exec \"$HOME/.notch-hub/notch-remote\" hook --patience 670",
+            "timeout": 690
           }
         ]
       }

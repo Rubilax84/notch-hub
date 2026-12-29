@@ -14,7 +14,7 @@ use std::process::ExitCode;
 
 /// Counts the helpers that have been given out. Whoever changes what one does raises it here and in `Sources/RemoteHosts/HelperStart.swift`:
 /// then the hub offers to put the new one in the place of the old.
-const NUMBER: u32 = 3;
+const NUMBER: u32 = 4;
 
 /// The hub reads these.
 const WRONG_WORDS: u8 = 2;
@@ -22,7 +22,7 @@ const OTHER_VERSION: u8 = 3;
 /// The folder could be reached into by others, or no socket can be made in it.
 const NO_PLACE: u8 = 4;
 
-/// `hook` for Claude or `hook codex`, `bridge <version>`, `catalogue`, which lays out the plugin, or `version`, which tells the number. A last word may name what stands for `/proc`; the settings of a project cannot reach it here.
+/// `hook` for Claude, with `--patience <seconds>` where its plugin says so, or `hook codex`, `bridge <version>`, `catalogue`, which lays out the plugin, or `version`, which tells the number. A last word may name what stands for `/proc`; the settings of a project cannot reach it here.
 fn main() -> ExitCode {
     let words: Vec<String> = env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -34,6 +34,7 @@ fn main() -> ExitCode {
     };
     match words[..] {
         ["hook", "codex", ref rest @ ..] => ask(&hook::CODEX, &*system(rest)),
+        ["hook", "--patience", seconds, ref rest @ ..] => ask(&seconds.parse().map_or(hook::CLAUDE, hook::claude_waiting), &*system(rest)),
         ["hook", ref rest @ ..] => ask(&hook::CLAUDE, &*system(rest)),
         ["bridge", version, ref rest @ ..] => match Version::of(version) {
             Some(version) => code(serve(version, system(rest))),

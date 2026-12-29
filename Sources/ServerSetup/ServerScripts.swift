@@ -18,17 +18,18 @@ struct ServerScripts {
     }
 
     /// Reads the size of the helper in a line, and then the helper. It takes the place of an older one only when all the rest is done.
-    /// An agent that does not take the plugin in is left as it was, and the others go on; without any of them all is taken back.
+    /// An agent that does not take the plugin in is left as it was, and the others go on; without any of them all is taken back. An older helper that
+    /// stays lays out its own plugins again: it does not know what the newer ones say to it.
     /// Of each agent that is there it says what plugins that has now, or nothing where it failed, and which had ours before.
     var setUp: RemoteCommand {
         command("""
-            n="$d/notch-remote.new"; was=1; had=" "; new=" "; mute=" "; ok=0; \
-            stop() { rm -f "$n"; for a in $new; do "${a}_drop"; done; if [ "$was" = 0 ]; then forget; fi; rmdir "$d" 2>/dev/null; say "failed=$1"; exit 0; }; \
+            n="$d/notch-remote.new"; was=1; laid=0; had=" "; new=" "; mute=" "; ok=0; \
+            stop() { rm -f "$n"; for a in $new; do "${a}_drop"; done; if [ "$was" = 0 ]; then forget; elif [ "$laid" = 1 ]; then "$d/notch-remote" catalogue >/dev/null 2>&1; fi; rmdir "$d" 2>/dev/null; say "failed=$1"; exit 0; }; \
             read size; [ -L "$d" ] && stop folder; mkdir -p "$d" && [ -O "$d" ] && chmod 700 "$d" || stop folder; \
             cat > "$n"; [ "$(wc -c < "$n")" -eq "$size" ] && chmod 700 "$n" || stop helper; \
             was=0; [ -e "$d/notch-remote" ] && was=1; \
             for a in $agents; do if here "$a"; then case "$("${a}_list")" in *"$p"*) had="$had$a "; was=1;; "") mute="$mute$a ";; esac; fi; done; \
-            "$n" catalogue || stop helper; \
+            laid=1; "$n" catalogue || stop helper; \
             for a in $agents; do here "$a" || continue; now=; \
             case "$mute" in *" $a "*) ;; *) "${a}_take" && now=$("${a}_list");; esac; \
             case "$now" in *"$p"*) ok=1; case "$had" in *" $a "*) ;; *) new="$new$a ";; esac;; \

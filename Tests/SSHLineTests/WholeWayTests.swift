@@ -35,6 +35,11 @@ struct WholeWayTests {
     }
 
     private func hook(_ words: String..., sandbox: String = "") throws -> (process: Process, output: Pipe) {
+        try hook(words, asks: #""Bash","tool_input":{"command":"ls"\#(sandbox)}"#)
+    }
+
+    /// `asked` is the name of the tool and what goes with it.
+    private func hook(_ words: [String], asks asked: String) throws -> (process: Process, output: Pipe) {
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = folder.file(".notch-hub/notch-remote")
         process.arguments = ["hook"] + words
@@ -42,7 +47,7 @@ struct WholeWayTests {
         process.standardInput = input
         process.standardOutput = output
         try process.run()
-        let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"\#(folder.url.path)/shop","tool_name":"Bash","tool_input":{"command":"ls"\#(sandbox)}}"#
+        let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"\#(folder.url.path)/shop","tool_name":\#(asked)}"#
         try input.fileHandleForWriting.write(contentsOf: Data(json.utf8))
         try input.fileHandleForWriting.close()
         return (process, output)
@@ -151,9 +156,9 @@ struct WholeWayTests {
     }
 
     /// Those that were put on servers before: they know the first messages alone.
-    @Test(arguments: ["version) exit 2;;", "version) echo 2; exit;;"])
-    func anEarlierHelperGoesOnWorkingForClaude(version: String) async throws {
-        try put("case \"$1\" in \(version) esac; [ \"$1\" != bridge ] || [ \"$2\" = 1 ] || exit 3")
+    @Test(arguments: [("version) exit 2;;", 1), ("version) echo 2; exit;;", 1), ("version) echo 3; exit;;", 2)])
+    func anEarlierHelperGoesOnWorkingForClaude(version: String, messages: Int) async throws {
+        try put("case \"$1\" in \(version) esac; [ \"$1\" != bridge ] || [ \"$2\" = \(messages) ] || exit 3")
         let states = Mutex<[RemoteState]>([]), held = Mutex(0), server = try server { state in states.withLock { $0.append(state) } }
         let running = Task { [broker, source] in
             await server.run { link in
@@ -168,7 +173,25 @@ struct WholeWayTests {
         #expect(await printed(hook).contains(#""behavior":"allow""#))
         running.cancel()
         await running.value
-        #expect(states.withLock { $0 } == [.connecting, .outdated, .off] && held.withLock { $0 } == 0)
+        #expect(states.withLock { $0 } == [.connecting, .outdated, .off] && (messages > 1 || held.withLock { $0 } == 0))
+    }
+
+    /// The line in the plugin says how long the hook waits, and the card goes by that. A session from before the helper was replaced has the old line.
+    @Test func aPlanStandsAsLongAsTheHookOfTheServerWaits() async throws {
+        let states = Mutex<[RemoteState]>([]), server = try server { state in states.withLock { $0.append(state) } }
+        let running = Task { [broker, source] in
+            await server.run { link in await broker.follow(HookRequestSource(connections: link.requests, dialects: [ClaudeDialect(source: source, home: link.home)])) }
+        }
+        #expect(await waits { states.withLock { $0.last } == .connected })
+        for (words, seconds) in [(["--patience", "670"], 600.0), ([], 60)] {
+            let hook = try hook(words, asks: #""ExitPlanMode","tool_input":{"plan":"1. a","planFilePath":"/p.md"}"#), card = try #require(await cards(1).first)
+            guard case .answerable(let deadline) = card.kind else { Issue.record("a notice"); return }
+            #expect(abs(ContinuousClock.now.duration(to: deadline) / .seconds(1) - seconds) < 5)
+            #expect(await broker.decide(card.id, .keepPlanning) == .sent)
+            #expect(await printed(hook).contains("keep planning"))
+        }
+        running.cancel()
+        await running.value
     }
 
     /// Longer than the helper takes between two looks at the sessions.

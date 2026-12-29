@@ -4,6 +4,7 @@ use crate::asker::{self, News};
 use crate::codex::Codex;
 use crate::folder::{Door, Folder, Standing};
 use crate::frame::{Frame, Id, Kind, NOBODY};
+use crate::hook;
 use crate::ids;
 use crate::outlet::Outlet;
 use crate::pace::Pace;
@@ -21,12 +22,14 @@ use std::thread;
 use std::time::Instant;
 
 /// Which messages the hub knows. One of another version is not talked to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Version {
     /// That of the hubs before Codex. They hang up on any kind of message that is new to them.
     First,
     /// With the sessions of Codex.
     Second,
+    /// With how long a hook waits.
+    Third,
 }
 
 impl Version {
@@ -34,6 +37,7 @@ impl Version {
         match word {
             "1" => Some(Version::First),
             "2" => Some(Version::Second),
+            "3" => Some(Version::Third),
             _ => None,
         }
     }
@@ -66,7 +70,7 @@ pub fn run(
     hear_the_hooks(&door, pace, events.clone())?;
     let watch = watch(home.to_owned(), system.into(), version, pace, &events);
 
-    let mut bridge = Bridge { outlet, events, open: HashMap::new(), watch, pace };
+    let mut bridge = Bridge { outlet, events, open: HashMap::new(), watch, version, pace };
     let end = bridge.work(&news, &door);
     bridge.open.values().for_each(asker::hang_up);
     drop(door);
@@ -89,6 +93,7 @@ struct Bridge {
     /// Who waits for an answer. Whoever gets one is taken out first, so nobody can get two.
     open: HashMap<Id, UnixStream>,
     watch: Watch,
+    version: Version,
     pace: Pace,
 }
 
@@ -138,6 +143,7 @@ impl Bridge {
             Event::Say(frame) => self.outlet.say(frame),
             Event::Hook(News::Asked(id, way_back, request)) => {
                 self.open.insert(id, way_back);
+                let request = if self.version < Version::Third { hook::without_patience(request) } else { request };
                 Frame::new(Kind::Request, id, request).is_some_and(|frame| self.outlet.say(frame))
             }
             Event::Hook(News::Left(id)) => match self.open.remove(&id) {
@@ -189,7 +195,7 @@ fn hear_the_hooks(door: &Door, pace: Pace, events: Sender<Event>) -> io::Result<
 /// whose sessions tell what becomes of a request.
 fn watch(home: PathBuf, system: Arc<dyn System>, version: Version, pace: Pace, events: &Sender<Event>) -> Watch {
     let tell = |events: Sender<Event>| move |list| events.send(Event::Say(list)).is_ok();
-    if version == Version::Second {
+    if version >= Version::Second {
         let (system, mut codex) = (system.clone(), Codex::default());
         Watch::start(Kind::HeldSessions, pace, move || codex.list(&*system), tell(events.clone()));
     }

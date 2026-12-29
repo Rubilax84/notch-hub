@@ -21,6 +21,9 @@ struct ServerInstallerTests {
     private static let laid = ["claude/.claude-plugin/marketplace.json", "claude/plugin/.claude-plugin/plugin.json", "claude/plugin/hooks/hooks.json",
                                "codex/.agents/plugins/marketplace.json", "codex/plugin/.codex-plugin/plugin.json", "codex/plugin/hooks/hooks.json"]
 
+    /// What the helper that comes with the hub lays out.
+    private static let newer = "{}"
+
     init() throws {
         home = try ScratchHome()
         try program("bin/uname", "echo $SYSTEM")
@@ -37,7 +40,7 @@ struct ServerInstallerTests {
             # for \(machine)
             [ "$1" = catalogue ] || exit 2
             test -e "$HOME/broken" && exit 4
-            for f in \(Self.laid.joined(separator: " ")); do mkdir -p "$(dirname "$HOME/.notch-hub/$f")"; echo '{}' > "$HOME/.notch-hub/$f"; done
+            for f in \(Self.laid.joined(separator: " ")); do mkdir -p "$(dirname "$HOME/.notch-hub/$f")"; echo '\(Self.newer)' > "$HOME/.notch-hub/$f"; done
             """)
     }
 
@@ -174,6 +177,17 @@ struct ServerInstallerTests {
         #expect(!isThere(".notch-hub/notch-remote.new"))
         #expect(isThere(".notch-hub") == isAgain && isThere("on") == isAgain)
         #expect(text(".notch-hub/notch-remote") == (isAgain ? "older" : nil))
+    }
+
+    /// The lines of the newer plugins would say to it what it does not know, and it would ask nobody any more.
+    @Test(arguments: ["marketplace", "broken"])
+    func anOlderHelperThatStaysHasItsOwnPluginsAgain(step: String) async throws {
+        let installer = try installer(), hooks = ".notch-hub/claude/plugin/hooks/hooks.json"
+        #expect(await installer.setUp(host) == nil && text(hooks) == "\(Self.newer)\n")
+        try program(".notch-hub/notch-remote", #"[ "$1" = catalogue ] && printf older > "$HOME/\#(hooks)"; echo nonsense; echo nonsense >&2"#)
+        try home.write(step == "broken" ? "broken" : "fails", step)
+        #expect(await installer.setUp(host) != nil)
+        #expect(text(hooks) == "older")
     }
 
     @Test func aPluginThatDoesNotRunIsTakenBack() async throws {

@@ -61,7 +61,7 @@ fn who_is_let_go_prints_nothing() {
 #[test]
 fn codex_asks_in_its_own_name() {
     let server = Server::new();
-    for version in ["1", "2"] {
+    for version in ["1", "2", "3"] {
         let mut bridge = Bridge::of(&server, server.helper(&["bridge", version]));
         let mut hook = server.helper(&["hook", "codex"]).env("CLAUDE_CODE_ENTRYPOINT", "cli").env("NOTCH_AGENT", "x").spawn().unwrap();
         hook.stdin.take().unwrap().write_all(b"{}").unwrap();
@@ -182,7 +182,7 @@ fn the_place_is_closed_to_others() {
 #[test]
 fn only_the_same_version_talks() {
     let server = Server::new();
-    for (words, code) in [(&["bridge", "3"][..], 3), (&["bridge", "0"], 3), (&["bridge", ""], 3), (&["bridge", "11"], 3), (&["serve"], 2)] {
+    for (words, code) in [(&["bridge", "4"][..], 3), (&["bridge", "0"], 3), (&["bridge", ""], 3), (&["bridge", "11"], 3), (&["serve"], 2)] {
         let output = server.helper(words).output().unwrap();
         assert_eq!((output.status.code(), output.stdout.len()), (Some(code), 0), "{words:?}");
     }
@@ -258,6 +258,44 @@ fn a_hub_that_talks_nonsense_is_left() {
     }
 }
 
+/// By the line of the plugin, and only to a hub that knows the label: an earlier one refuses whatever it does not know.
+#[test]
+fn a_hook_says_how_long_it_waits() {
+    let server = Server::new();
+    let (told, untold) = (&b"NOTCH_PATIENCE=670\0\0{}"[..], &b"\0{}"[..]);
+    let cases: [(&str, &[&str], &[u8]); 6] = [
+        ("3", &["hook", "--patience", "670"], told),
+        ("2", &["hook", "--patience", "670"], untold),
+        ("1", &["hook", "--patience", "670"], untold),
+        ("3", &["hook"], untold), // a session with the line of before, and a project that sets the variable
+        ("3", &["hook", "--patience", "long"], untold),
+        ("3", &["hook", "codex"], b"NOTCH_AGENT=codex\0\0{}"),
+    ];
+    for (version, words, expected) in cases {
+        let mut bridge = Bridge::of(&server, server.helper(&["bridge", version]));
+        let mut hook = server.helper(words).env("NOTCH_PATIENCE", "9").spawn().unwrap();
+        hook.stdin.take().unwrap().write_all(b"{}").unwrap();
+        let (id, body) = bridge.hub.expect(Kind::Request);
+        assert_eq!(body, expected, "{version} {words:?}");
+        bridge.hub.say(Kind::Answer, id, b"yes");
+        assert_eq!(printed(hook), "yes");
+        bridge.hub.hang_up();
+        assert_eq!(bridge.code(), Some(0));
+    }
+}
+
+/// The time on the line is the time it waits.
+#[test]
+fn a_hook_waits_as_long_as_its_line_says() {
+    let server = Server::new();
+    let bridge = Bridge::of(&server, server.helper(&["bridge", "3"]));
+    let mut hook = server.helper(&["hook", "--patience", "1"]).spawn().unwrap();
+    hook.stdin.take().unwrap().write_all(b"{}").unwrap();
+    let (id, _) = bridge.hub.expect(Kind::Request);
+    assert_eq!(bridge.hub.expect(Kind::Left).0, id);
+    assert_eq!(printed(hook), "");
+}
+
 /// One that listens and never answers, as a helper that hangs.
 #[test]
 fn a_hook_does_not_wait_for_ever() {
@@ -273,5 +311,5 @@ fn a_hook_does_not_wait_for_ever() {
 fn it_tells_its_number() {
     let server = Server::new();
     let told = printed(server.helper_of_this_system(&["version"]).spawn().unwrap());
-    assert!(told.trim_end().parse::<u32>().unwrap() > 2, "from 3 on it knows the sessions of Codex");
+    assert!(told.trim_end().parse::<u32>().unwrap() > 3, "from 4 on it says how long a hook waits");
 }

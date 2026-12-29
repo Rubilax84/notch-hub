@@ -22,12 +22,37 @@ pub struct Agent {
     pub passed_on: &'static [&'static str],
     /// Longer than a card stands on the Mac, so that it is the hub that ends a request, and shorter than the agent waits (`hooks.json`).
     pub patience: Duration,
+    /// Whether the hub is told of that. Without a word it takes the hook for one of before, whose cards stand a minute.
+    pub says_patience: bool,
 }
 
-pub const CLAUDE: Agent =
-    Agent { label: None, passed_on: &["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT"], patience: Duration::from_secs(70) };
+pub const CLAUDE: Agent = Agent {
+    label: None,
+    passed_on: &["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT"],
+    patience: Duration::from_secs(70),
+    says_patience: false,
+};
 /// Asks by itself only once the hook has ended.
-pub const CODEX: Agent = Agent { label: Some("NOTCH_AGENT=codex"), passed_on: &[], patience: Duration::from_secs(25) };
+pub const CODEX: Agent =
+    Agent { label: Some("NOTCH_AGENT=codex"), passed_on: &[], patience: Duration::from_secs(25), says_patience: false };
+
+/// Claude, where the line in its plugin says how many seconds to wait. The time belongs to that line and not to this program: a session that began
+/// before the helper was replaced goes on with the old line, and Claude ends its hook by the old limit.
+pub fn claude_waiting(seconds: u64) -> Agent {
+    Agent { patience: Duration::from_secs(seconds), says_patience: true, ..CLAUDE }
+}
+
+const PATIENCE: &[u8] = b"NOTCH_PATIENCE=";
+
+/// For a hub that does not know this label, and refuses whatever it does not know.
+pub fn without_patience(mut request: Vec<u8>) -> Vec<u8> {
+    if request.starts_with(PATIENCE)
+        && let Some(end) = request.iter().position(|&byte| byte == 0)
+    {
+        request.drain(..=end);
+    }
+    request
+}
 
 pub fn ask(
     input: impl Read,
@@ -54,6 +79,10 @@ pub fn ask(
 /// The labels, an empty one, and what the agent has said, as it was found. Half of it must not be asked about.
 fn request(input: impl Read, agent: &Agent, variable: impl Fn(&str) -> Option<OsString>) -> Option<Vec<u8>> {
     let mut all = Vec::new();
+    if agent.says_patience {
+        // The first of all: `without_patience`.
+        all.extend([PATIENCE, agent.patience.as_secs().to_string().as_bytes(), b"\0"].concat());
+    }
     if let Some(label) = agent.label {
         all.extend([label.as_bytes(), b"\0"].concat());
     }
@@ -89,6 +118,17 @@ mod tests {
         );
         assert_eq!(request(&b"{}"[..], &CLAUDE, |_| None).unwrap(), b"\0{}");
         assert_eq!(request(&b"{}"[..], &CODEX, |name| panic!("{name} is nobody's business")).unwrap(), b"NOTCH_AGENT=codex\0\0{}");
+    }
+
+    #[test]
+    fn says_how_long_it_waits_where_its_line_does() {
+        let told = request(&b"{}"[..], &claude_waiting(670), labels).unwrap();
+        assert_eq!(told, b"NOTCH_PATIENCE=670\0CLAUDE_CONFIG_DIR=/home/dev/.claude-work\0CLAUDE_CODE_ENTRYPOINT=cli\0\0{}");
+        let untold = request(&b"{}"[..], &CLAUDE, labels).unwrap();
+        assert_eq!(without_patience(told), untold);
+        assert_eq!(without_patience(untold.clone()), untold, "nothing else is taken away");
+        assert_eq!(without_patience(b"NOTCH_PATIENCE=670".to_vec()), b"NOTCH_PATIENCE=670", "that is no request of ours");
+        assert_eq!(claude_waiting(670).patience, Duration::from_secs(670));
     }
 
     #[test]

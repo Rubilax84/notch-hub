@@ -16,15 +16,11 @@ fn lay_out(server: &Server) -> Option<i32> {
 fn lays_out_the_plugin_for_its_owner_alone() {
     let server = Server::new();
     assert_eq!(lay_out(&server), Some(0));
-    for (agent, catalogue, manifest, patience, limit) in [
-        ("claude", ".claude-plugin", ".claude-plugin", CLAUDE.patience, 90),
-        ("codex", ".agents/plugins", ".codex-plugin", CODEX.patience, 30),
-    ] {
+    for (agent, catalogue, manifest) in [("claude", ".claude-plugin", ".claude-plugin"), ("codex", ".agents/plugins", ".codex-plugin")] {
         let root = server.home().join(".notch-hub").join(agent);
         fs::write(root.join("plugin/hooks/hooks.json"), "old").unwrap();
         assert_eq!(lay_out(&server), Some(0)); // again, over what is there
-        let hooks = fs::read_to_string(root.join("plugin/hooks/hooks.json")).unwrap();
-        assert!(hooks.contains(&format!("\"timeout\": {limit}")) && patience.as_secs() < limit, "longer than a hook waits");
+        assert_ne!(fs::read_to_string(root.join("plugin/hooks/hooks.json")).unwrap(), "old");
         for folder in ["", catalogue, "plugin", &format!("plugin/{manifest}"), "plugin/hooks"] {
             assert_eq!(fs::metadata(root.join(folder)).unwrap().mode() & 0o777, 0o700, "{agent} {folder}");
             let names = fs::read_dir(root.join(folder)).unwrap().map(|entry| entry.unwrap().path());
@@ -33,6 +29,30 @@ fn lays_out_the_plugin_for_its_owner_alone() {
         assert_eq!(fs::metadata(root.join("plugin").join(manifest).join("plugin.json")).unwrap().mode() & 0o777, 0o600);
         assert!(root.join(catalogue).join("marketplace.json").is_file());
     }
+}
+
+/// The hub is done first (`Tests/AppTests/HookTimesTests.swift`), then the hook gives up, and only then would the agent end it.
+#[test]
+fn a_hook_gives_up_before_its_agent_does() {
+    let number = |text: &str, before: &str| -> Option<u64> {
+        let rest = &text[text.find(before)? + before.len()..];
+        rest[..rest.find(|sign: char| !sign.is_ascii_digit())?].parse().ok()
+    };
+    for (hooks, usual, version, limit) in [
+        (include_str!("../plugin/claude/hooks.json"), CLAUDE, "1.1.0", 690),
+        (include_str!("../plugin/codex/hooks.json"), CODEX, "1.0.0", 30),
+    ] {
+        let waits = number(hooks, "--patience ").unwrap_or(usual.patience.as_secs());
+        assert_eq!((number(hooks, "\"timeout\": "), waits + 5 <= limit), (Some(limit), true), "{waits}");
+        let agent = if usual.label.is_none() { "claude" } else { "codex" };
+        let manifest = fs::read_to_string(format!("{}/plugin/{agent}/plugin.json", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        // An agent that has a copy takes the new texts only with a new version. Codex would ask its user again.
+        assert!(manifest.contains(&format!("\"version\": \"{version}\"")), "{agent}");
+    }
+    assert!(
+        CLAUDE.patience.as_secs() < 90,
+        "a session that began with an earlier hub has the line without a time, and Claude ends its hook after 90 s"
+    );
 }
 
 #[test]
@@ -56,7 +76,7 @@ fn the_hook_is_silent_without_the_helper_and_starts_it_where_it_is() {
         printed(shell.spawn().unwrap())
     };
     let helper = server.home().join(".notch-hub/notch-remote");
-    for (agent, words) in [("claude", "hook"), ("codex", "hook codex")] {
+    for (agent, words) in [("claude", "hook --patience 670"), ("codex", "hook codex")] {
         let hooks = fs::read_to_string(server.home().join(format!(".notch-hub/{agent}/plugin/hooks/hooks.json"))).unwrap();
         let line = hooks.lines().find_map(|line| line.trim().strip_prefix("\"command\": \"")).unwrap();
         let command = line.strip_suffix("\",").unwrap().replace("\\\"", "\"");

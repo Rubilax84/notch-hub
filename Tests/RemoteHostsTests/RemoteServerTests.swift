@@ -154,7 +154,7 @@ struct RemoteServerTests {
         await running.value
     }
 
-    @Test(arguments: [("", RemoteState.outdated), ("1", .outdated), ("x", .outdated), ("2", .outdated), ("3", .connected), ("4", .connected)])
+    @Test(arguments: [("", RemoteState.outdated), ("1", .outdated), ("x", .outdated), ("2", .outdated), ("3", .outdated), ("4", .connected), ("5", .connected)])
     func anEarlierHelperIsToldFromTheNewest(number: String, state: RemoteState) async {
         let line = FakeLine(), running = run(FakeLines([line]))
         line.begin(number)
