@@ -99,6 +99,18 @@ struct RemoteClaudeSessionsTests {
             #expect(await reports.next() == .nothing)
         }
     }
+
+    /// Unless it is told others, it knows those of Linux and of a Mac.
+    @Test(arguments: [("/tmp/job", true), ("/private/tmp/job", true), ("/private/var/folders/ab/T/job", true), ("/Users/dev/shop", false), ("/var/www", false)])
+    func whatWorksInATemporaryFolderIsInTheBackground(cwd: String, isBackground: Bool) async {
+        let sessions = RemoteClaudeSessions(of: server), (lists, tell) = AsyncStream.makeStream(of: SessionList.self)
+        tell.yield(SessionList([record(json(cwd: cwd))]))
+        let following = Task { await sessions.follow(lists) }
+        var reports = sessions.reports().makeAsyncIterator()
+        #expect(await reports.next()?.sessions.map(\.isBackground) == [isBackground])
+        tell.finish()
+        await following.value
+    }
 }
 
 struct RemoteDialectTests {
