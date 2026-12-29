@@ -103,6 +103,11 @@ struct ClosedHubPictures {
             }
             return (Glance(rows: rows), rows.compactMap(\.happening))
         }
+        func stopped(_ name: String, beside others: SessionRow...) -> (Glance?, [Happening]) {
+            let session = Session(id: SessionID(source: .test, value: "x"), name: name, folder: URL(filePath: "/work/shop"), activity: .idle, since: .now, processID: 1)
+            let rows = [SessionRow(session: session, finished: FinishedTurn(ended: .now, isNews: true, cause: .tooManyRequests))] + others
+            return (Glance(rows: rows), rows.compactMap(\.happening))
+        }
         func program(_ title: String, _ state: Activity.State, _ progress: Double? = nil) -> (Glance?, [Happening]) {
             var board = ActivityBoard()
             board.show(Activity(id: "1", title: title, state: state, progress: progress, symbol: "hammer.fill")!, of: .named("shop")!, for: .seconds(60), at: .now)
@@ -127,7 +132,8 @@ struct ClosedHubPictures {
         after.0?.note = nil // five seconds later
         after.0?.progress = nil
         let all: [(String, (Glance?, [Happening]))] = [
-            ("waits", sessions(("Checkout tests", .waiting), ("New homepage", .working))), ("done", sessions(("Slow query on the orders page of the shop", .idle))), ("at work", sessions(("New homepage", .working), ("Icons", .working))),
+            ("waits", sessions(("Checkout tests", .waiting), ("New homepage", .working))), ("done", sessions(("Slow query on the orders page of the shop", .idle))), ("stopped", stopped("Slow query on the orders page of the shop")),
+            ("at work", sessions(("New homepage", .working), ("Icons", .working))),
             ("Russian", sessions(("Переписать страницу заказов магазина", .waiting))), ("German", sessions(("Rechnungsadressenüberprüfung", .waiting))),
             ("to fix", code("Pay by card in two steps", count: 2)), ("build", code("main", isBranch: true)), ("review", code("Larger pictures on the first page", isAsked: true, count: 12)),
             ("limit", limit(93)), ("used up", limit(100)),

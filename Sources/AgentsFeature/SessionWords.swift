@@ -18,9 +18,12 @@ extension SessionRow {
         switch status {
         case .waiting, .working, .idle: time(at: now, locale: locale)
         case .background: "In background"
-        case .finished, .unknown: status.title
+        case .stopped, .finished, .unknown: status.title
         }
     }
+
+    /// Why it was stopped, where there is something to say of it.
+    var reason: String? { finished?.cause?.words }
 
     /// How long it has been going on, or how long ago it stopped.
     func time(at now: Date, locale: Locale = .current) -> String {
@@ -31,8 +34,20 @@ extension SessionRow {
             return Duration.seconds(elapsed).formatted(
                 .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 1, fractionalPart: .hide(rounded: .down)).locale(locale)
             )
-        case .finished, .idle, .unknown:
+        case .stopped, .finished, .idle, .unknown:
             return Date.AnchoredRelativeFormatStyle(anchor: session.since, presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(now)
+        }
+    }
+}
+
+private extension StopCause {
+    /// Words of our own: nothing of what the agent said of the error is ever here.
+    var words: String? {
+        switch self {
+        case .tooManyRequests: "Too many requests"
+        case .billing: "Billing"
+        case .signIn: "Sign in again"
+        case .other: nil
         }
     }
 }

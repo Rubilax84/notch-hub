@@ -117,5 +117,6 @@ extension Question {
 
 extension SessionRow {
     /// Its turn has ended and nobody has looked since, or there is nothing to tell.
+    init(session: Session, stoppedBy cause: StopCause, isNews: Bool = true) { self.init(session: session, finished: FinishedTurn(ended: session.since, isNews: isNews, cause: cause)) }
     init(session: Session, isFinished: Bool) { self.init(session: session, finished: isFinished ? FinishedTurn(ended: session.since, isNews: true) : nil) }
 }

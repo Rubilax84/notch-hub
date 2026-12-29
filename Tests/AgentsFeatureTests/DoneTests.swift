@@ -165,18 +165,18 @@ struct DoneTests {
         #expect(await eventually { row("Rests", in: panel) != nil && stage.button("Clear Done", in: panel) != nil })
         let height = { (name: String) in (row(name, in: panel)?.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue ?? .zero }
         try await stage.settle()
-        #expect(height("Done 6").minY - height("Rests").maxY == ClearDoneButton.height, "right below the last of them, and it has its room")
+        #expect(height("Done 6").minY - height("Rests").maxY == ClearResultsButton.height, "right below the last of them, and it has its room")
         let tall = try #require(shell.surfaces[9]).model.drawnSize.height
         await press("Clear Done", in: panel)
         #expect(await eventually { names == ["Works"] && store.resting.count == 7 && stage.button("Clear Done", in: panel) == nil })
-        #expect(await eventually { shell.surfaces[9]?.model.drawnSize.height == tall - ClearDoneButton.height }, "as many rows, and no button")
+        #expect(await eventually { shell.surfaces[9]?.model.drawnSize.height == tall - ClearResultsButton.height }, "as many rows, and no button")
     }
 }
 
 /// To look at, not a check: NOTCH_PICTURES=<folder>
 @MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["NOTCH_PICTURES"] != nil))
 struct DonePictures {
-    @Test(arguments: ["one", "two", "many", "long", "far", "idle"], [false, true])
+    @Test(arguments: ["one", "two", "many", "long", "far", "idle", "stopped", "stopped-many"], [false, true])
     func done(kind: String, isPage: Bool) async throws {
         for look in ["", "-pointer", "-contrast"] { try await draw(kind, isPage: isPage, look) }
     }
@@ -190,7 +190,7 @@ struct DonePictures {
         let all: [(String, String)] = [("Slow query", "api"), ("Release notes", "docs"), ("Icons", "app"), ("Payments", "shop"), ("Import of last year", "shop"), ("Search", "api"), ("Dark mode", "app")]
         let done = switch kind {
         case "one": Array(all.prefix(1))
-        case "two", "far", "idle": Array(all.prefix(2))
+        case "two", "far", "idle", "stopped": Array(all.prefix(2))
         case "long": [(long, "landing"), ("Slow query", "a-project-with-a-long-name-of-its-own")]
         default: all
         }
@@ -200,6 +200,11 @@ struct DonePictures {
         await store.follow(ListSource(lists: [
             done.map { session($0.0, $0.1, .working, 60, on: server) } + others, done.enumerated().map { session($1.0, $1.1, .idle, Double($0 * 7 + 2), on: server) } + others,
         ], source: source))
+        let causes: [StopCause] = switch kind { case "stopped": [.tooManyRequests]; case "stopped-many": [.tooManyRequests, .signIn, .billing, .other]; default: [] }
+        let stops = TurnStops(), stream = stops.stream()
+        for (place, cause) in causes.enumerated() { stops.tell(TurnStop(session: SessionID(source: source, value: done[place].0), moment: now - Double(place * 7 + 2) * 60, cause: cause)) }
+        _ = stops.stream() // ends the first
+        await store.follow(stream)
         let shell = stage.desk.shell(Surroundings(screens: { stage.world.screens }, pointer: { .zero }, announce: { _ in }), isHovered: look == "-pointer", isContrast: look == "-contrast")
         defer { stage.end(shell) }
         shell.arrange()

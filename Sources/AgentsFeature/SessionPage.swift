@@ -27,17 +27,17 @@ struct SessionPage: View {
 
     /// Only the rows in sight are made. The height is told beforehand, since the hub is as tall as its page.
     private func list(_ rows: [SessionRow]) -> some View {
-        let done = rows.filter { $0.finished != nil }, last = done.count >= ClearDoneButton.least ? done.last?.id : nil
+        let done = ClearResultsButton.results(in: rows), last = ClearResultsButton.title(for: done) == nil ? nil : done.last?.id
         return LazyVStack(spacing: 0) {
             ForEach(rows) { row in
                 VStack(alignment: .trailing, spacing: 0) {
                     SessionEntry(row: row) { store.clear([row]) } action: { open(row.session) }
-                    if row.id == last { ClearDoneButton { store.clear(done) } } // right below what it takes away
+                    if row.id == last { ClearResultsButton(done) { store.clear(done) } } // right below what it takes away
                 }
                 .transition(.opacity)
             }
         }
-        .frame(height: CGFloat(rows.count) * SessionEntry.height + (last == nil ? 0 : ClearDoneButton.height), alignment: .top)
+        .frame(height: CGFloat(rows.count) * SessionEntry.height + (last == nil ? 0 : ClearResultsButton.height), alignment: .top)
         .padding(.vertical, rows.isEmpty ? 0 : 4)
     }
 }

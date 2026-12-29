@@ -1,20 +1,22 @@
 import Core
+import HubStyle
 import NotchShell
 
 /// What agents have to tell the hub.
 extension Glance {
-    /// With a name: whom the user is waited for by, or who has ended last. What ended and was seen since is no news: only the hub still has it.
+    /// With a name: whom the user is waited for by, or who was stopped or has ended last. What was seen since is no news: only the hub still has it.
     init?(rows: [SessionRow]) {
         self.init(rows.filter { $0.finished?.isNews != false }.map(\.status))
+        // The rows come in this order, those that were stopped before those that are done.
         if let row = rows.first(where: { $0.status == .waiting }) ?? rows.first(where: { $0.finished?.isNews == true }), let id = row.noteID {
-            note = Note(id: id, title: row.session.name, state: row.status == .waiting ? "Waiting" : "Done", color: row.status.color, stays: row.status == .waiting)
+            note = Note(id: id, title: row.session.name, state: row.status == .waiting ? "Waiting" : row.status.title, color: row.status.color, stays: row.status == .waiting)
         }
     }
 
     /// The most urgent status speaks for all; `nil` when none has anything to say.
     init?(_ statuses: [SessionRow.Status]) {
         let order: [(SessionRow.Status, Urgency, String, String)] = [
-            (.waiting, .waiting, "waiting for you", "waiting"), (.working, .ongoing, "working", "working"), (.finished, .news, "finished", "done"),
+            (.waiting, .waiting, "waiting for you", "waiting"), (.stopped, .warning, "stopped", "stopped"), (.working, .ongoing, "working", "working"), (.finished, .news, "finished", "done"),
         ]
         for (status, urgency, words, word) in order {
             let count = statuses.count { $0 == status }
@@ -38,8 +40,9 @@ extension SessionRow {
         let name = "\(session.id.source.key) \(session.id.value)", since = session.since.timeIntervalSince1970
         return switch status {
         case .waiting: Happening("waiting \(name)", time: .began(since), .waiting, status.color)
+        case .stopped where finished?.isNews == true: Happening("stopped \(name)", time: .began(since), .failure, Palette.red)
         case .finished where finished?.isNews == true: Happening("finished \(name)", time: .began(since), .news, status.color)
-        case .working, .background, .finished, .idle, .unknown: nil
+        case .working, .background, .stopped, .finished, .idle, .unknown: nil
         }
     }
 }

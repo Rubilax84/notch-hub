@@ -72,6 +72,14 @@ public final class AgentsStore {
         }
     }
 
+    /// Runs for as long as somebody tells of turns that were stopped.
+    public func follow(_ stops: AsyncStream<TurnStop>) async {
+        for await stop in stops {
+            withAnimation(Motion.change) { tracker.stop(stop) }
+            onChange()
+        }
+    }
+
     /// It is not asked any more: what it had to show goes.
     public func forget(_ source: AgentSource) { set(nil, of: source) }
 
@@ -102,7 +110,7 @@ public final class AgentsStore {
 
 public struct SessionRow: Identifiable, Equatable {
     public enum Status: Equatable, CaseIterable, Sendable {
-        case waiting, working, background, finished, idle, unknown
+        case waiting, working, background, stopped, finished, idle, unknown
 
         var rank: Int { Self.allCases.firstIndex(of: self)! }
     }
@@ -134,7 +142,7 @@ public struct SessionRow: Identifiable, Equatable {
         case .waiting: .waiting
         case .working: .working
         case .background: .background
-        case .idle: finished == nil ? .idle : .finished
+        case .idle: finished.map { $0.cause == nil ? .finished : .stopped } ?? .idle
         case .unknown: .unknown
         }
     }

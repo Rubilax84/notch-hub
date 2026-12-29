@@ -56,7 +56,7 @@ struct OthersTile: View {
     let open: (Session) -> Void
 
     var body: some View {
-        let done = rows.filter { $0.finished != nil }, clearsSeveral = done.count >= ClearDoneButton.least
+        let done = ClearResultsButton.results(in: rows), clearsSeveral = ClearResultsButton.title(for: done) != nil
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows) { row in
                 SessionLine(row: row) { clear([row]) } action: { open(row.session) }.transition(.opacity)
@@ -65,9 +65,9 @@ struct OthersTile: View {
                 HStack(spacing: 0) {
                     if let more { Text(more).font(.system(size: 11.5)).foregroundStyle(.quiet).padding(.leading, 46).accessibilityHidden(true) } // the tile says it
                     Spacer(minLength: 0)
-                    if clearsSeveral { ClearDoneButton { clear(done) } }
+                    ClearResultsButton(done) { clear(done) }
                 }
-                .frame(height: ClearDoneButton.height)
+                .frame(height: ClearResultsButton.height)
             }
             NoteLines(notes: notes).accessibilityHidden(true) // the tile says it
         }

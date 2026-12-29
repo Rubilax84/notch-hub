@@ -37,8 +37,8 @@ struct SessionEntry: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(row.status.title)
-                Text(row.time(at: now)).monospacedDigit().foregroundStyle(.quiet)
+                Text(row.status.title).foregroundStyle(row.status == .stopped ? row.status.color : .primary)
+                Text([row.reason, row.time(at: now)].compactMap(\.self).joined(separator: " · ")).monospacedDigit().foregroundStyle(.quiet)
             }
             .fixedSize()
             .modifier(HidesBehindCross())
@@ -47,14 +47,29 @@ struct SessionEntry: View {
 }
 
 /// Takes the results of several sessions away at once: of those that are drawn beside it, and of no others.
-struct ClearDoneButton: View {
+struct ClearResultsButton: View {
     static let height: CGFloat = 24
-    /// For one alone its cross is enough.
-    static let least = 2
+    let title: String
     let action: () -> Void
 
+    /// `nil` where there is no use for it.
+    init?(_ rows: [SessionRow], action: @escaping () -> Void) {
+        guard let title = Self.title(for: rows) else { return nil }
+        (self.title, self.action) = (title, action)
+    }
+
+    /// Those that have one, of all that are drawn beside it.
+    static func results(in rows: some Sequence<SessionRow>) -> [SessionRow] { rows.filter { $0.finished != nil } }
+
+    /// By the words that stand in the rows. For one alone its cross is enough.
+    static func title(for rows: [SessionRow]) -> String? {
+        guard rows.count > 1 else { return nil }
+        let isStopped = rows.contains { $0.status == .stopped }, isDone = rows.contains { $0.status == .finished }
+        return isStopped && isDone ? "Clear Stopped and Done" : isStopped ? "Clear Stopped" : "Clear Done"
+    }
+
     var body: some View {
-        Button("Clear Done", action: action)
+        Button(title, action: action)
             .buttonStyle(QuietButtonStyle())
             .padding(.trailing, 12 - QuietButtonStyle.inset) // the words end where those of the rows do
             .frame(height: Self.height)
@@ -82,7 +97,7 @@ private struct SessionButton<Content: View>: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in // the time goes on
-            let words = "\(row.session.name), \(row.place), \(row.status.title), \(row.time(at: context.date))"
+            let words = [row.session.name, row.place, row.status.title, row.reason, row.time(at: context.date)].compactMap(\.self).joined(separator: ", ")
             if !row.opens {
                 line(at: context.date).accessibilityElement(children: .ignore).accessibilityLabel(words).accessibilityActions { clearAction }
             } else {
