@@ -22,6 +22,8 @@ public final class SocketServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "NotchHub.SocketServer", qos: .userInitiated)
     private let source: any DispatchSourceRead
     private let listener: Socket
+    /// Left once the folder is free for another server.
+    private let holding = DispatchGroup()
     private var connections: [UUID: ServerConnection] = [:]
     private var received: Set<UUID> = []
     private var isStopped = false
@@ -56,10 +58,12 @@ public final class SocketServer: @unchecked Sendable {
         (events, continuation) = AsyncStream.makeStream()
         source = DispatchSource.makeReadSource(fileDescriptor: listener.descriptor, queue: queue)
         // The lock goes last: until then nobody else may touch the socket's file.
-        source.setCancelHandler { [listener] in
+        holding.enter()
+        source.setCancelHandler { [listener, holding] in
             listener.close()
             try? folder.removeStaleSocket()
             close(lock)
+            holding.leave()
         }
         source.setEventHandler { [weak self] in self?.welcome() }
         source.activate()
@@ -67,8 +71,21 @@ public final class SocketServer: @unchecked Sendable {
 
     deinit { tearDown() }
 
+    /// Over on return: nothing more is told of, and the folder is free. It waits for the queue, so it is not for the handler of a cancellation.
     public func stop() {
         queue.sync { tearDown() }
+        holding.wait()
+    }
+
+    /// Gives each event to `take`, one after the other, until the task is cancelled. Then the server is stopped, and that is over on return.
+    public func serve(_ take: (ServerEvent) async -> Void) async {
+        await withTaskCancellationHandler {
+            for await event in events { await take(event) }
+        } onCancel: {
+            // Never `stop`: the runtime holds the task meanwhile, and the queue may be about to wake that very task with what became of a reply.
+            queue.async { self.tearDown() }
+        }
+        stop() // here nobody holds the task
     }
 
     private func tearDown() {

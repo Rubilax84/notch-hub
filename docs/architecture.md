@@ -154,7 +154,7 @@ flowchart TD
 | `HookRequests` | Take in what `notch-hook` brings, and send the answer back | agents share more or less of the hook | which agents there are, views |
 | `CodexAdapter`, `AntigravityAdapter` | Translate the files in which each keeps its sessions, and Codex's requests ([integrations.md](integrations.md)) | that app changes a format | each other, views |
 | `SystemWatch` | Tell when files change and processes end, which programs run and what they hold open | macOS changes | any agent, views |
-| `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
+| `Transport` | Carry framed bytes over a Unix socket and check the peer. What runs in an `onCancel` or `onTermination` never waits for a queue or for a lock under which somebody is woken: the runtime holds the task meanwhile, and both would wait for ever. So `SocketServer.serve` stops from a cancellation without waiting, and is over when it returns | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
 | `RemoteHosts` | Requests and sessions from another computer: the messages, one connection, keeping it up; the ports for lines, commands and setting up ([remote-sessions.md](remote-sessions.md)) | the messages or the rules of connecting change | `ssh`, programs, any agent, views |
 | `ServerSetup` | Put the helper on a server and have the agents there take in the plugin, or take all of it away ([remote-sessions.md](remote-sessions.md)) | what is put there changes | `ssh`, any agent, views |

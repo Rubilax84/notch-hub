@@ -12,19 +12,15 @@ public struct SocketDoor: ClientDoor {
         guard let server = try? SocketServer(in: folder, asksSigner: true) else { return }
         // Side by side: one that waits for a press keeps nobody else waiting. Who hangs up no longer waits.
         var answering: [UUID: Task<Void, Never>] = [:]
-        await withTaskCancellationHandler {
-            for await event in server.events {
-                switch event {
-                case .received(let connection, let payload):
-                    answering[connection.id] = Task {
-                        let reply = await Self.reply(to: payload, from: connection.signer, answer)
-                        _ = await connection.reply(ClientWire.write(reply))
-                    }
-                case .closed(let id): answering.removeValue(forKey: id)?.cancel()
+        await server.serve { event in
+            switch event {
+            case .received(let connection, let payload):
+                answering[connection.id] = Task {
+                    let reply = await Self.reply(to: payload, from: connection.signer, answer)
+                    _ = await connection.reply(ClientWire.write(reply))
                 }
+            case .closed(let id): answering.removeValue(forKey: id)?.cancel()
             }
-        } onCancel: {
-            server.stop()
         }
         answering.values.forEach { $0.cancel() }
     }

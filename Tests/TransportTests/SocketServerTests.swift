@@ -43,6 +43,23 @@ private final class Shortage: Sendable {
     }
 }
 
+/// Holds the queue of a server from the next client on, until a test lets go of it.
+private final class HeldQueue: Sendable {
+    private let release = DispatchSemaphore(value: 0)
+    private let state = Mutex((isArmed: false, isHeld: false))
+    var isHeld: Bool { state.withLock { $0.isHeld } }
+    func arm() { state.withLock { $0.isArmed = true } }
+    func letGo() { release.signal() }
+    func accept(_ listener: Socket) -> Socket.Accepted {
+        let holds = state.withLock { state in
+            if state.isArmed { state = (false, true); return true }
+            return false
+        }
+        if holds { release.wait() }
+        return listener.accept()
+    }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct SocketServerTests {
     private let scratch: ScratchFolder
@@ -330,5 +347,45 @@ struct SocketServerTests {
         #expect(client.socket.write(Data([1])) == 0)
         accepted.close()
         #expect(client.socket.write(Data([1])) == nil)
+    }
+
+    /// The runtime holds the task while it cancels it, and the queue needs the task to bring it what it waits for: to wait for the queue then is to wait for ever.
+    @Test func aCancellationDoesNotWaitForTheQueue() async throws {
+        let queue = HeldQueue(), server = try SocketServer(in: folder, limits: .init(), accept: queue.accept), replies = Mutex(0)
+        let serving = Task {
+            await server.serve { event in
+                guard case .received(let connection, _) = event else { return }
+                queue.arm()
+                _ = try? RawClient(folder) // it holds the queue
+                _ = await eventually { queue.isHeld }
+                replies.withLock { $0 += 1 }
+                _ = await connection.reply(Data("yes".utf8))
+            }
+        }
+        let client = try RawClient(folder)
+        defer { client.socket.close() }
+        _ = client.socket.write(try request())
+        #expect(await eventually { replies.withLock { $0 } == 1 })
+        try await Task.sleep(for: .milliseconds(50)) // the reply is under way
+        let isCancelled = Mutex(false)
+        Thread.detachNewThread { // on its own: a test that hangs tells nothing
+            serving.cancel()
+            isCancelled.withLock { $0 = true }
+        }
+        let wasPrompt = await eventually { isCancelled.withLock { $0 } }
+        queue.letGo()
+        try #require(wasPrompt, "it waits for the queue")
+        await serving.value
+        #expect(await client.hasBeenHungUpOn())
+    }
+
+    /// A plugin is switched off and on again.
+    @Test func whoeverServesNextFindsTheFolderFree() async throws {
+        for round in 0..<200 {
+            let server = try #require(try? SocketServer(in: folder), "round \(round)"), serving = Task { await server.serve { _ in } }
+            if round % 2 == 0 { try await Task.sleep(for: .milliseconds(1)) }
+            serving.cancel()
+            await serving.value
+        }
     }
 }

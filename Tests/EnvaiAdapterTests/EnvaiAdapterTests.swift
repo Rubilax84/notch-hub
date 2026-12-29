@@ -36,6 +36,52 @@ struct EnvaiListingTests {
     func anotherFormatIsNone(text: String) { #expect(EnvaiListing(Data(text.utf8)) == nil) }
 }
 
+/// Runs the work of a task, and tells a test at the moment some is brought, on the very thread that brings it.
+private final class WatchedExecutor: TaskExecutor {
+    private let queue = DispatchQueue(label: "WatchedExecutor")
+    private let onWork = Mutex<(@Sendable () -> Void)?>(nil)
+    func watch(_ look: (@Sendable () -> Void)?) { onWork.withLock { $0 = look } }
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job), look = onWork.withLock { $0 }
+        look?()
+        queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct StartDeskTests {
+    private struct Line: Connection {
+        let id = UUID()
+        func reply(_ payload: Data) async -> WriteOutcome { .nothing }
+        func close() {}
+    }
+
+    /// While a task is cancelled the runtime holds it, and `leave` wants the desk. So nobody may hold the desk and want the task, as whoever wakes it does.
+    @Test func whoeverListensIsWokenWithoutHoldingTheDesk() async throws {
+        let desk = StartDesk(), executor = WatchedExecutor(), looks = Mutex([Bool]()), heard = Counter(), line = Line()
+        let starts = desk.starts()
+        let listening = Task(executorPreference: executor) { for await _ in starts { heard.add() } }
+        try await Task.sleep(for: .milliseconds(50)) // it waits
+        executor.watch {
+            let isFree = DispatchSemaphore(value: 0)
+            Thread.detachNewThread { desk.closed(UUID()); isFree.signal() }
+            let answer = isFree.wait(timeout: .now() + 1) == .success
+            looks.withLock { $0.append(answer) }
+        }
+        #expect(desk.takes(StoppedStart(id: line.id, agent: "Claude", folder: "~", files: []), on: line))
+        #expect(await eventually { heard.count == 1 })
+        try await Task.sleep(for: .milliseconds(50))
+        desk.closed(line.id)
+        #expect(await eventually { heard.count == 2 })
+        executor.watch(nil)
+        listening.cancel()
+        await listening.value
+        let all = looks.withLock { $0 }
+        #expect(all.count >= 2 && all.allSatisfy(\.self), "\(all)")
+        #expect(!desk.takes(StoppedStart(id: line.id, agent: "Claude", folder: "~", files: []), on: line), "nobody listens any more")
+    }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct AskingDoorTests {
     private let scratch: ScratchFolder

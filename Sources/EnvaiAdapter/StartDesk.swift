@@ -4,6 +4,8 @@ import Synchronization
 import Transport
 
 /// The one start that waits for the user, with the line on which envai waits for the answer.
+///
+/// The listener is told only after the state is let go of: to tell it wakes its task, and when that task is being cancelled, `leave` waits for the state.
 final class StartDesk: Sendable {
     private struct State {
         var listener: AsyncStream<StartEvent>.Continuation?
@@ -21,21 +23,23 @@ final class StartDesk: Sendable {
 
     /// Whether it is asked about. A second one is not: nobody can read two cards, and envai then stops the start by itself.
     func takes(_ start: StoppedStart, on connection: any Connection) -> Bool {
-        state.withLock { state in
-            guard let listener = state.listener, state.waiting == nil else { return false }
+        let listener = state.withLock { state -> AsyncStream<StartEvent>.Continuation? in
+            guard let listener = state.listener, state.waiting == nil else { return nil }
             state.waiting = connection
-            listener.yield(.asks(start))
-            return true
+            return listener
         }
+        listener?.yield(.asks(start))
+        return listener != nil
     }
 
     /// Whoever was on this line has hung up.
     func closed(_ id: UUID) {
-        state.withLock { state in
-            guard state.waiting?.id == id else { return }
+        let listener = state.withLock { state -> AsyncStream<StartEvent>.Continuation? in
+            guard state.waiting?.id == id else { return nil }
             state.waiting = nil
-            state.listener?.yield(.over(id))
+            return state.listener
         }
+        listener?.yield(.over(id))
     }
 
     func answer(_ id: UUID, with text: String) async {

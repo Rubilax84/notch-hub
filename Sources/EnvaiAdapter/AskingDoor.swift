@@ -45,20 +45,16 @@ final class AskingDoor: Sendable {
     func answer(onNotice: @escaping @Sendable () -> Void) async {
         guard let server = try? SocketServer(in: folder) else { return }
         state.withLock { $0.isOpen = true }
-        await withTaskCancellationHandler {
-            for await event in server.events {
-                switch event {
-                case .closed(let id): desk.closed(id)
-                case .received(let connection, let payload):
-                    switch await answer(to: payload, from: connection, onNotice) {
-                    case .now(let answer): _ = await connection.reply(Data(answer.utf8))
-                    case .later: break
-                    case .none: connection.close()
-                    }
+        await server.serve { event in
+            switch event {
+            case .closed(let id): desk.closed(id)
+            case .received(let connection, let payload):
+                switch await answer(to: payload, from: connection, onNotice) {
+                case .now(let answer): _ = await connection.reply(Data(answer.utf8))
+                case .later: break
+                case .none: connection.close()
                 }
             }
-        } onCancel: {
-            server.stop()
         }
         state.withLock { $0.isOpen = false }
     }
