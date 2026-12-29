@@ -49,6 +49,10 @@ public final class AgentsStore {
         return mine.isEmpty || mine.contains { if case .failing = $0 { true } else { false } } ? nil : false
     }
 
+    /// Whether an agent does something now, here or on a server, also in a session that the list leaves out, or a command it has started still runs.
+    /// One that waits for the user does nothing until they come.
+    public var isAtWork: Bool { tracker.sessions.contains { $0.activity == .working || $0.activity == .background } }
+
     func hasWindow(_ session: Session) -> Bool { windows.has(session) }
     /// A click did not find its window. That is said until it was seen, and it is no button any more.
     var missed: Session? { windows.missed }

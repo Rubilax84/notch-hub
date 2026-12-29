@@ -1,4 +1,6 @@
 import AppKit
+import HubKit
+import KeepAwake
 import LoadCore
 @testable import LoadFeature
 @testable import NotchShell
@@ -20,10 +22,28 @@ struct LoadPictures {
         return isOnDisplay ? NSScreen.screens.compactMap { Screen($0, windows: []) }.first { $0.camera != nil } ?? outside : outside
     }()
 
-    @Test(arguments: ["calm", "awaited", "choking", "hot", "choking-closed", "page", "awaited-page", "choking-page", "hottest-page", "public-only", "public-only-page", "nothing", "nothing-page"])
+    /// What is chosen, whether an agent works, and the battery where the Mac runs on it.
+    private nonisolated static let awake: [String: (choice: AwakeChoice, isAtWork: Bool?, battery: Int?)] = [
+        "awake": (.always, false, nil), "awake-contrast": (.always, false, nil), "choking-awake": (.always, false, nil), "choking-half-awake": (.always, false, nil), "half-awake": (.always, false, nil), "nothing-half-awake": (.always, false, nil), "awake-page": (.always, false, nil), "awake-contrast-page": (.always, false, nil),
+        "awake-agents-page": (.whileWorking, true, nil), "awake-no-agent": (.whileWorking, false, nil), "awake-no-agent-page": (.whileWorking, false, nil), "awake-no-sessions-page": (.whileWorking, nil, nil),
+        "awake-low": (.always, true, 12), "awake-low-page": (.always, true, 12), "awake-refused-page": (.always, true, nil), "choking-awake-page": (.always, false, nil),
+    ]
+    private static let agents = WorkWords(
+        choice: "While Agents Work", presence: "an agent is at work", absence: "No agent is at work", silence: "Needs Sessions, which is off in Settings"
+    )
+
+    /// So that the tile is as narrow as it mostly is.
+    private var neighbour: HubModule {
+        HubModule(id: .init("beside"), name: "Beside", changes: ModuleChanges(), run: {}, section: ModuleSection(tiles: { [ModuleTile(id: "a", width: .half, tint: .warning) { _ in Color.clear }] }))
+    }
+
+    @Test(arguments: ["calm", "awaited", "choking", "hot", "choking-closed", "page", "awaited-page", "choking-page", "hottest-page", "public-only", "public-only-page", "nothing", "nothing-page"] + Array(awake.keys).sorted())
     func section(kind: String) async throws {
-        let bench = Bench(), middle = CGPoint(x: inner.frame.midX, y: inner.frame.midY), inner = inner
-        let shell = bench.shell(Surroundings(screens: { [inner] }, pointer: { middle }, announce: { _ in }))
+        let wish = Self.awake[kind], bench = Bench(work: FakeWork(wish.map(\.isAtWork) ?? false, words: Self.agents)), middle = CGPoint(x: inner.frame.midX, y: inner.frame.midY), inner = inner
+        if let wish { bench.choice = wish.choice } // before the module is made
+        let shell = bench.shell(Surroundings(screens: { [inner] }, pointer: { middle }, announce: { _ in }), isContrast: kind.contains("contrast"), beside: kind.contains("half") ? [neighbour] : [])
+        if let battery = wish?.battery { bench.power.say(onMains: false, battery) }
+        bench.blocker.refuses = kind.contains("refused")
         shell.arrange()
         defer { shell.surfaces.values.forEach { $0.remove() } }
         while bench.strain.told.listening == 0 { try await Task.sleep(for: .milliseconds(5)) }

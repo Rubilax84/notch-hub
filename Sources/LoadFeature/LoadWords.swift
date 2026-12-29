@@ -82,9 +82,9 @@ extension LoadSample {
     var silence: String? { dials().isEmpty && innerDials().isEmpty && jobs == .missing ? "It tells no figures" : nil }
 
     /// The tile in words, for VoiceOver.
-    func spoken(strain: Strain?, locale: Locale = .current) -> String {
+    func spoken(strain: Strain?, isAwake: Bool = false, locale: Locale = .current) -> String {
         let figures = dials(locale: locale).filter { $0.line.text != Line.awaited }.map { "\($0.line.title) \($0.line.text)" }
-        return ([strain?.title ?? "Mac"] + figures + [jobs.value?.first?.spoken(locale: locale), silence].compactMap { $0 }).joined(separator: ", ")
+        return ([strain?.title ?? "Mac"] + figures + [jobs.value?.first?.spoken(locale: locale), silence, isAwake ? "Kept awake" : nil].compactMap { $0 }).joined(separator: ", ")
     }
 
     private func line<Value>(_ title: String, _ figure: Figure<Value>, _ words: (Value) -> String?) -> Line? {

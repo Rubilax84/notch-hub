@@ -1,4 +1,5 @@
 import HubStyle
+import KeepAwake
 import LoadCore
 import SwiftUI
 
@@ -6,6 +7,7 @@ import SwiftUI
 struct LoadTile: View {
     let store: LoadStore
     let strain: StrainStore
+    let awake: AwakeKeeper
     private static let wave: CGFloat = 50, foot: CGFloat = 31, height: CGFloat = 150
 
     /// Its squares are as large as those on the page, also where the tile has a row to itself.
@@ -24,14 +26,18 @@ struct LoadTile: View {
                 .background { grid }
                 .padding(.bottom, Self.foot)
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 4) {
+                HStack(spacing: 0) {
                     TileHead(strain.shown?.symbol ?? "cpu.fill", strain.shown?.name ?? "Mac", colors[0])
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 4) // more, and half a tile cuts "Mac is overloaded" beside three digits
                     if let heat = dials.first(where: { $0.kind == .heat }) { Pill(heat.kind.symbol, heat.line.text, Palette.orange) }
                 }
                 .frame(height: 21)
-                if dials.contains(where: { $0.kind == .processor }) { PercentText(share: sample.processor.value) }
-                if let silence = sample.silence { Text(silence).font(.system(size: 11.5)).foregroundStyle(.quiet) }
+                HStack { // the row above is full while the Mac chokes
+                    if dials.contains(where: { $0.kind == .processor }) { PercentText(share: sample.processor.value) }
+                    if let silence = sample.silence { Text(silence).font(.system(size: 11.5)).foregroundStyle(.quiet) }
+                    Spacer(minLength: 0)
+                    if awake.state.isHeld { Image(systemName: AwakeTile.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(.quiet) }
+                }
                 Spacer(minLength: 0)
                 if let job = sample.jobs.value?.first { Culprit(job: job) }
             }

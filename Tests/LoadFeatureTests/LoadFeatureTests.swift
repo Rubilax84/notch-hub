@@ -75,6 +75,8 @@ struct StrainStoreTests {
         bench.strain.told.finish()
         bench.use.told.finish()
         bench.load.told.finish()
+        bench.power.finish()
+        bench.work.finish()
         await run.value
     }
 }
@@ -222,7 +224,7 @@ struct LoadModuleTests {
 
     @Test func endsWhenCancelledWhileItWaits() async {
         let bench = Bench()
-        #expect(await ModuleContract.endsWhenCancelled(.load(from: FakeLoad(), uses: FakeUse(), strains: FakeStrain())))
+        #expect(await ModuleContract.endsWhenCancelled(.load(from: FakeLoad(), uses: FakeUse(), strains: FakeStrain(), awake: bench.awake)))
         let run = Task { [module = bench.module] in await module.run() }
         #expect(await eventually { bench.strain.told.listening == 1 })
         bench.strain.told.say(StrainSigns(load: 4))
@@ -298,6 +300,7 @@ struct LoadWordsTests {
             == "Mac, Processor 38%, Heat 74°, Memory 21 GB, Power 16 W, swift-test, notch-hub, 2.4 cores")
         #expect(LoadSample.expected.spoken(strain: .heat, locale: locale) == Strain.heat.title)
         #expect(LoadSample().spoken(strain: nil, locale: locale) == "Mac, It tells no figures")
+        #expect(LoadSample().spoken(strain: nil, isAwake: true, locale: locale) == "Mac, It tells no figures, Kept awake")
     }
 
     @Test func onlyAMacThatTellsNothingAtAllIsSaidToBeSilent() {
@@ -376,7 +379,7 @@ struct LoadLookTests {
     }
 
     @Test func wordsCanBeReadOnItsTiles() {
-        let bench = Bench(), tile = ModuleTile.load(bench.loadStore, bench.strainStore).tint
+        let bench = Bench(), tile = ModuleTile.load(bench.loadStore, bench.strainStore, bench.awake).tint
         #expect(tile == Tint(Palette.cyan, Palette.blue))
         for color in [Palette.cyan, .white] { #expect(Contrast.least(color, on: tile) >= Contrast.enough) }
         #expect(Contrast.leastQuiet(on: tile) >= Contrast.enough)

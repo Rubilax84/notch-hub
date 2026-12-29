@@ -10,6 +10,7 @@ import Core
 import HookRequests
 @testable import HubKit
 import HubStyle
+import KeepAwake
 import Limits
 @testable import LinkFeature
 import LimitsFeature
@@ -176,7 +177,9 @@ private final class Cast {
             sessions: sessions, requests: requests, changes: agentChanges, isAnsweringOff: kind == .everything, open: { _ in true }, run: { await requests.follow() }
         )
         let loadChanges = ModuleChanges(), clock = clock
-        let loadModule = HubModule.load(LoadStore(Source(load), uses: NoUse(), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, changes: loadChanges)
+        let work = FakeWork(true, words: AgentWork(running: RunningSessions()) { true }.words)
+        let awake = AwakeKeeper([.busy, .everything, .mac].contains(kind) ? .whileWorking : .off, save: { _ in }, power: FakePower(), work: work, blocker: FakeBlocker())
+        let loadModule = HubModule.load(LoadStore(Source(load), uses: NoUse(), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, awake, changes: loadChanges)
         let codeChanges = ModuleChanges(), envaiChanges = ModuleChanges(), projects = Projects(kind)
         let code = CodeStore(hosts: { projects.map { [$0] } ?? [] }, news: NoNews()) { codeChanges.tell() }
         var all = kind == .always ? [] : kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges, needs: "") { _ in true }]

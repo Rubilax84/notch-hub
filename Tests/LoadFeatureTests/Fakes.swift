@@ -1,9 +1,11 @@
 import Foundation
 import HubKit
+import KeepAwake
 import LoadCore
 @testable import LoadFeature
 @testable import NotchShell
 import SwiftUI
+import TestSupport
 
 /// Says what the test tells it to, to everybody who listens, and counts them.
 final class Telling<Value: Sendable>: @unchecked Sendable { // behind the lock
@@ -51,6 +53,10 @@ final class Bench {
     private(set) var now = SuspendingClock.now, wallNow = ContinuousClock.now
     /// What the store asked to wait for; ends when the test says so.
     private(set) var waits: [Duration] = []
+    let power = FakePower(), blocker = FakeBlocker(), work: FakeWork
+    private(set) lazy var awake = AwakeKeeper(choice, save: { [unowned self] in choice = $0 }, power: power, work: work, blocker: blocker)
+    /// As the settings have it.
+    var choice = AwakeChoice.off
     private var wakers: [CheckedContinuation<Void, Never>] = []
     private(set) var told = 0
     private(set) lazy var loadStore = LoadStore(load, uses: use, now: { [unowned self] in wallNow })
@@ -58,7 +64,9 @@ final class Bench {
         told += 1
         changes.tell()
     }
-    private(set) lazy var module = HubModule.load(loadStore, strainStore, changes: changes)
+    private(set) lazy var module = HubModule.load(loadStore, strainStore, awake, changes: changes)
+
+    init(work: FakeWork = FakeWork()) { self.work = work }
 
     private func sleep(_ time: Duration) async {
         waits.append(time)
@@ -75,10 +83,10 @@ final class Bench {
         wakers = []
     }
 
-    func shell(_ surroundings: Surroundings) -> NotchShell<AnyView> {
-        let hub = ModuleHub([module])
+    func shell(_ surroundings: Surroundings, isContrast: Bool = false, beside neighbours: [HubModule] = []) -> NotchShell<AnyView> {
+        let hub = ModuleHub([module] + neighbours)
         let shell = NotchShell(signal: hub.signal, surroundings: surroundings, onClose: { hub.seen() }) { page, dismiss in
-            AnyView(HubView(hub: hub, page: page, dismiss: dismiss))
+            AnyView(HubView(hub: hub, page: page, dismiss: dismiss).environment(\._colorSchemeContrast, isContrast ? .increased : .standard))
         }
         hub.start { shell.show($0) }
         return shell

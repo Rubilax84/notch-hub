@@ -30,7 +30,9 @@ let package = Package(
         .target(name: "AgentsFeature", dependencies: ["Core", "HubKit", "HubStyle", "NotchShell", "VisibleText"]),
         .target(name: "LoadCore", dependencies: ["VisibleText"]),
         .target(name: "MacLoad", dependencies: ["LoadCore"]),
-        .target(name: "LoadFeature", dependencies: ["LoadCore", "HubKit", "HubStyle", "NotchShell"]),
+        .target(name: "KeepAwake"),
+        .target(name: "MacPower", dependencies: ["KeepAwake"]),
+        .target(name: "LoadFeature", dependencies: ["KeepAwake", "LoadCore", "HubKit", "HubStyle", "NotchShell"]),
         .target(name: "Limits", dependencies: ["VisibleText"]),
         .target(name: "Programs"),
         .target(name: "ClaudeProgram", dependencies: ["Programs"]),
@@ -62,7 +64,7 @@ let package = Package(
             name: "NotchHub",
             dependencies: [
                 "Core", "ClaudeAdapter", "CodexAdapter", "AntigravityAdapter", "Transport", "NotchShell", "HubKit", "HubStyle", "SettingsWindow", "AgentsFeature",
-                "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature", "MacLoad", "LoadFeature",
+                "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature", "MacLoad", "LoadFeature", "KeepAwake", "MacPower",
                 "CodeHosts", "GitHubCode", "GitLabCode", "MacNews", "CodeFeature",
                 "EnvaiAdapter", "QuarantineFeature", "Activities", "ClientGateway", "ActivitiesFeature",
                 "HookRequests", "AgentLink", "CodexLink", "ClaudeProgram", "ClaudeLink", "LinkFeature", "UpdateFeature", "SparkleUpdates", "RemoteHosts", "ServerSetup", "SSHLine",
@@ -81,7 +83,7 @@ let package = Package(
             name: "UpdateProbe", dependencies: [.product(name: "Sparkle", package: "Sparkle")],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path"])]
         ),
-        .target(name: "TestSupport", dependencies: ["Core", "SystemWatch", "HubKit", "HubStyle", "NotchShell"], path: "Tests/Support"),
+        .target(name: "TestSupport", dependencies: ["Core", "KeepAwake", "SystemWatch", "HubKit", "HubStyle", "NotchShell"], path: "Tests/Support"),
         .testTarget(name: "ActivitiesTests", dependencies: ["Activities"]),
         .testTarget(name: "ClientGatewayTests", dependencies: ["Activities", "ClientGateway", "Transport", "TestSupport", "notch-hub"]),
         .testTarget(name: "ActivitiesFeatureTests", dependencies: ["Activities", "ActivitiesFeature", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
@@ -96,7 +98,7 @@ let package = Package(
         .testTarget(name: "AntigravityAdapterTests", dependencies: ["AntigravityAdapter", "SystemWatch", "Core", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "notch-hook-claude", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "notch-hook-claude", "Activities", "ActivitiesFeature", "ClaudeAdapter", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "UpdateFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature", "RemoteHosts", "SSHLine",
+            "NotchHub", "notch-hook", "notch-hook-claude", "Activities", "ActivitiesFeature", "ClaudeAdapter", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "UpdateFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "KeepAwake", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature", "RemoteHosts", "SSHLine",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow", "TestSupport"]),
@@ -105,7 +107,9 @@ let package = Package(
         .testTarget(name: "AgentsFeatureTests", dependencies: ["AgentsFeature", "TestSupport", "VisibleText"]),
         .testTarget(name: "LoadCoreTests", dependencies: ["LoadCore"]),
         .testTarget(name: "MacLoadTests", dependencies: ["MacLoad", "LoadCore", "TestSupport"]),
-        .testTarget(name: "LoadFeatureTests", dependencies: ["LoadFeature", "LoadCore", "MacLoad", "TestSupport"]),
+        .testTarget(name: "KeepAwakeTests", dependencies: ["KeepAwake", "TestSupport"]),
+        .testTarget(name: "MacPowerTests", dependencies: ["MacPower", "KeepAwake", "TestSupport"]),
+        .testTarget(name: "LoadFeatureTests", dependencies: ["LoadFeature", "KeepAwake", "LoadCore", "MacLoad", "TestSupport"]),
         .testTarget(name: "LimitsTests", dependencies: ["Limits"]),
         .testTarget(name: "LimitSourcesTests", dependencies: [
             "Limits", "Programs", "ClaudeProgram", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "TestSupport",

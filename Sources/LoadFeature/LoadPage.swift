@@ -1,12 +1,14 @@
 import HubStyle
+import KeepAwake
 import LoadCore
 import NotchShell
 import SwiftUI
 
-/// Four dials, the last minute, the dials behind the first, and the heaviest jobs.
+/// Four dials, the last minute, the dials behind the first, the heaviest jobs, and whether the Mac may fall asleep.
 struct LoadPage: View {
     let store: LoadStore
     let strain: StrainStore
+    let awake: AwakeKeeper
 
     var body: some View {
         let sample = store.sample ?? .expected, dials = sample.dials(), innerDials = sample.innerDials()
@@ -19,6 +21,7 @@ struct LoadPage: View {
             if let silence = sample.silence {
                 Text(silence).font(.system(size: 12)).foregroundStyle(.quiet).padding(12).onTile(DialRow.tint)
             }
+            AwakeTile(keeper: awake)
         }
         .task { await store.look() }
     }

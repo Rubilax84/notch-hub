@@ -49,7 +49,7 @@ struct Cost {
         try await measure("open, no module")
         bare.surfaces.values.forEach { $0.remove() }
 
-        let (full, hub) = shell([.load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource())])
+        let (full, hub) = shell([.load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource(), awake: Bench().awake)])
         try await measure("closed")
         full.surfaces.values.forEach { $0.handle(.clicked) }
         try await measure("open")

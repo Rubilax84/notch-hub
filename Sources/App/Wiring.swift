@@ -1,5 +1,6 @@
 import HubKit
 import HubStyle
+import KeepAwake
 import LoadFeature
 import MacLoad
 import SSHLine
@@ -16,8 +17,8 @@ extension [Plugin] {
                 make: { .agents(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences, servers, running) },
                 willEnd: { engine.gate.set(.drawn, false) } // before the cards are gone from the screen
             ),
-            Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory.") {
-                .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource())
+            Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory. It can keep the Mac awake.") {
+                .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource(), awake: AwakeKeeper(preferences, running))
             },
             Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much of their limits Claude, Codex and Antigravity have used.") { .limits() },
             Plugin(id: "envai", name: "envai", symbol: "shield.lefthalf.filled", color: Palette.yellow, summary: "What envai keeps away from your agents.") {
