@@ -72,8 +72,8 @@ struct ClaudeQuestionTests {
     }
 
     @Test func whatIsHiddenInADescriptionIsSpelledOut() throws {
-        let request = read("AskUserQuestion", #"{"questions":[{"question":"q","header":"a\nb—","options":[{"label":"x","description":"1–\n\u202e2"},{"label":"y","description":""}],"multiSelect":false}]}"#)
-        #expect(try questions(request)[0].topic == "a⟨U+000A⟩b—" && questions(request)[0].options[0].detail == "1–\n⟨U+202E⟩2")
+        let request = read("AskUserQuestion", #"{"questions":[{"question":"q","header":"a\nb–","options":[{"label":"x","description":"1–\n\u202e2"},{"label":"y","description":""}],"multiSelect":false}]}"#)
+        #expect(try questions(request)[0].topic == "a⟨U+000A⟩b–" && questions(request)[0].options[0].detail == "1–\n⟨U+202E⟩2")
     }
 
     /// Whoever chooses could not know which of the two it is.

@@ -25,7 +25,7 @@ struct PlanLineTests {
         ("`a ** b` ** c", [Piece(text: "`", look: .mark), Piece(text: "a ** b", look: .code), Piece(text: "`", look: .mark), Piece(text: " ** c", look: .plain)]),
         ("# a", [Piece(text: "#", look: .mark), Piece(text: " a", look: .plain)]), ("- a", [Piece(text: "a", look: .plain)]),
         ("[a](https://b.c)", [Piece(text: "[a](https://b.c)", look: .plain)]), ("<b>*a*</b>", [Piece(text: "<b>*a*</b>", look: .plain)]),
-        ("a ` b", [Piece(text: "a ` b", look: .plain)]), ("a ** b", [Piece(text: "a ** b", look: .plain)]), ("2 ** 3 ** 4", [Piece(text: "2 ** 3 ** 4", look: .plain)]), ("**a **", [Piece(text: "**a **", look: .plain)]),
+        ("a ` b", [Piece(text: "a ` b", look: .plain)]), ("a ** b", [Piece(text: "a ** b", look: .plain)]), ("2 ** 3 ** 4", [Piece(text: "2 ** 3 ** 4", look: .plain)]), ("**a **", [Piece(text: "**a **", look: .plain)]), ("** a**", [Piece(text: "** a**", look: .plain)]),
         ("****", [Piece(text: "****", look: .plain)]), ("   ", [Piece(text: "   ", look: .plain)]), ("", []),
         ("``a``", [Piece(text: "`", look: .plain), Piece(text: "`", look: .mark), Piece(text: "a", look: .code), Piece(text: "`", look: .mark), Piece(text: "`", look: .plain)]),
     ] as [(String, [PlanLine.Piece])])

@@ -78,13 +78,11 @@ struct PlanLine: Equatable {
     /// Code between backticks and strong words between pairs of stars, where both ends are there.
     private static func pieces(of text: Substring) -> [Piece] {
         var pieces: [Piece] = [], plain = text.startIndex, place = text.startIndex
-        // Once looked for in vain, an end is not looked for again: a line of nothing but beginnings would take ever longer.
-        var missing: Set<String> = []
         while place < text.endIndex {
             let mark = text[place] == "`" ? "`" : text[place...].hasPrefix("**") ? "**" : ""
-            guard !mark.isEmpty, !missing.contains(mark) else { place = text.index(after: place); continue }
+            guard !mark.isEmpty else { place = text.index(after: place); continue }
             let start = text.index(place, offsetBy: mark.count)
-            guard let end = text[start...].firstRange(of: mark) else { missing.insert(mark); place = start; continue }
+            guard let end = text[start...].firstRange(of: mark) else { place = start; continue }
             let inner = text[start..<end.lowerBound]
             guard let first = inner.first, mark == "`" || first != " " && inner.last != " " else { place = start; continue }
             pieces += piece(text[plain..<place], .plain) + piece(text[place..<start], .mark) + piece(inner, mark == "`" ? .code : .strong) + piece(text[end], .mark)
