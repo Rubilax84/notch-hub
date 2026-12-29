@@ -114,6 +114,26 @@ struct PreferencesTests {
         #expect(next.take([waits], isSeen: false) == nil)
     }
 
+    @Test func whatHasEndedAndWhatOfItWasPutAwayIsKeptAndIsNoChoice() {
+        func session(_ name: String, _ activity: Session.Activity) -> Session {
+            Session(id: SessionID(source: .test, value: name), name: name, folder: URL(filePath: "/work"), activity: activity, since: Date(timeIntervalSince1970: activity == .idle ? 1_798_391_700.25 : 1_798_391_000), processID: 1)
+        }
+        let first = Preferences(shelf.defaults)
+        var tracker = SessionTracker(marks: first.turnMarks)
+        for activity in [Session.Activity.working, .idle] { tracker.update([session("Checkout", activity), session("Landing", activity)]) }
+        #expect(tracker.finished.isEmpty == false)
+        tracker.clear(session("Landing", .idle).id, ended: session("Landing", .idle).since)
+        let written = String(decoding: shelf.defaults.data(forKey: "finishedTurns") ?? Data(), as: UTF8.self)
+        #expect(!written.isEmpty && !written.contains("Checkout") && !written.contains("Claude") && Preferences(shelf.defaults).isUntouched)
+        var next = SessionTracker(marks: Preferences(shelf.defaults).turnMarks)
+        next.update([session("Checkout", .idle), session("Landing", .idle)])
+        #expect(next.finished.keys.map(\.value) == ["Checkout"])
+        shelf.defaults.set("x", forKey: "finishedTurns")
+        next = SessionTracker(marks: Preferences(shelf.defaults).turnMarks)
+        next.update([session("Checkout", .idle)])
+        #expect(next.finished.isEmpty, "what makes no sense is nothing")
+    }
+
     /// As 0.5.1 has written them.
     @Test func theSettingsOfAnEarlierVersionAreRead() {
         for (key, value) in ["answersFromNotch": false, "showsBackgroundSessions": true, "showsIdleSessions": true, "capsule": "whenNeeded", "pluginsOff": ["code"], "offersOff": ["codex"]] as [String: Any] {

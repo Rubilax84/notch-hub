@@ -1,3 +1,4 @@
+import Core
 import Foundation
 import HubKit
 import KeepAwake
@@ -8,7 +9,7 @@ import Observation
 @MainActor @Observable
 final class Preferences {
     private enum Key {
-        static let answers = "answersFromNotch", background = "showsBackgroundSessions", idle = "showsIdleSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff", servers = "servers", putAway = "putAway", told = "told", awake = "keepAwake"
+        static let answers = "answersFromNotch", background = "showsBackgroundSessions", idle = "showsIdleSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff", servers = "servers", putAway = "putAway", told = "told", finished = "finishedTurns", awake = "keepAwake"
         static let all = [answers, background, idle, capsule, off, offersOff, servers, putAway, awake]
     }
 
@@ -26,6 +27,8 @@ final class Preferences {
     @ObservationIgnored private var putAway: [String: [PutAway.Mark]] { didSet { defaults.set(try? JSONEncoder().encode(putAway), forKey: Key.putAway) } }
     /// What the notch has lit up for, so that a new start does not do it again. No names, only what tells one from another.
     @ObservationIgnored private var told: [String] { didSet { defaults.set(told, forKey: Key.told) } }
+    /// Which sessions have a result to show, and of which it was put away. No names either.
+    @ObservationIgnored private var finished: [TurnMarks.Mark] { didSet { defaults.set(try? JSONEncoder().encode(finished), forKey: Key.finished) } }
     /// Nothing had ever been chosen when the app was started.
     let isUntouched: Bool
     @ObservationIgnored private let defaults: UserDefaults
@@ -42,10 +45,13 @@ final class Preferences {
         servers = defaults.data(forKey: Key.servers).flatMap { try? JSONDecoder().decode([Server].self, from: $0) } ?? []
         putAway = defaults.data(forKey: Key.putAway).flatMap { try? JSONDecoder().decode([String: [PutAway.Mark]].self, from: $0) } ?? [:]
         told = defaults.object(forKey: Key.told) as? [String] ?? []
+        finished = defaults.data(forKey: Key.finished).flatMap { try? JSONDecoder().decode([TurnMarks.Mark].self, from: $0) } ?? []
         pluginsOff = Set(defaults.object(forKey: Key.off) as? [String] ?? [])
     }
 
     var novelty: Novelty { Novelty(told) { [weak self] in self?.told = $0 } }
+
+    var turnMarks: TurnMarks { TurnMarks(finished) { [weak self] in self?.finished = $0 } }
 
     func putAway(for module: String) -> PutAway { PutAway(putAway[module] ?? []) { [weak self] in self?.putAway[module] = $0 } }
 }
