@@ -69,6 +69,7 @@ extension CardFace {
         case .request, .sending, .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient), .notice(.notAllTold):
             "\(asker) \(words.aloud)"
         case .notice(.checkInAgent), .unconfirmed: "Check in \(asker)"
+        case .notice(.timeIsUp): "Answer in \(asker)"
         }
     }
 
@@ -103,6 +104,7 @@ extension CardFace {
         case .notice(.unprovenClient): "Notch Hub cannot answer this kind of session yet. Answer in \(asker)."
         case .notice(.notAllTold): "\(asker) does not tell Notch Hub all that this would allow. Answer in \(asker)."
         case .notice(.checkInAgent): "The session went on without an answer from here. Check in \(asker)."
+        case .notice(.timeIsUp): "The time to answer here is up. Answer in \(asker)."
         case .unconfirmed(isCertain: true): "This request was already over. Check in \(asker)."
         case .unconfirmed(isCertain: false): "The answer may not have arrived. Check in \(asker)."
         }

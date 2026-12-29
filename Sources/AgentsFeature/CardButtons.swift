@@ -66,29 +66,6 @@ struct NoticeButtons: View {
     }
 }
 
-/// Changes once a second, and only while it is on the screen.
-struct TimeLeft: View {
-    let deadline: ContinuousClock.Instant?
-
-    var body: some View {
-        if let deadline {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let seconds = Self.seconds(until: deadline, from: .now)
-                Text("\(seconds) s")
-                    .monospacedDigit()
-                    .accessibilityLabel("\(seconds) seconds left")
-            }
-            .font(.subheadline)
-            .foregroundStyle(.quiet)
-            .fixedSize()
-        }
-    }
-
-    nonisolated static func seconds(until deadline: ContinuousClock.Instant, from now: ContinuousClock.Instant) -> Int {
-        max(0, Int((now.duration(to: deadline) / .seconds(1)).rounded(.up)))
-    }
-}
-
 /// A system button whose click counts only when the mouse went down on the same card.
 struct CardButton: View {
     let title: String

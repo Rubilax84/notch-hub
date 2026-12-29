@@ -275,7 +275,7 @@ struct RequestStoreTests {
 struct CardWordsTests {
     private let kinds: [CardFace.Kind] = [
         .request(deadline: .now), .sending(deadline: .now), .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong),
-        .notice(.unprovenClient), .notice(.notAllTold), .notice(.checkInAgent), .unconfirmed(isCertain: true), .unconfirmed(isCertain: false),
+        .notice(.unprovenClient), .notice(.notAllTold), .notice(.checkInAgent), .unconfirmed(isCertain: true), .unconfirmed(isCertain: false), .notice(.timeIsUp),
     ]
 
     private func face(_ kind: CardFace.Kind, tool: String? = "Bash") -> CardFace {
@@ -292,9 +292,10 @@ struct CardWordsTests {
     }
 
     @Test func onlyARequestHasNothingToExplain() {
-        #expect(kinds.map { face($0).explanation == nil } == [true, true] + Array(repeating: false, count: 8))
-        #expect(Set(kinds.compactMap { face($0).explanation }).count == 8)
-        #expect(kinds.map { face($0).announcement == "Check in Claude" } == Array(repeating: false, count: 7) + [true, true, true])
+        #expect(kinds.map { face($0).explanation == nil } == [true, true] + Array(repeating: false, count: 9))
+        #expect(Set(kinds.compactMap { face($0).explanation }).count == 9)
+        #expect(kinds.map { face($0).announcement == "Check in Claude" } == Array(repeating: false, count: 7) + [true, true, true, false])
+        #expect(face(.notice(.timeIsUp)).announcement == "Answer in Claude" && face(.notice(.timeIsUp)).explanation?.hasSuffix("Answer in Claude.") == true)
     }
 
     @Test func aToolsNameIsAlwaysShownInFull() {
@@ -330,14 +331,32 @@ struct CardWordsTests {
         #expect(kinds.map { face($0).title } == [
             "Claude asks to use Bash", "Claude asks to use Bash", "Claude has a question for you", "Claude asks to use Bash", "Claude asks to use Bash",
             "Claude asks to use Bash", "Claude asks to use Bash", "Claude asked to use Bash", "Claude asked to use Bash", "Claude asked to use Bash",
+            "Claude asks to use Bash",
         ])
         #expect(face(.notice(.checkInAgent), tool: nil).title == "Claude asked for permission")
     }
 
-    @Test(arguments: [(0.0, 0), (-3, 0), (0.2, 1), (1, 1), (59.4, 60)])
-    func countsTheSecondsDown(left: Double, shown: Int) {
-        let now = ContinuousClock.now
-        #expect(TimeLeft.seconds(until: now + .seconds(left), from: now) == shown)
+    /// Never more than there is, and no seconds before the last minute.
+    @Test(arguments: [
+        (-3.0, "0 s", "0 seconds left"), (0, "0 s", "0 seconds left"), (0.2, "1 s", "1 second left"), (1, "1 s", "1 second left"), (59.4, "60 s", "60 seconds left"),
+        (60, "60 s", "60 seconds left"), (60.1, "1 min", "1 minute left"), (119.9, "1 min", "1 minute left"), (120, "2 min", "2 minutes left"),
+        (599.9, "9 min", "9 minutes left"), (600, "10 min", "10 minutes left"),
+    ])
+    func tellsTheTimeLeft(left: Double, written: String, spoken: String) {
+        let now = ContinuousClock.now, remaining = Remaining(until: now + .seconds(left), from: now)
+        #expect(remaining.written == written && remaining.spoken == spoken)
+    }
+
+    /// Between two of its moments nothing changes, so nothing is drawn, and at each of them something does.
+    @Test(arguments: [(599.9, 70), (600, 71), (130, 63), (120, 63), (90, 62), (60, 62), (20.5, 22), (0, 1), (-5, 1)])
+    func isDrawnOnlyWhenItSaysSomethingElse(left: Double, count: Int) {
+        let now = ContinuousClock.now, date = Date(timeIntervalSince1970: 1000), deadline = now + .seconds(left)
+        let changes = Remaining.changes(until: deadline, from: now, date: date)
+        #expect(changes.first == date && changes == changes.sorted() && changes.count == count)
+        let words = { (date: Date, early: Double) in Remaining(until: deadline, from: now + .seconds(date.timeIntervalSince1970 - 1000 - early)) }
+        for (one, next) in zip(changes, changes.dropFirst()) where next > one.addingTimeInterval(0.03) { #expect(words(one, 0) == words(next, 0.03), "nothing in between") }
+        if left > 0 { #expect(words(changes.last!, 0) == .seconds(0)) }
+        for (one, next) in zip(changes.dropFirst(), changes.dropFirst(2)) { #expect(words(one, 0) != words(next, 0)) }
     }
 }
 

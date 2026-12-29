@@ -6,6 +6,8 @@ public enum Ask: Equatable, Sendable {
     case questions([Question])
     /// A yes to what it is going to do.
     case plan(Plan)
+
+    var isLeave: Bool { if case .leave = self { true } else { false } }
 }
 
 /// A question with the options there are. Every text is as it is to be shown: an option is named by its place, never by its words.

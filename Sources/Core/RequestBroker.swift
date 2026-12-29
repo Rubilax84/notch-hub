@@ -14,34 +14,37 @@ public actor RequestBroker {
         /// `nil` when it was handed in by itself.
         let origin: Origin?
         var sighting: SessionSighting
+        var time: CardTime
         var expiry: Task<Void, Never>
     }
 
-    /// In the order of arrival: a new request never replaces the one in front.
+    /// In the order of arrival. Which one is in front: `inOrderOfShowing`.
     private var open: [Entry] = []
     private var sessions: [AgentSource: [Session]] = [:]
     private var watchers: [Int: AsyncStream<[RequestCard]>.Continuation] = [:]
     private var nextWatcher = 0
     /// How long a card stands that tells the user to look elsewhere: it asks nothing any more, and it is in the way of what does.
     public static let aftermath = Duration.seconds(8)
+    /// More than these of one source nobody goes through. Its agents ask by themselves then.
+    static let most = 64
     /// What the end of a card may be late by, for macOS to do it together with other work.
     private static let tolerance = Duration.milliseconds(100)
     public private(set) var isAccepting: Bool
-    private let lifetime: Duration
+    private let times: CardTimes
     private let now: @Sendable () -> ContinuousClock.Instant
     private let sleep: @Sendable (ContinuousClock.Instant) async throws -> Void
 
-    /// `lifetime` is how long a card stands; it has to be shorter than the time the asker is ready to wait.
+    /// `lifetime` is how long a card stands once it is in front, `readingTime` one with questions or a plan. None stands longer than its asker waits.
     public init<C: Clock>(
-        lifetime: Duration = .seconds(60), isAccepting: Bool = true, clock: C = ContinuousClock()
+        lifetime: Duration = .seconds(60), readingTime: Duration = .seconds(600), isAccepting: Bool = true, clock: C = ContinuousClock()
     ) where C.Instant == ContinuousClock.Instant {
-        self.lifetime = lifetime
+        times = CardTimes(short: lifetime, long: readingTime)
         self.isAccepting = isAccepting
         now = { clock.now }
         sleep = { try await clock.sleep(until: $0, tolerance: Self.tolerance) }
     }
 
-    /// Every element is the whole list, the front card first.
+    /// Every element is the whole list, in the order of arrival.
     public func snapshots() -> AsyncStream<[RequestCard]> {
         let (stream, continuation) = AsyncStream.makeStream(of: [RequestCard].self, bufferingPolicy: .bufferingNewest(1))
         let id = nextWatcher
@@ -76,16 +79,17 @@ public actor RequestBroker {
     public func admit(_ incoming: IncomingRequest) { admit(incoming, from: nil) }
 
     private func admit(_ incoming: IncomingRequest, from origin: Origin?) {
-        guard isAccepting, index(of: incoming.id) == nil else { return incoming.reply.release() }
+        guard isAccepting, index(of: incoming.id) == nil, open.count(where: { $0.card.request.source == incoming.request.source }) < Self.most
+        else { return incoming.reply.release() }
         // A notice keeps nobody waiting, but it stands no longer than what can be answered: by then the agent has asked by itself.
-        let deadline = now().advanced(by: min(incoming.patience ?? lifetime, lifetime))
+        let time = times.time(of: incoming, at: now())
         var sighting = SessionSighting(session: incoming.request.session, arrived: incoming.arrived)
         _ = sighting.see(sessions[incoming.request.source] ?? [])
-        let kind: CardKind = incoming.obstacle.map { .notice($0) } ?? .answerable(deadline: deadline)
+        let kind: CardKind = incoming.obstacle.map { .notice($0) } ?? .answerable(deadline: time.deadline)
         if incoming.obstacle != nil { incoming.reply.release() }
         open.append(Entry(
             card: RequestCard(id: incoming.id, request: incoming.request, kind: kind),
-            reply: incoming.reply, origin: origin, sighting: sighting, expiry: expiry(of: incoming.id, at: deadline)
+            reply: incoming.reply, origin: origin, sighting: sighting, time: time, expiry: expiry(of: incoming.id, at: time.deadline)
         ))
         publish()
     }
@@ -119,7 +123,7 @@ public actor RequestBroker {
         var ended: Set<RequestID> = []
         for index in open.indices where open[index].card.request.source == source {
             switch (open[index].sighting.see(latest), open[index].card.kind) {
-            case (.leftWaiting, .answerable): turnIntoNotice(index)
+            case (.leftWaiting, .answerable): turnIntoNotice(index, .checkInAgent)
             // The agent asked, and the session goes on: the notice has done its work.
             case (.leftWaiting, .notice), (.goesOn, .notice(.checkInAgent)), (.ended, _): ended.insert(open[index].card.id)
             case (.none, _), (.goesOn, _): break
@@ -136,12 +140,24 @@ public actor RequestBroker {
         }
     }
 
-    private func turnIntoNotice(_ index: Int) {
-        open[index].card.kind = .notice(.checkInAgent)
+    private func turnIntoNotice(_ index: Int, _ reason: NoticeReason) {
+        open[index].card.kind = .notice(reason)
         open[index].reply.release()
-        open[index].expiry.cancel()
-        open[index].expiry = expiry(of: open[index].card.id, at: now().advanced(by: Self.aftermath))
+        open[index].time = times.aftermath(of: reason, at: now())
+        renewExpiry(index)
         publish()
+    }
+
+    /// The time of a card runs from here on.
+    private func beginFront() {
+        guard let front = open.map(\.card).inOrderOfShowing.first, let index = index(of: front.id), open[index].time.begin(at: now()) else { return }
+        if front.kind.isAnswerable { open[index].card.kind = .answerable(deadline: open[index].time.deadline) }
+        renewExpiry(index)
+    }
+
+    private func renewExpiry(_ index: Int) {
+        open[index].expiry.cancel()
+        open[index].expiry = expiry(of: open[index].card.id, at: open[index].time.deadline)
     }
 
     private func end(where isOver: (Entry) -> Bool) {
@@ -164,13 +180,16 @@ public actor RequestBroker {
 
     /// Runs in the timer's own task: a timer called off after it had fired must not end what came in its place.
     private func expire(_ id: RequestID) {
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, let index = index(of: id) else { return }
+        // Whoever was reading is told where it goes on.
+        if open[index].card.kind.isAnswerable, !open[index].card.request.ask.isLeave { return turnIntoNotice(index, .timeIsUp) }
         end { $0.card.id == id }
     }
 
     private func index(of id: RequestID) -> Int? { open.firstIndex { $0.card.id == id } }
 
     private func publish() {
+        beginFront()
         let cards = open.map(\.card)
         watchers.values.forEach { $0.yield(cards) }
     }

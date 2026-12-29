@@ -16,7 +16,11 @@ private let pictureFolder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct AskHubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case one, several, second = "2-of-3", last = "3-of-3", long, scrolled, other = "other-letters", russian, emoji, tones, chosen = "tones-chosen", plan, longPlan = "plan-long", planRead = "plan-long-read", russianPlan = "plan-russian"
+        case one, several, second = "2-of-3", last = "3-of-3", long, scrolled, other = "other-letters", russian, emoji, tones, chosen = "tones-chosen", plan, longPlan = "plan-long", planRead = "plan-long-read", russianPlan = "plan-russian", lastMinute = "last-minute", timeIsUp = "time-is-up", planTimeIsUp = "plan-time-is-up"
+
+        /// How long the hook waits.
+        var patience: Duration { self == .lastMinute ? .seconds(42) : .seconds(660) }
+        var isOver: Bool { [.timeIsUp, .planTimeIsUp].contains(self) }
 
         /// Options to click before the picture, and "Next" by its name.
         var clicks: [String] {
@@ -38,7 +42,7 @@ struct AskHubPictures {
     @Test(arguments: Kind.allCases, Sight.allCases)
     func card(kind: Kind, sight: Sight) async throws {
         guard sight != .withoutColour || kind == .tones || kind == .chosen else { return }
-        let broker = RequestBroker(), changes = ModuleChanges()
+        let clock = TestClock(), broker = RequestBroker(clock: clock), changes = ModuleChanges()
         let sessions = AgentsStore { changes.tell() }, requests = RequestStore(broker: broker) { changes.tell() }
         let hub = ModuleHub([.agents(sessions: sessions, requests: requests, changes: changes, isAnsweringOff: false, open: { _ in true }, run: { await requests.follow() })])
         let screen = Self.away
@@ -54,9 +58,10 @@ struct AskHubPictures {
         let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/work/shop","tool_name":"\#(kind.tool)","tool_input":\#(kind.input)}"#
         let read = ClaudeDialect().read(Envelope(body: Data(json.utf8), labels: ["CLAUDE_CODE_ENTRYPOINT": "cli"]))
         #expect(read.obstacle == nil)
-        await broker.admit(IncomingRequest(id: RequestID(), request: read.request, obstacle: read.obstacle, reply: FakeReply()))
+        await broker.admit(IncomingRequest(id: RequestID(), request: read.request, obstacle: read.obstacle, patience: kind.patience, reply: FakeReply()))
         #expect(await eventually { requests.front != nil })
         try await Task.sleep(for: .milliseconds(1000))
+        if kind.isOver { clock.advance(by: .seconds(600)) }
         let panel = try #require(shell.surfaces[screen.id]?.panel)
         for words in kind.clicks {
             let button = AccessibleTree(panel).elements.first {
@@ -75,11 +80,11 @@ struct AskHubPictures {
 }
 
 private extension AskHubPictures.Kind {
-    var tool: String { [.plan, .longPlan, .planRead, .russianPlan].contains(self) ? "ExitPlanMode" : "AskUserQuestion" }
+    var tool: String { [.plan, .longPlan, .planRead, .russianPlan, .planTimeIsUp].contains(self) ? "ExitPlanMode" : "AskUserQuestion" }
 
     var input: String {
         switch self {
-        case .one: questions([database])
+        case .one, .lastMinute, .timeIsUp: questions([database])
         case .several: questions([extras])
         case .second, .last: questions([database, place, extras])
         case .long, .scrolled: questions([long])
@@ -90,7 +95,7 @@ private extension AskHubPictures.Kind {
         case .chosen: questions([tones(several: true)])
         case .russianPlan:
             plan("# Перенос магазина — новая оплата\n\n## Зачем\n\nСтарая хранит «корзину» в браузере, и заказ теряется, если закрыть вкладку…\n\n1. Добавить таблицу `orders_v2`\n2. Неделю писать в **обе** таблицы, а расхождения собирать в отчёт, который видно всей команде\n   - сверять суммы\n   - сверять адреса\n\n```sh\nmake migrate TABLE=orders_v2\n```\n\n⚠️ Ничего не удаляется.\n")
-        case .plan: plan("# Move the shop to the new checkout\n\n1. Add the table `orders_v2`\n2. Write to both tables for a week\n3. Switch reading over\n\nNothing is deleted.\n")
+        case .plan, .planTimeIsUp: plan("# Move the shop to the new checkout\n\n1. Add the table `orders_v2`\n2. Write to both tables for a week\n3. Switch reading over\n\nNothing is deleted.\n")
         case .longPlan, .planRead:
             plan("# Move the shop to the new checkout\n\n## Why\n\nThe old one keeps the cart in the browser, so an order is lost when the tab is closed. A row that is longer than the card goes on in the next one.\n\n" + (1...30).map { "\($0). Step \($0) of the move, with `code` and **weight**\($0 % 4 == 0 ? ", and with a reason that is so long that it goes on in a second line" : "")\n" }.joined() + "\n```swift\nlet cart = try Cart(from: store)\n    .checked()\n```\n" + "\n## Afterwards\n\n- Remove the old table\n")
         }

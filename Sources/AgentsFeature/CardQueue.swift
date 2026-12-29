@@ -10,11 +10,9 @@ struct CardQueue {
     /// Those whose answer may not have arrived. They only say so.
     private var doubts: [CardFace] = []
 
-    /// The front one first. A request stays in front until it is over, whatever comes in behind it. What only tells something stands behind
-    /// all that can still be answered: in front it would hide a request until its time is up.
+    /// The front one first.
     var faces: [CardFace] {
-        let here = cards.filter { !leaving.contains($0.id) }.map(CardFace.init)
-        return [sending].compactMap(\.self) + here.filter(\.isAnswerable) + here.filter { !$0.isAnswerable } + doubts
+        [sending].compactMap(\.self) + cards.filter { !leaving.contains($0.id) }.inOrderOfShowing.map(CardFace.init) + doubts
     }
 
     mutating func receive(_ latest: [RequestCard]) {

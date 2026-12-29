@@ -24,8 +24,9 @@ final class Desk {
     var isAnsweringOff = false
     private var following: Task<Void, Never>?
 
-    init(lifetime: Duration = .seconds(60)) {
-        broker = RequestBroker(lifetime: lifetime)
+    /// `time` is what the broker goes by, moved by hand as well. Without one it is the real one.
+    init(lifetime: Duration = .seconds(60), time: TestClock? = nil) {
+        broker = time.map { RequestBroker(lifetime: lifetime, clock: $0) } ?? RequestBroker(lifetime: lifetime)
         let relay = Relay()
         sessions = AgentsStore { [changes] in changes.tell() }
         store = RequestStore(broker: broker, now: { [clock] in clock.now }, sleep: { await relay.sleep($0) }) { [changes] in changes.tell() }
@@ -61,13 +62,13 @@ final class Desk {
 
     /// Something else than leave for a tool.
     @discardableResult
-    func ask(_ ask: Ask, folder: String = "~/work/shop", reply: FakeReply = FakeReply()) async -> RequestID {
-        await admit(PermissionRequest(source: .test, sessionID: "s", folder: folder, tool: "Asking", ask: ask), nil, reply)
+    func ask(_ ask: Ask, folder: String = "~/work/shop", waits patience: Duration? = .seconds(660), reply: FakeReply = FakeReply()) async -> RequestID {
+        await admit(PermissionRequest(source: .test, sessionID: "s", folder: folder, tool: "Asking", ask: ask), nil, reply, patience)
     }
 
-    private func admit(_ request: PermissionRequest, _ obstacle: NoticeReason?, _ reply: FakeReply) async -> RequestID {
+    private func admit(_ request: PermissionRequest, _ obstacle: NoticeReason?, _ reply: FakeReply, _ patience: Duration? = nil) async -> RequestID {
         let id = RequestID()
-        await broker.admit(IncomingRequest(id: id, request: request, obstacle: obstacle, reply: reply))
+        await broker.admit(IncomingRequest(id: id, request: request, obstacle: obstacle, patience: patience, reply: reply))
         return id
     }
 

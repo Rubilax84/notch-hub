@@ -87,6 +87,8 @@ public enum NoticeReason: Equatable, Sendable {
     case notAllTold
     /// The session went on without us: the answer may have been given there.
     case checkInAgent
+    /// It was not answered here in time, and stands in the agent's own window.
+    case timeIsUp
 }
 
 public struct IncomingRequest: Sendable {
@@ -95,7 +97,7 @@ public struct IncomingRequest: Sendable {
     /// Set when the request must not be answered here.
     public let obstacle: NoticeReason?
     public let arrived: Date
-    /// The longest the asker can be kept waiting, `nil` for as long as any.
+    /// The longest the asker can be kept waiting, from its arrival. `nil` where that is not known.
     public let patience: Duration?
     public let reply: any ReplyChannel
 

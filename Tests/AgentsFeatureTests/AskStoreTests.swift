@@ -131,6 +131,27 @@ struct AskStoreTests {
         #expect(reply.sent == [try answer([[1], [0], [2]], questions)])
     }
 
+    /// What was marked goes with the card: nobody has sent it.
+    @Test func marksAreNotSentWhenTheTimeIsUp() async throws {
+        let time = TestClock(), desk = Desk(time: time), store = desk.store, reply = FakeReply()
+        let id = await desk.ask(.questions([.test(several: true)]), reply: reply)
+        #expect(await desk.isFront(id))
+        store.reachedEnd(of: id)
+        desk.pass()
+        desk.press(.mark(0, page: 0), id)
+        #expect(store.progress?.sheet?.isMarked == true)
+        #expect(await eventually { time.sleeping == 1 })
+        time.advance(by: .seconds(600))
+        #expect(await eventually { store.front?.kind == .notice(.timeIsUp) })
+        #expect(store.front?.deadline == nil && store.front?.isAnswerable == false && reply.isReleased)
+        desk.pass()
+        desk.press(.send, id)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(reply.sent.isEmpty && store.front?.kind == .notice(.timeIsUp))
+        desk.press(.leave, id)
+        #expect(await desk.isFront(nil))
+    }
+
     @Test func noOptionBeforeAllHaveBeenShown() async {
         let reply = FakeReply(), id = await front(.questions([.test("A"), .test("B")]), reply, isRead: false)
         store.reachedEnd(of: id, page: 1) // of another page
