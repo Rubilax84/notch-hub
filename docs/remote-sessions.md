@@ -96,7 +96,7 @@ Connecting, connected, unreachable, needs setting up, taken over, off. An unreac
 
 ## Performance
 
-One `ssh` for each server, one short process for each request, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s and at its socket every second; the list is sent only when it differs from the last. The program has about 0.5 MB, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
+One `ssh` for each server, one short process for each request, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, four times a second while somebody waits for an answer, and at its socket every second; the list is sent only when it differs from the last. The program has about 0.5 MB, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
 
 ## What was proved
 

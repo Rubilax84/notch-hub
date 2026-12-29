@@ -12,6 +12,8 @@ pub struct Pace {
     pub look: Duration,
     /// Between two looks at the sessions.
     pub sessions: Duration,
+    /// The same while a hook waits for its answer.
+    pub sessions_while_asked: Duration,
     /// For a hook to say what it wants.
     pub request: Duration,
     /// For a hook to take its answer.
@@ -28,6 +30,7 @@ impl Default for Pace {
             sign: seconds(5),
             look: seconds(1),
             sessions: seconds(2),
+            sessions_while_asked: Duration::from_millis(250),
             request: seconds(5),
             answer: seconds(2),
             farewell: seconds(2),

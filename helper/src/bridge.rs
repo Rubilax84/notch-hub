@@ -3,10 +3,11 @@
 use crate::asker::{self, News};
 use crate::folder::{Door, Folder, Standing};
 use crate::frame::{Frame, Id, Kind, NOBODY};
+use crate::ids;
 use crate::outlet::Outlet;
 use crate::pace::Pace;
 use crate::process::Processes;
-use crate::{ids, sessions};
+use crate::watch::Watch;
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -14,7 +15,7 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 /// A helper and a hub of different versions do not talk.
 pub const VERSION: &str = "1";
@@ -43,9 +44,10 @@ pub fn run(
     outlet.say(hello);
     hear_the_hub(input, events.clone());
     hear_the_hooks(&door, pace, events.clone())?;
-    watch_the_sessions(home, processes, pace, events.clone());
+    let lists = events.clone();
+    let watch = Watch::start(home, processes, pace, move |list| lists.send(Event::Say(list)).is_ok());
 
-    let mut bridge = Bridge { outlet, events, open: HashMap::new(), pace };
+    let mut bridge = Bridge { outlet, events, open: HashMap::new(), watch, pace };
     let end = bridge.work(&news, &door);
     bridge.open.values().for_each(asker::hang_up);
     drop(door);
@@ -67,6 +69,7 @@ struct Bridge {
     events: Sender<Event>,
     /// Who waits for an answer. Whoever gets one is taken out first, so nobody can get two.
     open: HashMap<Id, UnixStream>,
+    watch: Watch,
     pace: Pace,
 }
 
@@ -101,6 +104,7 @@ impl Bridge {
                     if !self.take(event) {
                         return End::Over;
                     }
+                    self.watch.look_often(!self.open.is_empty());
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return End::Over,
@@ -160,24 +164,4 @@ fn hear_the_hooks(door: &Door, pace: Pace, events: Sender<Event>) -> io::Result<
     let listener = door.listener.try_clone()?;
     thread::spawn(move || asker::welcome(&listener, pace, move |news| events.send(Event::Hook(news)).is_ok()));
     Ok(())
-}
-
-/// Tells the whole list, but only when it has changed.
-fn watch_the_sessions(home: &Path, processes: Processes, pace: Pace, events: Sender<Event>) {
-    let home = home.to_owned();
-    thread::spawn(move || {
-        let mut told = None;
-        loop {
-            if let Ok(list) = sessions::list(&home, &processes)
-                && told.as_ref() != Some(&list)
-            {
-                let news = sessions::told_at(SystemTime::now(), &list);
-                told = Some(list);
-                if !Frame::new(Kind::Sessions, NOBODY, news).is_some_and(|frame| events.send(Event::Say(frame)).is_ok()) {
-                    return;
-                }
-            }
-            thread::sleep(pace.sessions);
-        }
-    });
 }

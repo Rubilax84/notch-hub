@@ -168,3 +168,28 @@ fn says_nothing_while_nothing_changes() {
     server.write(".claude/sessions/7.json", "{}");
     assert_eq!(hub.next_list(), entry(7, false, 1, "{}"));
 }
+
+/// Claude leaves a hook alone when the user says yes in the terminal. That it went on is seen in its session only, and soon enough.
+#[test]
+fn looks_more_often_only_while_somebody_waits() {
+    let server = Server::new();
+    server.starts(7, 1, &[]);
+    let pace = Pace { sessions: LONG * 20, sessions_while_asked: Duration::from_millis(20), ..Pace::default() };
+    let (mut hub, _over) = here(&server, pace);
+    assert_eq!(hub.next_list(), b"");
+
+    let _waiting = asker(&server);
+    let (id, _) = hub.expect(Kind::Request);
+    for text in ["waiting", "busy"] {
+        server.write(".claude/sessions/7.json", text);
+        assert_eq!(hub.next_list(), entry(7, false, 1, text));
+    }
+
+    hub.say(Kind::LetGo, id, b"");
+    thread::sleep(Duration::from_millis(300));
+    server.write(".claude/sessions/7.json", "unseen");
+    thread::sleep(Duration::from_millis(300));
+    server.write(".claude/sessions/7.json", "seen");
+    let _another = asker(&server);
+    assert_eq!(hub.next_list(), entry(7, false, 1, "seen"));
+}

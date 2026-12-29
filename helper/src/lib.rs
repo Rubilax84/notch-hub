@@ -11,3 +11,4 @@ mod outlet;
 pub mod pace;
 pub mod process;
 pub mod sessions;
+mod watch;
