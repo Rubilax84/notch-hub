@@ -118,6 +118,19 @@ struct PreferencesTests {
         #expect(log.suffix(2) == ["make a", "abc"]) // anew
     }
 
+    /// A switch that is on and does nothing says what is missing; one that is off needs nothing.
+    @Test func aPluginThatIsOnTellsWhatItLacks() {
+        var lack: String? = "Needs a cat."
+        let plugin = Plugin(id: "a", name: "a", symbol: "cpu", color: .blue, summary: "Mice.") { HubModule(id: .init("a"), name: "a", changes: ModuleChanges(), run: {}, lack: { lack }) }
+        let plugins = Plugins([plugin], Preferences(shelf.defaults))
+        #expect(plugins.summary(of: plugin) == "Needs a cat.")
+        plugins.turn(plugin, on: false)
+        #expect(plugins.summary(of: plugin) == "Mice.")
+        plugins.turn(plugin, on: true)
+        lack = nil
+        #expect(plugins.summary(of: plugin) == "Mice.")
+    }
+
     @Test func theSwitchForAnswersIsKeptAndObeyed() async {
         let preferences = Preferences(shelf.defaults), orders = Orders()
         preferences.answers = false
@@ -162,6 +175,7 @@ struct PreferencesTests {
     @Test func everyPluginMakesTheModuleOfItsName() {
         let plugins = [Plugin].all(engine: RequestEngine(), isAnsweringOff: false, Preferences(shelf.defaults), KnownClients(shelf.defaults), nil)
         #expect(plugins.map(\.id) == ["agents", "load", "limits", "envai", "code", "programs"])
+        #expect(plugins[2].summary == "How much of their limits Claude, Codex and Antigravity have used.", "the figures are what is used, not what is left")
         for plugin in plugins {
             let module = plugin.make()
             #expect(module.id.value == plugin.id && module.name == plugin.name)

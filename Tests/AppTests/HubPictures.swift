@@ -165,7 +165,7 @@ private final class Cast {
         let loadModule = HubModule.load(LoadStore(Source(load), uses: NoUse(), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, changes: loadChanges)
         let codeChanges = ModuleChanges(), envaiChanges = ModuleChanges(), projects = Projects(kind)
         let code = CodeStore(hosts: { projects.map { [$0] } ?? [] }, news: NoNews()) { codeChanges.tell() }
-        var all = kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges) { _ in true }]
+        var all = kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges, needs: "") { _ in true }]
         if kind == .envai || kind == .moved || kind == .stopped { all.append(.quarantine(QuarantineStore(keeper: DrawnKeeper(kind)) { envaiChanges.tell() }, starts: StartStore(keeper: DrawnGate(isAsking: kind == .stopped)) { envaiChanges.tell() }, changes: envaiChanges) { _ in }) }
         if kind == .capsule { // the limits are asked about only once a hub has been open
             let near = Glance(urgency: .warning, symbol: "gauge.with.needle.fill", color: Palette.rose, text: "100", words: "Claude work 100%", label: "Near")
@@ -372,7 +372,7 @@ private struct DrawnGate: StartKeeper {
 }
 
 private struct DrawnKeeper: QuarantineKeeper {
-    let isMoving: Bool
+    let isMoving: Bool, isHere = true
     private let told = Told()
     init(_ kind: HubPictures.Kind) { isMoving = kind == .moved }
 

@@ -77,7 +77,7 @@ final class CodeDesk {
         self?.told += 1
         changes.tell()
     }
-    private(set) lazy var module = HubModule.code(store, changes: changes) { [weak self] url in
+    private(set) lazy var module = HubModule.code(store, changes: changes, needs: "Needs a login.") { [weak self] url in
         self?.opened.append(url)
         return self?.canOpen ?? false
     }

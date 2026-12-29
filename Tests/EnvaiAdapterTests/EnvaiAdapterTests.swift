@@ -218,11 +218,11 @@ struct EnvaiKeeperTests {
     }
 
     @Test func withoutEnvaiOrWithAnOldOneThereIsNoShelf() async throws {
-        #expect(await keeper().look() == nil)
+        #expect(await keeper().look() == nil && !keeper().isHere)
         try envai("echo 'error: unexpected argument' >&2; exit 2")
         #expect(await keeper().look() == nil)
         try envai("echo 'The watch is on'")
-        #expect(await keeper().look() == nil)
+        #expect(await keeper().look() == nil && keeper().isHere)
     }
 
     @Test func tellsWhatIsThereAndHowItIsPutBack() async throws {

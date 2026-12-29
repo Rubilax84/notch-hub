@@ -39,7 +39,7 @@ The newest comes first in each group, by the time that its row shows. A row: a b
 
 **Closed notch:** `warning` with the number of my requests and builds that need fixing (a failed build, a conflict, changes requested), for as long as they do: it stands before agents at work, and only somebody who waits for the user stands before it. Else `news` with the number of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
 
-**Empty:** no section without a host the user is signed in to, and none when there is nothing to show. A host that does not answer, asks to wait or tells only a part is a quiet line at the end of the page, and only if it has told something before; its rows stay. The tile tells of it only when there is nothing else to tell.
+**Empty:** no section without a host the user is signed in to, and none when there is nothing to show. That nobody is signed in is said in the settings, under Plugins. A host that does not answer, asks to wait or tells only a part is a quiet line at the end of the page, and only if it has told something before; its rows stay. The tile tells of it only when there is nothing else to tell.
 
 **Left out of the first version:** merging, approving, starting a build again. They change something for other people and need a design of their own.
 

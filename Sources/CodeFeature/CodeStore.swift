@@ -14,11 +14,15 @@ public final class CodeStore {
     private(set) var troubles: [CodeLogin: CodeTrouble] = [:]
     /// There are rows of more than one host.
     private(set) var hasSeveralHosts = false
+    /// As far as anybody was asked: before the first round it is not known.
+    private(set) var isNobodySignedIn = false
 
     /// `nil` when there is nothing to show.
     var summary: CodeSummary? { CodeSummary(list, troubles: troubles) }
 
     @ObservationIgnored private var book = CodeBook()
+    /// Those that have said so when they were last asked.
+    @ObservationIgnored private var signedOut: Set<CodeLogin> = []
     @ObservationIgnored private let asker: CodeAsker
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let onChange: () -> Void
@@ -47,6 +51,7 @@ public final class CodeStore {
 
     /// Tells whether the user waits for a build there.
     private func hear(_ answer: CodeAnswer, from login: CodeLogin) -> Bool {
+        if answer == .signedOut { signedOut.insert(login) } else { signedOut.remove(login) }
         switch answer {
         case .told(let report):
             let isOld = !book.knowsAll(of: login)
@@ -64,6 +69,7 @@ public final class CodeStore {
     /// A login that is not there any more takes its rows along.
     private func keep(only logins: [CodeLogin]) {
         book.logins.subtracting(logins).forEach(forget)
+        isNobodySignedIn = signedOut.isSuperset(of: logins)
         show()
     }
 

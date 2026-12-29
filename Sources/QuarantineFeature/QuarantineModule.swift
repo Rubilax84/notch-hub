@@ -15,7 +15,8 @@ extension HubModule {
             // Somebody waits for the one, nobody for the other.
             attention: ModuleAttention(current: { Attention(starts.start) ?? Attention(store.card) }) { _ in
                 EnvaiCard(starts: starts, store: store, copy: copy)
-            }
+            },
+            lack: { store.isKeeperMissing ? "envai is not on this Mac." : nil }
         )
     }
 

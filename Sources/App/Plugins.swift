@@ -36,6 +36,9 @@ final class Plugins {
 
     func isOn(_ id: String) -> Bool { !preferences.pluginsOff.contains(id) }
 
+    /// What it is for or, while it is on, what it lacks for that.
+    func summary(of plugin: Plugin) -> String { (isOn(plugin.id) ? made[plugin.id]?.lack() : nil) ?? plugin.summary }
+
     func turn(_ plugin: Plugin, on: Bool) {
         guard isOn(plugin.id) != on else { return }
         if on {

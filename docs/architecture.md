@@ -43,6 +43,7 @@ The card does not follow the pointer once it is shown, and the next one in the q
 | `section` | Which tiles do you have for the overview, and what is on the page behind them? | It is not in the open hub; one without tiles at the moment is left out as well |
 | `attention` | Is there something that cannot wait? | It never opens the hub |
 | `run` | Work until you are cancelled; the user can switch a module off at any time | Every module has it |
+| `lack` | Asked by the settings: what do you need on this Mac and do not have? | It needs nothing |
 
 A module says **what** it has, never **where** it goes or that it comes before another. `Arbiter` decides: beside the camera the most urgent, among equals the first in order; a page that wants attention stays until it is over. `TileGrid` lays the tiles out, two halves in a row. `ModuleHub` runs the modules, knows which page is open on which display (`OpenPages`), and makes one `HubSignal` of them for the shell. The order of the modules is one list in `App`.
 

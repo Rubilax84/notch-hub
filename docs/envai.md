@@ -1,6 +1,6 @@
 # envai: its quarantine in the notch
 
-Status: built, a module by [modules.md](modules.md). It needs an envai that knows `watch --json` and `asker`, newer than 0.50.0. With an older one, or none, the module is not there.
+Status: built, a module by [modules.md](modules.md). It needs an envai that knows `watch --json` and `asker`, newer than 0.50.0. With an older one, or none, the module is not there; without any, the settings say so under Plugins.
 
 [envai](https://github.com/Rubilax84/envai) reads what coding agents read by themselves and moves away what could make them do harm. Until now it told of that in a macOS notification, and only a person at a terminal could put something back.
 

@@ -163,6 +163,22 @@ struct CodeStoreTests {
         await desk.stop()
     }
 
+    /// The settings tell of it: without that a switch would be on, and nothing would ever come.
+    @Test func saysThatNobodyIsSignedInOnceItKnows() async {
+        let desk = CodeDesk()
+        #expect(desk.module.lack() == nil, "nobody has looked yet")
+        desk.run()
+        #expect(await eventually { desk.waited.count == 1 && desk.module.lack() == "Needs a login." })
+        for (first, second, isAlone) in [(.signedOut, .signedOut, true), (.told(CodeReport(mine: [], asked: [], builds: [])), .signedOut, false), (.silent, .signedOut, false), (.signedOut, .refused(until: nil), false)] as [(CodeAnswer, CodeAnswer, Bool)] {
+            host.say(first)
+            lab.say(second)
+            desk.setHosts(host, lab)
+            await pass(3600, desk)
+            #expect((desk.module.lack() != nil) == isAlone, "\(first), \(second)")
+        }
+        await desk.stop()
+    }
+
     @Test func hostsComeAndGo() async {
         host.say(mine: [CodeDesk.item(1, "x", .running)])
         let desk = CodeDesk()

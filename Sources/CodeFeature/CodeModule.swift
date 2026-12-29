@@ -5,12 +5,14 @@ import NotchShell
 
 extension HubModule {
     /// Pull requests, merge requests and builds. `open` shows a page, and tells whether it could.
-    public static func code(_ store: CodeStore, changes: ModuleChanges, open: @escaping (URL) -> Bool) -> HubModule {
+    /// `needs` says what it takes for somebody to be signed in.
+    public static func code(_ store: CodeStore, changes: ModuleChanges, needs: String, open: @escaping (URL) -> Bool) -> HubModule {
         HubModule(
             id: ID("code"), name: "Code", changes: changes, run: { await store.follow() }, glance: { Glance(store.list, store.tidings) },
             section: ModuleSection(tiles: { ModuleTile.code(store).map { [$0] } ?? [] }, seen: { store.markSeen() }) { dismiss in
                 CodePage(store: store) { link in if open(link.url) { dismiss() } }
-            }
+            },
+            lack: { store.isNobodySignedIn ? needs : nil }
         )
     }
 }

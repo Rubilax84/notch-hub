@@ -22,6 +22,8 @@ public struct EnvaiKeeper: QuarantineKeeper {
         door = AskingDoor(in: folder, home: programs.home.plainPath, canShow: canShow)
     }
 
+    public var isHere: Bool { programs.find("envai") != nil }
+
     public func look() async -> QuarantineShelf? {
         guard let printed = await run(["watch", "--json"], within: .seconds(10)), let listing = EnvaiListing(printed) else { return nil }
         let home = programs.home.plainPath

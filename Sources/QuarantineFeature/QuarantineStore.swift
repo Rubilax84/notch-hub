@@ -16,6 +16,8 @@ public final class QuarantineStore {
 
     /// `nil` when there is nobody who keeps one.
     private(set) var shelf: QuarantineShelf?
+    /// Not only silent: there is none on this Mac.
+    private(set) var isKeeperMissing = false
     /// Those the user has done nothing about and has not seen in the list.
     private(set) var news: Set<String> = []
     /// Something was told of that is not in the quarantine.
@@ -71,6 +73,7 @@ public final class QuarantineStore {
     func look() async {
         let latest = await keeper.look()
         guard !Task.isCancelled else { return }
+        isKeeperMissing = latest == nil && !keeper.isHere
         let ids = Set(latest?.things.map(\.id) ?? [])
         news = news.intersection(ids).union(known.map { ids.subtracting($0) } ?? []) // what is there at first is no news
         if known == nil, latest != nil { known = ids }

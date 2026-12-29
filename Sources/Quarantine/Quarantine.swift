@@ -77,6 +77,8 @@ public enum QuarantineEvent: Equatable, Sendable {
 
 /// Whoever keeps the quarantine.
 public protocol QuarantineKeeper: Sendable {
+    /// Whether it is on this Mac at all. Only looks for its file.
+    var isHere: Bool { get }
     /// `nil` when there is no keeper on this Mac, or none that can tell.
     func look() async -> QuarantineShelf?
     /// For one listener. The keeper can reach us only while somebody listens.

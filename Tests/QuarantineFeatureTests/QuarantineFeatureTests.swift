@@ -10,13 +10,15 @@ import TestSupport
 @testable import QuarantineFeature
 
 private final class FakeKeeper: QuarantineKeeper {
-    private struct State { var shelf: QuarantineShelf?; var asked: [QuarantinedThing] = []; var works = true, isHeld = false; var listener: AsyncStream<QuarantineEvent>.Continuation? }
+    private struct State { var shelf: QuarantineShelf?; var asked: [QuarantinedThing] = []; var works = true, isHeld = false, isHere = true; var listener: AsyncStream<QuarantineEvent>.Continuation? }
     private let state = Mutex(State())
 
     init(_ shelf: QuarantineShelf?) { state.withLock { $0.shelf = shelf } }
 
     var asked: [QuarantinedThing] { state.withLock { $0.asked } }
     var isHeard: Bool { state.withLock { $0.listener != nil } }
+    var isHere: Bool { state.withLock { $0.isHere } }
+    func set(isHere: Bool) { state.withLock { $0.isHere = isHere } }
     func set(_ shelf: QuarantineShelf?, _ event: QuarantineEvent? = nil) {
         state.withLock { $0.shelf = shelf; if let event { $0.listener?.yield(event) } }
     }
@@ -121,6 +123,18 @@ struct QuarantineStoreTests {
             #expect(await eventually { desk.tiles.isEmpty })
             #expect(ModuleContract.breaches(of: desk.module) == [])
         }
+    }
+
+    /// An envai that cannot tell, as an old one, is there all the same.
+    @Test func theSettingsAreToldWhenThereIsNoKeeper() async {
+        let desk = await Desk(nil)
+        #expect(desk.module.lack() == nil)
+        desk.keeper.set(isHere: false)
+        await desk.store.look()
+        #expect(desk.module.lack() == "envai is not on this Mac.")
+        desk.keeper.set(QuarantineShelf())
+        await desk.store.look()
+        #expect(desk.module.lack() == nil)
     }
 
     @Test func whatWasThereIsNoNewsAlsoWhenTheFirstAnswerFailed() async {

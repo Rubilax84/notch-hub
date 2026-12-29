@@ -23,10 +23,12 @@ public struct HubModule: Identifiable {
     let glance: () -> Glance?
     let section: ModuleSection?
     let attention: ModuleAttention?
+    /// What it needs on this Mac and does not have, in a sentence for the settings; the hub itself says nothing of it.
+    public let lack: () -> String?
 
     public init(
         id: ID, name: String, changes: ModuleChanges, run: @escaping () async -> Void,
-        glance: @escaping () -> Glance? = { nil }, section: ModuleSection? = nil, attention: ModuleAttention? = nil
+        glance: @escaping () -> Glance? = { nil }, section: ModuleSection? = nil, attention: ModuleAttention? = nil, lack: @escaping () -> String? = { nil }
     ) {
         self.id = id
         self.name = name
@@ -35,6 +37,7 @@ public struct HubModule: Identifiable {
         self.glance = glance
         self.section = section
         self.attention = attention
+        self.lack = lack
     }
 }
 

@@ -14,7 +14,7 @@ private struct PluginsPane: View {
         Form {
             Section {
                 ForEach(plugins.all) { plugin in
-                    SwitchRow(plugin.name, plugin.summary, isOn: Binding { plugins.isOn(plugin.id) } set: { plugins.turn(plugin, on: $0) }) {
+                    SwitchRow(plugin.name, plugins.summary(of: plugin), isOn: Binding { plugins.isOn(plugin.id) } set: { plugins.turn(plugin, on: $0) }) {
                         Image(systemName: plugin.symbol)
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)

@@ -12,6 +12,6 @@ extension HubModule {
         let changes = ModuleChanges()
         let gitHub = GitHubLogins(), gitLab = GitLabLogins()
         let store = CodeStore(hosts: { gitHub.all() + gitLab.all() }, news: MacNews()) { changes.tell() }
-        return .code(store, changes: changes) { NSWorkspace.shared.open($0) }
+        return .code(store, changes: changes, needs: "Needs gh or glab, signed in.") { NSWorkspace.shared.open($0) }
     }
 }
