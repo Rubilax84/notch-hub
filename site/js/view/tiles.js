@@ -1,6 +1,6 @@
 import { badge, bar, pill, tileHead, twoRings } from './parts.js';
 import { icon, make, makeSvg } from './dom.js';
-import { LIMITS, MAC } from './figures.js';
+import { HELD_BACK, LIMITS, MAC } from './figures.js';
 import { isKeptAwake } from '../hub/world.js';
 
 /** How a session looks in each of its states: its symbol, the plate under it, and its state in a word. */
@@ -26,6 +26,18 @@ export function buildTile(open, putAway) {
       make('span', { class: 'names' }, make('span', { class: 'name-line' }, make('strong', {}, 'Build failed'), make('span', { class: 'quiet' }, 'main')), make('span', { class: 'quiet' }, 'shop · 2 min. ago')),
       make('span', { class: 'gap' }), make('span', { class: 'pills' }, pill('eye', '2', 'lilac'), pill('merge', '1', 'green'))),
     make('button', { type: 'button', class: 'cross', 'aria-label': 'Mark as Seen', onclick: putAway }, icon('cross')));
+}
+
+/** The same tile when nothing is broken: it says what comes next, a review that is asked for. */
+export function reviewTile(open) {
+  return pageTile('review', 'Review requested, Pay by card in two steps, shop, 12 minutes ago. Opens Code', open, badge('eye', 'review', 26),
+    make('span', { class: 'names' }, make('strong', {}, 'Review requested'), make('span', { class: 'quiet' }, 'Pay by card in two steps · shop')),
+    make('span', { class: 'gap' }), make('span', { class: 'pills' }, pill('eye', '2', 'lilac'), pill('merge', '1', 'green')));
+}
+
+export function heldBackTile(open) {
+  return pageTile('guard', `${HELD_BACK.length} things in quarantine. Opens envai`, open, badge('shield', 'guard', 26),
+    make('span', { class: 'names' }, make('strong', {}, `${HELD_BACK.length} things in quarantine`), make('span', { class: 'quiet' }, `${HELD_BACK[0].name} ${HELD_BACK[0].why}`)));
 }
 
 export function macTile(world, open) {

@@ -1,8 +1,8 @@
 import { awakeTile } from './awake.js';
 import { badge, bar, ring, tileHead, twoRings } from './parts.js';
-import { buildTile, limitsTile, LOOKS, macTile, programTile, sessionsTile, waitingTile } from './tiles.js';
+import { buildTile, heldBackTile, limitsTile, LOOKS, macTile, programTile, reviewTile, sessionsTile, waitingTile } from './tiles.js';
 import { icon, make } from './dom.js';
-import { LIMITS, MAC } from './figures.js';
+import { HELD_BACK, LIMITS, MAC, RESTING_PROGRAM } from './figures.js';
 import { REQUESTS } from '../story/cast.js';
 
 /**
@@ -15,6 +15,7 @@ export const PAGES = {
   limits: { title: 'Limits', draw: limits },
   sessions: { title: 'Sessions', draw: sessions },
   code: { title: 'Code', draw: code },
+  envai: { title: 'envai', draw: heldBack },
 };
 
 const tiles = (...content) => make('div', { class: 'tiles' }, content);
@@ -48,7 +49,7 @@ function overview(send) {
     return [
       ...alerts, alerts.length > 0 && make('i', { class: `alert-line ${waiting.length ? 'fill-orange' : 'fill-red'}` }),
       make('div', { class: 'halves' }, macTile(world, open('mac')), limitsTile(open('limits'))),
-      world.program && programTile(world.program), others.length > 0 && sessionsTile(others, open('sessions')),
+      !isBroken && reviewTile(open('code')), programTile(world.program ?? RESTING_PROGRAM), heldBackTile(open('envai')), others.length > 0 && sessionsTile(others, open('sessions')),
     ].filter(Boolean);
   }, (a, b) => a !== b);
 }
@@ -97,10 +98,17 @@ function code() {
   const group = (tint, tone, symbol, title, plate, rows) => make('div', { class: `tile tint-${tint} entries` }, tileHead(symbol, title, tone),
     rows.map(([name, place, state, time]) => make('div', { class: 'entry' }, badge(plate[0], plate[1]), make('span', { class: 'names' }, make('strong', {}, name), make('span', { class: 'quiet' }, place)), make('span', { class: 'gap' }),
       make('span', { class: 'names ends' }, state && make('span', { class: `tone-${tone}` }, state), make('span', { class: 'quiet' }, time)))));
+  return redrawn(({ build }) => [
+      build.state === 'failed' && group('failure', 'rose', 'tools', 'Needs fixing', ['cross', 'failure'], [['main', 'acme/shop', 'Build failed', '2 min. ago']]),
+      group('review', 'lilac', 'eye', 'Waiting for your review', ['eye', 'review'], [['Pay by card in two steps', 'acme/shop #40', null, 'Updated 12 min. ago'], ['Larger pictures', 'acme/shop #38', null, 'Updated 2 hr. ago']]),
+      group('done', 'green', 'merge', 'Ready to merge', ['merge', 'done'], [['Faster search', 'acme/shop #35', null, 'Updated 25 min. ago']]),
+    ].filter(Boolean), (a, b) => a.build.state !== b.build.state);
+}
+
+function heldBack() {
   return {
     element: tiles(
-      group('failure', 'rose', 'tools', 'Needs fixing', ['cross', 'failure'], [['main', 'acme/shop', 'Build failed', '2 min. ago']]),
-      group('review', 'lilac', 'eye', 'Waiting for your review', ['eye', 'review'], [['Pay by card in two steps', 'acme/shop #40', null, 'Updated 12 min. ago'], ['Larger pictures', 'acme/shop #38', null, 'Updated 2 hr. ago']]),
-      group('done', 'green', 'merge', 'Ready to merge', ['merge', 'done'], [['Faster search', 'acme/shop #35', null, 'Updated 25 min. ago']])),
+      HELD_BACK.map(({ name, why, when }) => make('div', { class: 'tile tint-idle entry held' }, badge('shield', 'guard', 26), make('span', { class: 'names' }, make('strong', {}, name), make('span', { class: 'quiet' }, `${why} · ${when}`)))),
+      make('p', { class: 'tile tint-guard' }, 'envai moved these skills away before an agent could use them. Read one to its end, and you can put it back.')),
   };
 }

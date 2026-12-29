@@ -4,7 +4,7 @@
  */
 export const closed = { page: null, isPinned: false, cameByItself: false };
 
-const PAGES = new Set(['attention', 'overview', 'mac', 'limits', 'sessions', 'code']);
+const PAGES = new Set(['attention', 'overview', 'mac', 'limits', 'sessions', 'code', 'envai']);
 
 /** `context`: whether a request is in front, and which page a click on the closed notch leads to. */
 export function reduceSurface(surface, event, context) {

@@ -1,12 +1,15 @@
 import { inShort } from '../core/duration.js';
 
-/** Tells how long the same request has waited in the notch and in the buried terminal, in the visitor's own time. Read once on arrival, it does not tick. */
+/**
+ * Tells how long the same request has waited in the notch and in the buried terminal, in the visitor's own time. Read once on arrival, it does not tick.
+ * Whoever was asked only on the way here has waited for nothing yet: then the general words stay, and nothing moves under the eyes.
+ */
 export function tellTwice({ section, measured, clock }) {
   const buried = section.querySelector('.field-unseen'), find = section.querySelector('[data-find]');
   find.hidden = false;
 
   function tell() {
-    if (measured.askedAt === null) return;
+    if (!measured.cameByItself) return;
     const words = twiceInWords(measured, clock.now(), buried.dataset.found === 'yes');
     for (const place of ['notch', 'terminal']) {
       section.querySelector(`[data-twice="${place}"]`).textContent = words[place];

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { cardTime, leftInWords } from '../js/story/card-time.js';
 import { fakeClock } from './fakes.js';
 import { newest } from '../js/page/release.js';
+import { restOfReader } from '../js/page/rest.js';
 import { twiceInWords } from '../js/page/twice.js';
 
 const HOME = 'https://notch.layerflow3d.com/mac/notchHubMac_';
@@ -96,4 +97,25 @@ test('both waits are told from what was measured', () => {
   assert.match(left.notch, /Nothing was decided/);
   assert.match(twiceInWords({ askedAt: 0, answeredAt: 90_000, answer: 'allow', leftAt: 60_000 }, 95_000, false).notch, /you said yes/);
   assert.match(twiceInWords({ askedAt: 0, answeredAt: 4000, answer: 'deny' }, 5000, false).notch, /you said no/);
+});
+
+test('a reader is at rest some time after the last movement, and never with a finger on the page', () => {
+  const clock = fakeClock(1000), page = new EventTarget(), isAtRest = restOfReader(clock, page), tell = (type) => page.dispatchEvent(new Event(type));
+  assert.equal(isAtRest(), true);
+  tell('scroll');
+  assert.equal(isAtRest(), false);
+  clock.pass(899);
+  assert.equal(isAtRest(), false);
+  clock.pass(1);
+  assert.equal(isAtRest(), true);
+  tell('touchstart');
+  clock.pass(5000);
+  assert.equal(isAtRest(), false);
+  for (const end of ['touchend', 'touchcancel']) {
+    tell('touchstart');
+    tell(end);
+    assert.equal(isAtRest(), false);
+    clock.pass(900);
+    assert.equal(isAtRest(), true);
+  }
 });

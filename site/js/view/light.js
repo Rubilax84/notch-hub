@@ -3,8 +3,8 @@ import { make } from './dom.js';
 
 const HUES = { orange: 33, red: 0, green: 146, lilac: 267, yellow: 48 };
 
-/** A bright line, a near glow and a far one. The lower `fading`, the less a band pales as the light grows weak: it draws back to the edge. */
-const BANDS = [{ name: 'far', fading: 1, white: 0 }, { name: 'near', fading: 0.6, white: 5 }, { name: 'line', fading: 0.4, white: 18 }];
+/** From the widest glow to the light right at the edge. The lower `fading`, the less a band pales as the light grows weak: it draws back to the edge. */
+const BANDS = [{ name: 'far', fading: 1.3, white: 0 }, { name: 'mid', fading: 1.1, white: 2 }, { name: 'near', fading: 0.9, white: 6 }, { name: 'line', fading: 0.7, white: 14 }];
 
 const colour = (hue, white, light = 1) => `hsl(${hue.toFixed(1)} 100% ${54 + white}% / ${light})`;
 

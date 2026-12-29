@@ -22,7 +22,7 @@ export function createNotch({ root, send, answer, clock, isStill }) {
   root.replaceChildren(surround.light, shade, left, right, body, surround.edge, news);
 
   const shape = createShape({ body, left, right }, isStill);
-  let shown = { key: null, update: null, tellTime: null }, wasOpen = false;
+  let shown = { key: null, update: null, tellTime: null }, wasOpen = false, leaving = null, wide = innerWidth;
 
   function draw(hub) {
     const isOpen = hub.surface.page !== null, telling = glance(hub.world), stood = wasOpen ? body.offsetHeight : 0;
@@ -76,18 +76,25 @@ export function createNotch({ root, send, answer, clock, isStill }) {
     shown.update?.(world);
   }
 
-  /** The old view is gone before it can be seen stretched, the new one comes when there is room for it. */
+  /** The card fades while the notch folds over it, so that no empty black is left; the new view comes when there is room for it. */
   function swap(isOpen) {
     if (isOpen === wasOpen) return;
     const hadFocus = root.contains(document.activeElement);
-    open.hidden = !isOpen;
+    leaving?.cancel();
+    leaving = null;
+    open.inert = !isOpen;
+    open.hidden = !isOpen && isStill();
     shut.hidden = isOpen;
     shut.setAttribute('aria-expanded', String(isOpen));
     if (!isOpen) shown = { key: null, update: null, tellTime: null };
     if (hadFocus && !isOpen) shut.focus({ preventScroll: true });
     if (isStill()) return;
     if (isOpen) open.animate([{ opacity: 0, transform: 'scale(0.55)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40, fill: 'backwards', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-    else shut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 140, fill: 'backwards', easing: 'ease-out' });
+    else {
+      leaving = open.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards', easing: 'ease-out' });
+      leaving.onfinish = () => { open.hidden = true; leaving?.cancel(); leaving = null; };
+      shut.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 110, fill: 'backwards', easing: 'ease-out' });
+    }
   }
 
   let hubNow = () => null;
@@ -103,7 +110,8 @@ export function createNotch({ root, send, answer, clock, isStill }) {
         else if (happening !== before.world.happening) news.textContent = hub.surface.cameByItself && request ? `${spoken(glance(hub.world))} The card is open in the notch, at the beginning of the page.` : spoken(glance(hub.world));
       });
       draw(store.state);
-      addEventListener('resize', () => draw(store.state));
+      // A phone changes the height at every scroll, as its address bar comes and goes: that is no reason to begin a move anew.
+      addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; draw(store.state); } });
     },
     tellTime(text) { shown.tellTime?.(text); },
     focusContent() { shown.element?.focus({ preventScroll: true }); },

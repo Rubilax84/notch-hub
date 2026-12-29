@@ -38,12 +38,15 @@
 .notch .band { position: absolute; opacity: 0; }
 .notch .band i { position: absolute; inset: 0; border-radius: inherit; will-change: opacity; }
 .notch .band i:not(:first-child) { opacity: 0; }
-.notch .band-far { inset: -30px 84px 80px; border-radius: 0 0 38px 38px; }
-.notch .band-far i { filter: blur(26px); }
-.notch .band-near { inset: -10px 101px 101px; border-radius: 0 0 19px 19px; }
-.notch .band-near i { filter: blur(9px); }
-.notch .band-line { inset: -3px 108px 108px; border-radius: 0 0 12px 12px; }
-.notch .band-line i { filter: blur(1.5px); }
+/* Each layer has the form of the notch itself and differs only in how far it is blurred: together they fall off without a step, as light does. */
+.notch .band-far { inset: -110px 98px 98px; border-radius: 0 0 26px 26px; }
+.notch .band-far i { filter: blur(36px); }
+.notch .band-mid { inset: -110px 105px 105px; border-radius: 0 0 18px 18px; }
+.notch .band-mid i { filter: blur(17px); }
+.notch .band-near { inset: -110px 109px 109px; border-radius: 0 0 11px 11px; }
+.notch .band-near i { filter: blur(7px); }
+.notch .band-line { inset: -110px 110px 110px; border-radius: 0 0 9px 9px; }
+.notch .band-line i { filter: blur(2.5px); }
 .notch .edge { position: absolute; top: 0; left: 0; transform: translateX(-50%); border-radius: 0 0 9px 9px; pointer-events: none; opacity: 0; transition: opacity 800ms ease-in-out; mask-image: linear-gradient(transparent, #000 8px); }
 .edge-orange { --edge: rgb(255 159 46 / 0.6); }
 .edge-red { --edge: rgb(255 75 75 / 0.75); }
@@ -78,6 +81,8 @@
 .tint-review { --from: var(--purple); --to: var(--blue); --strong: 30%; --weak: 12.6%; }
 .tint-program { --from: var(--blue); --to: var(--cyan); --strong: 30%; --weak: 12.6%; }
 .tint-done { --from: var(--green); --to: var(--mint); --strong: 24%; --weak: 10.1%; }
+.tint-guard { --from: var(--yellow); --to: var(--orange); --strong: 26%; --weak: 10.9%; }
+.tint-idle { --from: var(--grey); --to: var(--blue); --strong: 18%; --weak: 7.6%; }
 .tint-jobs { --from: var(--orange); --to: var(--purple); --strong: 17%; --weak: 7.14%; }
 .leads::before { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity 120ms ease-out; }
 @media (hover: hover) { .leads:hover::before { opacity: 0.1; } }
@@ -92,6 +97,7 @@
 .plate-done { background: linear-gradient(#5ce694, #1fb357); }
 .plate-review { background: linear-gradient(#b47bff, #8246e0); }
 .plate-app { background: linear-gradient(#8cc4ff, #2f8cff); }
+.plate-guard { background: linear-gradient(#ffd84a, #ffab1f); }
 .plate-idle { background: linear-gradient(#99a3b3, #6b7485); }
 .tone-orange { color: var(--orange); } .tone-rose { color: var(--rose); } .tone-green { color: var(--green); } .tone-lilac { color: var(--lilac); }
 .tone-yellow { color: var(--yellow); } .tone-sky { color: var(--sky); } .tone-cyan { color: var(--cyan); } .tone-purple { color: var(--purple); }
@@ -130,6 +136,7 @@ strong, b { font-weight: 600; }
 @media (hover: none) { .stacked > .cross { opacity: 1; } .stacked .pills { margin-right: 34px; } .stacked:hover .pills { opacity: 1; } }
 @media (hover: hover) { .cross:hover { background: rgb(255 255 255 / 0.1); } }
 .alert-line { display: block; height: 1px; margin: 3px 0; mask-image: linear-gradient(90deg, transparent, #000, transparent); opacity: 0.8; }
+:is(.tint-review, .tint-guard).leads { display: flex; align-items: center; gap: 10px; padding-block: 8px; min-height: 50px; }
 .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .half { height: 150px; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
 .half .row { align-items: center; position: relative; min-height: 21px; }

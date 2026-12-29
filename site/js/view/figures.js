@@ -17,3 +17,10 @@ export const LIMITS = [
   { name: 'Codex', short: 'Codex', week: 0.12, hours: 0.3, colours: ['mint', 'green'] },
   { name: 'Antigravity', short: 'Antigravity', week: 0.25, hours: 0.1, colours: ['blue', 'sky'] },
 ];
+
+/** What stands in the hub while the page tells of something else: a script on its way, and what envai has held back. */
+export const RESTING_PROGRAM = { title: 'Photo backup', from: 'backup', progress: 0.64 };
+export const HELD_BACK = [
+  { name: 'deploy-helper', why: 'downloads code and runs it', when: '3 min ago' },
+  { name: 'free-skills', why: 'downloads code and runs it', when: '1 hr ago' },
+];

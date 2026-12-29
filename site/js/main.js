@@ -13,6 +13,7 @@ import { listen } from './view/touch.js';
 import { offerLink } from './page/share.js';
 import { playProgress } from './page/progress.js';
 import { realClock as clock } from './core/clock.js';
+import { restOfReader } from './page/rest.js';
 import { scenes } from './story/scenes.js';
 import { tellTwice } from './page/twice.js';
 
@@ -24,7 +25,7 @@ const store = createStore(reduceHub, initialHub), { send } = store;
 const find = (selector) => document.querySelector(selector);
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
-const first = firstRequest({ clock, send }), next = afterAnswer({ clock, send });
+const first = firstRequest({ clock, send, isAtRest: restOfReader(clock), isAtTop: () => scrollY < innerHeight / 3 }), next = afterAnswer({ clock, send });
 const stage = scenes({ send, isFirstRequestOver: () => first.measured.askedAt !== null });
 
 function answer(kind) {

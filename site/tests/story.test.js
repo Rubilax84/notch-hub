@@ -8,9 +8,9 @@ import { firstRequest, TIMES } from '../js/story/first-request.js';
 import { scenes } from '../js/story/scenes.js';
 import { fakeClock } from './fakes.js';
 
-function stage() {
+function stage(reader = {}) {
   const clock = fakeClock(1000), store = createStore(reduceHub, initialHub), send = store.send;
-  const first = firstRequest({ clock, send }), next = afterAnswer({ clock, send });
+  const first = firstRequest({ clock, send, ...reader }), next = afterAnswer({ clock, send });
   const page = scenes({ send, isFirstRequestOver: () => first.measured.askedAt !== null });
   const answer = (kind) => {
     const session = store.state.world.request.session;
@@ -49,6 +49,39 @@ test('whoever reads fast is asked at once, and only once', () => {
   assert.equal(s.store.state.world.happening.number, 1);
 });
 
+test('nothing opens over what is being read: a hurried request is told by the closed notch', () => {
+  const s = stage();
+  s.first.begin();
+  s.first.hurry();
+  assert.equal(s.store.state.surface.page, null);
+  assert.equal(s.telling().state, 'Waiting');
+  assert.equal(s.first.measured.cameByItself, false);
+});
+
+test('whoever is on the move is asked once at rest, with an open card only at the top', () => {
+  for (const isAtTop of [true, false]) {
+    let isResting = false;
+    const s = stage({ isAtRest: () => isResting, isAtTop: () => isAtTop });
+    s.first.begin();
+    s.clock.pass(TIMES.beforeAsking + 3 * TIMES.untilNextLook);
+    assert.equal(s.first.measured.askedAt, null);
+    isResting = true;
+    s.clock.pass(TIMES.untilNextLook);
+    assert.equal(s.store.state.surface.page, isAtTop ? 'attention' : null);
+    assert.equal(s.first.measured.cameByItself, isAtTop);
+    assert.ok(s.clock.isIdle);
+  }
+});
+
+test('a hurried request calls off the one that waits for rest', () => {
+  const s = stage({ isAtRest: () => false });
+  s.first.begin();
+  s.clock.pass(TIMES.beforeAsking);
+  s.first.hurry();
+  assert.ok(s.clock.isIdle);
+  assert.equal(s.store.state.world.happening.number, 1);
+});
+
 test('a request that is given back goes on waiting and has no time', () => {
   const s = stage();
   s.first.begin();
@@ -68,7 +101,7 @@ test('only the first answer is measured, and none before it was asked', () => {
   s.first.wasAnswered('deny');
   s.clock.pass(3000);
   s.first.wasAnswered('allow');
-  assert.deepEqual(s.first.measured, { askedAt: 1000, answeredAt: 4000, answer: 'deny', leftAt: null });
+  assert.deepEqual(s.first.measured, { askedAt: 1000, answeredAt: 4000, answer: 'deny', leftAt: null, cameByItself: false });
 });
 
 test('planning on is no end, and asked again it is not done either', () => {
