@@ -57,7 +57,7 @@ The newest comes first in each group, by the time that its row shows. A row: a b
 | Changes requested | GitHub: the last review that did so and still stands. GitLab does not tell |
 | Building, conflict, ready to merge, in review, open, draft | No host tells: "Updated" |
 
-**Closed notch:** `warning` with the number of my requests and builds that need fixing (a failed build, a conflict, changes requested), for as long as they do and were touched in the last 14 days: it stands before agents at work, and only somebody who waits for the user stands before it. Else `news` with the number of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
+**Closed notch:** `warning` with the number of my requests and builds that need fixing (a failed build, a conflict, changes requested), for as long as they do and were touched in the last 14 days: it stands before agents at work, and only somebody who waits for the user stands before it. Else `news` with the number of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself. For five seconds the words name the most urgent of them ("Pay by card in two steps, To fix", "Build on main, To fix", "Larger pictures, Review"), and a click on them opens its page in the browser. The edge lights up once for each, red or purple, and keeps a still red line while something needs fixing.
 
 **Empty:** no section without a host the user is signed in to, and none when there is nothing to show. That nobody is signed in is said in the settings, under Plugins. A host that does not answer, asks to wait or tells only a part is a quiet line at the end of the page, and only if it has told something before; its rows stay. So is a login that has told something and is signed out now ("GitHub: signed out"); its rows go, for nobody can say whether they are still so. The tile tells of these only when there is nothing else to tell, and of a part only when that login has told all of it before: where a company does not let the program see its projects it is so at every asking, and no news.
 
@@ -146,11 +146,11 @@ So the first version asks. What tells it that asking is worth it is a port of it
 ## Security
 
 - **It only asks.** No call changes anything at a host, and nothing is marked as read.
-- **Titles are private:** shown on the screen only, never logged, stored or spoken aloud by themselves. The glance says how many, not what.
+- **Titles are private:** shown on the screen only, never logged, stored or spoken aloud by themselves. The closed notch names the most urgent for five seconds, also on a shared screen (the owner's decision, 2026-12-29); all that stays says how many, not what.
 - **A title comes from anyone:** control characters and those that turn text around are left out.
 - **A link comes from outside:** only `https`, without a user or a port, and only the host it was asked from can become one (`CodeLink`).
 - A program gets little of the hub's environment and none of its keys, such as `GH_TOKEN`; what it complains of is not read.
-- All is kept in memory and gone with the hub, but for the marks of what was put away: the host, the project, the number or branch, the state, for a build its commit, and the times; of a login that does not work the host and the name of its folder. They are in the settings of the app; no title is.
+- All is kept in memory and gone with the hub, but for the marks of what was put away: the host, the project, the number or branch, the state, for a build its commit, and the times; of a login that does not work the host and the name of its folder. They are in the settings of the app; no title is. What the notch has lit up for is kept there as a digest.
 
 ## Open
 

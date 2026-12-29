@@ -6,10 +6,11 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 
 ## Shape and layout
 
-- **Quiet:** exactly the hardware notch, nothing drawn outside it.
+- **Quiet:** exactly the hardware notch, nothing drawn outside it, but for the light when something happens (see Attention).
 - **Compact:** one symbol on the left, one number on the right, read as a single piece of information and snug around the camera. Each side is 28 pt wide, the limited width Live Activities ask for.
-- **The strip below the camera**, only while there is something to say; else the notch is as tall as the camera. A line of 3 pt for how far something is (7 pt in all), 11 pt words for what happened (17 pt). Words stand for five seconds, once for each event, and for as long as somebody waits for the user. Work without a known end has no line: one that only moves would draw the eye and say nothing. It lies over what is under the menu bar, so it is never there without a reason. A capsule has its words in itself and no strip.
-- **Capsule, on a display without a notch:** no camera takes the room, so the symbol is followed by what it is about: "Claude work 100%", "2 to fix". As wide as its words, 11 pt free at both ends, words of 200 pt at most.
+- **The strip below the camera**, only while there is something to say; else the notch is as tall as the camera. Words of 12 pt semibold (20 pt high): on the left what it is about, in white, on the right its state as one word in the state's colour ("Checkout tests, Waiting", "Claude work, 90% used"). Under them a line of 3 pt for how far something is (7 pt in all), which has its name and its percent for as long as it goes on. Of several things the most urgent is named, and the number beside the camera says how many. What is too long ends in "…", the state never. Titles of requests are named here too, also on a shared screen: the owner's decision, 2026-12-29. Words stand for five seconds, once for each event, and for as long as somebody waits for the user. Work without a known end has no line: one that only moves would draw the eye and say nothing. It lies over what is under the menu bar, so it is never there without a reason. A capsule has the same words in itself and no strip.
+- **A click on the words** opens that very thing: the window of the session, the page of the request in the browser, the window of an update, else the page of the module in the hub. A click beside them opens the hub. It never answers or allows anything. The words are underlined under the pointer, and the hub waits there for 0.9 s in place of 0.14 before it opens by itself, or it would take the place of what is about to be clicked. For VoiceOver it is one element that says what, its state and how many, with both actions.
+- **Capsule, on a display without a notch:** no camera takes the room, so the symbol is followed by the same words as on the strip, and once those have been told by the number with its word: "2 to fix". As wide as its words, 11 pt free at both ends, words of 200 pt at most.
 - **Expanded:** 460 pt wide and only as tall as its content, as tall as the display has room for, 900 pt at most; only then it scrolls. A page is made to be seen whole. The measures are those of Apple's own Reminders on macOS 27: corners of 16 pt outside, as a window has them, 8 pt on every tile and on what lies on it, margins of 12 pt, 6 pt between tiles; the curve is the system's continuous one.
 - **Overview:** tiles in the order of the modules. A tile is as wide as the hub or half of it; two halves stand beside each other and are equally tall. A tile names itself, so there are no headings.
 - **Page:** what lies behind a tile, one level deep and no deeper. The top row has a chevron and the module's name, as a navigation title has. The chevron leads back, and Escape does when the hub has the keyboard, which it never takes by itself. Whoever opens the hub again begins with the overview.
@@ -20,9 +21,9 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 
 ## Material and colour
 
-- The row beside the camera is black, so that it and the housing are one object. Below it the open surface goes over into a very dark blue that covers 94% of the glass behind it: enough for words on a tile to be read over a white wallpaper. Light on the lower edge and a shadow set it off. The closed capsule, which touches no housing, is glass throughout. With Reduce Transparency nothing shines through.
+- The row beside the camera is black, so that it and the housing are one object. Below it the open surface goes over into a very dark blue that covers 94% of the glass behind it: enough for words on a tile to be read over a white wallpaper. Light on the lower edge and a shadow set it off. The closed capsule, which touches no housing, is glass throughout, 75% covered: its small coloured words have to be read over a white wallpaper as well. With Reduce Transparency nothing shines through.
 - **A tile is lit in the colour of what it is about**, from its upper left to its lower right (`Tint`), with a thin light edge. Never stronger than 42%.
-- **Colour has a meaning first.** Orange waits for you, yellow is about to go wrong, red went wrong or is too late, green is done. A module's own colour (Mac blue, limits violet, sessions blue) is what is left when none of these is true. So a tile that turns yellow is seen.
+- **Colour has a meaning first.** Orange waits for you, yellow is about to go wrong, red went wrong or is too late, green is done, blue is news of a program, purple a review. Small words take the light one where there is one (`rose`, `sky`, `lilac`), the light along the edge the full one. A module's own colour (Mac blue, limits violet, sessions blue) is what is left when none of these is true. So a tile that turns yellow is seen.
 - **Colour is never the only sign:** a badge with a symbol, a word or a figure says the same.
 - **Words on a tile have a contrast of at least 4.5 to 1**, measured in the tests at the worst place of the tile over a white wallpaper (`Contrast`). Quiet words are `.quiet`, not `.secondary`, which is too faint there. Increase Contrast makes them louder and gives tiles and tracks a clear edge.
 - One glass layer, the floating surface itself. No glass on tiles or as decoration; the buttons of a card get theirs from the system.
@@ -46,6 +47,7 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 - Rings and bars glide to their next value in 0.4 s. A wave is pushed to the left by each new point, once a second for half a second.
 - Symbols and numbers change in place, with the system's own symbol and number transitions. Rows light up under the pointer and give way under a press.
 - The window is given its open size, and laid out, before the animation starts. Otherwise the move inside the larger window joins the animation, and the surface flies to the notch from below.
+- **The light along the edge** (`Breath`, chosen by the owner from three films): two breaths in 2.8 s, in which shades of the state's colour (its hue ± 0.055) flow from the middle to both sides, in three layers: a line of 1.6 pt and glows of 5 and 16 pt. Then it is over. Wider shades would turn orange into green and say the wrong thing.
 - Nothing moves for long at the edge of the view: no blinking, bouncing or endless pulse. A waiting request is a still symbol, and the time left is a number that changes once a minute, and once a second only in the last one.
 - With Reduce Motion the panel fades, and figures, rings and waves simply change. Reduce Transparency and Increase Contrast are respected too.
 
@@ -53,13 +55,16 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 
 - The panel opens by itself only for a request that needs an answer, here or, when it is a notice, in Claude. "Done" and "failed" change the compact view and do not open anything.
 - It goes before an open page, and leads back to it.
+- **The edge of the closed notch lights up once** when something has happened: who waits, what has failed, a warning, what is done, news, a review. In the colour of its state, one light for the most important of several. Afterwards a still, thin edge stays only for what waits (orange) and what has failed or is too late (red), for as long as that lasts; all else fades away.
+- There is no light for work that goes on or for how far it is, for the same thing told again (a refresh, a lost connection, a sleep, another display or Space, a new start of the app), for what the user has put away, while the displays sleep, or while the hub is open or opens. What came while it was open gives none afterwards.
+- With Reduce Motion nothing breathes: the still edge comes in that colour for 2.8 s. With Increase Contrast it is twice as wide and at full strength.
 - It never takes the keyboard focus from the app in use.
 - Everything can be reached with VoiceOver and Full Keyboard Access.
 - Settings are an ordinary macOS settings window ([settings.md](settings.md)), with the words macOS itself uses ("Open at Login"). The menu behind "…" and a right click leads there, shows closed items again while there are any, and quits. An optional menu bar item opens a menu, not a popover.
 
 ## Check before a screen is accepted
 
-`swift test --filter HubPictures` draws all modules together with invented figures, in each state: with `NOTCH_PICTURES=<folder>` offscreen, with `NOTCH_DEMO=<folder>` on the real display over a dark and a light sheet.
+`swift test --filter HubPictures` draws all modules together with invented figures, in each state, and the closed notch and capsule with the words of every module: with `NOTCH_PICTURES=<folder>` offscreen, with `NOTCH_DEMO=<folder>` on the real display over a dark and a light sheet.
 
 Record the real displays while `NOTCH_DEMO=1 swift test --filter Demo` runs, and go through the frames (`NOTCH_DEMO=<folder>` also keeps a still of each state, of the hub's own window only): glass cannot be seen in offscreen pictures (`NOTCH_PICTURES=<folder> swift test --filter Pictures`), and animated scrolling does not run in them.
 

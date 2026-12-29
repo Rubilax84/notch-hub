@@ -64,7 +64,7 @@ The socket `~/Library/Application Support/NotchHub/clients/hub.sock` is there wh
 ## What is seen
 
 - **A tile for each activity**, waiting ones first, then failed, working, finished. It names the app it belongs to on every tile.
-- **In the closed notch:** the symbol, the percentage, and the strip below the camera ([design.md](design.md)). What has failed or finished counts there until the hub was open.
+- **In the closed notch:** the symbol, the percentage, and the strip below the camera ([design.md](design.md)). The strip has the title and the state in a word ("Waiting", "Failed", "Done"), or the percentage while it goes on. What has failed or finished counts there until the hub was open, and lights the edge up once each time it comes to that state. A click on the words opens the hub.
 - **A question for each new app**, as a quiet tile: "Show Print Farm in the notch?". What it shows meanwhile is kept back. Settings, Programs, has a switch for each.
 
 ## Trust

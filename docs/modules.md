@@ -22,8 +22,10 @@ extension HubModule {
         HubModule(
             id: ID("battery"), name: "Battery", changes: changes,
             run: { await store.follow() },                       // feeds the store, ends when cancelled
-            glance: { store.isLow ? Glance(urgency: .warning, symbol: "battery.25percent", color: .red, words: "Battery low",
-                                           text: "\(store.percent)", label: "Battery at \(store.percent) percent") : nil },
+            glance: { store.isLow ? Glance(urgency: .warning, symbol: "battery.25percent", color: Palette.yellow, text: "\(store.percent)",
+                                           words: "Battery low", label: "Battery at \(store.percent) percent",
+                                           note: .init(id: "low", title: "Battery", state: "Low", color: Palette.yellow)) : nil },
+            happenings: { store.isLow ? [Happening("low", .warning, Palette.yellow)] : [] },   // the edge lights up once
             section: ModuleSection(tiles: { store.hasBattery ? [.battery(store)] : [] }) { dismiss in BatteryPage(store: store) }
         )
     }
@@ -51,9 +53,11 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 
 ## Which part for what
 
-- **`words` of a glance** say what it is about, in two or three words with the number: "Claude work 100%", "2 to fix". A display without a notch shows them, where a symbol with a number would be a riddle. Beside a camera there is room for the symbol and three characters only.
+- **`words` of a glance** say what it is about, in two or three words with the number: "Claude work 100%", "2 to fix". A display without a notch shows them while there is no note, where a symbol with a number would be a riddle. Beside a camera there is room for the symbol and three characters only.
 - **`glance`** only for what is worth a look now. A figure that is always there is not: people stop seeing it. `nil` most of the time.
-- **`note` and `progress` of a glance** are for the strip below the camera. A note that `stays` is for what waits for the user. Any other is told for five seconds and once for its `id`, so an event that can happen again needs another id each time; the hub decides when it is told (`Moments`), also while another module stands at the camera. `progress` only where the end is known.
+- **`note` and `progress` of a glance** are for the words of the closed notch: `title` is what it is about, of several the most urgent; `state` is one word, at most ten characters, in its `color`, for it is never cut. A progress has a title too, and its percent for a state. The number beside the camera says how many there are. A note that `stays` is for what waits for the user. Any other is told for five seconds and once for its `id`, so an event that can happen again needs another id each time; the hub decides when it is told (`Moments`), also while another module stands at the camera. `progress` only where the end is known.
+- **`openNote`** is asked when the words of a note or a progress are clicked, with its `id`. Open that very thing, as a click in the hub does, and say that you did; if you cannot, say so, and the hub opens with your page. The id has to be enough to find it, also when another thing is in front by then. Never answer or allow anything here. Without `openNote` a click leads to the page.
+- **`happenings`** are all things that have come to be so and that the user has neither seen nor put away, not only the one in front. For each new one the edge of the notch lights up once. The hub decides what is new (`Novelty`), so tell them for as long as they are so. `what` names the thing and how it stands, the same for as long as it stands so; `time` tells one time from the next: `.began` where it is the beginning, `.moved` where it may still change meanwhile, nothing where nobody knows. The weight is `waiting`, `failure` (went wrong, or it is too late: these two keep a still edge), `warning` or `news`. Work that goes on is none. What is kept of them on disk is a digest.
 - **Urgency:** `waiting` when the user must do something, `warning` before something goes wrong, `ongoing` while something runs, `news` when it is over. Never raise it to be seen sooner. A `warning` is yellow, and red when it is too late; its symbol belongs to one module only, for it is all that a closed notch tells.
 - **What matters comes first in the open hub too:** tiles of full width go before all others while the glance of their module is `waiting`, and next while it is a `warning`.
 - **`tiles`**, asked again after each `tell()`. None when there is nothing: an app that is not on this Mac leaves no trace, and an open page of it closes. An `id` stays the same for as long as the tile is about the same thing. The hub draws the surface and the hover, and gives the tile its place.

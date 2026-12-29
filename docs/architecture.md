@@ -40,6 +40,8 @@ The card does not follow the pointer once it is shown, and the next one in the q
 | A module may have | Asked by the hub | Without it |
 | --- | --- | --- |
 | `glance` | What would you put beside the camera now, and how urgent is it? | It is never beside the camera |
+| `happenings` | What has come to be so and was not seen yet? | The edge of the notch never lights up for it |
+| `openNote` | Your words were clicked: can you open that very thing? | A click leads to its page |
 | `section` | Which tiles do you have for the overview, and what is on the page behind them? | It is not in the open hub; one without tiles at the moment is left out as well |
 | `attention` | Is there something that cannot wait? | It never opens the hub |
 | `run` | Work until you are cancelled; the user can switch a module off at any time | Every module has it |
@@ -228,9 +230,13 @@ actor RequestBroker {
 
 // NotchShell
 /// All that the shell is told. It does not know who says so.
-struct HubSignal { var title: String; var glance: Glance?; var attention: Attention? }
-/// One symbol and a few characters. Urgency: news, ongoing, warning, waiting.
-struct Glance { var urgency: Urgency; var symbol: String; var color: Color; var text: String?; var label: String }
+struct HubSignal { var title: String; var glance: Glance?; var happenings: [Happening]; var attention: Attention? }
+/// One symbol and a few characters, and the words below. Urgency: news, ongoing, warning, waiting.
+struct Glance { var urgency: Urgency; var symbol: String; var color: Color; var text: String?; var words: String?; var label: String; var note: Note?; var progress: Progress? }
+/// Something that has come to be so, for as long as it is and nobody has seen it. The shell lights its edge up once for each new one.
+struct Happening { var what: String; let time: Time?; let weight: Weight; let color: Color }
+/// Who decides that it is new, by a clock that stands still while the Mac sleeps. What it keeps over a new start names nothing.
+struct Novelty { init(_ last: [String], keep: ([String]) -> Void) }
 /// Something that cannot wait: the shell opens for it by itself and names it in the top row. Its owner draws the rest.
 struct Attention { var id: UUID; var title: String; var detail: String?; var announcement: String }
 enum HubPage { case overview, attention }
@@ -243,7 +249,7 @@ struct HubVisit { let display: CGDirectDisplayID }
 
 // HubKit. A part a module does not have is nil.
 struct HubModule { let id: ID; let name: String; let changes: ModuleChanges; let run: () async -> Void
-  let glance: () -> Glance?; let section: ModuleSection?; let attention: ModuleAttention?
+  let glance: () -> Glance?; let happenings: () -> [Happening]; let openNote: (_ id: String) -> Bool; let section: ModuleSection?; let attention: ModuleAttention?
   let opened: () -> Void } // somebody has opened the hub, also where this module has no tile
 struct ModuleSection { let tiles: () -> [ModuleTile]; let seen: () -> Void; let closed: ClosedTiles?; let page: ((_ dismiss: () -> Void) -> AnyView)? }
 struct ModuleTile { let id: String; let width: Width; let tint: Tint; let opensPage: Bool; let label: () -> String; let putAway: (() -> Void)?; let content: (_ dismiss: () -> Void) -> AnyView }
