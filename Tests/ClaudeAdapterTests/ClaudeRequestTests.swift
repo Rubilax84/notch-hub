@@ -251,6 +251,13 @@ struct ClaudeRequestSourceTests {
         #expect(connection.written.count == 1)
     }
 
+    /// Nothing is written, and Claude asks by itself.
+    @Test func anAnswerWithoutWordsLetsTheHookGo() async {
+        let connection = FakeConnection()
+        #expect(await HookReplyChannel(connection: connection, wording: YesOrNo()).send(.approvePlan) == .gone)
+        #expect(connection.written.isEmpty && connection.closed == 1)
+    }
+
     /// Word for word what Claude Code reads: an answer in other words would be no answer.
     @Test func writesADecisionAsClaudeReadsIt() throws {
         #expect(YesOrNo().bytes(for: .allow).map { String(decoding: $0, as: UTF8.self) }

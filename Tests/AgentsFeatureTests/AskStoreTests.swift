@@ -132,10 +132,14 @@ struct AskStoreTests {
     }
 
     @Test func noOptionBeforeAllHaveBeenShown() async {
-        let reply = FakeReply(), id = await front(.questions([.test()]), reply, isRead: false)
+        let reply = FakeReply(), id = await front(.questions([.test("A"), .test("B")]), reply, isRead: false)
         store.reachedEnd(of: id, page: 1) // of another page
         desk.press(.mark(0, page: 0), id)
-        #expect(!store.isRead)
+        #expect(!store.isRead && store.progress?.sheet?.isMarked == false)
+        store.reachedEnd(of: id)
+        desk.press(.mark(0, page: 0), id)
+        desk.press(.next, id)
+        #expect(store.progress?.page == 1 && !store.isRead, "nobody has seen it when that was said")
         #expect(await nothingWentOut(reply))
     }
 
