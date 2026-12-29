@@ -25,7 +25,7 @@
 /* The same request twice: near and lit, far and buried. */
 .twice { display: grid; grid-template-columns: 1fr 1fr; margin-top: var(--apart); }
 .field { position: relative; overflow: hidden; min-height: min(92svh, 54rem); display: flex; flex-direction: column; justify-content: flex-end; }
-.field-seen { background: var(--orange); }
+.field-seen { background: var(--paper-low); }
 .field-unseen { background: var(--night); color: var(--white); }
 .field-words { position: relative; padding: var(--margin); display: grid; gap: 1rem; justify-items: start; }
 .field-words p { max-width: 34ch; font-size: var(--lead); line-height: 1.35; }
@@ -72,8 +72,8 @@
 .answers noscript img { border-radius: 1.25rem; }
 @media (scripting: none) { .asks { display: none; } }
 
-/* What waits for an answer takes half of it, what is only told the other half. */
-.light { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(17rem, 1fr)); }
+/* Light is seen in the dark. What waits for an answer takes half of it, what is only told the other half. */
+.light { background: var(--night); color: var(--white); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(17rem, 1fr)); }
 .shade-field { position: relative; padding: clamp(1.5rem, 2.2vw, 2.25rem) var(--margin) clamp(1.75rem, 2.6vw, 2.75rem); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 1.5rem; }
 .shade-field:first-child { grid-row: 1 / -1; padding-top: 5rem; }
 .shade-field h3 { font-size: var(--display); line-height: 0.95; letter-spacing: -0.05em; margin-left: -0.05em; }
@@ -85,8 +85,8 @@
 .shade-field:first-child p { font-size: var(--lead); line-height: 1.35; }
 .shade-field:nth-child(n + 2) .pill-notch { align-self: flex-end; }
 .shade-field:first-child .pill-notch { margin-top: auto; }
-.orange { background: var(--orange); } .red { background: var(--red); } .green { background: var(--green); } .lilac { background: var(--lilac); }
-@media (hover: hover) { .shade-field .button-ink:hover { background: var(--white); } }
+.shade-field h3 { color: var(--tone); }
+.orange { --tone: var(--orange); } .red { --tone: var(--red); } .green { --tone: var(--green); } .lilac { --tone: var(--lilac); }
 
 /* Somebody always falls when the whip snaps. */
 .code { position: relative; min-height: min(100svh, 60rem); display: flex; align-items: center; overflow: hidden; background: #3f4a24; }

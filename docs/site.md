@@ -26,6 +26,8 @@ The notch at the top of the visitor's own window is the product. The page under 
 - With less motion the light is a still edge. Without a script the notch is a plain black one, and pictures of the app stand where the live parts would be.
 - The app is not notarized. The page says so beside the download and gives the steps.
 
+**The notch speaks of what lies right under it,** a line at 18% of the screen, once that has stayed there for 0.28 s (`page/arrival.js`). In "The light says what happened" each word lights its own colour, every time.
+
 **What happens by itself is calm.** The first request opens its card only before a visitor who has stood still at the top of the page for 0.9 s (`page/rest.js`). Whoever reads on is asked by the closed notch alone: nothing opens over what is being read, and no figure is put into a text that is on the screen. A change of the height alone, as the address bar of a phone makes at every scroll, redraws nothing.
 
 All sessions, folders and figures are invented. The two large pictures in "What your Mac is busy with" are taken from the app itself with such figures.

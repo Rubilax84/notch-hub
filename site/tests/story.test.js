@@ -154,3 +154,18 @@ test('a button does what it says, as often as it is pressed', () => {
   s.page.wishes('nonsense');
   assert.equal(s.store.state, before);
 });
+
+test('each light is shown whenever its word lies under the notch, and puts out the one before', () => {
+  const s = stage();
+  s.page.arrives('stops');
+  assert.equal(s.store.state.world.happening, null); // not before the first request
+  s.first.hurry();
+  const shown = [['waits', 'orange'], ['stops', 'red'], ['finishes', 'green'], ['review', 'lilac'], ['stops', 'red']];
+  for (const [i, [section, tone]] of shown.entries()) {
+    s.page.arrives(section);
+    s.page.arrives(section);
+    assert.equal(s.store.state.world.happening.tone, tone);
+    assert.equal(s.store.state.world.happening.number, i + 2);
+    assert.equal(s.store.state.surface.page, null);
+  }
+});

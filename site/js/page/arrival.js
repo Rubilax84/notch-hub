@@ -1,9 +1,17 @@
-/** Tells once for each time a section comes to the middle of the screen. */
-export function watchSections(page, arrives) {
+/** A section has to stay under the notch for so long: whoever flicks past it sees no light for it. */
+const STAY = 280;
+
+/** Tells which section lies right under the notch, so that the notch never speaks of one while it hangs over another. */
+export function watchSections(page, arrives, clock) {
+  const under = new Set(), sections = [...page.querySelectorAll('[data-section]')];
+  let callOff = () => {};
   const watcher = new IntersectionObserver((entries) => {
-    for (const entry of entries) if (entry.isIntersecting) arrives(entry.target.dataset.section);
-  }, { rootMargin: '-45% 0px -45% 0px' });
-  page.querySelectorAll('[data-section]').forEach((section) => watcher.observe(section));
+    for (const { target, isIntersecting } of entries) if (isIntersecting) under.add(target); else under.delete(target);
+    callOff();
+    const first = sections.find((section) => under.has(section)); // side by side, the first one speaks
+    if (first) callOff = clock.after(STAY, () => arrives(first.dataset.section));
+  }, { rootMargin: '-18% 0px -81% 0px' });
+  sections.forEach((section) => watcher.observe(section));
 }
 
 const GROUPS = '.field-words, .answers-words, .shade-field > div:last-child, .code-card, .mac-words, .awake-words, .servers-words, .script-words, .paper, .cards, .first, .foot-top';

@@ -77,7 +77,7 @@ watchSections(document, (section) => {
   if (section === 'twice') { first.hurry(); twice(); }
   stage.arrives(section);
   if (section === 'script') { send({ type: 'settles' }); showProgress(); } else send({ type: 'hides' });
-});
+}, clock);
 
 /** Whoever came into the notch by a key from a button of the page is put back on it when the notch closes. */
 let cameFrom = null;

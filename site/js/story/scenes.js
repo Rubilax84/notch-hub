@@ -26,6 +26,9 @@ const WISHES = {
   hub: [{ type: 'opens', page: 'overview' }],
 };
 
+/** The four lights are shown by the notch itself each time their word lies under it. */
+const LIGHTS = new Set(['waits', 'stops', 'finishes', 'review']);
+
 export function scenes({ send, isFirstRequestOver }) {
   const reached = new Set();
   let place = null;
@@ -40,6 +43,7 @@ export function scenes({ send, isFirstRequestOver }) {
     arrives(section) {
       if (section === place) return;
       place = section;
+      if (LIGHTS.has(section)) { if (isFirstRequestOver()) play(WISHES[section]); return; }
       const events = ARRIVALS[section];
       if (!events || reached.has(section) || !isFirstRequestOver()) return;
       reached.add(section);
