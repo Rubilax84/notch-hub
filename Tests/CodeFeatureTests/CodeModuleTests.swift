@@ -198,6 +198,7 @@ struct CodeModuleTests {
         let surface = try #require(shell.surfaces[9]), panel = try #require(surface.panel)
         surface.handle(.clicked)
         #expect(await eventually { panel.button("Building, Paint, ") != nil && desk.waited.count > 1 })
+        try await Task.sleep(for: .milliseconds(60)) // the opening and the look at the tile each begin a wait anew: time must not pass between them
         func tint() -> Tint? { ModuleTile.code(desk.store)?.tint }
         #expect(tint() == CodeGroup.Kind.running.tint)
         host.say(mine: [CodeDesk.item(1, "Paint", .failed)])

@@ -90,6 +90,7 @@ struct CodePutAwayTests {
         #expect(states(desk) == [.changesRequested] && desk.module.glance()?.text == "1" && desk.store.summary?.kind == .broken)
         #expect(tile(desk)?.label().hasPrefix("Changes requested, x, ") == true)
         #expect(desk.store.list.groups.map(\.kind) == [.broken] && desk.store.list.rows.map(\.status.state) == [.failed], "the page says how it stands")
+        #expect(desk.store.list.rows.map { $0.spoken(withHost: false, at: desk.now) }.allSatisfy { $0.hasPrefix("x, Build failed, ") })
         tile(desk)?.putAway?()
         #expect(tile(desk) == nil)
         host.say(mine: [CodeDesk.item(1, "x", .failed, .conflict, since: -5, asksForChanges: true)])
@@ -232,6 +233,17 @@ struct CodePutAwayTests {
             #expect(tile(desk) != nil, "it was otherwise, and is so again")
             await desk.stop()
         }
+    }
+
+    /// After a push: whether it can be merged is not known, but that it is being built is.
+    @Test func aBuildThatRunsIsToldThoughItsHostDoesNotKnowTheRest() async {
+        host.say(mine: [CodeDesk.item(1, "x", .passed, .ready)])
+        let desk = await start()
+        tile(desk)?.putAway?()
+        host.say(mine: [CodeDesk.item(1, "x", .running, .unknown, commit: "c2", ago: -4)])
+        await pass(desk)
+        #expect(states(desk) == [.running] && tile(desk) != nil)
+        await desk.stop()
     }
 
     @Test func itIsRememberedOverANewStart() async throws {
