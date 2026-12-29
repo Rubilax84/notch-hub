@@ -61,7 +61,7 @@ public struct ClaudeServerInstaller: RemoteInstaller {
 
     private func ask(_ command: RemoteCommand, _ host: RemoteHost, input: Data = Data()) async -> Result<ServerWords, Unsaid> {
         switch await shell.run(command, on: host, input: input, within: limit) {
-        case .said(_, .unreached): .failure(Unsaid(reason: .unreachable))
+        case .said(_, .unreached(let obstacle)): .failure(Unsaid(reason: .unreachable(obstacle)))
         case .said(let printed, .ended): .success(ServerWords(printed))
         case .givenUp: .failure(Unsaid(reason: .tooLong))
         }

@@ -20,7 +20,7 @@ struct SSHShellTests {
     @Test func handsOverAllOfTheInputAndThenItsEnd() async throws {
         #expect(try await run("wc -c | tr -d ' '; exit 7", input: Data(count: 3_000_000)) == .said(Data("3000000\n".utf8), .ended(code: 7)))
         #expect(try await run("cat; echo over") == .said(Data("over\n".utf8), .ended(code: 0)))
-        #expect(try await run("exit 255") == .said(Data(), .unreached))
+        #expect(try await run("exit 255") == .said(Data(), .unreached(nil)))
     }
 
     @Test func givesUpOnOneThatTakesTooLong() async throws {
@@ -52,13 +52,13 @@ struct SSHShellTests {
         let process = try await startedProcess()
         ssh.endAll()
         #expect(await isOver(process))
-        #expect(await line?.ending() == .unreached)
+        #expect(await line?.ending() == .unreached(nil))
         ssh.endAll() // nothing is left to end
     }
 
     @Test func aProgramThatIsNotThereReachesNobody() async {
         let shell = SSHShell(SSHProgram(program: folder.file("nothing"), environment: [:]))
-        #expect(await shell.run(.bridge, on: RemoteHost("dev-vm")!, input: Data(), within: .seconds(5)) == .said(Data(), .unreached))
+        #expect(await shell.run(.bridge, on: RemoteHost("dev-vm")!, input: Data(), within: .seconds(5)) == .said(Data(), .unreached(nil)))
     }
 
     private func startedProcess() async throws -> Int32 {

@@ -4,7 +4,7 @@ import Synchronization
 import Transport
 
 /// A line through a program that passes on what it is given and prints what comes back, as `ssh` does.
-/// The program ends with it. What it complains of is not read: it could be private.
+/// The program ends with it. Of what it complains of only an `Obstacle` is made: the words could be private.
 final class ProgramLine: RemoteLine, @unchecked Sendable {
     /// To end by itself, once nothing more is said to it.
     private static let grace = DispatchTimeInterval.seconds(1)
@@ -16,6 +16,7 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
     /// `nil` once we have hung up, and where all was said at the start.
     private let input: Mutex<FileHandle?>
     private let output: FileHandle
+    private let complaints = Complaints()
 
     // From here on confined to `queue`.
     private let queue = DispatchQueue(label: "NotchHub.ProgramLine", qos: .userInitiated)
@@ -35,7 +36,7 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
         process.environment = environment
         process.standardInput = said ?? into
         process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
+        process.standardError = complaints.pipe
         for end in [ours, output].compactMap(\.self) {
             _ = fcntl(end.fileDescriptor, F_SETFL, O_NONBLOCK)
             _ = fcntl(end.fileDescriptor, F_SETFD, FD_CLOEXEC) // in the hands of another program it would never be closed
@@ -118,8 +119,9 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
 
     private func hasEnded(_ process: Process) {
         let code = process.terminationReason == .exit ? process.terminationStatus : Self.sshFailed
+        let complaint = complaints.end()
         queue.async { [self] in
-            let ending = code == Self.sshFailed ? LineEnding.unreached : .ended(code: code)
+            let ending = code == Self.sshFailed ? LineEnding.unreached(Obstacle(complaint: complaint)) : .ended(code: code)
             ended = ending
             watchers.forEach { $0.resume(returning: ending) }
             watchers = []

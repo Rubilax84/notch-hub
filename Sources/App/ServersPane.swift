@@ -28,7 +28,7 @@ private struct ServersPane: View {
                         store.turn(server.host, on: $0)
                     } act: { action in
                         switch action {
-                        case .setUp: store.setUp(server.host)
+                        case .setUp, .update: store.setUp(server.host)
                         case .connect: connections.retry(server.host)
                         case .cancel: store.cancel(server.host)
                         }

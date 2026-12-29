@@ -223,8 +223,9 @@ struct ClaudeServerInstallerTests {
     }
 
     @Test func whatCannotBeReachedOrTakesTooLongSaysSo() async throws {
-        #expect(try await installer(ending: "exit 255").setUp(host) == .unreachable)
-        #expect(try await installer(ending: "exit 255").remove(host) == .unreachable)
+        #expect(try await installer(ending: "exit 255").setUp(host) == .unreachable(nil))
+        #expect(try await installer(ending: "exit 255").remove(host) == .unreachable(nil))
+        #expect(try await installer(ending: "echo 'Host key verification failed.' >&2; exit 255").setUp(host) == .unreachable(.unknownKey))
         #expect(try await installer(ending: "exec sleep 30", limit: .seconds(2)).setUp(host) == .tooLong)
         #expect(!isThere(".notch-hub"))
     }

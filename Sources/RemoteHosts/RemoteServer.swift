@@ -3,8 +3,10 @@ import Foundation
 /// How it stands with a server.
 public enum RemoteState: Equatable, Sendable {
     case off, connecting, connected
+    /// Connected, to a helper that an earlier hub has put there. All works as it did with that one.
+    case outdated
     /// It is tried again and again meanwhile.
-    case unreachable
+    case unreachable(Obstacle?)
     /// The helper is not there, or it is one of another version.
     case needsSettingUp
     /// Another hub has connected to it: the requests go there.
@@ -18,7 +20,7 @@ public struct RemoteServer: Sendable {
     /// What the helper ends with when it is of another version, and a shell when it cannot start it or does not find it.
     private static let setUpCodes: Set<Int32> = [3, 126, 127]
 
-    private enum Attempt { case lost(lasted: Duration?), final(RemoteState) }
+    private enum Attempt { case lost(lasted: Duration), unreached(Obstacle?), final(RemoteState) }
 
     private let host: RemoteHost
     private let lines: any RemoteLines
@@ -41,30 +43,35 @@ public struct RemoteServer: Sendable {
         var reconnection = Reconnection()
         while !Task.isCancelled {
             tell(.connecting)
-            switch await attempt(serve) {
-            case .final(let state) where !Task.isCancelled: return tell(state)
-            case .lost(let lasted) where !Task.isCancelled:
-                tell(.unreachable)
-                try? await clock.sleep(clock.now().advanced(by: reconnection.pause(after: lasted)))
-            case .final, .lost: break
+            let attempt = await attempt(serve), obstacle: Obstacle?, lasted: Duration?
+            if Task.isCancelled { break }
+            switch attempt {
+            case .final(let state): return tell(state)
+            case .lost(let duration): (obstacle, lasted) = (nil, duration)
+            case .unreached(let reason): (obstacle, lasted) = (reason, nil)
             }
+            tell(.unreachable(obstacle))
+            try? await clock.sleep(clock.now().advanced(by: reconnection.pause(after: lasted)))
         }
         tell(.off)
     }
 
     private func attempt(_ serve: @escaping @Sendable (RemoteLink) async -> Void) async -> Attempt {
-        guard let line = lines.open(to: host) else { return .lost(lasted: nil) }
+        guard let line = lines.open(to: host) else { return .unreached(nil) }
         return await withTaskCancellationHandler {
             var frames = FrameReader(line, clock: clock)
             let late = clock.after(Self.patience) { line.end() }
-            let hello = await frames.next()
+            let helper = await frames.findHelper(), hello = helper == nil ? nil : await frames.next()
             late.cancel()
-            guard let link = RemoteLink(line, hello: hello, clock: clock) else {
+            guard let helper, let link = RemoteLink(line, hello: hello, clock: clock) else {
                 line.end()
-                return if case .ended(let code) = await line.ending(), Self.setUpCodes.contains(code) { .final(.needsSettingUp) } else { .lost(lasted: nil) }
+                return switch await line.ending() {
+                case .ended(let code): Self.setUpCodes.contains(code) ? .final(.needsSettingUp) : .unreached(nil)
+                case .unreached(let obstacle): .unreached(obstacle)
+                }
             }
             let start = clock.now()
-            tell(.connected)
+            tell(helper < HelperStart.newest ? .outdated : .connected)
             let serving = Task { await serve(link) }
             let end = await link.run(frames)
             serving.cancel()

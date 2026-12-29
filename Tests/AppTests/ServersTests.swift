@@ -102,8 +102,8 @@ struct ServerStoreTests {
         #expect(await eventually { store.steps.isEmpty })
         store.remove(devVM)
         #expect(store.steps[devVM] == .removing && store.wanted.isEmpty && store.all.count == 1)
-        await desk.installer.end(.unreachable)
-        #expect(await eventually { store.steps[devVM] == .notRemoved(.unreachable) })
+        await desk.installer.end(.unreachable(nil))
+        #expect(await eventually { store.steps[devVM] == .notRemoved(.unreachable(nil)) })
         #expect(desk.remembered.count == 1 && store.wanted.isEmpty, "the user has to be told first")
         store.keep(devVM)
         #expect(store.wanted == [devVM])
@@ -116,8 +116,8 @@ struct ServerStoreTests {
 
     @Test func oneThatIsGoneMayBeForgottenAllTheSame() async {
         store.setUp(devVM)
-        await desk.installer.end(.unreachable)
-        #expect(await eventually { store.steps[devVM] == .notSetUp(.unreachable) })
+        await desk.installer.end(.unreachable(nil))
+        #expect(await eventually { store.steps[devVM] == .notSetUp(.unreachable(nil)) })
         store.forget(devVM)
         #expect(store.all.isEmpty && store.steps.isEmpty && desk.remembered.isEmpty)
     }
@@ -240,19 +240,20 @@ struct ServerFaceTests {
     private func face(_ step: ServerStore.Step? = nil, _ state: RemoteState? = nil) -> ServerFace { ServerFace(server, step, state) }
 
     @Test func eachStateHasItsWordsAndOnlySomeAButton() {
-        let states: [RemoteState?] = [.connected, .unreachable, .needsSettingUp, .takenOver, .connecting]
-        #expect(states.map { face(nil, $0).action } == [nil, nil, .setUp, .connect, nil])
-        #expect(Set(states.map { face(nil, $0).detail }).count == 5 && face() == face(nil, .connecting) && face() == face(nil, .off))
+        let states: [RemoteState?] = [.connected, .unreachable(nil), .needsSettingUp, .takenOver, .connecting, .outdated] + Obstacle.allCases.map { .unreachable($0) }
+        #expect(states.map { face(nil, $0).action } == [nil, nil, .setUp, .connect, nil, .update] + Obstacle.allCases.map { _ in nil })
+        #expect(Set(states.map { face(nil, $0).detail }).count == states.count && face() == face(nil, .connecting) && face() == face(nil, .off))
         #expect(ServerFace(Server(host: devVM, isOn: false), nil, .connected).detail == "Off.")
     }
 
     @Test func aStepSpeaksBeforeTheState() {
         #expect(face(.settingUp, .connected) == face(.settingUp) && face(.settingUp).action == .cancel && face(.removing).action == .cancel)
-        for failure in SetUpFailure.allCases {
+        let failures: [SetUpFailure] = [.unreachable(nil), .unknownSystem, .unknownMachine, .noAgent, .folder, .helper, .plugin, .tooLong, .unclear] + Obstacle.allCases.map { .unreachable($0) }
+        for failure in failures {
             #expect(face(.notSetUp(failure), .connected).action == .setUp && face(.notRemoved(failure)).action == nil)
             #expect(face(.notSetUp(failure)).detail == failure.words && failure.words.hasSuffix("."))
         }
-        #expect(Set(SetUpFailure.allCases.map(\.words)).count == SetUpFailure.allCases.count)
+        #expect(Set(failures.map(\.words)).count == failures.count)
     }
 }
 
@@ -266,7 +267,7 @@ struct ServedServerTests {
     init() throws { folder = try ScratchFolder() }
 
     private func ssh(_ frames: [RemoteFrame]) throws -> SSHProgram {
-        try Data(frames.compactMap(\.bytes).joined()).write(to: folder.file("frames"))
+        try (Data("Welcome!\n\nnotch-hub:helper=\(HelperStart.newest)\n".utf8) + frames.compactMap(\.bytes).joined()).write(to: folder.file("frames"))
         let program = folder.file("ssh")
         try Data("#!/bin/sh\ncat '\(folder.file("frames").path)'\n(while kill -0 $$ && ! test -f '\(folder.file("more").path)'; do sleep 0.05; done; cat '\(folder.file("more").path)') &\ncat > '\(folder.file("told").path)'\n".utf8).write(to: program)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)

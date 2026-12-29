@@ -10,7 +10,7 @@ public struct SSHShell: RemoteShell {
     public init(_ ssh: SSHProgram) { self.ssh = ssh }
 
     public func run(_ command: RemoteCommand, on host: RemoteHost, input: Data, within limit: Duration) async -> RemoteAnswer {
-        guard let said = Self.file(with: input), let line = ssh.start(command, on: host, said: said) else { return .said(Data(), .unreached) }
+        guard let said = Self.file(with: input), let line = ssh.start(command, on: host, said: said) else { return .said(Data(), .unreached(nil)) }
         let late = Task {
             guard (try? await Task.sleep(for: limit)) != nil else { return false }
             line.end()

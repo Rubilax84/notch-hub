@@ -19,8 +19,27 @@ struct SSHCommandTests {
             "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2",
             "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none",
             "-o", "ControlMaster=no",
-            "--", "dev@dev-vm", "exec sh -c 'exec \"$HOME/.notch-hub/notch-remote\" bridge 1'",
+            "--", "dev@dev-vm", RemoteCommand.bridge.text,
         ])
+    }
+
+    /// Whatever shell the user has there: first the line that tells which helper follows, then the helper, which gets all of the input.
+    @Test(arguments: ["/bin/sh", "/bin/zsh", "/bin/csh", "/bin/ksh", "/bin/dash"])
+    func anyShellStartsTheHelper(shell: String) async throws {
+        let folder = try ScratchFolder(), place = folder.file(".notch-hub")
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: false)
+        let ssh = try program("for last; do :; done; HOME='\(folder.url.path)' exec \(shell) -c \"$last\"", in: folder)
+        func said() async throws -> (String, LineEnding) {
+            let line = try #require(SSHLines(SSHProgram(program: ssh, environment: ["PATH": "/usr/bin:/bin"])).open(to: RemoteHost("dev-vm")!))
+            _ = line.send(Data("input\n".utf8))
+            var all = Data()
+            while let piece = await line.read() { all += piece }
+            return (String(decoding: all, as: UTF8.self), await line.ending())
+        }
+        #expect(try await said() == ("\nnotch-hub:helper=\n", .ended(code: 127)), "it is not there")
+        try Data("#!/bin/sh\n[ \"$1\" = version ] && { cat; echo 7; exit; }\nread line; echo \"$* $line\"\n".utf8).write(to: place.appending(path: "notch-remote"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: place.appending(path: "notch-remote").path)
+        #expect(try await said() == ("\nnotch-hub:helper=7\nbridge 1 input\n", .ended(code: 0)))
     }
 
     /// `ssh -G` reads what it is given, tells what it would do, and connects to nobody. No settings of a user are read.
@@ -80,7 +99,7 @@ struct ProgramLineTests {
         #expect(said.last?.hasSuffix("-- dev-vm " + RemoteCommand.bridge.text) == true)
     }
 
-    @Test(arguments: [("exit 0", LineEnding.ended(code: 0)), ("exit 3", .ended(code: 3)), ("exit 127", .ended(code: 127)), ("exit 255", .unreached), ("kill -9 $$", .unreached)])
+    @Test(arguments: [("exit 0", LineEnding.ended(code: 0)), ("exit 3", .ended(code: 3)), ("exit 127", .ended(code: 127)), ("exit 255", .unreached(nil)), ("kill -9 $$", .unreached(nil))])
     func tellsHowItEnded(text: String, ending: LineEnding) async throws {
         let line = try line("echo last; echo secret >&2; \(text)")
         #expect(await readAll(line) == "last\n")
@@ -88,6 +107,14 @@ struct ProgramLineTests {
         #expect(await line.ending() == ending) // to whoever asks later too
         line.end()
         line.end()
+    }
+
+    /// A server may complain without end. Only the last words count, and nobody waits for the rest to be read.
+    @Test func tellsWhyFromTheLastWords() async throws {
+        let line = try line("yes 'Host key verification failed.' | head -c 1000000 >&2; echo; echo 'dev@x: Permission denied (publickey).' >&2; exit 255")
+        #expect(await line.ending() == .unreached(.refused))
+        let other = try self.line("echo 'dev@x: Permission denied (publickey).' >&2; exit 1")
+        #expect(await other.ending() == .ended(code: 1), "it was reached")
     }
 
     /// Somebody else may have been given the other end. When the program is over, so is the line.
@@ -106,7 +133,7 @@ struct ProgramLineTests {
         #expect(outcomes.last != .complete)
         #expect(line.send(piece) == .nothing, "there is no room at all now")
         line.end()
-        #expect(await line.ending() == .unreached)
+        #expect(await line.ending() == .unreached(nil))
     }
 
     @Test func whoeverReadsIsToldOfTheEndAtOnce() async throws {
@@ -128,5 +155,22 @@ struct ProgramLineTests {
         let line = try line("exit 0")
         _ = await line.ending()
         #expect(line.send(Data("x".utf8)) == .nothing) // and no signal ends us
+    }
+}
+
+struct ObstacleTests {
+    /// What `ssh` 10 says, word for word but for the names.
+    @Test(arguments: [
+        ("ssh: Could not resolve hostname x: nodename nor servname provided, or not known", Obstacle.unknownName),
+        ("ssh: connect to host x port 22: Connection refused", .noAnswer), ("ssh: connect to host x port 22: Operation timed out", .noAnswer),
+        ("Connection timed out during banner exchange", .noAnswer),
+        ("No ED25519 host key is known for x and you have requested strict checking.\nHost key verification failed.", .unknownKey),
+        ("Offending ED25519 key in /k:1\nHost key for x has changed and you have requested strict checking.\r\nHost key verification failed.\r\n", .changedKey),
+        ("dev@x: Permission denied (publickey,password).", .refused), ("Received disconnect from x port 22:2: Too many authentication failures", .refused),
+        ("Permission denied (a banner)\nssh: connect to host x port 22: No route to host", .noAnswer),
+        ("bash: /root/x: Permission denied", nil), ("", nil), ("something new", nil),
+    ] as [(String, Obstacle?)])
+    func isReadFromWhatSSHSays(complaint: String, obstacle: Obstacle?) {
+        #expect(Obstacle(complaint: complaint) == obstacle)
     }
 }

@@ -152,3 +152,29 @@ struct ReconnectionTests {
         #expect(pauses == [2, 5, 15, 30, 60, 60, 2, 5, 2, 5].map(Duration.seconds))
     }
 }
+
+struct HelperStartTests {
+    /// However the line is cut into pieces.
+    @Test(arguments: [1, 2, 7, 1000])
+    func findsWhereTheHelperBegins(size: Int) {
+        let all = Array("hi\nnotch-hub:helper=12\nABC".utf8)
+        var start = HelperStart(), number: Int?, rest = Data()
+        for from in stride(from: 0, to: all.count, by: size) {
+            let piece = Data(all[from..<min(from + size, all.count)])
+            if number != nil { rest += piece } else if let found = start.take(piece) { (number, rest) = found }
+        }
+        #expect(number == 12 && rest == Data("ABC".utf8))
+    }
+
+    @Test func aGreetingHasItsLimit() {
+        var start = HelperStart()
+        #expect(start.take(Data(count: HelperStart.most)) == nil && !start.isTooLong)
+        #expect(start.take(Data(count: 1)) == nil && start.isTooLong)
+    }
+
+    /// Two programs, one number.
+    @Test func theHelperBesideThisHubIsTheNewest() throws {
+        let source = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../helper/src/main.rs")
+        #expect(try String(contentsOf: source, encoding: .utf8).contains("const NUMBER: u32 = \(HelperStart.newest);"))
+    }
+}

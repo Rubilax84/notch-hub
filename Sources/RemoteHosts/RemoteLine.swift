@@ -33,7 +33,7 @@ extension RemoteLine {
 
 public enum LineEnding: Equatable, Sendable {
     /// The other computer was not reached, or the connection broke.
-    case unreached
+    case unreached(Obstacle?)
     /// What was started there has ended, with this code.
     case ended(code: Int32)
 }

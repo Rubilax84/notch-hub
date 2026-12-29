@@ -7,8 +7,9 @@ public protocol RemoteInstaller: Sendable {
 }
 
 /// What went wrong, as far as the user can do something about it. None of it is in the words of the server.
-public enum SetUpFailure: Equatable, Sendable, CaseIterable {
-    case unreachable, unknownSystem, unknownMachine
+public enum SetUpFailure: Equatable, Sendable {
+    case unreachable(Obstacle?)
+    case unknownSystem, unknownMachine
     /// The agent is not there, or not where anybody would find it.
     case noAgent
     /// The folder of ours belongs to somebody else, or cannot be made.

@@ -19,6 +19,17 @@ struct FrameReader {
         bytes = Allowance(Self.bytesInAMinute, from: clock.now())
     }
 
+    /// Passes over what the server says before the helper does. The number of the helper, `nil` when none begins.
+    mutating func findHelper() async -> Int? {
+        var start = HelperStart()
+        while !start.isTooLong, let piece = await line.read() {
+            guard let found = start.take(piece) else { continue }
+            parser.append(found.rest)
+            return found.number
+        }
+        return nil
+    }
+
     /// `nil` when nothing more will come that could be understood. Then the line is of no more use.
     mutating func next() async -> RemoteFrame? {
         while true {

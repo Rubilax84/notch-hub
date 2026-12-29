@@ -62,11 +62,17 @@ final class FakeLine: RemoteLine {
         }
     }
 
+    /// The first words of a helper, the newest one if nothing else is said.
+    func begin(_ number: String = "\(HelperStart.newest)", greeting: String = "") {
+        bring(Data("\(greeting)\nnotch-hub:helper=\(number)\n".utf8))
+        bring(.hello, RemoteFrame.nobody, "/home/dev")
+    }
+
     func bring(_ kind: RemoteFrame.Kind, _ id: Data = RemoteFrame.nobody, _ payload: String = "") {
         bring(RemoteFrame(kind: kind, id: id, payload: Data(payload.utf8)).bytes!)
     }
 
-    func stop(_ ending: LineEnding = .unreached) {
+    func stop(_ ending: LineEnding = .unreached(nil)) {
         state.withLock { state in
             Self.hangUp(&state)
             state.ended = ending

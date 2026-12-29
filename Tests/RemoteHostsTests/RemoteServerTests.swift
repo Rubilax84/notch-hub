@@ -52,14 +52,14 @@ struct RemoteServerTests {
     @Test func comesBackAfterEachEndAndWaitsLongerEachTime() async {
         let short = FakeLine(), long = FakeLine(), lines = FakeLines([short, nil, long])
         let running = run(lines)
-        short.bring(.hello, RemoteFrame.nobody, "/home/dev")
+        short.begin()
         #expect(await eventually { told.all == [.connecting, .connected] && told.served == [1, 0] })
         short.stop()
-        #expect(await eventually { told.all.last == .unreachable && told.served == [1, 1] })
+        #expect(await eventually { told.all.last == .unreachable(nil) && told.served == [1, 1] })
         await waitsFor(2, lines, opened: 1)
         await waitsFor(5, lines, opened: 2)
 
-        long.bring(.hello, RemoteFrame.nobody, "/home/dev")
+        long.begin()
         #expect(await eventually { told.all.last == .connected && clock.sleeping == 1 })
         for sign in 2...13 { // a minute
             clock.advance(by: .seconds(5))
@@ -67,9 +67,9 @@ struct RemoteServerTests {
             #expect(await eventually { long.signs == sign && clock.sleeping == 1 })
         }
         long.stop()
-        #expect(await eventually { told.all.last == .unreachable })
+        #expect(await eventually { told.all.last == .unreachable(nil) })
         await waitsFor(2, lines, opened: 3)
-        #expect(told.all == [.connecting, .connected, .unreachable, .connecting, .unreachable, .connecting, .connected, .unreachable, .connecting, .unreachable])
+        #expect(told.all == [.connecting, .connected, .unreachable(nil), .connecting, .unreachable(nil), .connecting, .connected, .unreachable(nil), .connecting, .unreachable(nil)])
         #expect(Set(lines.hosts) == ["dev-vm"])
         running.cancel()
         await running.value
@@ -78,7 +78,7 @@ struct RemoteServerTests {
 
     @Test func turnedOffItHangsUp() async {
         let line = FakeLine(), running = run(FakeLines([line]))
-        line.bring(.hello, RemoteFrame.nobody, "/home/dev")
+        line.begin()
         #expect(await eventually { told.served == [1, 0] })
         running.cancel()
         await running.value
@@ -91,10 +91,10 @@ struct RemoteServerTests {
         let line = FakeLine(), lines = FakeLines([line]), told = told
         let server = RemoteServer(RemoteHost("dev-vm")!, over: lines, clock: clock) { told.tell($0) }
         let running = Task { await server.run { _ in while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) } } }
-        line.bring(.hello, RemoteFrame.nobody, "/home/dev")
+        line.begin()
         #expect(await eventually { told.all.last == .connected })
         line.stop()
-        #expect(await eventually { told.all.last == .unreachable })
+        #expect(await eventually { told.all.last == .unreachable(nil) })
         running.cancel()
         await running.value
     }
@@ -111,7 +111,7 @@ struct RemoteServerTests {
 
     @Test func takenOverItStaysAway() async {
         let line = FakeLine(), lines = FakeLines([line]), running = run(lines)
-        line.bring(.hello, RemoteFrame.nobody, "/home/dev")
+        line.begin()
         line.bring(.takenOver)
         await running.value
         #expect(told.all == [.connecting, .connected, .takenOver] && lines.hosts.count == 1 && line.isOver)
@@ -125,20 +125,48 @@ struct RemoteServerTests {
         #expect(told.all == [.connecting, .needsSettingUp] && lines.hosts.count == 1)
     }
 
-    @Test(arguments: [LineEnding.unreached, .ended(code: 0), .ended(code: 1), .ended(code: 4)])
+    @Test(arguments: [LineEnding.unreached(nil), .ended(code: 0), .ended(code: 1), .ended(code: 4)])
     func whatElseEndsItIsTriedAgain(ending: LineEnding) async {
         let line = FakeLine(), lines = FakeLines([line]), running = run(lines)
         line.stop(ending)
         await waitsFor(2, lines, opened: 1)
         running.cancel()
         await running.value
-        #expect(told.all.starts(with: [.connecting, .unreachable]))
+        #expect(told.all.starts(with: [.connecting, .unreachable(nil)]))
     }
 
-    /// As when a greeting is printed where the helper should speak.
-    @Test func aServerThatSaysSomethingElseIsHungUpOn() async {
+    @Test(arguments: Obstacle.allCases)
+    func saysWhyItWasNotReached(obstacle: Obstacle) async {
+        let line = FakeLine(), running = run(FakeLines([line]))
+        line.stop(.unreached(obstacle))
+        #expect(await eventually { told.all == [.connecting, .unreachable(obstacle)] })
+        running.cancel()
+        await running.value
+    }
+
+    /// Many shells greet whoever comes, also where nobody reads it.
+    @Test(arguments: ["Welcome to dev-vm!", "\0\u{1B}[1m\nnotch-hub:\nnotch-hub:helper", String(repeating: "a\n", count: 32_000)])
+    func aGreetingIsPassedOver(greeting: String) async {
+        let line = FakeLine(), running = run(FakeLines([line]))
+        line.begin(greeting: greeting)
+        #expect(await eventually { told.all == [.connecting, .connected] })
+        running.cancel()
+        await running.value
+    }
+
+    @Test(arguments: [("", RemoteState.outdated), ("1", .outdated), ("x", .outdated), ("2", .connected), ("3", .connected)])
+    func anEarlierHelperIsToldFromTheNewest(number: String, state: RemoteState) async {
+        let line = FakeLine(), running = run(FakeLines([line]))
+        line.begin(number)
+        #expect(await eventually { told.all == [.connecting, state] && told.served == [1, 0] })
+        running.cancel()
+        await running.value
+    }
+
+    @Test(arguments: [[Data(RemoteFrame(kind: .hello, payload: Data("/home/dev".utf8)).bytes!), Data(count: 70_000)], [Data("\nnotch-hub:helper=2\n".utf8), RemoteFrame(kind: .alive).bytes!]])
+    func aServerThatSaysSomethingElseIsHungUpOn(pieces: [Data]) async {
         let line = FakeLine(), lines = FakeLines([line]), running = run(lines)
-        line.bring(.alive)
+        pieces.forEach { line.bring($0) }
         #expect(await eventually { line.isOver })
         line.stop(.ended(code: 0))
         await waitsFor(2, lines, opened: 1)
@@ -156,7 +184,7 @@ struct RemoteServerTests {
         clock.advance(by: .milliseconds(1))
         #expect(await eventually { line.isOver })
         line.stop()
-        #expect(await eventually { told.all.last == .unreachable })
+        #expect(await eventually { told.all.last == .unreachable(nil) })
         running.cancel()
         await running.value
     }

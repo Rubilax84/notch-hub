@@ -251,3 +251,10 @@ fn a_hook_does_not_wait_for_ever() {
     let patience = Duration::from_millis(100);
     assert_eq!(hook::ask(&b"x"[..], &server.home(), &*server.processes(), |_| None, patience), None);
 }
+
+#[test]
+fn it_tells_its_number() {
+    let server = Server::new();
+    let told = printed(server.helper_of_this_system(&["version"]).spawn().unwrap());
+    assert!(told.trim_end().parse::<u32>().unwrap() > 1, "the first ones could not tell");
+}
