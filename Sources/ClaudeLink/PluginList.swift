@@ -20,10 +20,11 @@ struct PluginList {
         self.entries = entries
     }
 
-    /// Whether it works in every session of the login, and is this very version.
-    func runs(_ plugin: String, version: String) -> Bool {
+    /// Whether it works in every session of the login, and is this very version, where one is named.
+    func runs(_ plugin: String, version: String? = nil) -> Bool {
         entries.contains {
-            $0.id == plugin && $0.scope == "user" && $0.enabled == true && ($0.errors ?? []).isEmpty && ($0.folderVersion ?? $0.version) == version
+            $0.id == plugin && $0.scope == "user" && $0.enabled == true && ($0.errors ?? []).isEmpty
+                && (version == nil || ($0.folderVersion ?? $0.version) == version)
         }
     }
 

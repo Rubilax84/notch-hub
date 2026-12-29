@@ -11,3 +11,17 @@ public struct RemoteHost: Hashable, Sendable {
         name = typed
     }
 }
+
+/// Kept as its name. What is no name any more is not read.
+extension RemoteHost: Codable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        guard let host = RemoteHost(try container.decode(String.self)) else { throw DecodingError.dataCorruptedError(in: container, debugDescription: "no name of a server") }
+        self = host
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(name)
+    }
+}

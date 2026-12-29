@@ -60,7 +60,7 @@ struct WholeWayTests {
     @Test func anAnswerFromTheNotchReachesTheHook() async throws {
         let ssh = try program("for last; do :; done; exec /bin/sh -c \"$last\"", in: folder)
         let states = Mutex<[RemoteState]>([]), reports = Mutex<[SourceReport]>([])
-        let server = RemoteServer(RemoteHost("dev-vm")!, over: SSHLines(program: ssh, environment: ["HOME": folder.url.path, "PATH": "/usr/bin:/bin"])) { state in
+        let server = RemoteServer(RemoteHost("dev-vm")!, over: SSHLines(SSHProgram(program: ssh, environment: ["HOME": folder.url.path, "PATH": "/usr/bin:/bin"]))) { state in
             states.withLock { $0.append(state) }
         }
         let sessions = RemoteClaudeSessions(of: source)

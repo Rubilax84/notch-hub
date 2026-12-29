@@ -15,11 +15,11 @@ func program(_ text: String, in folder: ScratchFolder) throws -> URL {
 
 struct SSHCommandTests {
     @Test func saysAllThatIsAgreed() {
-        #expect(SSHCommand(RemoteHost("dev@dev-vm")!, SSHCommand.bridge).arguments == [
+        #expect(SSHCommand(RemoteHost("dev@dev-vm")!, .bridge).arguments == [
             "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2",
             "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none",
             "-o", "ControlMaster=no",
-            "--", "dev@dev-vm", "exec ~/.notch-hub/notch-remote bridge 1",
+            "--", "dev@dev-vm", "exec sh -c 'exec \"$HOME/.notch-hub/notch-remote\" bridge 1'",
         ])
     }
 
@@ -27,7 +27,7 @@ struct SSHCommandTests {
     @Test func sshUnderstandsIt() async throws {
         let process = Process(), output = Pipe()
         process.executableURL = URL(filePath: "/usr/bin/ssh")
-        process.arguments = ["-G", "-F", "/dev/null"] + SSHCommand(RemoteHost("dev@dev-vm")!, SSHCommand.bridge).arguments
+        process.arguments = ["-G", "-F", "/dev/null"] + SSHCommand(RemoteHost("dev@dev-vm")!, .bridge).arguments
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         try process.run()
@@ -47,7 +47,7 @@ struct ProgramLineTests {
     init() throws { folder = try ScratchFolder() }
 
     private func line(_ text: String, environment: [String: String] = [:]) throws -> any RemoteLine {
-        try #require(SSHLines(program: program(text, in: folder), environment: environment).open(to: RemoteHost("dev-vm")!))
+        try #require(SSHLines(SSHProgram(program: program(text, in: folder), environment: environment)).open(to: RemoteHost("dev-vm")!))
     }
 
     private func readAll(_ line: any RemoteLine) async -> String {
@@ -77,7 +77,7 @@ struct ProgramLineTests {
         let said = await readAll(try line("/usr/bin/env; echo \"$@\"", environment: given)).split(separator: "\n").map(String.init)
         let names = Set(said.dropLast().compactMap { $0.split(separator: "=").first.map(String.init) }).subtracting(["PWD", "SHLVL", "_", "OLDPWD"]) // the shell's own
         #expect(names == ["HOME", "USER", "PATH", "SSH_AUTH_SOCK", "TMPDIR"])
-        #expect(said.last?.hasSuffix("-- dev-vm exec ~/.notch-hub/notch-remote bridge 1") == true)
+        #expect(said.last?.hasSuffix("-- dev-vm " + RemoteCommand.bridge.text) == true)
     }
 
     @Test(arguments: [("exit 0", LineEnding.ended(code: 0)), ("exit 3", .ended(code: 3)), ("exit 127", .ended(code: 127)), ("exit 255", .unreached), ("kill -9 $$", .unreached)])
@@ -121,7 +121,7 @@ struct ProgramLineTests {
     }
 
     @Test func aProgramThatIsNotThereIsNoLine() {
-        #expect(SSHLines(program: folder.file("nothing"), environment: [:]).open(to: RemoteHost("dev-vm")!) == nil)
+        #expect(SSHLines(SSHProgram(program: folder.file("nothing"), environment: [:])).open(to: RemoteHost("dev-vm")!) == nil)
     }
 
     @Test func oneThatHasEndedTakesNothing() async throws {

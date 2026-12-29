@@ -13,7 +13,7 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
     private static let sshFailed: Int32 = 255
 
     private let process = Process()
-    /// `nil` once we have hung up.
+    /// `nil` once we have hung up, and where all was said at the start.
     private let input: Mutex<FileHandle?>
     private let output: FileHandle
 
@@ -25,22 +25,22 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
     private var ended: LineEnding?
     private var watchers: [CheckedContinuation<LineEnding, Never>] = []
 
-    /// `nil` when it cannot be started.
-    init?(_ program: URL, _ arguments: [String], environment: [String: String]) {
-        let into = Pipe(), out = Pipe()
-        input = Mutex(into.fileHandleForWriting)
+    /// `nil` when it cannot be started. With `said`, an open file, the program reads that and nothing else.
+    init?(_ program: URL, _ arguments: [String], environment: [String: String], said: FileHandle? = nil) {
+        let into = said == nil ? Pipe() : nil, out = Pipe(), ours = into?.fileHandleForWriting
+        input = Mutex(ours)
         output = out.fileHandleForReading
         process.executableURL = program
         process.arguments = arguments
         process.environment = environment
-        process.standardInput = into
+        process.standardInput = said ?? into
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice
-        for end in [into.fileHandleForWriting, output] {
+        for end in [ours, output].compactMap(\.self) {
             _ = fcntl(end.fileDescriptor, F_SETFL, O_NONBLOCK)
             _ = fcntl(end.fileDescriptor, F_SETFD, FD_CLOEXEC) // in the hands of another program it would never be closed
         }
-        _ = fcntl(into.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        if let ours { _ = fcntl(ours.fileDescriptor, F_SETNOSIGPIPE, 1) }
         process.terminationHandler = { [weak self] process in self?.hasEnded(process) }
         guard (try? process.run()) != nil else { return nil }
     }
@@ -77,6 +77,9 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
             }
         }
     }
+
+    /// At once and without waiting, for when the app ends.
+    func kill() { if process.isRunning { process.terminate() } }
 
     func ending() async -> LineEnding {
         await withCheckedContinuation { watcher in
