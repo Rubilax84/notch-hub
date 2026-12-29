@@ -65,13 +65,19 @@ public struct CodeRequest: Equatable, Sendable {
     public let role: Role
     public let isDraft: Bool
     public let standing: Standing
-    /// When the review was asked of a reviewer, and for an author when it came to stand so. `nil` where the host does not tell.
+    /// Somebody has asked for changes, also where `standing` names a conflict.
+    public let asksForChanges: Bool
+    /// Whether there is a conflict is known, be it that there is none.
+    public let knowsConflict: Bool
+    /// When the review was asked of a reviewer, and of an author the changes. `nil` where the host does not tell.
     public let since: Date?
 
-    public init(role: Role, isDraft: Bool, standing: Standing, since: Date? = nil) {
+    public init(role: Role, isDraft: Bool, standing: Standing, asksForChanges: Bool = false, knowsConflict: Bool = true, since: Date? = nil) {
         self.role = role
         self.isDraft = isDraft
         self.standing = standing
+        self.asksForChanges = asksForChanges || standing == .changesRequested
+        self.knowsConflict = knowsConflict && standing != .unknown
         self.since = since
     }
 }
@@ -79,8 +85,12 @@ public struct CodeRequest: Equatable, Sendable {
 public struct CodeBuild: Equatable, Sendable {
     public enum State: Sendable {
         case passed, failed, running
-        /// It ended without a result, or waits for somebody to go on.
+        /// It ended without a result.
         case stopped
+        /// It was not to run at all.
+        case skipped
+        /// It goes on once somebody starts its next job by hand.
+        case manual
         case unknown
     }
 
@@ -99,8 +109,8 @@ public struct CodeBuild: Equatable, Sendable {
         self.isCertain = isCertain
     }
 
-    /// When it ended as it did, `nil` where that is not known. One that runs moves as well, and that is not its beginning.
-    var ended: Date? { isCertain && [.passed, .failed, .stopped].contains(told) ? since : nil }
+    /// When it came to stand still as it does, `nil` where that is not known. One that runs moves as well, and that is not its beginning.
+    var ended: Date? { isCertain && ![.running, .unknown].contains(told) ? since : nil }
 
     public func state(at now: Date) -> State { told == .running && now.timeIntervalSince(since) >= Self.longest ? .unknown : told }
 }

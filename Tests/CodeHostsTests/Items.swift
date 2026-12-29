@@ -8,12 +8,12 @@ func build(_ state: CodeBuild.State, _ minutes: Double = 5) -> CodeBuild { CodeB
 
 /// Invented, like all names in the tests.
 func request(
-    _ number: Int, _ build: CodeBuild? = nil, _ standing: CodeRequest.Standing = .open, role: CodeRequest.Role = .author, isDraft: Bool = false,
+    _ number: Int, _ build: CodeBuild? = nil, _ standing: CodeRequest.Standing = .open, role: CodeRequest.Role = .author, isDraft: Bool = false, asksForChanges: Bool = false,
     commit: String = "c1", ago minutes: Double = 30, since began: Double? = nil
 ) -> CodeItem {
     CodeItem(
         id: .init(host: "GitHub", project: "acme/rocket", name: "#\(number)"), title: "Request \(number)", link: nil, commit: commit,
-        changed: start - minutes * 60, build: build, request: CodeRequest(role: role, isDraft: isDraft, standing: standing, since: began.map { start - $0 * 60 })
+        changed: start - minutes * 60, build: build, request: CodeRequest(role: role, isDraft: isDraft, standing: standing, asksForChanges: asksForChanges, since: began.map { start - $0 * 60 })
     )
 }
 

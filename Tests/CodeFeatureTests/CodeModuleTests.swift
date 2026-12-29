@@ -250,7 +250,9 @@ struct CodeTileTests {
         #expect(one.counts.map(\.kind) == [.asked, .ready] && one.counts.map(\.number) == [1, 1])
         #expect(one.spoken(at: now, locale: locale) == "Build failed, Paint, rocket #1, 5 min ago, 1 review requested, 1 ready to merge")
         let ready = try #require(CodeSummary(list(CodeDesk.item(3, "Wings", .passed, .ready)), troubles: [:]))
-        #expect(ready.counts.map(\.kind) == [.ready])
+        #expect(ready.counts.isEmpty && ready.spoken(at: now, locale: locale) == "Ready to merge, Wings, rocket #3, Updated 5 min ago", "it is not said twice")
+        let two = try #require(CodeSummary(list(CodeDesk.item(3, "Wings", .passed, .ready), CodeDesk.item(4, "x", .passed, .ready)), troubles: [:]))
+        #expect(two.counts.map(\.number) == [2])
         let reviews = try #require(CodeSummary(CodeList((1...120).map { CodeRow(CodeDesk.item($0, role: .reviewer), at: now) }), troubles: [:]))
         #expect(reviews.counts.map(\.spoken) == ["120 reviews requested"])
         #expect(try #require(CodeSummary(list(CodeDesk.branch(.failed)), troubles: [:])).counts.isEmpty)
@@ -289,6 +291,10 @@ struct CodeWordsTests {
         #expect(states.filter { $0.kind.color == Palette.green } == [.ready], "green only for what is good for certain")
     }
 
+    @Test func aHeadingThatSaysItAllIsNotRepeatedInItsRows() {
+        #expect(CodeGroup.Kind.allCases.filter(\.saysItAll) == [.asked, .ready, .running])
+    }
+
     @Test func tellsWhereItIs() {
         #expect(row(CodeDesk.item(7)).place(withHost: false) == "acme/rocket #7" && row(CodeDesk.item(7, host: "GitLab")).place(withHost: true) == "GitLab · acme/rocket !7")
         #expect(row(CodeDesk.branch(.failed)).place(withHost: false) == "acme/moon" && row(CodeDesk.branch(.failed)).place(withHost: true) == "GitHub · acme/moon")
@@ -304,7 +310,7 @@ struct CodeWordsTests {
 
     @Test func tellsHowLongAgo() {
         let locale = Locale(identifier: "en_GB")
-        func time(_ item: CodeItem) -> String { row(item).time(at: now, locale: locale) }
+        func time(_ item: CodeItem) -> String { row(item).status.time(at: now, locale: locale) }
         #expect(time(CodeDesk.item(1, "x", .failed, ago: 0.9)) == "Just now" && time(CodeDesk.item(1, "x", .failed, ago: -5)) == "Just now")
         #expect(time(CodeDesk.item(1, "x", .failed, ago: 20)) == "20 min ago")
         #expect(time(CodeDesk.item(1, role: .reviewer, ago: 1, since: 120)) == "2 hr ago", "the review was asked then, whatever was written since")
@@ -314,9 +320,9 @@ struct CodeWordsTests {
     @Test func aTimeThatIsNotThatOfTheStateIsCalledWhatItIs() {
         let locale = Locale(identifier: "en_GB")
         for item in [CodeDesk.item(1, "x", .passed, .conflict, ago: 20), CodeDesk.item(1, "x", .passed, .ready, ago: 20), CodeDesk.item(1, role: .reviewer, ago: 20)] {
-            #expect(row(item).time(at: now, locale: locale) == "Updated 20 min ago")
+            #expect(row(item).status.time(at: now, locale: locale) == "Updated 20 min ago")
         }
-        #expect(row(CodeDesk.item(1, "x", .passed, .conflict, ago: 0.5)).time(at: now, locale: locale) == "Updated just now")
+        #expect(row(CodeDesk.item(1, "x", .passed, .conflict, ago: 0.5)).status.time(at: now, locale: locale) == "Updated just now")
     }
 
     @Test func notesNameTheLogin() {

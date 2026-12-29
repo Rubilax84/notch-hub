@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct CodeRowTests {
-    private func state(_ item: CodeItem, after minutes: Double = 0) -> CodeState { CodeState(item, at: start + minutes * 60) }
+    private func state(_ item: CodeItem, after minutes: Double = 0) -> CodeState { CodeState.all(of: item, at: start + minutes * 60)[0] }
 
     @Test func aRequestOfMineSaysWhatNeedsMeFirst() {
         #expect(state(request(1, build(.failed), .conflict)) == .failed)
@@ -25,6 +25,24 @@ struct CodeRowTests {
         #expect(state(request(1, build(.failed), .inReview)) == .failed && state(request(1, nil, .inReview, isDraft: true)) == .draft)
     }
 
+    /// The host itself says whether one that was skipped, or waits for a manual job, is in the way.
+    @Test func oneThatDidNotRunIsInTheWayOnlyWhereTheHostSaysSo() {
+        for told in [CodeBuild.State.skipped, .manual] {
+            #expect(state(request(1, build(told), .ready)) == .ready)
+            #expect(state(request(1, build(told), .ready, isDraft: true)) == .draft && state(request(1, build(told), .conflict)) == .conflict)
+        }
+        for standing in [CodeRequest.Standing.open, .inReview, .unknown] {
+            #expect(state(request(1, build(.skipped), standing)) == .stopped && state(request(1, build(.manual), standing)) == .waitsForJob)
+        }
+    }
+
+    @Test func allThatIsWrongIsSaidAndNothingElseBesideIt() {
+        func all(_ item: CodeItem) -> [CodeState] { CodeState.all(of: item, at: start) }
+        #expect(all(request(1, build(.failed), .conflict, asksForChanges: true)) == [.failed, .conflict, .changesRequested])
+        #expect(all(request(1, build(.running), .changesRequested)) == [.changesRequested] && all(request(1, build(.failed), .ready)) == [.failed])
+        #expect(all(request(1, build(.passed), .ready)) == [.ready] && all(request(1, build(.failed), .conflict, role: .reviewer)) == [.reviewAsked])
+    }
+
     /// Some checks wait for somebody for days. What else is known of the request still counts.
     @Test func aCheckThatNeverEndsHidesNothing() {
         #expect(state(request(1, build(.running, 180), .inReview)) == .inReview)
@@ -38,7 +56,7 @@ struct CodeRowTests {
     }
 
     @Test func aBranchIsWhatItsBuildIs() {
-        let states: [(CodeBuild.State, CodeState)] = [(.passed, .passed), (.failed, .failed), (.running, .running), (.stopped, .stopped), (.unknown, .unknown)]
+        let states: [(CodeBuild.State, CodeState)] = [(.passed, .passed), (.failed, .failed), (.running, .running), (.stopped, .stopped), (.skipped, .stopped), (.manual, .waitsForJob), (.unknown, .unknown)]
         for (told, shown) in states { #expect(state(branch(build(told))) == shown) }
         #expect(state(branch(nil)) == .unknown)
     }
@@ -51,26 +69,26 @@ struct CodeRowTests {
 
     /// In minutes. The last change of a request is not when its state began: a word written there changes it too.
     @Test func tellsSinceWhenOnlyWhereThatIsKnown() {
-        func began(_ item: CodeItem) -> Double? { CodeRow(item, at: start).began.map { start.timeIntervalSince($0) / 60 } }
-        for state in [CodeBuild.State.failed, .passed, .stopped] { #expect(began(branch(build(state, 7))) == 7) }
+        func began(_ item: CodeItem) -> Double? { CodeRow(item, at: start).status.began.map { start.timeIntervalSince($0) / 60 } }
+        for state in [CodeBuild.State.failed, .passed, .stopped, .manual] { #expect(began(branch(build(state, 7))) == 7) }
         #expect(began(request(1, build(.failed, 5), .conflict, ago: 1, since: 3)) == 5 && began(request(1, build(.stopped, 5), ago: 1)) == 5)
         #expect(began(request(1, build(.failed, 5), role: .reviewer, ago: 1, since: 90)) == 90 && began(request(1, nil, .changesRequested, ago: 1, since: 50)) == 50)
         #expect(began(request(1, role: .reviewer, ago: 1)) == nil && began(request(1, nil, .changesRequested, ago: 1)) == nil)
         for item in [
             request(1, build(.passed), .conflict, ago: 1, since: 3), request(1, build(.passed), .ready, ago: 1, since: 3), request(1, build(.passed), .inReview, ago: 1),
             request(1, build(.passed), .open, ago: 1), request(1, build(.passed), isDraft: true, ago: 1), branch(build(.unknown)), branch(nil),
-        ] { #expect(began(item) == nil, "\(CodeRow(item, at: start).state)") }
+        ] { #expect(began(item) == nil, "\(CodeRow(item, at: start).status.state)") }
         #expect(began(branch(build(.running))) == nil, "it moves as it goes on")
         #expect(began(branch(CodeBuild(.failed, since: start, isCertain: false))) == nil)
     }
 
     @Test func onlyABuildThatIsOverHasEnded() {
-        for state in [CodeBuild.State.passed, .failed, .stopped] { #expect(build(state).ended == build(state).since) }
+        for state in [CodeBuild.State.passed, .failed, .stopped, .skipped, .manual] { #expect(build(state).ended == build(state).since) }
         for state in [CodeBuild.State.running, .unknown] { #expect(build(state).ended == nil) }
     }
 
     @Test func orElseWhenAnythingChanged() {
-        func latest(_ item: CodeItem) -> Double { start.timeIntervalSince(CodeRow(item, at: start).latest) / 60 }
+        func latest(_ item: CodeItem) -> Double { start.timeIntervalSince(CodeRow(item, at: start).status.latest) / 60 }
         #expect(latest(request(1, build(.passed, 5), .conflict, ago: 30)) == 30 && latest(request(1, build(.running, 5), ago: 30)) == 5)
         #expect(latest(request(1, build(.failed, 5), ago: 1)) == 5 && latest(request(1, role: .reviewer, ago: 1, since: 90)) == 90)
     }
@@ -133,7 +151,7 @@ struct CodeListTests {
     @Test func everyStateBelongsToOneGroup() {
         let kinds = Dictionary(grouping: CodeState.allCases, by: \.kind)
         #expect(kinds == [
-            .broken: [.failed, .changesRequested, .conflict], .asked: [.reviewAsked], .ready: [.ready], .running: [.running], .rest: [.inReview, .passed, .open, .draft, .stopped, .unknown],
+            .broken: [.failed, .conflict, .changesRequested], .asked: [.reviewAsked], .ready: [.ready], .running: [.running], .rest: [.inReview, .passed, .open, .draft, .stopped, .waitsForJob, .unknown],
         ])
     }
 
@@ -150,7 +168,7 @@ struct CodeListTests {
         #expect(list.groups.map(\.kind) == [.broken, .asked, .rest])
         #expect(list.groups.map { names($0.rows) } == [["#5", "#2", "#9"], ["#8"], ["#1", "#4", "#7", "#3", "#6"]], "a build that failed an hour ago, a word of yesterday and a review asked then are something new")
         #expect(list.count(of: .broken) == 3 && list.count(of: .ready) == 0)
-        #expect(rows.last?.state == .conflict, "it says what it is")
+        #expect(rows.last?.status.state == .conflict, "it says what it is")
     }
 
     @Test func equalOnesKeepTheirPlaces() {
@@ -163,10 +181,10 @@ struct CodeBookTests {
         var book = CodeBook()
         book.hear(report(mine: [request(1, build(.passed), .open)]), from: hub)
         book.hear(report(asked: [request(1, role: .reviewer), request(2, role: .reviewer)]), from: work)
-        #expect(book.rows(at: start).map(\.state) == [.reviewAsked, .reviewAsked], "and as the one that needs the user more")
+        #expect(book.rows(at: start).map(\.status.state) == [.reviewAsked, .reviewAsked], "and as the one that needs the user more")
         #expect(book.items(of: hub, at: start).count == 1 && book.logins == [hub, work])
         book.forget(work)
-        #expect(book.rows(at: start).map(\.state) == [.open])
+        #expect(book.rows(at: start).map(\.status.state) == [.open])
     }
 
     @Test func aPartThatWasNotToldStaysAsItWas() {

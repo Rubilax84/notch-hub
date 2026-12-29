@@ -63,7 +63,7 @@ struct GitLabTests {
 
     @Test(arguments: [
         ("SUCCESS", CodeBuild.State.passed), ("FAILED", .failed), ("CREATED", .running), ("WAITING_FOR_RESOURCE", .running), ("PREPARING", .running), ("WAITING_FOR_CALLBACK", .running),
-        ("PENDING", .running), ("RUNNING", .running), ("CANCELING", .running), ("CANCELED", .stopped), ("SKIPPED", .stopped), ("MANUAL", .stopped), ("SCHEDULED", .stopped),
+        ("PENDING", .running), ("RUNNING", .running), ("CANCELING", .running), ("CANCELED", .stopped), ("SKIPPED", .skipped), ("MANUAL", .manual), ("SCHEDULED", .stopped),
         ("SOMETHING_NEW", .unknown), ("running", .running),
     ])
     func eachStateOfABuild(said: String, state: CodeBuild.State) { #expect(CodeBuild.State(gitLab: said) == state) }
@@ -79,6 +79,16 @@ struct GitLabTests {
             "BLOCKED_STATUS", "CI_MUST_PASS", "CI_STILL_RUNNING", "COMMITS_STATUS", "DISCUSSIONS_NOT_RESOLVED", "DRAFT_STATUS", "EXTERNAL_STATUS_CHECKS", "JIRA_ASSOCIATION", "LOCKED_LFS_FILES",
             "LOCKED_PATHS", "MERGE_TIME", "MISSING_LINKED_WORK_ITEM", "NEED_REBASE", "SECURITY_POLICIES_VIOLATIONS", "SECURITY_POLICY_PIPELINE_CHECK", "TITLE_NOT_MATCHING",
         ] { #expect(try JSONDecoder.request(Self.request(status: status)).item(.author).request?.standing == .open, "\(status)") }
+    }
+
+    @Test func aConflictTakesNothingAwayFromAReview() async throws {
+        for (request, asks, knows) in [
+            (Self.request(conflicts: true, review: "REQUESTED_CHANGES"), true, true), (Self.request(status: "CHECKING", review: "REQUESTED_CHANGES"), true, false), (Self.request(), false, true),
+            (Self.request(status: "CHECKING"), false, false), (Self.request(status: "CHECKING", conflicts: true), false, true), (Self.request(status: "REQUESTED_CHANGES"), true, true),
+        ] {
+            let read = try #require(try await mine(request)?.request)
+            #expect(read.asksForChanges == asks && read.knowsConflict == knows, "\(request)")
+        }
     }
 
     @Test func tellsTheLastBuildOfEachMainBranchThatWasPushedTo() async throws {
@@ -166,7 +176,9 @@ struct GitLabTests {
         #expect(try await look(reply("{}", status: 500)) == .silent)
         #expect(try await look("nothing") == .silent)
         #expect(try await look(reply("junk")) == .silent)
-        #expect(try await look(reply(#"{"data":{"currentUser":null}}"#)) == .silent)
+        #expect(try await look(reply(#"{"data":{"currentUser":null}}"#)) == .signedOut, "so it answers whoever has no login")
+        #expect(try await look(reply(#"{"data":{"currentUser":null},"errors":[{"message":"m"}]}"#)) == .silent)
+        for body in [#"{"data":{}}"#, #"{"data":null}"#, #"{"data":{"currentUser":"x"}}"#] { #expect(try await look(reply(body)) == .silent, "\(body)") }
         #expect(try await look(reply("{}")) == .silent)
         try hosts.program("glab", "sleep 60")
         let began = ContinuousClock.now

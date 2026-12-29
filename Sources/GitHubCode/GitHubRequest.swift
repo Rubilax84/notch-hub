@@ -48,8 +48,11 @@ struct GitHubRequest: Decodable {
 
     /// `merge` is what GitHub says of taking it in.
     func item(ofMine merge: String?) -> CodeItem {
-        let standing = standing(merge)
-        return item(CodeRequest(role: .author, isDraft: isDraft, standing: standing, since: standing == .changesRequested ? changesRequested : nil))
+        let asksForChanges = reviewDecision == "CHANGES_REQUESTED"
+        return item(CodeRequest(
+            role: .author, isDraft: isDraft, standing: standing(merge), asksForChanges: asksForChanges,
+            knowsConflict: ["MERGEABLE", "CONFLICTING"].contains(mergeable), since: asksForChanges ? changesRequested : nil
+        ))
     }
 
     func item(askedOf login: String?) -> CodeItem {

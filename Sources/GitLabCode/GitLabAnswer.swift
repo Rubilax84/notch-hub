@@ -5,7 +5,18 @@ import HostPrograms
 /// The answer to the question for the requests.
 struct GitLabAnswer: Decodable {
     struct Trouble: Decodable {}
-    struct Told: Decodable { let currentUser: GitLabUser? }
+    struct Told: Decodable {
+        private enum Key: CodingKey { case currentUser }
+        let user: GitLabUser?
+        /// It has answered, and to nobody. That is not the same as to say nothing of the user.
+        let isToNobody: Bool
+
+        init(from decoder: any Decoder) throws {
+            let told = try decoder.container(keyedBy: Key.self)
+            isToNobody = told.contains(.currentUser) ? try told.decodeNil(forKey: .currentUser) : false
+            user = try told.decodeIfPresent(GitLabUser.self, forKey: .currentUser)
+        }
+    }
 
     let data: Told?
     let errors: [Trouble]?
@@ -59,15 +70,18 @@ struct GitLabRequest: Decodable {
             id: .init(host: GitLabLogin.name, project: project.fullPath, name: "!" + iid), title: title,
             link: CodeLink(webUrl, on: GitLabLogin.address), commit: diffHeadSha ?? "", changed: updatedAt,
             build: headPipeline.map { CodeBuild(CodeBuild.State(gitLab: $0.status), since: $0.updatedAt) },
-            request: CodeRequest(role: role, isDraft: draft, standing: standing)
+            request: CodeRequest(role: role, isDraft: draft, standing: standing, asksForChanges: asksForChanges, knowsConflict: conflicts || told != .unknown)
         )
     }
 
-    private var standing: CodeRequest.Standing {
-        // GitLab names one hindrance at a time, and these two are not always the one.
-        if conflicts { return .conflict }
-        if reviewers?.nodes.entries.contains(where: { $0.mergeRequestInteraction?.reviewState == "REQUESTED_CHANGES" }) == true { return .changesRequested }
-        return switch detailedMergeStatus {
+    // GitLab names one hindrance at a time, and these two are not always the one.
+    private var standing: CodeRequest.Standing { conflicts ? .conflict : asksForChanges ? .changesRequested : told }
+
+    private var asksForChanges: Bool { reviewers?.nodes.entries.contains { $0.mergeRequestInteraction?.reviewState == "REQUESTED_CHANGES" } == true }
+
+    /// The one that it names.
+    private var told: CodeRequest.Standing {
+        switch detailedMergeStatus {
         case "MERGEABLE": .ready
         case "CONFLICT": .conflict
         case "REQUESTED_CHANGES": .changesRequested
@@ -87,7 +101,9 @@ extension CodeBuild.State {
         case "SUCCESS": .passed
         case "FAILED": .failed
         case "CREATED", "WAITING_FOR_RESOURCE", "PREPARING", "WAITING_FOR_CALLBACK", "PENDING", "RUNNING", "CANCELING": .running
-        case "CANCELED", "SKIPPED", "MANUAL", "SCHEDULED": .stopped
+        case "CANCELED", "SCHEDULED": .stopped
+        case "SKIPPED": .skipped
+        case "MANUAL": .manual
         default: .unknown
         }
     }

@@ -46,8 +46,8 @@ public struct CodeBook: Sendable {
         var known: Set<CodeItem.ID> = []
         return items(at: now).map { CodeRow($0, at: now, isPutAway: isPutAway) }
             .sorted {
-                ($0.kind.rawValue, $1.latest, $0.id.host, $0.id.project, $0.id.name)
-                    < ($1.kind.rawValue, $0.latest, $1.id.host, $1.id.project, $1.id.name)
+                ($0.kind.rawValue, $1.status.latest, $0.id.host, $0.id.project, $0.id.name)
+                    < ($1.kind.rawValue, $0.status.latest, $1.id.host, $1.id.project, $1.id.name)
             }
             .filter { known.insert($0.id).inserted }
     }

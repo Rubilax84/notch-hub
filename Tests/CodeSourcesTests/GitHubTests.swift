@@ -100,6 +100,16 @@ struct GitHubTests {
         #expect(try await mine(Self.request(isDraft: true))?.request?.isDraft == true)
     }
 
+    /// It says of a conflict and of a review at once, and of a conflict for a while that it does not know.
+    @Test func aConflictTakesNothingAwayFromAReview() async throws {
+        for (mergeable, knows) in [("CONFLICTING", true), ("MERGEABLE", true), ("UNKNOWN", false)] {
+            let asked = try #require(try await mine(Self.request(mergeable: mergeable, review: "CHANGES_REQUESTED"))?.request)
+            #expect(asked.asksForChanges && asked.knowsConflict == knows)
+            let waits = try #require(try await mine(Self.request(mergeable: mergeable, review: "REVIEW_REQUIRED"))?.request)
+            #expect(!waits.asksForChanges && waits.knowsConflict == knows)
+        }
+    }
+
     @Test func whetherARequestIsReadyMayBeRefusedOrNotTold() async throws {
         let one = Self.all(mine: [Self.request()])
         let refused = try #require(try await look(one, merging: reply("{}", status: 429, headers: ["Retry-After: 1000"])).report)
@@ -136,7 +146,7 @@ struct GitHubTests {
     @Test func tellsWhenChangesWereRequested() async throws {
         let reviews = #","latestOpinionatedReviews":{"nodes":[{"state":"CHANGES_REQUESTED","submittedAt":"2026-12-10T10:00:00Z"},{"state":"CHANGES_REQUESTED","submittedAt":"2026-12-12T10:00:00Z"},{"state":"APPROVED","submittedAt":"2026-12-14T10:00:00Z"},{"state":"CHANGES_REQUESTED","submittedAt":null}]}"#
         #expect(try await mine(Self.request(review: "CHANGES_REQUESTED", more: reviews))?.request?.since == at("2026-12-12T10:00:00Z"))
-        #expect(try await mine(Self.request(mergeable: "CONFLICTING", review: "CHANGES_REQUESTED", more: reviews))?.request?.since == nil, "it stands in conflict, and since when is not told")
+        #expect(try await mine(Self.request(mergeable: "CONFLICTING", review: "CHANGES_REQUESTED", more: reviews))?.request?.since == at("2026-12-12T10:00:00Z"), "beside the conflict")
         #expect(try await mine(Self.request(review: "CHANGES_REQUESTED"))?.request?.since == nil)
     }
 

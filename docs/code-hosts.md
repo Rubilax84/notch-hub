@@ -8,7 +8,7 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 
 ## What it shows
 
-**Tile:** one line, 50 pt high, for all hosts and logins. It has the most urgent item: its state in words with the title beside it, the project without its groups, the time. On the right are the numbers of reviews asked and of what is ready to merge, each left out at zero. A click opens the page. Its colour is that of the group the item is in:
+**Tile:** one line, 50 pt high, for all hosts and logins. It has the most urgent item: its state in words with the title beside it, the project without its groups, the time. On the right are the numbers of reviews asked and of what is ready to merge, each left out at zero, and at one where that is what the tile says in words. A click opens the page. Its colour is that of the group the item is in:
 
 | Group | Colour |
 | --- | --- |
@@ -18,17 +18,21 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 | Running | Blue |
 | Everything else, or only a trouble | Grey |
 
-**Page:** the same groups in this order, each on a tile of its colour with a heading.
+**Page:** the same groups in this order, each on a tile of its colour with a heading. Where the heading says already how each row stands, as "Ready to merge", the row does not repeat it.
 
 1. Mine and broken: a failed check, a conflict, asked for changes.
 2. A review asked of me.
 3. Mine and ready to merge.
 4. Running now.
-5. Everything else is one line with a number, which unfolds, and is unfolded from the start when there is nothing above it: in review, open, drafts, builds that passed, were stopped or told nothing.
+5. Everything else is one line with a number, which unfolds, and is unfolded from the start when there is nothing above it: in review, open, drafts, builds that passed, were stopped, wait for a manual job or told nothing.
 
 **A request that nobody has touched for 14 days** stands under "Everything else", grey and with its state in words: many keep one open for years, and it asks nothing of the user any more. A push, a word, a review asked or a build that ended counts as a touch.
 
-**What has been seen can be put away:** the pointer over the tile brings up a cross, "Mark as Seen", when something broken or a review asked is in front; for VoiceOver it is an action of the tile. The closed notch counts that item no more, the tile shows the next as if it were not there, and the page has it under "Everything else" with its state. With nothing else to show there is no tile. It comes back when something new happens to it:
+**The user decides when a tile goes:** the pointer over it brings up a cross, "Mark as Seen", whatever it says; for VoiceOver it is an action of the tile. What the tile said is then left out of the closed notch and of the tile, and the page has it under "Everything else" with its state. With nothing else to show there is no tile, and with it no page. "Show Closed Items" in the menu of the hub ("…" or a right click) brings back all that was put away and is still there.
+
+**A request can have several things wrong with it at once:** a failed build, a conflict, a review that asks for changes. Each is put away by itself. The tile says the first that is not, in that order, and the closed notch counts the request as long as there is one; its row on the page always says the first of all. So a review is told also while the build goes on failing, and a build that fails and is mended does not bring an old review back.
+
+It comes back when it stands otherwise:
 
 | Put away | Comes back with | Not with |
 | --- | --- | --- |
@@ -36,8 +40,11 @@ A build fails ten minutes after the push, when nobody is looking any more. A col
 | Changes requested | GitHub: a later review that asks for changes | a word, a push. GitLab does not tell when a review was, so there it comes back only after it stood otherwise |
 | Conflict | the next one, after it was solved | GitHub not knowing for a while |
 | Review requested | GitHub: being asked again. GitLab: only after the review was given | a word, a push |
+| Building, build passed or stopped, waits for a manual job, no result | another state, another commit | the same build going on |
+| Ready to merge, in review, open, draft | another state, and so a push that starts a build | a word; the host not knowing for a while |
+| A host that does not answer, or a login signed out | another trouble, or the same after it was over | the same at the next asking |
 
-`CodeWant` is what an item wants, `CodeSeen` holds it against the marks. Together with the 14 days it decides in one place, `CodeRow.kind`, whether an item still asks for something. A mark is forgotten when the item is gone from an answer in which every login has told all, or after 60 days. No question is asked for it.
+`CodeState.all` is what is to be said of an item, `CodeWant` tells that apart from the next time, `CodeSeen` holds it against the marks. Together with the 14 days it decides in one place, `CodeRow.kind`, whether an item still asks for something. While a host does not know how it stands (`CodeWant.unsure`), a mark is neither forgotten nor passed over. It is forgotten when it stands so no more, when the item is gone from an answer in which every login has told all, or after 60 days. No question is asked for it.
 
 The newest comes first in each group, by the time that its row shows. A row: a badge for the state, the title, the project with the number, the state in words, the time. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. Every row is there; the page scrolls. A click opens it in the browser; a row without a usable link only shows.
 
@@ -58,7 +65,7 @@ The newest comes first in each group, by the time that its row shows. A row: a b
 
 ## What counts as what
 
-- **Ready to merge** only when the host itself says so (`mergeStateStatus` is `CLEAN` or `HAS_HOOKS`, `detailedMergeStatus` is `MERGEABLE`), it is no draft, and its build passed or there is none.
+- **Ready to merge** only when the host itself says so (`mergeStateStatus` is `CLEAN` or `HAS_HOOKS`, `detailedMergeStatus` is `MERGEABLE`), it is no draft, and its build passed or there is none. GitLab says it also of a request whose pipeline was skipped or waits for a manual job: whether that is in the way is a rule of the project, and only GitLab knows it. Where it does not say so, the one is "Build stopped" and the other "Waits for a manual job". A canceled one is always "Build stopped".
 - **A word we do not know is never good.** Of a request it leaves what is certain, "Open"; of a branch, "No result". So does a build that has been "running" for two hours or more: often one check waits for somebody and never ends. It hides nothing else that is known, but nothing is "ready" with it.
 - **In review:** the user's own request, and somebody has still to approve it (`REVIEW_REQUIRED`, `NOT_APPROVED`). Nothing for the user to do, so it stands under "Everything else".
 - **A build of a main branch** is shown when the last commit there is the user's: what others have broken is theirs to mend. It is dropped after a week. A push to another branch without a request is not shown.
@@ -81,7 +88,7 @@ One port, `CodeHost`: says which login it is for, and gives its requests and bui
 - Only `github.com` and `gitlab.com` are asked, by name. Which other hosts a program knows stands only in its own files, so a company's own GitLab or GitHub needs a setting (not built).
 - A reviewer in GitLab stays one after the review, so only reviews in the states `UNREVIEWED` and `REVIEW_STARTED` are asked for.
 - `glab` without a login still asks and leaves its folder behind, so whoever has never used it is not asked.
-- Both programs print the head of the answer with `--include`, also when they fail. `HostPrograms` reads it: 401 is signed out, 429 and GitHub's 403 or `RATE_LIMITED` are refusals, with the time in `Retry-After` or `RateLimit-Reset`.
+- Both programs print the head of the answer with `--include`, also when they fail. `HostPrograms` reads it: 401 is signed out, and so is GitLab when it answers with 200 and a `currentUser` of null without an error, as it does to whoever has no login (not tried with a real one); 429 and GitHub's 403 or `RATE_LIMITED` are refusals, with the time in `Retry-After` or `RateLimit-Reset`.
 - **A refusal of a part takes nothing else away** (`CodeReport.refusal`): when only the builds are refused, or only the second question to GitHub, the requests are told all the same, and that login still waits as long as the host says.
 - Of a team that was asked only the kind is asked for, not its name: that needs a right (`read:org`) which not every login has.
 - One GraphQL question to GitLab for projects with their pipelines took longer than 12 seconds and was given up. Hence the way through the pushes.
@@ -143,7 +150,7 @@ So the first version asks. What tells it that asking is worth it is a port of it
 - **A title comes from anyone:** control characters and those that turn text around are left out.
 - **A link comes from outside:** only `https`, without a user or a port, and only the host it was asked from can become one (`CodeLink`).
 - A program gets little of the hub's environment and none of its keys, such as `GH_TOKEN`; what it complains of is not read.
-- All is kept in memory and gone with the hub, but for the marks of what was put away: the host, the project, the number or branch, the state, for a failed build its commit, and the times. They are in the settings of the app; no title is.
+- All is kept in memory and gone with the hub, but for the marks of what was put away: the host, the project, the number or branch, the state, for a build its commit, and the times; of a login that does not work the host and the name of its folder. They are in the settings of the app; no title is.
 
 ## Open
 

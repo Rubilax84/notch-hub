@@ -299,7 +299,7 @@ struct CodeStoreTests {
         let desk = await start()
         #expect(desk.waited == [60])
         await pass(60, desk)
-        #expect(desk.waited.last == 300 && desk.store.list.rest.map(\.state) == [.open])
+        #expect(desk.waited.last == 300 && desk.store.list.rest.map(\.status.state) == [.open])
         await desk.stop()
     }
 

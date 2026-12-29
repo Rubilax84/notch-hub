@@ -19,7 +19,10 @@ public struct GitLabLogin: CodeHost {
         case .refused(let until): return .refused(until: until)
         case .declined, .silent: return .silent
         case .told(let body, _):
-            guard let answer = HostJSON.decode(GitLabAnswer.self, from: body), let user = answer.data?.currentUser else { return .silent }
+            guard let answer = HostJSON.decode(GitLabAnswer.self, from: body), let data = answer.data else { return .silent }
+            // Without a login it answers all the same, with a status of 200.
+            if data.isToNobody, answer.errors == nil { return .signedOut }
+            guard let user = data.user else { return .silent }
             // The requests are told also without the builds.
             var told: [CodeItem]?, refusal: CodeRefusal?
             do { told = try await builds } catch { refusal = (error as? GitLabBuilds.Refusal).map { CodeRefusal(until: $0.until) } }

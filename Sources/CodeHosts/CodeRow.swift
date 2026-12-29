@@ -1,14 +1,16 @@
 import Foundation
 
-/// The one thing that is said of an item, what needs the user first.
+/// One thing that is said of an item. What needs the user more comes first.
 public enum CodeState: CaseIterable, Sendable {
-    case failed, changesRequested, conflict
+    case failed, conflict, changesRequested
     case reviewAsked
     case ready
     case running
     /// The user's own, and it is others who have to look at it.
     case inReview
     case passed, open, draft, stopped
+    /// The build goes on once somebody starts its next job by hand.
+    case waitsForJob
     /// A build that has told nothing. A request is at least open.
     case unknown
 
@@ -19,35 +21,34 @@ public enum CodeState: CaseIterable, Sendable {
         case .reviewAsked: .asked
         case .ready: .ready
         case .running: .running
-        case .inReview, .passed, .open, .draft, .stopped, .unknown: .rest
+        case .inReview, .passed, .open, .draft, .stopped, .waitsForJob, .unknown: .rest
         }
     }
 
-    init(_ item: CodeItem, at now: Date) {
+    /// All that is wrong with it, or else the one thing that is to be said. Never empty.
+    static func all(of item: CodeItem, at now: Date) -> [CodeState] {
         let build = item.build?.state(at: now)
-        guard let request = item.request else {
-            self = build.map(Self.init) ?? .unknown
-            return
-        }
-        if request.role == .reviewer {
-            self = .reviewAsked
-        } else if build == .failed {
-            self = .failed
-        } else if request.standing == .conflict {
-            self = .conflict
-        } else if request.standing == .changesRequested {
-            self = .changesRequested
-        } else if build == .running {
-            self = .running
-        } else if request.isDraft {
-            self = .draft
-        } else if build == .stopped {
-            self = .stopped
-        } else if request.standing == .inReview {
-            self = .inReview
-        } else {
-            // One check that never ends must not hide what else is known, but nothing is ready with it either.
-            self = request.standing == .ready && build != .unknown ? .ready : .open
+        guard let request = item.request else { return [build.map(Self.init) ?? .unknown] }
+        if request.role == .reviewer { return [.reviewAsked] }
+        let wrong: [CodeState?] = [
+            build == .failed ? .failed : nil, request.standing == .conflict ? .conflict : nil, request.asksForChanges ? .changesRequested : nil,
+        ]
+        let all = wrong.compactMap(\.self)
+        return all.isEmpty ? [calm(request, build)] : all
+    }
+
+    /// Of the user's own request with which nothing is wrong.
+    private static func calm(_ request: CodeRequest, _ build: CodeBuild.State?) -> CodeState {
+        if build == .running { return .running }
+        if request.isDraft { return .draft }
+        // One check that never ends must not hide what else is known, but nothing is ready with it either.
+        let isReady = request.standing == .ready && build != .unknown
+        return switch build {
+        case .stopped: .stopped
+        // The host itself says whether these are in the way.
+        case .skipped where !isReady: .stopped
+        case .manual where !isReady: .waitsForJob
+        default: request.standing == .inReview ? .inReview : isReady ? .ready : .open
         }
     }
 
@@ -56,9 +57,31 @@ public enum CodeState: CaseIterable, Sendable {
         case .passed: .passed
         case .failed: .failed
         case .running: .running
-        case .stopped: .stopped
+        case .stopped, .skipped: .stopped
+        case .manual: .waitsForJob
         case .unknown: .unknown
         }
+    }
+}
+
+/// A state of an item and its time.
+public struct CodeStatus: Equatable, Sendable {
+    public let state: CodeState
+    /// When it began. `nil` where the host does not tell: most of them keep only the time of the last change of any kind.
+    public let began: Date?
+    /// Of all that is known the last: the beginning of the state, or else any change.
+    public let latest: Date
+    public let want: CodeWant
+
+    init(_ item: CodeItem, _ state: CodeState) {
+        self.state = state
+        want = CodeWant(item, state)
+        began = switch state {
+        case .failed, .passed, .stopped, .waitsForJob: item.build?.ended
+        case .reviewAsked, .changesRequested: item.request?.since
+        case .conflict, .ready, .running, .inReview, .open, .draft, .unknown: nil
+        }
+        latest = began ?? (state == .running ? item.build?.since : nil) ?? item.changed
     }
 }
 
@@ -67,33 +90,31 @@ public struct CodeRow: Identifiable, Equatable, Sendable {
     static let stands: TimeInterval = 14 * 24 * 60 * 60
 
     public let item: CodeItem
-    public let state: CodeState
-    /// When that began. `nil` where the host does not tell: most of them keep only the time of the last change of any kind.
-    public let began: Date?
-    /// Of all that is known the last: the beginning of the state, or else any change.
-    public let latest: Date
-    /// `nil` for one that wants nothing.
-    public let want: CodeWant?
-    /// The user has seen that it stands so, and wants to hear no more of it.
+    /// How it stands, whatever the user has put away.
+    public let status: CodeStatus
+    /// What is said of it where only the most urgent is told: the first that the user is not done with. The same as `status` when they are done with all of it.
+    public let front: CodeStatus
+    /// The user has seen all that there is to say of it, and wants to hear no more of it.
     public let isPutAway: Bool
-    /// Where it stands in the list: by its state, or among the rest once it asks nothing of the user any more.
+    /// They have put away some of that, or all.
+    public let hasPutAway: Bool
+    /// Where it stands in the list: by what is in front, or among the rest once it asks nothing of the user any more.
     public let kind: CodeGroup.Kind
     public var id: CodeItem.ID { item.id }
 
     init(_ item: CodeItem, at now: Date, isPutAway: (CodeItem.ID, CodeWant) -> Bool = { _, _ in false }) {
+        let all = CodeState.all(of: item, at: now).map { CodeStatus(item, $0) }
+        let left = all.filter { !isPutAway(item.id, $0.want) }
+        // While its host does not know, it stands as it did.
+        let isUnsure = CodeWant.unsure(of: item, at: now).contains { isPutAway(item.id, $0) }
         self.item = item
-        state = CodeState(item, at: now)
-        want = CodeWant(item, state)
-        self.isPutAway = want.map { isPutAway(item.id, $0) } ?? false
-        began = switch state {
-        case .failed, .passed, .stopped: item.build?.ended
-        case .reviewAsked, .changesRequested: item.request?.since
-        case .conflict, .ready, .running, .inReview, .open, .draft, .unknown: nil
-        }
-        latest = began ?? (state == .running ? item.build?.since : nil) ?? item.changed
-        // A build that failed just now is something new, also where nobody has written for long.
-        let isLeft = now.timeIntervalSince(max(latest, item.changed)) >= Self.stands
-        kind = isLeft || self.isPutAway ? .rest : state.kind
+        status = all[0]
+        front = left.first ?? all[0]
+        self.isPutAway = left.isEmpty || isUnsure && ![.broken, .asked].contains(left[0].state.kind)
+        hasPutAway = left.count < all.count || isUnsure
+        // What came just now is something new, also where nobody has written for long.
+        let isLeft = now.timeIntervalSince(all.map(\.latest).reduce(item.changed, max)) >= Self.stands
+        kind = isLeft || self.isPutAway ? .rest : front.state.kind
     }
 }
 

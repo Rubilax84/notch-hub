@@ -37,6 +37,7 @@ public enum ModuleContract {
             if section.page == nil { breaches.append("“\(tile.id)” leads to a page that is not there") }
             if tile.label().isEmpty { breaches.append("“\(tile.id)” is a button without words for VoiceOver") }
         }
+        if section.closed == nil, tiles.contains(where: { $0.putAway != nil }) { breaches.append("what is put away of it cannot be had back") }
         if section.page != nil, !tiles.isEmpty, !tiles.contains(where: \.opensPage) { breaches.append("nothing leads to its page") }
         return breaches
     }

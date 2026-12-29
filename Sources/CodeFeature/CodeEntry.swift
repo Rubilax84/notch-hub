@@ -2,7 +2,7 @@ import CodeHosts
 import HubStyle
 import SwiftUI
 
-/// A request or a build in two lines with its state in words. One with a link opens it.
+/// A request or a build in two lines with its state in words, where the heading has not said it. One with a link opens it.
 struct CodeEntry: View {
     let row: CodeRow
     let hasHost: Bool
@@ -28,15 +28,15 @@ struct CodeEntry: View {
 
     private func line(at now: Date) -> some View {
         HStack(spacing: 10) {
-            row.badge()
+            row.status.badge(in: row.kind)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.item.title).font(.system(size: 13.5, weight: .semibold))
                 Text(row.place(withHost: hasHost)).foregroundStyle(.quiet).truncationMode(.middle)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(row.state.title).foregroundStyle(row.kind.color)
-                Text(row.time(at: now)).monospacedDigit().foregroundStyle(.quiet)
+                if !row.kind.saysItAll { Text(row.status.state.title).foregroundStyle(row.kind.color) }
+                Text(row.status.time(at: now)).monospacedDigit().foregroundStyle(.quiet)
             }
             .fixedSize()
         }

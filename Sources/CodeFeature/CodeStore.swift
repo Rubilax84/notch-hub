@@ -20,7 +20,9 @@ public final class CodeStore {
     /// What did not work with those that have told something before.
     var troubles: [CodeLogin: CodeTrouble] { watch.all }
     /// `nil` when there is nothing to show.
-    var summary: CodeSummary? { CodeSummary(list, troubles: watch.new) }
+    var summary: CodeSummary? { CodeSummary(list, troubles: watch.new.filter { !seen.has($0, $1) }) }
+    /// Something is kept from the tile that is still so.
+    var hasPutAway: Bool { list.rows.contains(where: \.hasPutAway) || watch.new.contains { seen.has($0, $1) } }
 
     @ObservationIgnored private var book = CodeBook()
     @ObservationIgnored private let seen: CodeSeen
@@ -54,9 +56,17 @@ public final class CodeStore {
         onChange()
     }
 
-    /// The user is done with it, until it wants something new.
-    func putAway(_ row: CodeRow) {
-        seen.put(row, at: now())
+    /// The user is done with what the tile says, until it is otherwise.
+    func putAway(_ front: CodeSummary.Front) {
+        switch front {
+        case .row(let row): seen.put(row, at: now())
+        case .notes: seen.put(watch.new, at: now())
+        }
+        show()
+    }
+
+    func takeBack() {
+        seen.takeBack()
         show()
     }
 
@@ -85,7 +95,7 @@ public final class CodeStore {
             watch.forget(login)
         }
         tidings.settle(book.items(at: now()))
-        seen.settle(book, isWhole: logins.allSatisfy(book.knowsAll), at: now())
+        seen.settle(book, watch.new, isWhole: logins.allSatisfy(book.knowsAll), at: now())
         isNobodySignedIn = watch.signedOut.isSuperset(of: logins)
         show()
     }

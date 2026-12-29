@@ -9,7 +9,10 @@ extension HubModule {
     public static func code(_ store: CodeStore, changes: ModuleChanges, needs: String, open: @escaping (URL) -> Bool) -> HubModule {
         HubModule(
             id: ID("code"), name: "Code", changes: changes, run: { await store.follow() }, glance: { Glance(store.list, store.tidings) },
-            section: ModuleSection(tiles: { ModuleTile.code(store).map { [$0] } ?? [] }, seen: { store.markSeen() }) { dismiss in
+            section: ModuleSection(
+                tiles: { ModuleTile.code(store).map { [$0] } ?? [] }, seen: { store.markSeen() },
+                closed: ClosedTiles(areThere: { store.hasPutAway }, show: { store.takeBack() })
+            ) { dismiss in
                 CodePage(store: store) { link in if open(link.url) { dismiss() } }
             },
             opened: { store.opened() }, lack: { store.isNobodySignedIn ? needs : nil }

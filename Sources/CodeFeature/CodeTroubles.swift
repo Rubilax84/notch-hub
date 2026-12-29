@@ -1,8 +1,10 @@
 import CodeHosts
 
 /// Why something may be missing from the list.
-enum CodeTrouble: Equatable {
-    case silent, refused, partial, signedOut
+/// By its word the settings keep that the user is done with it.
+enum CodeTrouble: String {
+    case silent, refused, partial
+    case signedOut = "signed out"
     /// Only a part, as at every asking before.
     case neverWhole
 }

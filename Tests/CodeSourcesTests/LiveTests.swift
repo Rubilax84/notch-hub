@@ -19,7 +19,7 @@ struct LiveCode {
             book.hear(report, from: host.login)
             let rows = book.rows(at: .now)
             print("mine", report.mine?.count ?? -1, "asked", report.asked?.count ?? -1, "builds", report.builds?.count ?? -1, "partial", report.isPartial)
-            print("PRINT   ", Dictionary(grouping: rows, by: \.state).map { "\($0.key) \($0.value.count)" }.sorted().joined(separator: ", "),
+            print("PRINT   ", Dictionary(grouping: rows, by: \.status.state).map { "\($0.key) \($0.value.count)" }.sorted().joined(separator: ", "),
                   "- without a page:", rows.count { $0.item.link == nil })
         }
     }

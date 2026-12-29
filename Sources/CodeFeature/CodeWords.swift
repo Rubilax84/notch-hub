@@ -15,6 +15,7 @@ extension CodeState {
         case .open: "Open"
         case .draft: "Draft"
         case .stopped: "Build stopped"
+        case .waitsForJob: "Waits for a manual job"
         case .unknown: "No result"
         }
     }
@@ -33,6 +34,15 @@ extension CodeGroup.Kind {
     }
 }
 
+extension CodeStatus {
+    /// How long it has been so, and where nobody tells that, how long ago anything changed, named as such.
+    func time(at now: Date, locale: Locale = .current) -> String {
+        let isNow = now.timeIntervalSince(latest) < 60
+        let ago = Date.AnchoredRelativeFormatStyle(anchor: latest, presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(now)
+        return began == nil ? "Updated \(isNow ? "just now" : ago)" : isNow ? "Just now" : ago
+    }
+}
+
 extension CodeRow {
     /// The project and the number. A branch is named above it already.
     func place(withHost: Bool) -> String {
@@ -45,16 +55,9 @@ extension CodeRow {
         return item.request == nil ? project : "\(project) \(id.name)"
     }
 
-    /// How long it has been so, and where nobody tells that, how long ago anything changed, named as such.
-    func time(at now: Date, locale: Locale = .current) -> String {
-        let isNow = now.timeIntervalSince(latest) < 60
-        let ago = Date.AnchoredRelativeFormatStyle(anchor: latest, presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(now)
-        return began == nil ? "Updated \(isNow ? "just now" : ago)" : isNow ? "Just now" : ago
-    }
-
     /// All of it, for VoiceOver.
     func spoken(withHost: Bool, at now: Date, locale: Locale = .current) -> String {
-        [item.title, state.title, place(withHost: withHost), time(at: now, locale: locale)].joined(separator: ", ")
+        [item.title, status.state.title, place(withHost: withHost), status.time(at: now, locale: locale)].joined(separator: ", ")
     }
 }
 

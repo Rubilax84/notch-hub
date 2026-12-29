@@ -36,6 +36,9 @@ extension CodeGroup.Kind {
         }
     }
 
+    /// Its heading says already how each of its rows stands.
+    var saysItAll: Bool { CodeState.allCases.count { $0.kind == self } == 1 }
+
     /// Of the heading and of the figure on the tile.
     var symbol: String {
         switch self {
@@ -63,12 +66,14 @@ extension CodeState {
         case .open: "arrow.triangle.pull"
         case .draft: "pencil"
         case .stopped: "stop.fill"
+        case .waitsForJob: "pause.fill"
         case .unknown: "questionmark"
         }
     }
 }
 
-extension CodeRow {
+extension CodeStatus {
+    /// In the colour of the group that it stands in.
     @MainActor
-    func badge(size: CGFloat = 24) -> Badge { Badge(state.symbol, kind.plate, size: size) }
+    func badge(in kind: CodeGroup.Kind, size: CGFloat = 24) -> Badge { Badge(state.symbol, kind.plate, size: size) }
 }
