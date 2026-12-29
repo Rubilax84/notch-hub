@@ -31,10 +31,20 @@ It works in sessions started afterwards. Only the usual login is connected from 
 - **Codex is asked for the hub's own catalogue only.** For a list of all plugins Codex 0.180 asks its server when somebody is signed in. On 2026-12-28 that did not answer for minutes, and the hub took it that there was no Codex.
 - One change at a time for each login. A look that began before a change does not undo it.
 
+## A turn that was stopped
+
+Claude's plugin has a second hook, `StopFailure`: Claude runs it when a turn has ended by an error of the API, a limit or a sign-in, after its own tries, and not for Esc. It is the same program with `--stopped`, and on a server `notch-remote hook --stopped`.
+
+- **What is sent:** the id of the session, and Claude's one word for the error, only if it is made of small letters, digits and `_`, 40 at most. All else is cut off in the hook program, above all `last_assistant_message` and `error_details`. The hub shows only words of its own list ([design.md](design.md)).
+- **A helper of the session** (`agent_id`) that failed is not told of: the session goes on.
+- **It never holds up Claude,** which does not wait for this hook, and it prints nothing. It is over once the app has read it, after 0.3 s if the app hangs, and at once where nobody listens.
+- **An app of before** (0.6.0 or earlier) refuses it without a word: a request comes in an `Envelope`, and this does not. So it cannot become a card.
+- **A plugin of before** has no such hook: a stopped turn is "Done", as it was. In a session that began before the update too, since Claude reads the hooks once for a session. The version of the plugin is a digest of its files, this line among them, so the connection counts as outdated by itself.
+
 ## Cost and safety
 
 - One look for each login at the start of the app and whenever the settings window is turned to: about 0.3 s of a program each, one after another, nothing over the network. Connecting takes about a second. No timer.
-- Nothing is changed without a click. The plugin only brings requests to the notch; what may be answered there is the matter of [architecture.md](architecture.md).
+- Nothing is changed without a click. The plugin only brings requests to the notch, and that a turn was stopped; what may be answered there is the matter of [architecture.md](architecture.md).
 - The plugin is run by Claude from the app's folder. Whoever may write there could change it; that is anybody with the rights of the user, who may change Claude's settings as well. In the app that others get it lies inside, under the signature of the app.
 
 ## Known gaps

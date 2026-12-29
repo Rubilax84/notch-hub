@@ -15,7 +15,7 @@ At the foot of the page of Mac there is one choice of three:
 | Always | As long as the hub runs |
 
 - **It holds after a restart** of the hub. The display may go dark in every state.
-- **Work** is a session at work, or one whose agent has answered while a command it has started still runs. Sessions that the list leaves out count too. One that waits for the user does not: nobody is there. Nor does one whose state nobody can tell, or one on a server that is not reached any more.
+- **Work** is a session at work, or one whose agent has answered while a command it has started still runs. Sessions that the list leaves out count too. One that waits for the user does not: nobody is there. Nor does one that was [stopped](connect.md#a-turn-that-was-stopped) by an error or a limit, once no command of it runs any more, nor one whose state nobody can tell, or one on a server that is not reached any more.
 - **The minute** is there so that nothing comes and goes between two turns. Work that begins is heard at once.
 - **On battery below 20% it lets go**, in both states, and says so. It goes on when the Mac is plugged in, or above 25%.
 - **Low Power Mode changes nothing.** It is often on for as long as the Mac runs on battery, and it asks macOS to do things more slowly, not to stop them. Who chooses here to stay awake has said the more exact thing, and the limit of 20% guards the battery in any case.

@@ -50,6 +50,8 @@ Codex does not bring its questions to a hook.
 | Claude, by a connection or a helper of 0.6.1 or earlier: everything | 60 s | 60 s | 70 s | 90 s |
 | Codex | 60 s | 20 s | 70 s, on a server 25 s | 30 s |
 
+The hook for [a turn that was stopped](connect.md#a-turn-that-was-stopped) is about no card: it waits 0.3 s at most until it was read, and Claude would end it after 10 s.
+
 The hub has to be the first to be done, then the hook, then the agent; `HookTimesTests` and `helper/tests/catalogue.rs` hold that order for Claude, and the latter for Codex on a server. On this Mac Codex would end its hook before that gives up, but only if the hub hangs, and then Codex asks by itself; it stays so because [its program stays as it is](connect.md#how-it-is-built). The 60 s more than a plan needs are for a permission that has come together with it: it still has its whole minute afterwards.
 
 - **The hook says how long it waits** (`NOTCH_PATIENCE`, by `--patience` on its command line). That belongs to the line in the plugin and not to the program: Claude reads the line once for a session, together with its own limit, while an update of the app puts another program in the same place. So a session that began before the update goes on with 60 s, and the time on its cards is true. What says nothing is taken for one of before. An environment variable of a project counts for nothing.

@@ -39,7 +39,7 @@ Rest the pointer on the notch to open it, click to keep it open. The menu behind
 
 ## In the first version
 
-- Live Claude Code sessions: working, waiting for you, finished.
+- Live Claude Code sessions: working, waiting for you, finished, or stopped by an error or a limit.
 - Allow or deny a permission request from the notch. Choose an option when Claude asks a question, and approve its plan: [docs/questions.md](docs/questions.md).
 - With nothing going on, the notch looks like an ordinary notch.
 - On an external display, a floating pill in place of the notch.

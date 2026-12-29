@@ -84,7 +84,7 @@ Whoever changes a `hooks.json` in `helper/plugin` raises the version in the `plu
 
 The command that starts the helper prints a line before it, `notch-hub:helper=<number>`. All before that line is a greeting of the server's shell and is passed over, up to 64 KiB. The number is what `notch-remote version` tells; the helper of 0.4.0 knows no such word and counts as 0. Whoever changes what the helper does raises `NUMBER` in `helper/src/main.rs` and `HelperStart.newest` in the hub, and the hub then offers "Update Helper". A helper with a higher number, put there by a newer hub on another Mac, is left as it is.
 
-The number also tells which messages to speak: from 4 on `bridge 3`, from 3 on `bridge 2`, before that `bridge 1`. So the helpers of 0.4.0 to 0.4.2 go on working for Claude, and are told as earlier ones; Codex comes with "Update Helper". In version 3 a request may say how long its hook waits; an earlier hub would refuse one with a label it does not know, so to that the helper leaves it out. The other way round, the helper of today speaks to an earlier hub as those did.
+The number also tells which messages to speak: from 4 on `bridge 3`, from 3 on `bridge 2`, before that `bridge 1`. So the helpers of 0.4.0 to 0.4.2 go on working for Claude, and are told as earlier ones; Codex comes with "Update Helper". In version 3 a request may say how long its hook waits; an earlier hub would refuse one with a label it does not know, so to that the helper leaves it out. It also brings `E`, which an earlier hub would hang up on, so that one is not told. The other way round, the helper of today speaks to an earlier hub as those did.
 
 ### The messages
 
@@ -99,6 +99,7 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 | `G` | there is nobody with that id | | |
 | `S` | the time there (8 bytes, milliseconds since 1970) and all sessions, when something changed | | |
 | `X` | from version 2 on: the time there, and all sessions of Codex with its processes, when something changed | | |
+| `E` | from version 3 on: a turn of Claude was stopped, with its session and one word as JSON, 1 KiB at most; the id is all zeros | | |
 | `T` | another helper has taken over | | |
 | `P` | sign of life, every 5 s | | |
 
@@ -122,6 +123,7 @@ Connecting, connected, connected to an earlier helper, unreachable, needs settin
 - **`ssh` is told** the user's `HOME`, `USER`, `PATH`, `TMPDIR` and where the agent with the keys is, and nothing else of our environment. No forwarding, no local command. It uses a connection the user has open already, and never becomes one that others use: those would end with ours. Of what it complains of the last 4 KiB are looked at once it has given up, to choose one of our own sentences (`Obstacle`); the words themselves are neither shown nor kept.
 - **A server in the local network** needs the consent that macOS asks for at the first try. `ssh` counts as a part of the app there, so the same name may work in a terminal and not here. Until the user has said yes the try fails with "No route to host", as with a server that is off; the line of the server names both. After the yes "Set Up Again" goes on. On 2026-12-29 a first try failed in this way while the server answered in a terminal; the very words of `ssh` were not kept, "No route to host" is what is expected of it.
 - **The folder on the server** has to be a real one, ours, with mode 0700, or neither the hook nor the helper uses it. The socket has 0600.
+- **What was said when a turn was stopped stays on the server:** the hook leaves only the session and [one word](connect.md#a-turn-that-was-stopped). Whose session it was is told by the connection, so a server can say that of its own alone.
 - **What was said to Codex stays on the server.** Of a rollout only the fields named above go to the Mac.
 - Whoever runs as the same user on the server can ask in the name of an agent, as on the Mac.
 - "Always allow" is not offered there either.
@@ -132,7 +134,7 @@ Connecting, connected, connected to an earlier helper, unreachable, needs settin
 
 ## Performance
 
-One `ssh` for each server, one short process for each request, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, those of Claude four times a second while somebody waits for an answer, and at its socket every second; a list is sent only when it differs from the last. For Codex it goes through the names of all processes, and of a rollout reads only what is new; the first time it reads the whole of each that is open, in pieces of 256 KB. The program has about 0.5 MB, that for Macs 0.8, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
+One `ssh` for each server, one short process for each request and for each turn that was stopped, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, those of Claude four times a second while somebody waits for an answer, and at its socket every second; a list is sent only when it differs from the last. For Codex it goes through the names of all processes, and of a rollout reads only what is new; the first time it reads the whole of each that is open, in pieces of 256 KB. The program has about 0.5 MB, that for Macs 0.8, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
 
 ## What was proved
 
