@@ -100,13 +100,19 @@ struct SettingsTests {
         try picture(of: view, "servers-\(kind)")
     }
 
-    @Test(arguments: ["dev-vm", String(repeating: "a", count: 255)])
-    func theSheetFitsWhatItSays(name: String) throws {
-        let view = NSHostingView(rootView: SetUpSheet(name: name) {}.background(.background))
+    @Test(arguments: [("empty", "", 0), ("names", "", 3), ("chosen", "build-vm", 3), ("many", "ssh box", 12), ("long", String(repeating: "a", count: 255), 1), ("known", "dev-vm", 2)])
+    func theSheetFitsWhatItSays(name: String, typed: String, count: Int) async throws {
+        let desk = ServerDesk()
+        if name == "known" { desk.store.setUp(devVM); await desk.installer.end() }
+        let names = (["build-vm", "gpu-box", String(repeating: "long-", count: 40) + "vm"] + (0..<12).map { "node-\($0)" }).prefix(count).compactMap(RemoteHost.init)
+        let view = NSHostingView(rootView: AddServerSheet(store: desk.store, known: names, typed: typed).background(.background))
         view.frame = CGRect(origin: .zero, size: view.fittingSize)
-        view.layoutSubtreeIfNeeded()
-        #expect(view.fittingSize.width == 420 && view.fittingSize.height < 420)
-        try picture(of: view, "servers-sheet-\(name.count)")
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false) // a list draws only in one
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(view.fittingSize.width == 440 && view.fittingSize.height < 560)
+        try picture(of: view, "servers-sheet-\(name)")
     }
 
     /// Pictures to look at, where asked for: `NOTCH_PICTURES=<folder>`.

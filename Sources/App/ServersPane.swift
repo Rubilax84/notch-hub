@@ -20,13 +20,14 @@ private struct ServersPane: View {
     let connections: ServerConnections
     let names: @Sendable () -> [RemoteHost]
     let isRunning: () -> Bool
-    @State private var adding: Server?
+    @State private var isAdding = false
+    @State private var known: [RemoteHost] = []
     @State private var removing: Server?
 
     var body: some View {
         Form {
             Section {
-                if store.all.isEmpty { Text("Add a server to see the sessions of Claude Code on it, and to answer them from the notch.").foregroundStyle(.secondary) }
+                if store.all.isEmpty { NoServers() }
                 ForEach(store.all) { server in
                     ServerRow(server: server, face: ServerFace(server, store.steps[server.host], connections.states[server.host])) {
                         store.turn(server.host, on: $0)
@@ -38,18 +39,19 @@ private struct ServersPane: View {
                         }
                     } remove: { removing = server }
                 }
-            }
-            Section {
-                NewServer(store: store, names: names) { adding = Server(host: $0) }
             } footer: {
-                Text(isRunning() ? "Notch Hub signs in with your own ssh settings. A server that asks for a password is not reached." : "Sessions is off in Plugins.")
-                    .foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(isRunning() ? "Notch Hub signs in with your own ssh settings and keys." : "Sessions is off in Plugins.").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Add Server…") { isAdding = true }
+                }
             }
         }
         .disabled(!isRunning())
         .frame(height: store.all.count > Self.most ? Self.tallest : nil)
-        .sheet(item: $adding) { server in
-            SetUpSheet(name: server.host.name) { store.setUp(server.host) }
+        .task(id: isAdding) { known = await Task.detached { [names] in names() }.value }
+        .sheet(isPresented: $isAdding) {
+            AddServerSheet(store: store, known: store.others(of: known))
         }
         .confirmationDialog("Remove “\(removing?.host.name.shortened ?? "")”?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { server in
             Button("Remove", role: .destructive) { store.remove(server.host) }
@@ -92,43 +94,20 @@ private struct ServerRow: View {
     }
 }
 
-/// The name of one to add.
-private struct NewServer: View {
-    let store: ServerStore
-    let names: @Sendable () -> [RemoteHost]
-    let add: (RemoteHost) -> Void
-    @State private var typed = ""
-    @State private var known: [RemoteHost] = []
-
+/// What stands in the place of the list until there is one.
+private struct NoServers: View {
     var body: some View {
-        HStack {
-            TextField("Server", text: $typed, prompt: Text("Name, as after “ssh”")).autocorrectionDisabled().onSubmit(submit)
-            let others = store.others(of: known)
-            if !others.isEmpty {
-                Menu("Choose…") { ForEach(others, id: \.self) { host in Button(host.name) { add(host) } } }
-                    .fixedSize()
-                    .help("The servers in your ssh settings")
-            }
-            Button("Add…", action: submit).disabled(host == nil)
+        VStack(spacing: 6) {
+            Image(systemName: "server.rack").font(.system(size: 28)).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text("No Servers").font(.headline)
+            Text("See Claude Code on a Linux server or another Mac in the notch, and answer it from there.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
-        .task { known = await Task.detached { [names] in names() }.value }
-        if let problem { Text(problem).font(.subheadline).foregroundStyle(.secondary) }
-    }
-
-    private var host: RemoteHost? { if case .new(let host) = store.read(typed) { host } else { nil } }
-
-    private var problem: String? {
-        switch store.read(typed) {
-        case .known: "It is in the list."
-        case .noName where !typed.isEmpty: "Type its name as you do after “ssh”, with nothing before or after it."
-        case .new, .noName: nil
-        }
-    }
-
-    private func submit() {
-        guard let host else { return }
-        typed = ""
-        add(host)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
     }
 }
 
