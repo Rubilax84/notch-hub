@@ -1,4 +1,5 @@
 /// What is shown is what will run: two different texts never look the same by this. The rule is one for all sources and all screens.
+/// Words that are only read have a milder one: `Prose`.
 extension String {
     /// The same text with every character that would not be seen, would change how others are seen, or passes for a plain one, spelled out.
     /// Line breaks and tabs stay.
@@ -6,9 +7,6 @@ extension String {
 
     /// The same for a name, which stands on one line: a break would hide the rest of it.
     public var visibleInLine: String { spelled(keepsLines: false) }
-
-    /// Whether each of its characters is seen, a line break and a tab counting as hidden. One that passes for another is seen all the same.
-    public var hidesNothing: Bool { unicodeScalars.allSatisfy { !$0.isHidden($0.properties.generalCategory) } }
 
     private func spelled(keepsLines: Bool) -> String {
         // Most text is done with here.
@@ -35,7 +33,7 @@ extension Unicode.Scalar {
         return "\u{27E8}U+" + String(repeating: "0", count: max(0, 4 - number.count)) + number + "\u{27E9}"
     }
 
-    fileprivate func isHidden(_ category: Unicode.GeneralCategory) -> Bool {
+    func isHidden(_ category: Unicode.GeneralCategory) -> Bool {
         switch category {
         case .control, .format, .lineSeparator, .paragraphSeparator, .privateUse, .surrogate, .unassigned: true
         // Another space than the usual one is another character to a shell.
@@ -65,7 +63,7 @@ extension Unicode.GeneralCategory {
 
 /// Marks belong on a letter, one or two of them. More pile up over the lines beside theirs,
 /// one on a space looks like a sign of its own, and one that encloses is drawn over its neighbours.
-private struct MarkCount {
+struct MarkCount {
     private static let most = 2
     /// How many more there is room for on what came last.
     private var room = 0

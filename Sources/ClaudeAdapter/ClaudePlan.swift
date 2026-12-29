@@ -13,7 +13,7 @@ struct ClaudePlan: AnswerWording {
         guard input.count == 2, let text = input["plan"]?.string, let file = input["planFilePath"]?.string,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !file.isEmpty
         else { return nil }
-        plan = Plan(text: text.visible, file: file.visibleInLine)
+        plan = Plan(text: Prose(text).visible, file: file.visibleInLine)
         received = input
     }
 

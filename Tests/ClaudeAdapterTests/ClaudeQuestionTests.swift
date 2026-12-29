@@ -62,13 +62,25 @@ struct ClaudeQuestionTests {
         #expect(sent?.value(forKeyPath: "hookSpecificOutput.decision.updatedInput.questions") as? NSArray == (try JSONSerialization.jsonObject(with: Data(given.utf8)) as? NSArray))
     }
 
-    /// The card spells out what passes for a plain sign; Claude gets the label it has asked with.
-    @Test func showsWhatIsHiddenAndSendsTheLabelItself() throws {
-        let request = ask(question("1\u{2212}2?", ["a\u{2212}b", "c"]))
-        #expect(try questions(request)[0].text == "1⟨U+2212⟩2?" && questions(request)[0].options[0].label == "a⟨U+2212⟩b")
-        #expect(try told(request, [[0]]) == ["1\u{2212}2?": "a\u{2212}b"])
-        let hidden = read("AskUserQuestion", #"{"questions":[{"question":"q","header":"a\nb","options":[{"label":"x","description":"1\n\u202e2"},{"label":"y","description":""}],"multiSelect":false}]}"#)
-        #expect(try questions(hidden)[0].topic == "a⟨U+000A⟩b" && questions(hidden)[0].options[0].detail == "1\n⟨U+202E⟩2")
+    /// Words in any language, with their dashes and emoji, are shown as they are, and Claude gets the label it has asked with.
+    @Test(arguments: ["1–2 дня", "«Так» — “yes”…", "⚠️ Delete", "✅ Yes", "👩‍💻", "a\u{A0}b", "а", "שרת"])
+    func showsAndSendsALabelAsItIs(label: String) throws {
+        let request = ask(question("\(label)?", [label, "c"]))
+        #expect(try questions(request)[0].text == "\(label)?" && questions(request)[0].options[0].label == label)
+        let sent = try #require(try told(request, [[0]])["\(label)?"])
+        #expect(sent.unicodeScalars.elementsEqual(label.unicodeScalars))
+    }
+
+    @Test func whatIsHiddenInADescriptionIsSpelledOut() throws {
+        let request = read("AskUserQuestion", #"{"questions":[{"question":"q","header":"a\nb—","options":[{"label":"x","description":"1–\n\u202e2"},{"label":"y","description":""}],"multiSelect":false}]}"#)
+        #expect(try questions(request)[0].topic == "a⟨U+000A⟩b—" && questions(request)[0].options[0].detail == "1–\n⟨U+202E⟩2")
+    }
+
+    /// Whoever chooses could not know which of the two it is.
+    @Test(arguments: [["Yes", "Y\u{435}s"], ["1-2", "1–2"], ["⚠️", "⚠"], ["é", "e\u{301}"], ["a b", "a\u{A0}b"], ["x", "A", "\u{FF21}"]])
+    func twoLabelsThatLookTheSameAreANotice(labels: [String]) {
+        #expect(isNotice(ask(question("q", labels))) && isNotice(ask(question("q", labels, several: true))))
+        #expect(!isNotice(ask(question("q", Array(labels.dropLast()) + ["other"]))))
     }
 
     @Test(arguments: [
@@ -124,7 +136,7 @@ struct ClaudeQuestionTests {
     ])
     func whatIsNotUnderstoodToTheLastFieldIsANotice(input: String) { #expect(isNotice(read("AskUserQuestion", input))) }
 
-    @Test(arguments: ["", " a", "a ", "a\\nb", "a\\u200bb", "a\\u202eb", "a\\u00a0b", "a\\tb", "\\u2800"])
+    @Test(arguments: ["", " a", "a ", "a\\nb", "a\\u200bb", "a\\u202eb", "a\\u200db", "\\u00a0b", "a\\tb", "\\u2800"])
     func aTextThatClaudesOwnDialogWouldChangeIsANotice(text: String) {
         #expect(isNotice(ask(question(text))))
         #expect(isNotice(ask(question("q", ["a1", text]))))
@@ -160,8 +172,8 @@ struct ClaudeQuestionTests {
 
 struct ClaudePlanTests {
     @Test func readsAPlanWithItsFile() {
-        let request = read("ExitPlanMode", ##"{"plan":"# Plan\n\n1. a\u200bb\n","planFilePath":"/p/a\nb.md"}"##)
-        #expect(request.obstacle == nil && request.request.ask == .plan(Plan(text: "# Plan\n\n1. a⟨U+200B⟩b\n", file: "/p/a⟨U+000A⟩b.md")))
+        let request = read("ExitPlanMode", ##"{"plan":"# План — 1\n\n1. a\u200bb ⚠️\n","planFilePath":"/p/a\nb–.md"}"##)
+        #expect(request.obstacle == nil && request.request.ask == .plan(Plan(text: "# План — 1\n\n1. a⟨U+200B⟩b ⚠️\n", file: "/p/a⟨U+000A⟩b⟨U+2013⟩.md")))
     }
 
     /// Word for word. The mode is always named: without one Claude goes back to that from before planning, which may let edits through.

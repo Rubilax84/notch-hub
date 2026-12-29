@@ -44,19 +44,20 @@ struct ClaudeQuestions: AnswerWording {
         for value in all {
             guard let option = value.object, option.count == 2, let label = option["label"]?.string, isPlain(label), let detail = option["description"]?.string
             else { return nil }
-            options.append(.init(label: label.visibleInLine, detail: detail.visible))
+            options.append(.init(label: Prose(label).visibleInLine, detail: Prose(detail).visible))
             labels.append(label)
         }
-        guard Set(labels).count == labels.count else { return nil }
+        // Whoever chooses has to see which one it is.
+        guard Set(labels.map { Prose($0).look }).count == labels.count else { return nil }
         return (
-            Question(topic: topic.visibleInLine, text: text.visibleInLine, options: options, takesSeveral: takesSeveral),
+            Question(topic: Prose(topic).visibleInLine, text: Prose(text).visibleInLine, options: options, takesSeveral: takesSeveral),
             Known(text: text, labels: labels, takesSeveral: takesSeveral)
         )
     }
 
     /// Claude's own dialog changes a label with a break or with a space around it, and then takes it for words of the user's.
     private static func isPlain(_ text: String) -> Bool {
-        !text.isEmpty && text.hidesNothing && text.trimmingCharacters(in: .whitespacesAndNewlines) == text
+        !text.isEmpty && Prose(text).hidesNothing && text.trimmingCharacters(in: .whitespacesAndNewlines) == text
     }
 
     func bytes(for answer: Answer) -> Data? {
