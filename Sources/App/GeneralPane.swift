@@ -46,6 +46,12 @@ private struct GeneralPane: View {
                         Text("Always").tag(CapsuleRule.always)
                     }
                 }
+                Section {
+                    Toggle(isOn: $preferences.lightsUp) {
+                        Text("Light Up When Something Happens")
+                        Text("A glow stays while something waits for you or has failed.")
+                    }
+                }
                 if let updates { UpdateSection(updates: updates) }
             }
             HStack {

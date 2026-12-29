@@ -665,6 +665,33 @@ struct NotchShellTests {
         #expect(lit(shell) == [])
     }
 
+    @Test func whoWantsNoLightHasNoneOfIt() {
+        let world = World([inner, outer], pointer: onInner), shell = shell(world), waits = Happening("w", .waiting, .orange), done = Happening("d", .news, .green)
+        defer { end(shell) }
+        func edges() -> [Color?] { shell.surfaces.values.map(\.model.edge) }
+        shell.lightsUp = false
+        shell.show(telling(waits))
+        #expect(lit(shell) == [] && glowing(shell) == [] && edges() == [nil, nil] && shell.surfaces.values.allSatisfy { $0.model.signal.telling == telling(waits).telling })
+        shell.lightsUp = true
+        #expect(lit(shell) == [] && glowing(shell) == [1, 2] && edges() == [.orange, .orange], "what lasts glows, what was missed does not breathe")
+        shell.show(telling(waits, done))
+        #expect(lit(shell) == [1, 2])
+        shell.lightsUp = false
+        #expect(lit(shell) == [] && glowing(shell) == [] && edges() == [nil, nil], "at once")
+        world.reducesMotion = true
+        shell.show(telling(waits, Happening("d2", .news, .green)))
+        #expect(edges() == [nil, nil], "nor the edge in place of a breath")
+    }
+
+    @Test func aLightForNewsEndsToo() {
+        let world = World([inner], pointer: onInner), shell = shell(world)
+        defer { end(shell) }
+        shell.show(telling(Happening("d", .news, .green)))
+        #expect(lit(shell) == [1])
+        shell.lightsUp = false
+        #expect(lit(shell) == [] && shell.surfaces[1]?.light.panel == nil)
+    }
+
     @Test func withReduceMotionNothingBreathes() {
         let world = World([inner], pointer: onInner), shell = shell(world)
         defer { end(shell) }

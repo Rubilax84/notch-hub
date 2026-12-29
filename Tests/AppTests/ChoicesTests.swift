@@ -77,7 +77,7 @@ struct PreferencesTests {
     @Test func beginsWithTheUsual() {
         let preferences = Preferences(shelf.defaults)
         #expect(preferences.answers && !preferences.showsBackground && !preferences.showsIdle && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
-        #expect(preferences.keepAwake == .off)
+        #expect(preferences.keepAwake == .off && preferences.lightsUp)
     }
 
     @Test(arguments: AwakeChoice.allCases)
@@ -90,8 +90,9 @@ struct PreferencesTests {
         let first = Preferences(shelf.defaults)
         (first.answers, first.showsBackground, first.showsIdle, first.capsule, first.pluginsOff) = (false, true, true, .whenNeeded, ["code", "one of tomorrow"])
         first.offersOff = ["codex"]
+        first.lightsUp = false
         let second = Preferences(shelf.defaults)
-        #expect(!second.answers && second.showsBackground && second.showsIdle && second.capsule == .whenNeeded && second.pluginsOff == ["code", "one of tomorrow"] && second.offersOff == ["codex"])
+        #expect(!second.answers && second.showsBackground && second.showsIdle && second.capsule == .whenNeeded && second.pluginsOff == ["code", "one of tomorrow"] && second.offersOff == ["codex"] && !second.lightsUp)
     }
 
     @Test func remembersWhatWasPutAway() {
@@ -151,7 +152,7 @@ struct PreferencesTests {
         let preferences = Preferences(shelf.defaults)
         preferences.showsIdle = true
         #expect(preferences.isUntouched && !Preferences(shelf.defaults).isUntouched && !FirstStart(Preferences(shelf.defaults), new).isNow)
-        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff", "servers", "putAway", "keepAwake"] {
+        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff", "servers", "putAway", "keepAwake", "lightsUp"] {
             let other = try ScratchSettings()
             other.defaults.set("x", forKey: key)
             #expect(!Preferences(other.defaults).isUntouched, "\(key)")
@@ -163,10 +164,10 @@ struct PreferencesTests {
     }
 
     @Test func whatMakesNoSenseIsTheUsual() {
-        for key in ["answersFromNotch", "showsBackgroundSessions", "showsIdleSessions", "capsule", "pluginsOff", "offersOff", "putAway", "keepAwake"] { shelf.defaults.set(["a": 1], forKey: key) }
+        for key in ["answersFromNotch", "showsBackgroundSessions", "showsIdleSessions", "capsule", "pluginsOff", "offersOff", "putAway", "keepAwake", "lightsUp"] { shelf.defaults.set(["a": 1], forKey: key) }
         let preferences = Preferences(shelf.defaults)
         #expect(preferences.answers && !preferences.showsBackground && !preferences.showsIdle && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
-        #expect(preferences.putAway(for: "code").marks.isEmpty)
+        #expect(preferences.putAway(for: "code").marks.isEmpty && preferences.lightsUp)
         for key in ["capsule", "keepAwake"] { shelf.defaults.set("sideways", forKey: key) }
         #expect(preferences.keepAwake == .off && Preferences(shelf.defaults).capsule == .whenBusy && Preferences(shelf.defaults).keepAwake == .off)
     }

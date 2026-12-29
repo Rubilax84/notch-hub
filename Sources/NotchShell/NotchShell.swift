@@ -17,6 +17,14 @@ public final class NotchShell<Content: View> {
     private var hasRoom = false
     /// When the hub shows itself on displays without a notch.
     public var capsule = CapsuleRule.whenBusy { didSet { if capsule != oldValue { arrange() } } }
+    /// Whether the hub lights up for what happens. Without it nothing is drawn around the surfaces: they say it in words and symbols alone.
+    public var lightsUp = true {
+        didSet {
+            guard lightsUp != oldValue else { return }
+            if !lightsUp { surfaces.values.forEach { $0.light.end() } }
+            arrangeAll()
+        }
+    }
     private let content: (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     private let surroundings: Surroundings
     private var signal: HubSignal
@@ -62,9 +70,16 @@ public final class NotchShell<Content: View> {
         if isNew, let attention = signal.attention { surroundings.announce(attention.announcement) }
     }
 
-    /// One light for all that is new, on every display. Whoever has the hub open sees it there.
+    /// What the surfaces are told: with no light, nothing of what it would be for.
+    private var shown: HubSignal {
+        var shown = signal
+        if !lightsUp { shown.happenings = [] }
+        return shown
+    }
+
+    /// One light for all that is new, on every display. Whoever has the hub open sees it there. What came while there was no light is not made up for later.
     private func shine() {
-        guard let new = novelty.take(signal.happenings, isSeen: surfaces.values.contains { $0.model.mode.isOpen }) else { return }
+        guard let new = novelty.take(signal.happenings, isSeen: surfaces.values.contains { $0.model.mode.isOpen }), lightsUp else { return }
         surfaces.values.forEach { $0.shine(for: new, isStill: surroundings.reducesMotion()) }
     }
 
@@ -110,6 +125,7 @@ public final class NotchShell<Content: View> {
                 surfaces[id] = nil
             }
         }
+        let signal = shown
         for screen in screens {
             guard let surface = placement.surfaces[screen.id] else { continue }
             let controller = surfaces[screen.id] ?? SurfaceController(

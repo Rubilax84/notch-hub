@@ -6,7 +6,7 @@
 
 | Tab | What is in it |
 | --- | --- |
-| General | Where the hub is, in one line: on the notch, or without one at the top of the display, by what is chosen for the capsule and the displays there are now; [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, only when the user is needed, or always; [updates](updates.md), in the app that others get; the version; Quit |
+| General | Where the hub is, in one line: on the notch, or without one at the top of the display, by what is chosen for the capsule and the displays there are now; [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, only when the user is needed, or always; whether the hub lights up when something happens; [updates](updates.md), in the app that others get; the version; Quit |
 | Plugins | Every module of the hub with a switch. One that is off does not run at all: it reads nothing, asks nobody and draws nothing. One that is on and lacks something says so under its name: "Needs gh or glab, signed in." for Code, "envai is not on this Mac." |
 | Sessions | [Which agents bring their requests](connect.md), or why there is none to connect; answer requests from the notch, or leave them to Claude; show idle sessions, in which nothing happens now (else the hub only says how many there are, and its page has them); show background sessions, which a program has started for itself; one line more where macOS does not let the hub [choose tabs in iTerm](open-session.md) |
 | Servers | [Other computers](remote-sessions.md) with Claude Code or Codex: add, how it stands with each, a switch, remove. Not there in an app that was built without the helpers |

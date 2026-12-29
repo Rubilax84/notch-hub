@@ -57,7 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { page, dismiss in
             HubView(hub: hub, page: page, dismiss: dismiss)
         }
-        choosing = Task { [preferences] in for await rule in Observations({ preferences.capsule }) { shell.capsule = rule } }
+        shell.lightsUp = preferences.lightsUp // before the first signal, which would light up
+        choosing = Task { [preferences] in
+            for await chosen in Observations({ (capsule: preferences.capsule, lightsUp: preferences.lightsUp) }) { (shell.capsule, shell.lightsUp) = chosen }
+        }
         shell.start()
         hub.start { shell.show($0) }
         updates?.start()
