@@ -92,8 +92,9 @@ struct SurfaceLightTests {
 struct PointerRestTests {
     private final class Log { var events: [NotchEvent] = [] }
     private let log = Log()
-    private func make() -> PointerRest {
-        PointerRest(.init(rest: .milliseconds(20), restOnWords: .milliseconds(400), leave: .milliseconds(20))) { [log] in log.events.append($0) }
+    /// What must not be over in a test takes half a minute, so that a busy Mac changes nothing.
+    private func make(rest: Duration = .milliseconds(20), restOnWords: Duration = .seconds(30)) -> PointerRest {
+        PointerRest(.init(rest: rest, restOnWords: restOnWords, leave: .milliseconds(20))) { [log] in log.events.append($0) }
     }
 
     /// The system tells of the two in either order.
@@ -104,7 +105,14 @@ struct PointerRestTests {
         if !wordsFirst { pointer.moved(isOnWords: true) }
         try await Task.sleep(for: .milliseconds(150))
         #expect(log.events.isEmpty)
-        #expect(await eventually { log.events == [.pointerRested] }, "whoever stays wants the hub")
+        pointer.stop()
+    }
+
+    @Test func whoeverStaysOnTheWordsWantsTheHub() async throws {
+        let pointer = make(rest: .seconds(30), restOnWords: .milliseconds(20))
+        pointer.moved(isInside: true)
+        pointer.moved(isOnWords: true)
+        #expect(await eventually { log.events == [.pointerRested] })
     }
 
     @Test func besideTheWordsItIsAsBefore() async throws {
@@ -112,8 +120,7 @@ struct PointerRestTests {
         pointer.moved(isInside: true)
         pointer.moved(isOnWords: true)
         pointer.moved(isOnWords: false)
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(log.events == [.pointerRested])
+        #expect(await eventually { log.events == [.pointerRested] })
     }
 
     @Test(arguments: [true, false]) func leavingIsLeaving(wordsFirst: Bool) async throws {
@@ -123,11 +130,9 @@ struct PointerRestTests {
         if wordsFirst { pointer.moved(isOnWords: false) }
         pointer.moved(isInside: false)
         if !wordsFirst { pointer.moved(isOnWords: false) }
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(log.events == [.pointerLeft])
+        #expect(await eventually { log.events == [.pointerLeft] })
         pointer.moved(isInside: true) // the words may have gone under it without a word
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(log.events == [.pointerLeft, .pointerRested])
+        #expect(await eventually { log.events == [.pointerLeft, .pointerRested] })
     }
 
     @Test func theWordsMayGoWithoutAWord() async throws {
@@ -138,8 +143,7 @@ struct PointerRestTests {
         pointer.moved(isInside: true)
         pointer.moved(isInside: false)
         pointer.moved(isInside: true)
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(log.events == [.pointerRested])
+        #expect(await eventually { log.events == [.pointerRested] })
     }
 
     @Test func stoppedItSaysNothing() async throws {
