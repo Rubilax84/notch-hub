@@ -36,8 +36,9 @@ struct SSHCommandTests {
             while let piece = await line.read() { all += piece }
             return (String(decoding: all, as: UTF8.self), await line.ending())
         }
-        #expect(try await said() == ("\nnotch-hub:helper=\n", .ended(code: 127)), "it is not there")
-        try Data("#!/bin/sh\n[ \"$1\" = version ] && { cat; echo 7; exit; }\nread line; echo \"$* $line\"\n".utf8).write(to: place.appending(path: "notch-remote"))
+        let missing = try await said()
+        #expect(missing.0 == "\nnotch-hub:helper=\n" && [.ended(code: 126), .ended(code: 127)].contains(missing.1), "both are read as: it is not there")
+        try Data("#!/bin/sh\n[ \"$1\" = version ] && { read line; echo 7$line; exit; }\nread line; echo \"$* $line\"\n".utf8).write(to: place.appending(path: "notch-remote"))
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: place.appending(path: "notch-remote").path)
         #expect(try await said() == ("\nnotch-hub:helper=7\nbridge 1 input\n", .ended(code: 0)))
     }

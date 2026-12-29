@@ -168,7 +168,7 @@ struct HelperStartTests {
 
     @Test func aGreetingHasItsLimit() {
         var start = HelperStart()
-        #expect(start.take(Data(count: HelperStart.most)) == nil && !start.isTooLong)
+        #expect(start.take(Data(count: 65_536)) == nil && !start.isTooLong)
         #expect(start.take(Data(count: 1)) == nil && start.isTooLong)
     }
 
