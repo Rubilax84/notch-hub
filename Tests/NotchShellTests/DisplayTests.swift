@@ -62,6 +62,11 @@ struct DisplayTests {
     }
 
     /// Half of what makes a camera is none.
+    @Test func aNotchIsToldFromAnIslandAndFromNothing() {
+        let notch = Camera.notch(CGRect(x: 663, y: 950, width: 185, height: 32)), island = Camera.island(below: .zero)
+        #expect(Displays.haveNotch([nil, notch]) && !Displays.haveNotch([nil, island]) && !Displays.haveNotch([]))
+    }
+
     @Test func withoutTheSafeAreaOrOneSideThereIsNoCamera() {
         let frame = CGRect(x: 0, y: 0, width: 1512, height: 982), side = CGRect(x: 0, y: 950, width: 663.5, height: 32)
         #expect(Camera(display: frame, visible: frame, safeTop: 32, left: side, right: side) != nil)

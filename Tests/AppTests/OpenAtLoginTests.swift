@@ -21,14 +21,14 @@ struct OpenAtLoginTests {
     }
 
     @Test func isOffAndAsksNothingUntilTheUserTurnsItOn() {
-        let item = Item(), login = OpenAtLogin(item)
+        let item = Item(), login = OpenAtLogin(item, stays: true)
         #expect(!login.isOn && item.calls.isEmpty)
         login.refresh()
         #expect(!login.isOn && item.calls.isEmpty)
     }
 
     @Test func turnsOnAndOff() {
-        let item = Item(), login = OpenAtLogin(item)
+        let item = Item(), login = OpenAtLogin(item, stays: true)
         login.turn(on: true)
         #expect(login.isOn && item.isEnabled)
         login.turn(on: false)
@@ -36,8 +36,21 @@ struct OpenAtLoginTests {
         #expect(item.calls == ["enable", "disable"])
     }
 
+    /// As on the disk image: macOS would remember a place that goes away.
+    @Test func whereTheAppDoesNotStayItCanOnlyBeTurnedOff() {
+        let item = Item(), login = OpenAtLogin(item, stays: false)
+        login.refresh()
+        login.turn(on: true)
+        #expect(!login.canTurn && !login.isOn && item.calls.isEmpty)
+        item.isEnabled = true // turned on by an earlier version
+        login.refresh()
+        #expect(login.canTurn)
+        login.turn(on: false)
+        #expect(!login.isOn && !login.canTurn && item.calls == ["disable"])
+    }
+
     @Test func followsWhatWasChangedInSystemSettings() {
-        let item = Item(), login = OpenAtLogin(item)
+        let item = Item(), login = OpenAtLogin(item, stays: true)
         item.isEnabled = true
         login.refresh()
         #expect(login.isOn)
@@ -49,7 +62,7 @@ struct OpenAtLoginTests {
     /// macOS may throw, or say nothing and wait for the user's consent.
     @Test(arguments: [true, false], [true, false])
     func leadsToSystemSettingsWhenMacOSDoesNotDoAsAsked(on: Bool, fails: Bool) {
-        let item = Item(), login = OpenAtLogin(item)
+        let item = Item(), login = OpenAtLogin(item, stays: true)
         (item.isEnabled, item.obeys, item.fails) = (!on, false, fails)
         login.turn(on: on)
         #expect(login.isOn == !on) // the switch shows what is true, not what was asked
@@ -58,7 +71,7 @@ struct OpenAtLoginTests {
 
     /// As when it was on already, and the menu had not heard of it.
     @Test func anErrorIsNothingWhenTheStateIsAsAsked() {
-        let item = Item(), login = OpenAtLogin(item)
+        let item = Item(), login = OpenAtLogin(item, stays: true)
         item.fails = true
         login.turn(on: true)
         #expect(login.isOn && item.calls == ["enable"])

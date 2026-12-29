@@ -21,9 +21,13 @@ struct MacLoginItem: LoginItem {
 @MainActor @Observable
 final class OpenAtLogin {
     private(set) var isOn = false
+    /// It can always be turned off. macOS remembers the place of the app, so it is turned on only where the app stays.
+    var canTurn: Bool { isOn || stays }
+    private let stays: Bool
     @ObservationIgnored private let item: any LoginItem
 
-    init(_ item: any LoginItem = MacLoginItem()) { self.item = item }
+    /// `stays`: whether the app is not in a place that goes away, such as a disk image.
+    init(_ item: any LoginItem = MacLoginItem(), stays: Bool = Shelf().stays) { (self.item, self.stays) = (item, stays) }
 
     func refresh() {
         let isEnabled = item.isEnabled
@@ -33,6 +37,7 @@ final class OpenAtLogin {
     /// What counts is what macOS says afterwards, not whether the call failed. Where it did not do as asked, such as after the user has
     /// switched the hub off in System Settings, only the user can change it, and is led there.
     func turn(on: Bool) {
+        guard canTurn else { return }
         do { try on ? item.enable() : item.disable() } catch { /* told by the state below */ }
         refresh()
         if isOn != on { item.openSettings() }

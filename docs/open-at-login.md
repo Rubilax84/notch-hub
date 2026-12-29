@@ -6,9 +6,12 @@ The settings have the switch "Open at Login", in the tab General. It is off unti
 
 If macOS does not do as asked, the switch shows what is true and System Settings opens at that list. This happens above all when the user has switched the hub off there: an app cannot undo that by itself.
 
+Where the app does not stay, on the disk image or run by macOS from a made-up place since it was not moved out of the downloads, the switch cannot be turned on and says "Move Notch Hub to Applications first." Turning it off always works.
+
 ## How it is built
 
 - `OpenAtLogin` in `App` is the switch; `LoginItem` is what it needs of macOS; `MacLoginItem` is the only place that names `SMAppService`.
+- Whether the app stays is asked of `Shelf`, as for [connecting agents](connect.md).
 - The hub keeps no copy of the answer on disk. macOS is asked when the settings are opened and each time the user turns to their window (about 1.3 ms, 6 ms the first time, on the Mac of 2026-12-28), never by a timer and not at the start.
 - After each change the state is read again. It decides, not the error: macOS also reports an error when nothing had to be done, and may accept a call and still wait for the user's consent.
 

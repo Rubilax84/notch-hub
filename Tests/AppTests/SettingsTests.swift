@@ -4,6 +4,7 @@ import AgentsFeature
 import AppKit
 import Core
 import LinkFeature
+import NotchShell
 import RemoteHosts
 import SwiftUI
 import TestSupport
@@ -124,6 +125,27 @@ struct SettingsTests {
         try picture(of: view, "servers-sheet-\(name)")
     }
 
+    /// What somebody reads who has just started the hub and sees nothing of it.
+    @Test func generalSaysWhereTheHubIs() async throws {
+        #expect(CapsuleRule.allCases.map { WayIn.words(hasNotch: true, $0) } == Array(repeating: "Rest the pointer on the notch to open the hub.", count: 3))
+        #expect(CapsuleRule.allCases.map { WayIn.words(hasNotch: false, $0) } == [
+            "The hub shows at the top of the display when something goes on.", "The hub shows at the top of the display when you are needed.", "Rest the pointer on the capsule to open the hub.",
+        ])
+        let scratch = try ScratchSettings(), preferences = Preferences(scratch.defaults)
+        var hasNotch = false
+        let settings = SettingsWindow([.general(OpenAtLogin(Item(), stays: false), preferences, nil, hasNotch: { hasNotch }, version: nil)], onLook: {}, leave: {})
+        settings.prepare()
+        let window = try #require(settings.window)
+        func says(_ words: String) -> Bool { AccessibleTree(window).words.contains { $0.contains(words) } }
+        #expect(await eventually { says("when something goes on.") && says("Move Notch Hub to Applications first.") })
+        preferences.capsule = .always
+        #expect(await eventually { says("on the capsule to open") })
+        hasNotch = true // the lid is opened
+        NotificationCenter.default.post(name: Displays.change, object: nil)
+        #expect(await eventually { says("on the notch to open") && !says("capsule to open") })
+        withExtendedLifetime(scratch) {}
+    }
+
     enum Agents: String, CaseIterable { case nowhere, missing, silent, vain, late, idle }
 
     @Test(arguments: Agents.allCases)
@@ -160,7 +182,7 @@ struct SettingsTests {
     func eachPaneFitsItsWindow(index: Int, isOn: Bool) async throws {
         let scratch = try ScratchSettings(), defaults = scratch.defaults
         defer { withExtendedLifetime(scratch) {} }
-        let preferences = Preferences(defaults), engine = RequestEngine(), login = OpenAtLogin(Item())
+        let preferences = Preferences(defaults), engine = RequestEngine(), login = OpenAtLogin(Item(), stays: isOn)
         if !isOn { (preferences.pluginsOff, preferences.answers) = (["agents", "code"], false) }
         login.turn(on: isOn)
         let clients = KnownClients(defaults)
@@ -176,7 +198,7 @@ struct SettingsTests {
         let updates = isOn ? UpdateStore(Updates()) : nil // a build of one's own has none
         updates?.start()
         let settings = SettingsWindow([
-            .general(login, preferences, updates, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections, running) { plugins.isOn("agents") },
+            .general(login, preferences, updates, hasNotch: { isOn }, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections, running) { plugins.isOn("agents") },
             .programs(clients) { isOn },
         ], onLook: {}, leave: {})
         settings.prepare()

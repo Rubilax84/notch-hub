@@ -5,7 +5,7 @@ import AppKit
 public struct AccessibleTree {
     public let elements: [NSObject]
 
-    public init(_ panel: NSPanel) {
+    public init(_ panel: NSWindow) {
         // SwiftUI describes itself only to someone who asks for more than the usual. The call is old, and has no successor.
         let wakeUp = NSSelectorFromString("accessibilitySetValue:forAttribute:")
         NSApplication.shared.perform(wakeUp, with: true, with: "AXEnhancedUserInterface")
