@@ -17,7 +17,7 @@ extension [Plugin] {
                 make: { .agents(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences, servers, running) },
                 willEnd: { engine.gate.set(.drawn, false) } // before the cards are gone from the screen
             ),
-            Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory. It can keep the Mac awake.") {
+            Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, temperature and memory, and keeping it awake.") {
                 .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource(), awake: AwakeKeeper(preferences, running))
             },
             Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much of their limits Claude, Codex and Antigravity have used.") { .limits() },
