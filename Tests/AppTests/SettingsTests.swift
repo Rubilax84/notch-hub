@@ -79,7 +79,7 @@ struct SettingsTests {
             store.setUp(try host("new-vm"))
         case .many:
             let names = ["dev-vm", "dev@build-vm", "old-vm", "gone-vm", "off-vm", String(repeating: "a", count: 240) + ".example", "last-vm"]
-            for (name, state) in zip(names, [.connected, .takenOver, .needsSettingUp, .unreachable(.unknownKey), .off, .connecting, .connected] as [RemoteState]) {
+            for (name, state) in zip(names, [.connected, .takenOver, .needsSettingUp, .unreachable(.unknownKey), .off, .connecting, .outdated] as [RemoteState]) {
                 try await add(name)
                 states[try host(name)] = state
             }
