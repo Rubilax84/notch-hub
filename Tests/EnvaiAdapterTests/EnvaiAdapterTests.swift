@@ -284,7 +284,7 @@ struct EnvaiHelperTests {
                 try? input.fileHandleForWriting.write(contentsOf: question)
                 try? input.fileHandleForWriting.close()
                 let printed = (try? output.fileHandleForReading.readToEnd()) ?? Data()
-                process.waitUntilExit()
+                process.waitForEnd()
                 continuation.resume(returning: (String(decoding: printed, as: UTF8.self), process.terminationStatus))
             }
         }

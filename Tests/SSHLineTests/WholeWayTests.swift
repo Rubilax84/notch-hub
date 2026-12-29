@@ -46,7 +46,7 @@ struct WholeWayTests {
         await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
                 let all = (try? hook.output.fileHandleForReading.readToEnd()) ?? Data()
-                hook.process.waitUntilExit()
+                hook.process.waitForEnd()
                 continuation.resume(returning: String(decoding: all, as: UTF8.self))
             }
         }

@@ -33,7 +33,7 @@ struct SystemProgramsTests {
         #expect(!SystemPrograms().running("tail").contains { $0.id == id }, "what the hub has started is nobody's session")
 
         tail.terminate()
-        tail.waitUntilExit()
+        tail.waitForEnd()
         #expect(!stranger.running("tail").contains { $0.id == id } && stranger.openFiles(of: id).isEmpty)
     }
 
@@ -204,7 +204,7 @@ struct ProcessArgumentsTests {
         process.arguments = ["-c", "read line", "name", "-p"]
         process.standardInput = input
         try process.run()
-        defer { try? input.fileHandleForWriting.close(); process.waitUntilExit() }
+        defer { try? input.fileHandleForWriting.close(); process.waitForEnd() }
         let system = SystemProcessInspector(), id = process.processIdentifier
         #expect(system.wasStarted(id, withAnyOf: ["-p"]) && !system.wasStarted(id, withAnyOf: ["--print"]))
         #expect(!system.wasStarted(0, withAnyOf: ["-p"]) && !system.wasStarted(Int32.max, withAnyOf: ["-p"]))

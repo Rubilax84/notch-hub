@@ -52,7 +52,7 @@ struct SSHCommandTests {
         process.standardError = FileHandle.nullDevice
         try process.run()
         let said = String(decoding: try output.fileHandleForReading.readToEnd() ?? Data(), as: UTF8.self).split(separator: "\n").map(String.init)
-        process.waitUntilExit()
+        process.waitForEnd()
         #expect(process.terminationStatus == 0)
         for line in ["host dev-vm", "user dev", "batchmode yes", "connecttimeout 15", "serveraliveinterval 15", "serveralivecountmax 2", "clearallforwardings yes",
                      "forwardagent no", "forwardx11 no", "permitlocalcommand no", "requesttty false", "controlmaster false"] {

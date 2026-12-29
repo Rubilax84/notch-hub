@@ -75,7 +75,7 @@ public final class HelperRun: @unchecked Sendable { // set up before it runs, re
             DispatchQueue.global().async { [self] in
                 let printed = (try? output.fileHandleForReading.readToEnd()) ?? Data()
                 let complained = (try? errors.fileHandleForReading.readToEnd()) ?? Data()
-                process.waitUntilExit()
+                process.waitForEnd()
                 continuation.resume(returning: (printed, complained, process.terminationStatus, process.terminationReason == .uncaughtSignal))
             }
         }

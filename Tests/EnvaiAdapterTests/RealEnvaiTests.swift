@@ -43,7 +43,7 @@ struct RealEnvaiTests {
             try? input.fileHandleForWriting.write(contentsOf: Data("y".utf8))
         }
         return await withCheckedContinuation { continuation in
-            Thread.detachNewThread { process.waitUntilExit(); continuation.resume(returning: process.terminationStatus) }
+            Thread.detachNewThread { process.waitForEnd(); continuation.resume(returning: process.terminationStatus) }
         }
     }
 
