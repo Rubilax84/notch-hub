@@ -57,6 +57,8 @@ public struct ModuleTile {
     let id: String
     let width: Width
     let tint: Tint
+    /// It is among what the glance of its module calls for, when that is `waiting` or a `warning`. Not so what only stands beside it, such as a list.
+    let isCalledFor: Bool
     /// A click on it, but not on a button in it, leads to the module's page.
     let opensPage: Bool
     /// All that the tile tells, in words. A tile that opens a page is one button for VoiceOver and is called this, so what is drawn
@@ -67,12 +69,13 @@ public struct ModuleTile {
     let content: (_ dismiss: @escaping () -> Void) -> AnyView
 
     public init(
-        id: String, width: Width, tint: Tint, opensPage: Bool, label: @escaping () -> String, putAway: (() -> Void)? = nil,
+        id: String, width: Width, tint: Tint, isCalledFor: Bool = true, opensPage: Bool, label: @escaping () -> String, putAway: (() -> Void)? = nil,
         @ViewBuilder content: @escaping (_ dismiss: @escaping () -> Void) -> some View
     ) {
         self.id = id
         self.width = width
         self.tint = tint
+        self.isCalledFor = isCalledFor
         self.opensPage = opensPage
         self.label = label
         self.putAway = putAway

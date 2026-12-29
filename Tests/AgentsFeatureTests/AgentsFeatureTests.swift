@@ -242,6 +242,14 @@ struct SessionTilesTests {
         #expect(many.tiles(notes: [ListNote(words: "Answering could not start")], clear: { _ in }) { _, _ in }.last?.label() == "Sessions, 3 more, Answering could not start")
     }
 
+    /// The hub sets those that are above all else.
+    @Test func theListIsCalledForOnlyWhileItTellsOfOneThatWasStopped() {
+        func called(_ rows: [SessionRow], resting: Int = 0) -> [Bool] { SessionTiles(rows, resting: resting).tiles(notes: [], clear: { _ in }) { _, _ in }.map(\.isCalledFor) }
+        func ended(_ cause: StopCause?, isNews: Bool) -> [SessionRow] { [SessionRow(session: session("s", .idle), finished: FinishedTurn(ended: .now, isNews: isNews, cause: cause))] }
+        #expect(called(rows(.waiting, .waiting, .waiting, .working)) == [true, true, true, false] && called(rows(.waiting), resting: 2) == [true, false])
+        #expect(called(ended(.other, isNews: true)) == [true] && called(ended(.other, isNews: false)) == [false] && called(ended(nil, isNews: true)) == [false])
+    }
+
     @Test func restingOnesDoNotCrowdOutTheLiving() async {
         let store = AgentsStore {}
         let resting = (0..<9).map { session("idle \($0)", .idle, since: 100) }

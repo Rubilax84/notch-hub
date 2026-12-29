@@ -13,6 +13,7 @@ struct HubViewTests {
         var pressed = 0
         var sizes: [String: CGRect] = [:]
         var attention: Attention?
+        var urgency = Glance.Urgency.ongoing
         var isGone = false, isLate = false
     }
 
@@ -38,7 +39,7 @@ struct HubViewTests {
     private func shell(_ tiles: [ModuleTile], late: ModuleTile? = nil) -> NotchShell<AnyView> {
         let module = HubModule(
             id: .init("m"), name: "Module", changes: changes, run: {},
-            glance: { Glance(urgency: .ongoing, symbol: "circle", color: .blue, label: "Busy") },
+            glance: { [log] in Glance(urgency: log.urgency, symbol: "circle", color: .blue, label: "Busy") },
             section: ModuleSection(tiles: { [log] in log.isGone ? [] : tiles + (log.isLate ? [late].compactMap(\.self) : []) }) { dismiss in Button("Close it", action: dismiss).frame(height: 80) },
             attention: ModuleAttention(current: { [log] in log.attention }) { _ in Text("Asked").frame(height: 60) }
         )
@@ -219,5 +220,27 @@ struct HubViewTests {
         #expect(top.width == whole && alone.width == whole && left.width == (whole - 6) / 2 && right.width == left.width)
         #expect(left.height == right.height && right.height >= 90 && left.minY == right.minY)
         #expect(right.minX - left.maxX == 6 && alone.minY - left.maxY == 6 && top.minY - alone.maxY == 6, "halves stand above the rest")
+    }
+
+    /// The line between them has the same room above and below.
+    @Test func alertsStandApartFromTheRest() async throws {
+        log.urgency = .warning
+        let shell = shell([tile("left", .half, height: 50), tile("right", .half, height: 50), tile("first", .full, height: 40), tile("second", .full, height: 40)])
+        defer { end(shell) }
+        try await open(shell)
+        #expect(await eventually { log.sizes.count == 4 })
+        let first = try #require(log.sizes["first"]), second = try #require(log.sizes["second"]), left = try #require(log.sizes["left"])
+        #expect(second.minY - first.maxY == 6 && left.minY - second.maxY == 6 + 7 + 6)
+    }
+
+    @Test func alertsAloneNeedNoLine() async throws {
+        log.urgency = .waiting
+        let shell = shell([tile("first", .full, height: 40), tile("second", .full, height: 40)])
+        defer { end(shell) }
+        try await open(shell)
+        #expect(await eventually { log.sizes.count == 2 })
+        let first = try #require(log.sizes["first"]), second = try #require(log.sizes["second"])
+        #expect(second.minY - first.maxY == 6)
+        #expect(await eventually { shell.surfaces[9]?.model.drawnSize.height == second.maxY + HubLayout.margin }, "nothing stands below the last")
     }
 }

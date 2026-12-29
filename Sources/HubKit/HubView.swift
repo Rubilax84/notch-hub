@@ -82,6 +82,9 @@ private struct Overview: View {
     let open: (HubModule) -> Void
     let dismiss: () -> Void
 
+    /// `nil` where nothing stands below the alerts, or there are none.
+    private var lastAlert: HubTile.ID? { tiles.last?.alarm == nil ? tiles.last { $0.alarm != nil }?.id : nil }
+
     var body: some View {
         if tiles.isEmpty {
             Text("Nothing is going on")
@@ -95,9 +98,23 @@ private struct Overview: View {
                         TileView(tile: tile.tile, open: tile.opensPage ? { open(tile.module) } : nil, dismiss: dismiss)
                             .layoutValue(key: TileWidth.self, value: tile.tile.width)
                             .transition(.opacity)
+                        if tile.id == lastAlert, let first = tiles.first { AlertLine(color: first.tile.tint.from).transition(.opacity) }
                     }
                 }
             }
         }
+    }
+}
+
+/// Between the alerts and all else, in the colour of the first of them. As a tile among tiles it has the same room above and below.
+private struct AlertLine: View {
+    let color: Color
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        LinearGradient(colors: [color.opacity(0), color.opacity(contrast == .increased ? 1 : 0.8), color.opacity(0)], startPoint: .leading, endPoint: .trailing)
+            .frame(height: 1)
+            .padding(.vertical, 3)
+            .accessibilityHidden(true)
     }
 }

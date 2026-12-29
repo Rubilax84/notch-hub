@@ -41,17 +41,19 @@ struct SessionTiles {
         let more = (moreOthers > 0 ? ["\(moreOthers) more"] : []) + (resting > 0 ? ["\(resting) idle"] : [])
         if !others.isEmpty || !notes.isEmpty {
             let label = (["Sessions"] + more + notes.map(\.words)).joined(separator: ", ")
-            tiles.append(ModuleTile(id: "others", width: .full, tint: SessionPage.tint, opensPage: true, label: { label }) { dismiss in
+            tiles.append(ModuleTile(id: "others", width: .full, tint: SessionPage.tint, isCalledFor: others.contains(where: \.isAlarming), opensPage: true, label: { label }) { dismiss in
                 OthersTile(rows: others, more: more.isEmpty ? nil : more.joined(separator: " · "), notes: notes, clear: clear) { open($0, dismiss) }
             })
         } else if resting > 0 {
             let words = "\(resting) idle \(resting == 1 ? "session" : "sessions")"
-            tiles.append(ModuleTile(id: "resting", width: .full, tint: SessionPage.tint, opensPage: true, label: { words }) { _ in CountTile(status: .idle, words: words) })
+            tiles.append(ModuleTile(id: "resting", width: .full, tint: SessionPage.tint, isCalledFor: false, opensPage: true, label: { words }) { _ in CountTile(status: .idle, words: words) })
         }
         return tiles
     }
 }
 
 private extension SessionRow {
+    /// Stopped, and not seen yet: this is what the list has to tell.
+    var isAlarming: Bool { status == .stopped && finished?.isNews == true }
     var waitingWords: String { "\(session.name), \(session.id.source.called) is waiting for you, \(project)" }
 }
