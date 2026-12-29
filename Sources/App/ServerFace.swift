@@ -48,7 +48,7 @@ extension Obstacle {
         switch self {
         case .unknownName: "There is no computer with this name."
         case .noAnswer: "It does not answer."
-        case .unknownKey: "ssh does not know it yet. Sign in once in a terminal and say yes."
+        case .unknownKey: "ssh does not know it yet. Sign in once in a terminal."
         case .changedKey: "It is not the server ssh knows by this name. Look in a terminal what ssh says."
         case .refused: "It did not let you in. It has to take a key, without asking for a password."
         }
