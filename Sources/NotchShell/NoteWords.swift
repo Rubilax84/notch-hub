@@ -17,7 +17,7 @@ struct NoteWords: View {
         HStack(spacing: 0) {
             leads(Text(verbatim: note.title).underline(isPointedAt).foregroundStyle(.white).truncationMode(.tail))
             Spacer(minLength: SurfaceLayout.gapToState)
-            leads(Text(verbatim: note.state).foregroundStyle(note.color).contentTransition(.identity).fixedSize()).layoutPriority(1)
+            leads(Text(verbatim: note.state).foregroundStyle(note.color).contentTransition(.identity).fixedSize())
         }
         .lineLimit(1)
         .animation(nil, value: note) // a figure among them simply changes

@@ -10,6 +10,8 @@ public enum Motion {
     static let closing = Animation.spring(duration: 0.36, bounce: 0)
     /// A new state or count in the closed surface, and one content in place of another in the open one.
     public static let change = Animation.smooth(duration: 0.32)
+    /// The still edge of the closed surface comes as the light around it goes.
+    static let edge = Animation.easeInOut(duration: 0.8)
     /// When the springs have come to rest: a closed window may shrink, and what is in an open one keeps its place.
     public static let settled = Duration.milliseconds(700)
 

@@ -7,16 +7,13 @@ struct StillEdge: View {
     let color: Color?
     @Environment(\.colorSchemeContrast) private var contrast
 
-    /// As the light goes.
-    static let fade = 0.8
-
     var body: some View {
         ZStack {
             if let color {
                 Contour(shape: shape)
                     .stroke(color.opacity(contrast == .increased ? 1 : 0.6), lineWidth: contrast == .increased ? 4 : 2) // the outer half is clipped away
                     .clipShape(shape)
-                    .transition(.opacity.animation(.easeInOut(duration: Self.fade))) // only this: its form moves with the surface
+                    .transition(.opacity.animation(Motion.edge)) // only this: its form moves with the surface
             }
         }
         .allowsHitTesting(false)

@@ -14,7 +14,7 @@ final class SurfaceController {
     private let onWords: (_ note: String, _ visit: HubVisit) -> Bool
     private(set) var commands: [MenuCommand] = []
     private var window: SurfaceWindow?
-    private(set) var light: SurfaceLight!
+    let light: SurfaceLight
     private var pointer: PointerRest!
 
     /// `onWords` follows a click on the words, and tells whether what they are about is seen outside of the hub. Else the hub opens, for that visit.
@@ -25,14 +25,15 @@ final class SurfaceController {
     ) {
         self.onChange = onChange
         self.onWords = onWords
-        model = SurfaceModel(signal: signal, surface: surface, place: DisplayPlace(screen))
+        let model = SurfaceModel(signal: signal, surface: surface, place: DisplayPlace(screen))
+        self.model = model
+        light = SurfaceLight { phase in withAnimation(Motion.edge) { model.light = phase } }
         self.commands = commands.map { command in
             command.staysOpen ? command : MenuCommand(command.title, isThere: command.isThere) { [weak self] in
                 self?.handle(.dismissed)
                 command.action()
             }
         }
-        light = SurfaceLight { [model] in model.light = $0 }
         pointer = PointerRest(delays.pointer) { [weak self] in self?.handle($0) }
         let view = SurfaceView(
             model: model, commands: self.commands,
