@@ -30,7 +30,7 @@ extension SetUpFailure {
     var words: String {
         switch self {
         case .unreachable: "ssh could not sign in, or the connection broke."
-        case .notLinux: "It does not run Linux."
+        case .unknownSystem: "It runs neither Linux nor macOS."
         case .unknownMachine: "There is no helper for its kind of processor."
         case .noAgent: "Claude Code was not found there."
         case .folder: "The folder ~/.notch-hub cannot be used there."

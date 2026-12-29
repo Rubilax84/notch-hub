@@ -16,7 +16,7 @@ pub const LIST_ROOM: usize = ROOM - size_of::<u64>();
 
 /// All sessions whose process runs, as the hub is told of them. An error when it cannot be said now which there are:
 /// a list with some left out would say that these are over.
-pub fn list(home: &Path, processes: &Processes) -> io::Result<Vec<u8>> {
+pub fn list(home: &Path, processes: &dyn Processes) -> io::Result<Vec<u8>> {
     let mut files = BTreeSet::new();
     for folder in folders(home)? {
         files.extend(session_files(&folder)?);

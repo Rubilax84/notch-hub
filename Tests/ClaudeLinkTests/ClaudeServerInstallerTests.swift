@@ -22,7 +22,13 @@ struct ClaudeServerInstallerTests {
         try program("bin/typed", "echo 'Welcome to dev-vm!'; echo PATH=\(place)hidden:\(place)bin:/usr/bin:/bin")
         try claude(at: "hidden")
         try home.write("machines/x86_64/notch-remote", "another kind")
-        try program("machines/aarch64/notch-remote", """
+        try helper("aarch64")
+        try helper("mac")
+    }
+
+    private func helper(_ machine: String) throws {
+        try program("machines/\(machine)/notch-remote", """
+            # for \(machine)
             [ "$1" = catalogue ] || exit 2
             test -e "$HOME/broken" && exit 4
             for f in \(Self.laid.joined(separator: " ")); do mkdir -p "$(dirname "$HOME/.notch-hub/$f")"; echo '{}' > "$HOME/.notch-hub/$f"; done
@@ -48,13 +54,13 @@ struct ClaudeServerInstallerTests {
             """)
     }
 
-    private func installer(login: String = "/bin/sh", sh: String = "/bin/dash", system: String = "Linux aarch64", ending: String = "exit $?", limit: Duration = .seconds(60)) throws -> ClaudeServerInstaller {
+    private func installer(login: String = "/bin/sh", sh: String = "/bin/dash", system: String = "Linux aarch64", tools: String = "/usr/bin:/bin", ending: String = "exit $?", limit: Duration = .seconds(60)) throws -> ClaudeServerInstaller {
         try? FileManager.default.removeItem(at: home.url.appending(path: "bin/sh"))
         try FileManager.default.createSymbolicLink(at: home.url.appending(path: "bin/sh"), withDestinationURL: URL(filePath: sh))
         try program("ssh", """
             for last; do :; done
             echo 'Last login: never'; echo 'notch-hub'
-            HOME='\(home.url.path)' SHELL='\(place)bin/typed' SYSTEM='\(system)' CLAUDE_CONFIG_DIR=/elsewhere PATH='\(place)bin:/usr/bin:/bin' '\(login)' -c "$last"
+            HOME='\(home.url.path)' SHELL='\(place)bin/typed' SYSTEM='\(system)' CLAUDE_CONFIG_DIR=/elsewhere PATH='\(place)bin:\(tools)' '\(login)' -c "$last"
             \(ending)
             """)
         let ssh = SSHProgram(program: home.url.appending(path: "ssh"), environment: [:])
@@ -99,11 +105,18 @@ struct ClaudeServerInstallerTests {
     }
 
     @Test(arguments: [
-        ("Darwin arm64", SetUpFailure.notLinux), ("Linux riscv64", .unknownMachine), ("Linux", .unclear), ("", .unclear),
+        ("FreeBSD arm64", SetUpFailure.unknownSystem), ("Lin x86_64", .unknownSystem), ("Linux riscv64", .unknownMachine), ("Darwin ppc", .unknownMachine), ("Linux", .unclear), ("", .unclear),
     ])
     func whereItCannotRunNothingIsPut(system: String, failure: SetUpFailure) async throws {
         #expect(try await installer(system: system).setUp(host) == failure)
         #expect(!isThere(".notch-hub") && log.isEmpty)
+    }
+
+    @Test(arguments: [("Linux aarch64", "aarch64"), ("Linux arm64", "aarch64"), ("Darwin arm64", "mac"), ("Darwin x86_64", "mac")])
+    func eachSystemGetsItsOwnHelper(system: String, machine: String) async throws {
+        #expect(try await installer(system: system).setUp(host) == nil)
+        let there = try #require(text(".notch-hub/notch-remote"))
+        #expect(there == text("machines/\(machine)/notch-remote") && there.contains("# for \(machine)\n"))
     }
 
     @Test func withoutClaudeNothingIsPut() async throws {
@@ -166,6 +179,23 @@ struct ClaudeServerInstallerTests {
         #expect(limits == ["-s KILL 10 typed", "-s TERM 40 claude"])
     }
 
+    /// As on a Mac before macOS 27. What the shell has started holds its output open, and has to end with it.
+    @Test func withoutTimeoutPerlKeepsTheLimit() async throws {
+        try FileManager.default.createDirectory(at: home.url.appending(path: "few"), withIntermediateDirectories: true)
+        for tool in ["sed", "tail", "tr", "wc", "cat", "mkdir", "chmod", "grep", "rm", "rmdir", "mv", "perl", "dirname", "touch", "sleep"] {
+            let real = try #require(["/bin/", "/usr/bin/"].map { $0 + tool }.first(where: FileManager.default.isExecutableFile))
+            try FileManager.default.createSymbolicLink(atPath: "\(place)few/\(tool)", withDestinationPath: real)
+        }
+        try program("bin/typed", "echo $$ > \"$HOME/typed\"; sleep 300; echo PATH=/never")
+        try claude(at: ".local/bin")
+        let installer = try installer(tools: "\(place)few"), start = ContinuousClock.now
+        #expect(await installer.setUp(host) == nil)
+        let took = ContinuousClock.now - start
+        #expect(took > .seconds(15) && took < .seconds(60), "ten seconds each time it is asked")
+        let group = try #require(text("typed").flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) })
+        #expect(kill(-group, 0) == -1 && errno == ESRCH, "nothing of it is left")
+    }
+
     @Test func aFolderThatIsALinkIsNotOurs() async throws {
         try home.write("elsewhere/notch-remote", "somebody's")
         try FileManager.default.createSymbolicLink(at: home.url.appending(path: ".notch-hub"), withDestinationURL: home.url.appending(path: "elsewhere"))
@@ -215,8 +245,9 @@ struct ClaudeServerInstallerTests {
         func run(_ command: RemoteCommand, on host: RemoteHost, input: Data, within limit: Duration) async -> RemoteAnswer { .said(Data(words.utf8), .ended(code: 0)) }
     }
 
-    @Test func withoutTheHelpersThereIsNoInstaller() throws {
-        try FileManager.default.removeItem(at: home.url.appending(path: "machines/x86_64"))
+    @Test(arguments: ["x86_64", "aarch64", "mac"])
+    func withoutAllHelpersThereIsNoInstaller(missing: String) throws {
+        try FileManager.default.removeItem(at: home.url.appending(path: "machines/\(missing)"))
         #expect(ClaudeServerInstaller(folder: home.url.appending(path: "machines"), shell: Cut(ssh: home.url.appending(path: "ssh"))) == nil)
     }
 

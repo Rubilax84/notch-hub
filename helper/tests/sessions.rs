@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Server, mode};
+use common::{Bridge, Server, mode};
 use notch_remote::frame::ROOM;
 use notch_remote::sessions;
 use std::fs;
@@ -11,7 +11,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 /// The ids in a list, with what stands in their files.
 fn told(server: &Server) -> Vec<(u32, Vec<u8>)> {
-    let list = sessions::list(&server.home(), &server.processes()).unwrap();
+    let list = sessions::list(&server.home(), &*server.processes()).unwrap();
     let mut rest = &list[..];
     let mut found = Vec::new();
     while !rest.is_empty() {
@@ -111,10 +111,25 @@ fn the_time_stands_before_the_list() {
     assert_eq!(sessions::told_at(UNIX_EPOCH - Duration::from_secs(1), b""), [0; 8], "a clock that was never set");
 }
 
+/// As it is started on a server: nothing stands for the processes there.
+#[test]
+fn asks_the_system_it_runs_on() {
+    let server = Server::new();
+    let mut ended = std::process::Command::new("true").spawn().unwrap();
+    ended.wait().unwrap();
+    for id in [std::process::id(), ended.id()] {
+        server.write(&format!(".claude/sessions/{id}.json"), "{}");
+    }
+    let bridge = Bridge::of(&server, server.helper_of_this_system(&["bridge", "1"]));
+    let list = bridge.hub.next_list();
+    assert_eq!((&list[..4], list.len()), (&std::process::id().to_be_bytes()[..], 17 + 2), "this one runs, the other does not");
+    assert!(list[5..13].iter().any(|byte| *byte != 0));
+}
+
 /// A list that is empty because nothing could be read would say that all are over.
 #[test]
 fn not_knowing_is_no_list() {
     let server = Server::new();
     fs::remove_dir_all(server.home()).unwrap();
-    assert!(sessions::list(&server.home(), &server.processes()).is_err());
+    assert!(sessions::list(&server.home(), &*server.processes()).is_err());
 }

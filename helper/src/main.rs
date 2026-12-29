@@ -1,9 +1,14 @@
-use notch_remote::{bridge, catalogue, folder::Folder, hook, pace::Pace, process::Processes};
+use notch_remote::{
+    bridge, catalogue,
+    folder::Folder,
+    hook,
+    pace::Pace,
+    process::{self, ProcFolder, Processes},
+};
 use std::env;
 use std::fs::File;
 use std::io::{self, Write};
 use std::os::fd::AsFd;
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 /// The hub reads these.
@@ -16,15 +21,20 @@ const NO_PLACE: u8 = 4;
 fn main() -> ExitCode {
     let words: Vec<String> = env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    let processes = |rest: &[&str]| Processes::new(PathBuf::from(rest.first().unwrap_or(&"/proc")));
+    let processes = |rest: &[&str]| -> Box<dyn Processes> {
+        match rest.first() {
+            Some(folder) => Box::new(ProcFolder::new(folder.into())),
+            None => process::here(),
+        }
+    };
     match words[..] {
         ["hook", ref rest @ ..] => {
-            ask(processes(rest));
+            ask(&*processes(rest));
             ExitCode::SUCCESS
         }
         ["bridge", bridge::VERSION, ref rest @ ..] => code(serve(processes(rest))),
         ["bridge", ..] => OTHER_VERSION.into(),
-        ["catalogue", ref rest @ ..] => code(lay_out(processes(rest))),
+        ["catalogue", ref rest @ ..] => code(lay_out(&*processes(rest))),
         _ => WRONG_WORDS.into(),
     }
 }
@@ -33,19 +43,19 @@ fn code(result: io::Result<()>) -> ExitCode {
     if result.is_ok() { ExitCode::SUCCESS } else { NO_PLACE.into() }
 }
 
-fn lay_out(processes: Processes) -> io::Result<()> {
+fn lay_out(processes: &dyn Processes) -> io::Result<()> {
     let home = env::home_dir().ok_or(io::ErrorKind::NotFound)?;
-    catalogue::write(&Folder::make(&home, &processes)?)
+    catalogue::write(&Folder::make(&home, processes)?)
 }
 
-fn serve(processes: Processes) -> io::Result<()> {
+fn serve(processes: Box<dyn Processes>) -> io::Result<()> {
     let home = env::home_dir().ok_or(io::ErrorKind::NotFound)?;
     bridge::run(io::stdin(), io::stdout(), &home, processes, Pace::default())
 }
 
-fn ask(processes: Processes) {
+fn ask(processes: &dyn Processes) {
     let Some(home) = env::home_dir() else { return };
-    let Some(answer) = hook::ask(io::stdin(), &home, &processes, |name| env::var_os(name), hook::PATIENCE) else { return };
+    let Some(answer) = hook::ask(io::stdin(), &home, processes, |name| env::var_os(name), hook::PATIENCE) else { return };
     // In one piece: a cut answer is no answer to Claude. `stdout` itself would write line by line.
     if let Ok(output) = io::stdout().as_fd().try_clone_to_owned() {
         let _ = File::from(output).write(&answer);

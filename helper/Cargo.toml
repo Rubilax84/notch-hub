@@ -9,7 +9,7 @@ publish = false
 [dependencies]
 
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny" # allowed only where macOS is asked: src/process/mac.rs
 
 [profile.release]
 opt-level = "s"

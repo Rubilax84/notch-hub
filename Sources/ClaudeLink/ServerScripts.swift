@@ -43,12 +43,16 @@ enum ServerScripts {
         """
 
     /// Claude is often known only to a shell that somebody types in, and what it is written for as well. The places after that are those of its
-    /// own installers. Such a shell heeds nothing but KILL. `timeout` is there nearly always; without it our own limit is left.
+    /// own installers. Such a shell heeds nothing but KILL. `timeout` is there nearly always, but not on a Mac before macOS 27, where Perl does the same:
+    /// it ends the program with all that this has started, once it has run too long. Without either our own limit is left.
     private static let findClaude: StaticString = """
-        limit() { how=$1; s=$2; shift 2; if command -v timeout >/dev/null 2>&1; then timeout -s "$how" "$s" "$@"; else "$@"; fi; }; \
+        limit() { how=$1; s=$2; shift 2; if command -v timeout >/dev/null 2>&1; then timeout -s "$how" "$s" "$@"; \
+        elif command -v perl >/dev/null 2>&1; then perl -e "use POSIX (); @me = POSIX::getpid(); setpgrp; @limit = splice(@ARGV, 0, 2); \
+        if (fork) { exec {@ARGV[0]} @ARGV; exit 127 } close STDIN; close STDOUT; close STDERR; \
+        for (1..@limit[1]) { sleep 1; getppid == @me[0] or exit } kill(join(q(), q(-), @limit[0]), @me[0])" "$how" "$s" "$@"; else "$@"; fi; }; \
         path=$(limit KILL 10 "${SHELL:-/bin/sh}" -ilc env </dev/null 2>/dev/null | sed -n "s/^PATH=//p" | tail -n 1); \
         [ -n "$path" ] && PATH="$path:$PATH"; \
-        PATH="$PATH:$HOME/.local/bin:$HOME/.claude/local:$HOME/.bun/bin:$HOME/.volta/bin:$HOME/.npm-global/bin"; \
+        PATH="$PATH:$HOME/.local/bin:$HOME/.claude/local:$HOME/.bun/bin:$HOME/.volta/bin:$HOME/.npm-global/bin:/opt/homebrew/bin:/usr/local/bin"; \
         export PATH DISABLE_AUTOUPDATER=1; unset CLAUDE_CONFIG_DIR; \
         ask() { limit TERM 40 claude "$@" </dev/null >/dev/null 2>&1; }; \
         list() { limit TERM 40 claude plugin list --json </dev/null 2>/dev/null | tr -d "[:cntrl:]"; }; \

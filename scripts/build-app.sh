@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds NotchHub.app and what it gives to other programs: the plugins for Claude Code and Codex, the helper for envai and those for servers.
-# The last need Rust with two targets (README.md). Without it they are left out, and the app says nothing of servers.
+# The last need Rust with four targets (README.md). Without it they are left out, and the app says nothing of servers.
 # For this Mac they lie beside the app, in dist or in the folder given. It is signed with the certificate named by
 # `git config notchhub.identity` (its SHA-1), kept out of the repository; without one the signature is ad hoc.
 # TO_GIVE_AWAY=1, set by dmg.sh, makes the app that others get: all of it inside, so that an update brings all of it; signed with the hub's own
@@ -25,13 +25,13 @@ else
   signed_by=(--sign "$identity")
 fi
 # Asked first: an app to give away is not built for nothing.
-servers=(x86_64 aarch64)
+servers=({x86_64,aarch64}-{unknown-linux-musl,apple-darwin})
 has_rust() {
   command -v cargo > /dev/null || return 1
-  for machine in "${servers[@]}"; do [ -d "$(rustc --print target-libdir --target "$machine-unknown-linux-musl" 2> /dev/null)" ] || return 1; done
+  for machine in "${servers[@]}"; do [ -d "$(rustc --print target-libdir --target "$machine" 2> /dev/null)" ] || return 1; done
 }
 if ! has_rust; then
-  echo "without the helpers for servers: Rust or its targets ${servers[*]/%/-unknown-linux-musl} are not here" >&2
+  echo "without the helpers for servers: Rust or its targets ${servers[*]} are not here" >&2
   [ -z "${TO_GIVE_AWAY:-}" ] || exit 1
   servers=()
 fi
@@ -129,10 +129,17 @@ codesign --force --options runtime --sign - "$shelf/bin/notch-hub"
 # What is put on a server when the user adds it. Its plugin is inside (helper/plugin). It names nobody and no app: it is reached over ssh alone.
 rm -rf "$shelf/remote"
 for machine in ${servers[@]+"${servers[@]}"}; do
-  (cd helper && cargo build --quiet --release --locked --target-dir target --target "$machine-unknown-linux-musl")
-  mkdir -p "$shelf/remote/$machine"
-  cp "helper/target/$machine-unknown-linux-musl/release/notch-remote" "$shelf/remote/$machine/"
+  (cd helper && MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --quiet --release --locked --target-dir target --target "$machine")
+  [[ $machine = *-linux-* ]] || continue
+  mkdir -p "$shelf/remote/${machine%%-*}"
+  cp "helper/target/$machine/release/notch-remote" "$shelf/remote/${machine%%-*}/"
 done
+# One program for every Mac. Those with a processor of Apple's start nothing without a signature; it names nobody.
+if [ ${#servers[@]} != 0 ]; then
+  mkdir -p "$shelf/remote/mac"
+  lipo -create helper/target/{x86_64,aarch64}-apple-darwin/release/notch-remote -output "$shelf/remote/mac/notch-remote"
+  codesign --force --options runtime --sign - "$shelf/remote/mac/notch-remote"
+fi
 
 plugin=$shelf/plugin
 rm -rf "$plugin"

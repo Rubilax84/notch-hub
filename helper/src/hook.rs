@@ -21,7 +21,7 @@ const PASSED_ON: [&str; 2] = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT"];
 pub fn ask(
     input: impl Read,
     home: &Path,
-    processes: &Processes,
+    processes: &dyn Processes,
     variable: impl Fn(&str) -> Option<OsString>,
     patience: Duration,
 ) -> Option<Vec<u8>> {

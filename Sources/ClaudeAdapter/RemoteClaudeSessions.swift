@@ -7,14 +7,14 @@ import RemoteHosts
 /// While there is none it has nothing to tell: what was going on there may be over.
 public struct RemoteClaudeSessions: SessionSource {
     public let source: AgentSource
-    private let temporaryFolder: String
+    private let temporaryFolders: [String]
     private let told: AsyncStream<SourceReport>
     private let tell: AsyncStream<SourceReport>.Continuation
 
-    /// `temporaryFolder` is that of the other computer.
-    public init(of source: AgentSource, temporaryFolder: String = "/tmp/") {
+    /// `temporaryFolders` are those of the other computer: by default of Linux and of a Mac.
+    public init(of source: AgentSource, temporaryFolders: [String] = ["/tmp/", "/var/folders/"]) {
         self.source = source
-        self.temporaryFolder = temporaryFolder
+        self.temporaryFolders = temporaryFolders
         (told, tell) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
@@ -23,7 +23,7 @@ public struct RemoteClaudeSessions: SessionSource {
 
     /// Runs for as long as one connection brings lists.
     public func follow(_ lists: AsyncStream<SessionList>) async {
-        var reader = RemoteSessionReader(source: source, temporaryFolder: temporaryFolder)
+        var reader = RemoteSessionReader(source: source, temporaryFolders: temporaryFolders)
         for await list in lists { tell.yield(reader.read(list)) }
         tell.yield(.nothing)
     }
@@ -43,13 +43,13 @@ struct RemoteSessionReader {
     }
 
     let source: AgentSource
-    let temporaryFolder: String
+    let temporaryFolders: [String]
     /// Stands in for a file caught halfway through being written.
     private var last: [Process: Known] = [:]
 
-    init(source: AgentSource, temporaryFolder: String) {
+    init(source: AgentSource, temporaryFolders: [String]) {
         self.source = source
-        self.temporaryFolder = temporaryFolder
+        self.temporaryFolders = temporaryFolders
     }
 
     mutating func read(_ list: SessionList) -> SourceReport {
@@ -57,10 +57,10 @@ struct RemoteSessionReader {
         for record in list.records {
             let process = Process(id: record.processID, start: record.start)
             if let file = SessionFile(record) {
-                guard file.belongs(toProcessStartedAtTick: record.start) else { continue } // left by an earlier owner of the same id
+                guard file.belongs(toProcessThereStartedAt: record.start) else { continue } // left by an earlier owner of the same id
                 // No two messages take the same time. What has not changed there does not change here either.
                 let lag = last[process].flatMap { $0.changedAt == file.changedAt ? $0.lag : nil } ?? list.lag
-                let session = file.session(of: source, isPrinting: record.isPrinting, temporaryFolder: temporaryFolder, lag: lag)
+                let session = file.session(of: source, isPrinting: record.isPrinting, temporaryFolders: temporaryFolders, lag: lag)
                 known[process] = Known(session: session, changedAt: file.changedAt, lag: lag)
             } else if let before = last[process] {
                 known[process] = before
@@ -74,7 +74,7 @@ struct RemoteSessionReader {
 }
 
 private extension SessionFile {
-    /// A path has no more room than this on Linux, and no name or id is as long.
+    /// A path has no more room than this on Linux, nor on a Mac, and no name or id is as long.
     static let longest = 4096
 
     init?(_ record: SessionRecord) {

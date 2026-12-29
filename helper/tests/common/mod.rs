@@ -2,7 +2,7 @@
 #![allow(dead_code)] // each test program uses its own part
 
 use notch_remote::frame::{Frame, Id, Kind};
-use notch_remote::process::Processes;
+use notch_remote::process::{ProcFolder, Processes};
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -37,8 +37,8 @@ impl Server {
         self.0.join("proc")
     }
 
-    pub fn processes(&self) -> Processes {
-        Processes::new(self.proc())
+    pub fn processes(&self) -> Box<dyn Processes> {
+        Box::new(ProcFolder::new(self.proc()))
     }
 
     pub fn socket(&self) -> PathBuf {
@@ -67,8 +67,15 @@ impl Server {
     }
 
     pub fn helper(&self, words: &[&str]) -> Command {
+        let mut command = self.helper_of_this_system(words);
+        command.arg(self.proc());
+        command
+    }
+
+    /// One that asks the computer the tests run on.
+    pub fn helper_of_this_system(&self, words: &[&str]) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_notch-remote"));
-        command.args(words).arg(self.proc()).env_clear().env("HOME", self.home());
+        command.args(words).env_clear().env("HOME", self.home());
         command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         command
     }
@@ -187,7 +194,11 @@ pub struct Bridge {
 
 impl Bridge {
     pub fn start(server: &Server) -> Bridge {
-        let mut child = server.helper(&["bridge", "1"]).spawn().unwrap();
+        Bridge::of(server, server.helper(&["bridge", "1"]))
+    }
+
+    pub fn of(server: &Server, mut helper: Command) -> Bridge {
+        let mut child = helper.spawn().unwrap();
         let hub = Hub::new(child.stdin.take().unwrap(), child.stdout.take().unwrap());
         assert_eq!(hub.expect(Kind::Hello).1, server.home().as_os_str().as_encoded_bytes());
         Bridge { child, hub }

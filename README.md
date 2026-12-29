@@ -27,7 +27,7 @@ git config notchhub.identity <SHA-1 of the certificate>
 
 To take it out, turn the switch off, or: `claude plugin uninstall notch-hub@notch-hub-local`.
 
-Claude Code on a Linux server you reach by ssh can stand in the same list, and ask in the notch: add the server in the settings under Servers. What is put there, and how it is taken away: [docs/remote-sessions.md](docs/remote-sessions.md).
+Claude Code on a Linux server or another Mac you reach by ssh can stand in the same list, and ask in the notch: add the server in the settings under Servers. What is put there, and how it is taken away: [docs/remote-sessions.md](docs/remote-sessions.md).
 
 ## Give it to somebody
 
@@ -56,7 +56,7 @@ What comes next: [docs/roadmap.md](docs/roadmap.md).
 
 Everything above works from a fork: name your certificate with `git config notchhub.identity`, run `./scripts/build-app.sh`, and `dist/NotchHub.app` is signed with it. Such a build knows no place for updates: fetch the changes and build again. The helpers beside the app are signed ad hoc, and a disk image signed with a certificate of Apple's is not built yet.
 
-The helper for servers is written in Rust. With [rustup](https://rustup.rs) and `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl` the script builds it too; no other compiler or linker is needed. Without them the app is built all the same and has no Servers in its settings. Its tests: `cargo test` in `helper`.
+The helper for servers is written in Rust. With [rustup](https://rustup.rs) and `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin` the script builds it too; no other compiler or linker is needed. Without them the app is built all the same and has no Servers in its settings. Its tests: `cargo test` in `helper`.
 
 `scripts/release.sh` is for those who give out the versions on the site: it needs keys that are not in the repository.
 

@@ -11,7 +11,7 @@ pub struct Folder(PathBuf);
 
 impl Folder {
     /// The folder as it is, unless others could reach into it.
-    pub fn open(home: &Path, processes: &Processes) -> io::Result<Folder> {
+    pub fn open(home: &Path, processes: &dyn Processes) -> io::Result<Folder> {
         let path = home.join(".notch-hub");
         // Of a link this tells that it is one.
         let facts = fs::symlink_metadata(&path)?;
@@ -22,7 +22,7 @@ impl Folder {
         }
     }
 
-    pub fn make(home: &Path, processes: &Processes) -> io::Result<Folder> {
+    pub fn make(home: &Path, processes: &dyn Processes) -> io::Result<Folder> {
         match DirBuilder::new().mode(0o700).create(home.join(".notch-hub")) {
             Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
             _ => Folder::open(home, processes),

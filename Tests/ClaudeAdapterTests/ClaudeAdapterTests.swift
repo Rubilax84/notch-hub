@@ -477,7 +477,7 @@ struct BackgroundSessionTests {
         let temporary = FileManager.default.temporaryDirectory.path(percentEncoded: false)
         for (cwd, isBackground) in [(temporary + "job-x", true), ("/private" + temporary + "job-x", true), ("/Users/me/work", false), ("/private/tmp/work", false)] {
             let text = #"{"pid":7,"sessionId":"a","cwd":"\#(cwd)","status":"busy"}"#
-            #expect(try JSONDecoder().decode(SessionFile.self, from: Data(text.utf8)).session(of: .claude, isPrinting: false, temporaryFolder: temporary).isBackground == isBackground, "\(cwd)")
+            #expect(try JSONDecoder().decode(SessionFile.self, from: Data(text.utf8)).session(of: .claude, isPrinting: false, temporaryFolders: [temporary]).isBackground == isBackground, "\(cwd)")
         }
     }
 

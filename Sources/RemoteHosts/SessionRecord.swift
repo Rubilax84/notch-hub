@@ -5,7 +5,7 @@ public struct SessionRecord: Equatable, Sendable {
     public let processID: Int32
     /// It was started to print one answer and end.
     public let isPrinting: Bool
-    /// When the process was started, in ticks since the server was.
+    /// When the process was started, as that system counts: Linux in ticks since it was started itself, a Mac in seconds since 1970.
     public let start: UInt64
     public let contents: Data
 

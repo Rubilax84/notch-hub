@@ -249,5 +249,5 @@ fn a_hook_does_not_wait_for_ever() {
     mode(&server.home().join(".notch-hub"), 0o700);
     let _listener = UnixListener::bind(server.socket()).unwrap();
     let patience = Duration::from_millis(100);
-    assert_eq!(hook::ask(&b"x"[..], &server.home(), &server.processes(), |_| None, patience), None);
+    assert_eq!(hook::ask(&b"x"[..], &server.home(), &*server.processes(), |_| None, patience), None);
 }

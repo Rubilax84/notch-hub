@@ -18,7 +18,7 @@ private func json(_ id: Int32 = 7, session: String = "s", cwd: String = "/home/d
 
 struct RemoteSessionReaderTests {
     private func read(_ list: [SessionRecord]) -> SourceReport {
-        var reader = RemoteSessionReader(source: server, temporaryFolder: "/tmp/")
+        var reader = RemoteSessionReader(source: server, temporaryFolders: ["/tmp/", "/var/folders/"])
         return reader.read(SessionList(list))
     }
 
@@ -29,7 +29,7 @@ struct RemoteSessionReaderTests {
         #expect(session.folder.path(percentEncoded: false) == "/home/dev/shop/" && !session.isBackground)
     }
 
-    @Test(arguments: [("5000", 1), ("4999", 0), (nil, 1), ("Sun Dec 27 15:04:15 2026", 1), ("-5000", 1)] as [(String?, Int)])
+    @Test(arguments: [("5000", 1), ("4999", 0), (nil, 1), ("-5000", 1), ("Thu Jan 1 01:23:20 1970", 1), ("Thu Jan  1 01:23:21 1970", 1), ("Thu Jan 1 01:23:22 1970", 0), ("Sun Dec 27 15:04:15 2026", 0)] as [(String?, Int)])
     func aFileOfAnEarlierProcessIsLeftOut(procStart: String?, count: Int) {
         let report = read([record(json(procStart: procStart))])
         #expect(report.sessions.count == count)
@@ -40,7 +40,7 @@ struct RemoteSessionReaderTests {
         #expect(read([record(json(), isPrinting: true)]).sessions.map(\.isBackground) == [true])
         #expect(read([record(json(cwd: "/tmp/job"))]).sessions.map(\.isBackground) == [true])
         #expect(read([record(json(cwd: "/tmpfiles/job"))]).sessions.map(\.isBackground) == [false])
-        #expect(read([record(json(cwd: FileManager.default.temporaryDirectory.path + "/job"))]).sessions.map(\.isBackground) == [false], "that is a folder of this Mac")
+        #expect(read([record(json(cwd: FileManager.default.temporaryDirectory.path + "/job"))]).sessions.map(\.isBackground) == [true], "a server may be a Mac")
     }
 
     @Test(arguments: [
@@ -55,7 +55,7 @@ struct RemoteSessionReaderTests {
     }
 
     @Test func aHalfWrittenFileKeepsItsLastState() {
-        var reader = RemoteSessionReader(source: server, temporaryFolder: "/tmp/")
+        var reader = RemoteSessionReader(source: server, temporaryFolders: ["/tmp/", "/var/folders/"])
         let first = reader.read(SessionList([record(json())]))
         #expect(reader.read(SessionList([record(#"{"pid":7,"#)])) == first)
         #expect(reader.read(SessionList([record("")])) == first) // also twice
@@ -66,7 +66,7 @@ struct RemoteSessionReaderTests {
 
     /// The server's clock is not ours, and no two messages take the same time.
     @Test func speaksByTheClockOfThisMac() {
-        var reader = RemoteSessionReader(source: server, temporaryFolder: "/tmp/")
+        var reader = RemoteSessionReader(source: server, temporaryFolders: ["/tmp/", "/var/folders/"])
         func since(_ changedAt: Int, lag: Double) -> Double? {
             reader.read(SessionList([record(json(extra: #""statusUpdatedAt":\#(changedAt),"#))], lag: lag)).sessions.first?.since.timeIntervalSince1970
         }

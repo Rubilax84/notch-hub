@@ -332,17 +332,17 @@ struct ServedServerTests {
 
     @Test func withoutTheHelpersThereAreNoServers() throws {
         let home = try ScratchHome(), desk = ServerDesk()
-        for file in ["Hub.app/Contents/Info.plist", "remote/x86_64/notch-remote"] { try home.write(file) }
+        for file in ["Hub.app/Contents/Info.plist", "remote/x86_64/notch-remote", "remote/aarch64/notch-remote"] { try home.write(file) }
         let shelf = Shelf(of: try #require(Bundle(url: home.url.appending(path: "Hub.app"))))
         #expect(Servers(Preferences(desk.defaults), shelf: shelf) == nil)
-        try home.write("remote/aarch64/notch-remote")
+        try home.write("remote/mac/notch-remote")
         #expect(Servers(Preferences(desk.defaults), shelf: shelf) != nil)
     }
 
     /// From the list of servers to that of the sessions, and to the end of the app.
     @Test func allOfItTogether() async throws {
         let home = try ScratchHome(), desk = ServerDesk(), preferences = Preferences(desk.defaults)
-        for file in ["Hub.app/Contents/Info.plist", "remote/x86_64/notch-remote", "remote/aarch64/notch-remote"] { try home.write(file) }
+        for file in ["Hub.app/Contents/Info.plist", "remote/x86_64/notch-remote", "remote/aarch64/notch-remote", "remote/mac/notch-remote"] { try home.write(file) }
         preferences.servers = [Server(host: devVM)]
         let shelf = Shelf(of: try #require(Bundle(url: home.url.appending(path: "Hub.app")))), ssh = try ssh(frames)
         let servers = try #require(Servers(preferences, shelf: shelf, ssh: ssh))

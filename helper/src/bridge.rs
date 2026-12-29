@@ -33,10 +33,10 @@ pub fn run(
     input: impl Read + Send + 'static,
     output: impl Write + Send + 'static,
     home: &Path,
-    processes: Processes,
+    processes: Box<dyn Processes>,
     pace: Pace,
 ) -> io::Result<()> {
-    let folder = Folder::make(home, &processes)?;
+    let folder = Folder::make(home, &*processes)?;
     let door = Door::open(&folder, &ids::file_name()?)?;
     let outlet = Outlet::new(output);
     let (events, news) = channel();

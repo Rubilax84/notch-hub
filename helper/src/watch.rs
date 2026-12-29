@@ -17,13 +17,13 @@ pub struct Watch {
 
 impl Watch {
     /// Gives `tell` the whole list, but only when it has changed, for as long as it says that it is heard.
-    pub fn start(home: &Path, processes: Processes, pace: Pace, tell: impl Fn(Frame) -> bool + Send + 'static) -> Watch {
+    pub fn start(home: &Path, processes: Box<dyn Processes>, pace: Pace, tell: impl Fn(Frame) -> bool + Send + 'static) -> Watch {
         let (home, is_often) = (home.to_owned(), Arc::new(AtomicBool::new(false)));
         let often = is_often.clone();
         let running = thread::spawn(move || {
             let mut told = None;
             loop {
-                if let Ok(list) = sessions::list(&home, &processes)
+                if let Ok(list) = sessions::list(&home, &*processes)
                     && told.as_ref() != Some(&list)
                 {
                     let news = sessions::told_at(SystemTime::now(), &list);
