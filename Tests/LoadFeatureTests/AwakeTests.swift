@@ -78,8 +78,9 @@ struct AwakeViewTests {
         #expect(surface.model.drawnSize.height == height)
     }
 
-    /// By VoiceOver. A control of the system waits for the end of a click by itself, which no test can give it.
-    @Test func aPressChooses() async throws {
+    /// By the action of the control. A click or a press on a control of the system stops the main run loop once it is over: an app runs on, the
+    /// process of the tests ends in the middle, and calls that a success.
+    @Test func theControlChooses() async throws {
         let bench = Bench()
         let shell = bench.shell(Surroundings(screens: { [screen] }, pointer: { .zero }, announce: { _ in }))
         shell.arrange()
@@ -96,7 +97,11 @@ struct AwakeViewTests {
         element("AXButton", "Mac")?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
         #expect(await eventually { element("AXRadioButton", "Always") != nil })
         #expect(element("AXRadioGroup", "Keep Mac Awake") != nil && element("AXRadioButton", "While Printers Print") != nil)
-        element("AXRadioButton", "Always")?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+        func below(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(below) }
+        let control = try #require(panel.contentView.map(below)?.lazy.compactMap { $0 as? NSSegmentedControl }.first)
+        #expect(control.selectedSegment == 0 && (0..<control.segmentCount).map { control.label(forSegment: $0) } == ["Off", "While Printers Print", "Always"])
+        control.selectedSegment = 2
+        #expect(control.sendAction(control.action, to: control.target))
         #expect(await eventually { bench.choice == .always && bench.blocker.standing.count == 1 })
     }
 
