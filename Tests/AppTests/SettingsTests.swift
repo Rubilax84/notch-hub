@@ -146,7 +146,7 @@ struct SettingsTests {
         withExtendedLifetime(scratch) {}
     }
 
-    enum Agents: String, CaseIterable { case nowhere, missing, silent, vain, late, idle }
+    enum Agents: String, CaseIterable { case nowhere, missing, silent, vain, late, idle, untabbed, untabbedOff }
 
     @Test(arguments: Agents.allCases)
     func thePaneOfTheSessionsSaysHowItStandsWithEachAgent(kind: Agents) async throws {
@@ -169,11 +169,14 @@ struct SettingsTests {
             running.sessions = sessions
         }
         answering.turn(on: kind != .vain)
-        let settings = SettingsWindow([.sessions(preferences, answering, kind == .nowhere ? [] : connections, running) { true }], onLook: {}, leave: {})
+        let tabs = TabAccess([FakeTabs([.untabbed, .untabbedOff].contains(kind) ? .refused : .given)]) { _ in 77 }
+        await tabs.look()
+        let settings = SettingsWindow([.sessions(preferences, answering, kind == .nowhere ? [] : connections, running, tabs) { kind != .untabbedOff }], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)
         try await Task.sleep(for: .milliseconds(400))
         #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500)
+        #expect(AccessibleTree(window).words.contains { $0.contains("cannot choose the tab in iTerm") } == (kind == .untabbed))
         try picture(of: view, "agents-\(kind)")
     }
 
@@ -198,7 +201,7 @@ struct SettingsTests {
         let updates = isOn ? UpdateStore(Updates()) : nil // a build of one's own has none
         updates?.start()
         let settings = SettingsWindow([
-            .general(login, preferences, updates, hasNotch: { isOn }, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections, running) { plugins.isOn("agents") },
+            .general(login, preferences, updates, hasNotch: { isOn }, version: "0.1.0"), .plugins(plugins), .sessions(preferences, answering, connections, running, TabAccess([])) { plugins.isOn("agents") },
             .programs(clients) { isOn },
         ], onLook: {}, leave: {})
         settings.prepare()

@@ -4,9 +4,9 @@ import SettingsWindow
 import SwiftUI
 
 extension SettingsPane {
-    /// `running` has the sessions of now, and `isRunning` tells whether they are in the hub at all.
-    static func sessions(_ preferences: Preferences, _ answering: Answering, _ connections: [AgentConnection], _ running: RunningSessions, isRunning: @escaping () -> Bool) -> SettingsPane {
-        SettingsPane(title: "Sessions", symbol: "sparkles") { SessionsPane(preferences: preferences, answering: answering, connections: connections, running: running, isRunning: isRunning) }
+    /// `running` has the sessions of now, `tabs` the terminals in which no tab can be chosen, and `isRunning` tells whether they are in the hub at all.
+    static func sessions(_ preferences: Preferences, _ answering: Answering, _ connections: [AgentConnection], _ running: RunningSessions, _ tabs: TabAccess, isRunning: @escaping () -> Bool) -> SettingsPane {
+        SettingsPane(title: "Sessions", symbol: "sparkles") { SessionsPane(preferences: preferences, answering: answering, connections: connections, running: running, tabs: tabs, isRunning: isRunning) }
     }
 }
 
@@ -15,6 +15,7 @@ private struct SessionsPane: View {
     let answering: Answering
     let connections: [AgentConnection]
     let running: RunningSessions
+    let tabs: TabAccess
     let isRunning: () -> Bool
 
     var body: some View {
@@ -35,10 +36,27 @@ private struct SessionsPane: View {
                 if !isRunning() { Text("Sessions is off in Plugins.").foregroundStyle(.secondary) }
             }
             .disabled(!isRunning())
+            if isRunning(), !tabs.refused.isEmpty { Section { ForEach(tabs.refused, id: \.self) { TabsRefused(terminal: $0) } } }
         }
     }
 
     private var hindrance: LoginFace.Hindrance? { !isRunning() ? .sessionsOff : !answering.isOn ? .answeringOff : answering.hasFailed ? .answeringFailed : nil }
+}
+
+/// Says why a click on a session there brings only the app to the front, and leads to where that is changed.
+private struct TabsRefused: View {
+    let terminal: String
+
+    var body: some View {
+        LabeledContent {
+            Button("System Settings…") { NSWorkspace.shared.open(Self.automation) }
+        } label: {
+            Text("A click cannot choose the tab in \(terminal).").foregroundStyle(.secondary)
+        }
+    }
+
+    /// Privacy & Security, Automation.
+    private static let automation = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Automation")!
 }
 
 /// A login and whose it is. Two agents may call theirs the same, and rows of one id would be drawn as one.

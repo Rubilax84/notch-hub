@@ -4,6 +4,7 @@ import KeepAwake
 import LoadFeature
 import MacLoad
 import SSHLine
+import SessionOpening
 import SettingsWindow
 import UpdateFeature
 
@@ -32,11 +33,12 @@ extension [Plugin] {
 
 extension SettingsWindow {
     static func hub(_ plugins: Plugins, _ preferences: Preferences, _ clients: KnownClients, _ connections: [AgentConnection], _ answering: Answering, _ updates: UpdateStore?, _ servers: Servers?, _ running: RunningSessions) -> SettingsWindow {
-        let login = OpenAtLogin()
-        let first: [SettingsPane] = [.general(login, preferences, updates), .plugins(plugins), .sessions(preferences, answering, connections, running) { plugins.isOn("agents") }]
+        let login = OpenAtLogin(), tabs = TabAccess(.known)
+        let first: [SettingsPane] = [.general(login, preferences, updates), .plugins(plugins), .sessions(preferences, answering, connections, running, tabs) { plugins.isOn("agents") }]
         let others = servers.map { [SettingsPane.servers($0.store, $0.connections, names: { SSHNames().all() }) { plugins.isOn("agents") }] } ?? []
         return SettingsWindow(first + others + [.programs(clients) { plugins.isOn("programs") }]) {
             login.refresh()
+            Task { await tabs.look() }
             connections.forEach { connection in Task { await connection.store.look() } }
         }
     }
