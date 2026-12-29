@@ -186,6 +186,15 @@ struct ServerInstallerTests {
         #expect(isThere(".notch-hub/notch-remote") && isThere("on"))
     }
 
+    /// Taken in, listed, and switched off by some rule there.
+    @Test func aNewPluginThatIsSwitchedOffIsTakenBackWithAllTheRest() async throws {
+        let off = #"[{"id":"notch-hub-remote@notch-hub-remote","scope":"user","enabled":false}]"#
+        try program("bin/claude-list", #"[ -f "$HOME/on" ] && echo '\#(off)' || echo '[]'"#)
+        try program("hidden/claude", try #require(text("hidden/claude")).replacing(#"cat "$HOME/says" 2>/dev/null"#, with: "claude-list"))
+        #expect(try await installer().setUp(host) == .plugin([claudeName]))
+        #expect(!isThere(".notch-hub") && !isThere("on"))
+    }
+
     @Test func aPluginThatClaudeKeepsKeepsItsFiles() async throws {
         let installer = try installer()
         #expect(await installer.setUp(host) == nil)
@@ -261,6 +270,7 @@ struct ServerInstallerTests {
         }
         try home.write("fails", "install\ncodex add notch-hub-remote@notch-hub-remote")
         #expect(await installer.setUp(host) == .plugin([claudeName, codexName]))
+        #expect(ours.filter { $0.hasSuffix("json") } == (isAgain ? Self.laid : []), "a plugin that is still in use keeps its files")
         #expect(isThere(".notch-hub") == isAgain && isThere("on") == isAgain && isWithCodex == isAgain && !isThere(".notch-hub/notch-remote.new"))
         #expect(text(".notch-hub/notch-remote") == (isAgain ? "older" : nil))
     }
@@ -321,7 +331,7 @@ struct ServerInstallerTests {
         try home.write(".codex/config.toml", "model = \"m\"")
         let installer = try installer()
         #expect(await installer.setUp(host) == .without([codexName]))
-        #expect(!log.contains { $0.hasPrefix("codex plugin add") }, "it is not even tried")
+        #expect(!log.contains { $0.hasPrefix("codex plugin marketplace add") }, "it is not even tried")
         #expect(await installer.remove(host) == nil)
         #expect(!isThere(".notch-hub") && !isThere("on"))
     }

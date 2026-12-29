@@ -91,7 +91,7 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 | From the helper | | From the hub | |
 | --- | --- | --- | --- |
 | `H` | hello, with the home folder | `A` | the answer for an id, as it is to be printed |
-| `R` | a request: `KEY=value` labels, an empty one, what Claude said | `L` | let that one go |
+| `R` | a request: `KEY=value` labels, an empty one, what the agent said | `L` | let that one go |
 | `C` | the asker has left | `P` | sign of life, every 5 s |
 | `D` | the answer was written whole | | |
 | `G` | there is nobody with that id | | |

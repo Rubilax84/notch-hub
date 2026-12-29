@@ -400,6 +400,20 @@ struct ServedServerTests {
         #expect(Servers(Preferences(desk.defaults), shelf: shelf) != nil)
     }
 
+    /// Whichever of them is there: the server is asked for each.
+    @Test func aServerIsSetUpForEachAgent() async throws {
+        let home = try ScratchHome(), desk = ServerDesk()
+        for file in ["Hub.app/Contents/Info.plist", "remote/x86_64/notch-remote", "remote/aarch64/notch-remote", "remote/mac/notch-remote"] { try home.write(file) }
+        let ssh = try home.write("ssh", "#!/bin/sh\nfor last; do :; done\nprintf '%s' \"$last\" > '\(home.url.path)/asked'\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: ssh.path)
+        let shelf = Shelf(of: try #require(Bundle(url: home.url.appending(path: "Hub.app"))))
+        let store = try #require(Servers(Preferences(desk.defaults), shelf: shelf, ssh: SSHProgram(program: ssh, environment: ["PATH": "/usr/bin:/bin"]))).store
+        store.setUp(devVM)
+        #expect(await eventually(tries: 20_000) { store.steps[devVM] == .notSetUp(.unclear) })
+        let asked = try String(contentsOf: home.url.appending(path: "asked"), encoding: .utf8)
+        #expect(asked.contains("claude plugin list") && asked.contains("codex plugin list"))
+    }
+
     /// From the list of servers to that of the sessions, and to the end of the app.
     @Test func allOfItTogether() async throws {
         let home = try ScratchHome(), desk = ServerDesk(), preferences = Preferences(desk.defaults)
