@@ -8,7 +8,11 @@ import SwiftUI
 @MainActor @Observable
 public final class LinkStore {
     /// What has become of a click.
-    public enum Step: Equatable { case working, failed }
+    public enum Step: Equatable {
+        /// To be linked, or not to be.
+        case working(on: Bool)
+        case failed
+    }
 
     public private(set) var logins: [AgentLogin] = []
     public private(set) var steps: [AgentLogin.ID: Step] = [:]
@@ -26,11 +30,14 @@ public final class LinkStore {
     /// `linker` is `nil` where there is nothing to link with.
     public init(_ linker: (any AgentLinker)?) { self.linker = linker }
 
-    /// Whose requests could come here and do not. `nil` as soon as those of one login do: whoever has several has chosen.
-    var offered: AgentLogin? { logins.contains(where: \.isLinked) ? nil : logins.first }
+    /// One with the plugin of an earlier hub, or else one whose requests could come here and do not. The latter is `nil` as soon as those of
+    /// one login do: whoever has several has chosen.
+    var offered: AgentLogin? { outdated.first ?? (logins.contains(where: \.isLinked) ? nil : logins.first) }
+    private var outdated: [AgentLogin] { logins.filter(\.isOutdated) }
+    private var isWorking: Bool { steps.values.contains { $0 != .failed } }
 
     public func look() async {
-        guard let linker, !steps.values.contains(.working), looking != turn else { return }
+        guard let linker, !isWorking, looking != turn else { return }
         turn += 1
         let mine = turn
         looking = mine
@@ -41,9 +48,9 @@ public final class LinkStore {
     }
 
     public func turn(_ login: AgentLogin, on: Bool) {
-        guard let linker, steps[login.id] != .working else { return }
+        guard let linker, steps[login.id].map({ $0 == .failed }) ?? true else { return }
         turn += 1
-        steps[login.id] = .working
+        steps[login.id] = .working(on: on)
         Task {
             let isDone = on ? await linker.link(login.id) : await linker.unlink(login.id)
             withAnimation(Motion.change) {
@@ -54,16 +61,16 @@ public final class LinkStore {
         }
     }
 
-    /// The same from the offer, which then says how it went.
+    /// The same from the offer, which then says how it went. All that are from an earlier hub are brought up to date together.
     func accept() {
         guard let offered else { return }
         isFresh = true
-        turn(offered, on: true)
+        for login in outdated.isEmpty ? [offered] : outdated { turn(login, on: true) }
     }
 
     /// The hub was open with it, and is closed.
     func closed() {
-        if !steps.values.contains(.working), offered == nil { isFresh = false }
+        if !isWorking, offered == nil { isFresh = false }
         isSeen = true
     }
 }

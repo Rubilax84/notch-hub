@@ -29,6 +29,8 @@ public struct Session: Identifiable, Equatable, Sendable {
         case working
         /// The agent has asked something and cannot go on alone.
         case waiting
+        /// The agent has said what it had to say, and a command it has started still runs.
+        case background
         case idle
         /// The source could not tell. Shown as such, never guessed.
         case unknown

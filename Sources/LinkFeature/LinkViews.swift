@@ -9,8 +9,7 @@ extension ModuleTile {
                 OfferTitle(offer: offer).accessibilityHidden(true) // the tile says it
                 Spacer(minLength: 0)
                 switch offer.state {
-                case .open: Button("Connect") { store.accept() }.buttonStyle(PillButtonStyle())
-                case .failed: Button("Try Again") { store.accept() }.buttonStyle(PillButtonStyle())
+                case .open, .failed: Button(offer.consent) { store.accept() }.buttonStyle(PillButtonStyle())
                 case .working: ProgressView().controlSize(.small).accessibilityHidden(true)
                 case .done: EmptyView()
                 }
@@ -31,13 +30,13 @@ struct LinkPage: View {
         VStack(alignment: .leading, spacing: 12) {
             OfferTitle(offer: offer).accessibilityElement(children: .combine)
             Text("When \(offer.agent) asks for permission, the notch opens with the request, and you allow or deny it there. Nothing is ever allowed by itself.")
-            Text("This adds the Notch Hub plugin to \(offer.agent)’s settings. \(offer.words.note) You can turn it off in Settings, under Sessions.")
+            Text("This \(offer.isUpdate ? "puts the newest" : "adds the") Notch Hub plugin \(offer.isUpdate ? "into" : "to") \(offer.agent)’s settings. \(offer.words.note) You can turn it off in Settings, under Sessions.")
                 .foregroundStyle(.quiet)
             if offer.canAccept {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     Button("Not Now", action: refuse)
-                    Button(offer.state == .failed ? "Try Again" : "Connect") { store.accept() }
+                    Button(offer.consent) { store.accept() }
                 }
                 .buttonStyle(.glass)
                 .controlSize(.large)

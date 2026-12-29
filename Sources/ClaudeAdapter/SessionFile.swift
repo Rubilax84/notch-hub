@@ -56,6 +56,7 @@ struct SessionFile: Decodable {
         switch status {
         case "busy": .working
         case "waiting": .waiting
+        case "shell": .background // seen in 2.1.354 while a command went on after the answer
         case "idle": .idle
         default: .unknown
         }

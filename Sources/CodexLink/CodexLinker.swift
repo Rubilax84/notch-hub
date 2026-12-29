@@ -29,7 +29,7 @@ public struct CodexLinker: AgentLinker {
 
     public func logins() async -> [AgentLogin] {
         guard let list = await list() else { return [] }
-        return [AgentLogin(id: Self.login, name: nil, isLinked: list.runs(Self.plugin, version: version))]
+        return [AgentLogin(id: Self.login, name: nil, isLinked: list.runs(Self.plugin, version: version), isOutdated: list.runs(Self.plugin))]
     }
 
     public func link(_ id: AgentLogin.ID) async -> Bool {
@@ -75,5 +75,8 @@ private struct PluginList {
     }
 
     func has(_ plugin: String) -> Bool { entries.contains { $0.pluginId == plugin } }
-    func runs(_ plugin: String, version: String) -> Bool { entries.contains { $0.pluginId == plugin && $0.enabled == true && $0.version == version } }
+    /// Whether it is switched on, and is this very version, where one is named.
+    func runs(_ plugin: String, version: String? = nil) -> Bool {
+        entries.contains { $0.pluginId == plugin && $0.enabled == true && (version == nil || $0.version == version) }
+    }
 }

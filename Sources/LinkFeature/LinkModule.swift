@@ -52,12 +52,15 @@ struct LinkOffer: Equatable, Sendable {
 
     let words: LinkWords
     let state: State
+    /// It is linked already, with the plugin of an earlier hub.
+    let isUpdate: Bool
     var agent: String { words.agent }
 
     /// `nil` when there is nothing to offer.
     @MainActor
     init?(_ store: LinkStore, _ words: LinkWords, isWanted: Bool) {
         self.words = words
+        isUpdate = store.offered?.isOutdated == true
         if let login = store.offered {
             guard isWanted else { return nil }
             state = switch store.steps[login.id] {
@@ -73,19 +76,22 @@ struct LinkOffer: Equatable, Sendable {
 
     var title: String {
         switch state {
-        case .open, .failed: words.title
-        case .working: "Connecting \(agent)…"
+        case .open, .failed: isUpdate ? "Update \(agent) Plugin" : words.title
+        case .working: isUpdate ? "Updating \(agent) plugin…" : "Connecting \(agent)…"
         case .done: "\(agent) is connected"
         }
     }
 
     var detail: String {
         switch state {
-        case .open, .working: "Allow or deny its requests right here"
+        case .open, .working: isUpdate ? "It is from an earlier Notch Hub" : "Allow or deny its requests right here"
         case .failed: "It did not work. Try again"
         case .done: words.afterwards
         }
     }
+
+    /// What the button says that brings it about.
+    var consent: String { state == .failed ? "Try Again" : isUpdate ? "Update" : "Connect" }
 
     /// Whether a click can bring it about.
     var canAccept: Bool { state == .open || state == .failed }
@@ -95,7 +101,7 @@ extension Glance {
     /// Until the hub has been opened once: only then does the user know of it.
     init?(_ offer: LinkOffer) {
         guard offer.state == .open else { return nil }
-        self.init(urgency: .news, symbol: LinkLook.symbol, color: Palette.blue, words: offer.title, label: "\(offer.title) to answer it from the notch")
+        self.init(urgency: .news, symbol: LinkLook.symbol, color: Palette.blue, words: offer.title, label: offer.isUpdate ? offer.title : "\(offer.title) to answer it from the notch")
     }
 }
 

@@ -9,11 +9,13 @@ import TestSupport
 /// Answers when it is told to.
 private actor Linker: AgentLinker {
     var linked: Set<String> = []
+    /// With the plugin of an earlier hub.
+    var old: Set<String> = []
     var works = true
     var looks = 0, clicks = 0
     private var isHeld = false
     private let ids: [String]
-    init(_ ids: [String], linked: Set<String> = []) { (self.ids, self.linked) = (ids, linked) }
+    init(_ ids: [String], linked: Set<String> = [], old: Set<String> = []) { (self.ids, self.linked, self.old) = (ids, linked, old) }
 
     func set(works: Bool) { self.works = works }
     func set(linked: Set<String>) { self.linked = linked }
@@ -22,7 +24,7 @@ private actor Linker: AgentLinker {
 
     func logins() async -> [AgentLogin] {
         looks += 1
-        let now = ids.map { AgentLogin(id: $0, name: $0 == "usual" ? nil : $0, isLinked: linked.contains($0)) }
+        let now = ids.map { AgentLogin(id: $0, name: $0 == "usual" ? nil : $0, isLinked: linked.contains($0), isOutdated: old.contains($0)) }
         await wait()
         return now
     }
@@ -58,6 +60,29 @@ struct LinkTests {
         #expect(await linker.linked == ["usual"] && ModuleContract.breaches(of: module).isEmpty)
         store.closed()
         #expect(offer(store) == nil)
+    }
+
+    /// It is not told to connect what is connected. All of them go together, and one that is up to date is no reason to leave the others.
+    @Test func anEarlierPluginIsOfferedTheNewest() async {
+        let linker = Linker(["usual", "work", "third", "none"], linked: ["third"], old: ["usual", "work"]), store = LinkStore(linker), module = module(store)
+        await store.look()
+        #expect(offer(store)?.title == "Update Claude Plugin" && offer(store)?.consent == "Update" && offer(store)?.detail == "It is from an earlier Notch Hub")
+        #expect(module.glance()?.words == "Update Claude Plugin" && ModuleContract.breaches(of: module).isEmpty)
+        await linker.set(works: false)
+        store.accept()
+        #expect(offer(store)?.title == "Updating Claude plugin…")
+        #expect(await eventually { store.steps == ["usual": .failed, "work": .failed] })
+        #expect(offer(store)?.title == "Update Claude Plugin" && offer(store)?.consent == "Try Again")
+        await linker.set(works: true)
+        store.accept()
+        #expect(await eventually { offer(store)?.state == .done && store.steps.isEmpty })
+        #expect(await linker.linked == ["usual", "work", "third"] && offer(store)?.title == "Claude is connected")
+    }
+
+    @Test func aFirstConnectionIsNoUpdate() async {
+        let store = LinkStore(Linker(["usual"]))
+        await store.look()
+        #expect(offer(store)?.title == "Connect Claude" && offer(store)?.consent == "Connect" && offer(store)?.isUpdate == false)
     }
 
     @Test func aFailureCanBeTriedAgain() async {
@@ -102,7 +127,7 @@ struct LinkTests {
         store.turn(store.logins[1], on: true)
         store.turn(store.logins[1], on: false) // while it works a click does nothing
         await store.look()
-        #expect(await linker.looks == 1 && store.steps == ["work": .working])
+        #expect(await linker.looks == 1 && store.steps == ["work": .working(on: true)])
         await linker.hold(false)
         #expect(await eventually { store.logins.map(\.isLinked) == [true, true] && store.steps.isEmpty })
         #expect(await linker.clicks == 1)

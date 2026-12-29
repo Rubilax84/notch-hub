@@ -285,7 +285,7 @@ Left out on purpose (YAGNI): modules loaded at run time, settings for things nob
 - A Claude that the hub has started itself, directly or through another program, is not a session: it is only asked something ([limits.md](limits.md)). Its ancestors are looked up at each scan, about 0.04 ms for a session.
 - A session counts as live when its process runs and started at the recorded time, since process ids are reused. The end of a process is watched too: a killed session leaves its file behind.
 - A folder that is closed to us, or whose files nobody understands while their processes run, is a failure, not an empty list ([integrations.md](integrations.md)). Reading it again waits for a change, and longer after each failure, up to 8 s; other folders are read as ever.
-- A file caught half-written keeps its last state. A status word we do not know is shown as "Unknown".
+- A file caught half-written keeps its last state. A status word we do not know is shown as "Unknown". `shell`, seen while a command of Claude went on after its answer, is "In background"; nothing of Claude's documents says what it means.
 - "Finished" is ours, not Claude's: work was seen to end, and the list has not been opened and closed since. A failed turn cannot be told from a finished one in these files.
 - A click on a session of the Claude app opens that session, by the link the app gives out for use outside it (`claude://claude.ai/epitaxy/<id>`). It only shows the session. It is not in the public documentation; if it stops working, the app still comes forward. For a terminal or an editor the app comes forward, not the tab. Inside `tmux` no app is found, and the Mac beeps.
 

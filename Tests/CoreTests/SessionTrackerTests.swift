@@ -25,6 +25,9 @@ struct SessionTrackerTests {
         ([.working, .idle, .waiting], false),
         ([.waiting, .idle], false),                 // a request turned down is not a finished turn
         ([.unknown, .idle], false),
+        ([.working, .background], false),           // something of it still runs
+        ([.working, .background, .idle], true),
+        ([.working, .idle, .background], false),
     ])
     func finishesOnlyAfterWork(steps: [Session.Activity], expected: Bool) {
         #expect(finished(after: steps) == (expected ? ["a"] : []))

@@ -7,6 +7,7 @@ extension SessionRow.Status {
         switch self {
         case .waiting: "hand.raised.fill"
         case .working: "sparkles"
+        case .background: "terminal.fill"
         case .finished: "checkmark"
         case .idle: "moon.fill"
         case .unknown: "questionmark"
@@ -17,7 +18,7 @@ extension SessionRow.Status {
     var color: Color {
         switch self {
         case .waiting: Palette.orange
-        case .working: Palette.cyan
+        case .working, .background: Palette.cyan
         case .finished: Palette.green
         case .idle, .unknown: .white.opacity(0.75)
         }
@@ -28,6 +29,7 @@ extension SessionRow.Status {
         switch self {
         case .waiting: [Color(red: 1, green: 0.7, blue: 0.28), Color(red: 1, green: 0.48, blue: 0.1)]
         case .working: [Color(red: 0.345, green: 0.66, blue: 1), Color(red: 0.14, green: 0.4, blue: 0.96)]
+        case .background: [Color(red: 0.42, green: 0.62, blue: 0.78), Color(red: 0.24, green: 0.42, blue: 0.6)]
         case .finished: [Color(red: 0.36, green: 0.9, blue: 0.58), Color(red: 0.12, green: 0.7, blue: 0.34)]
         case .idle, .unknown: [Color(red: 0.6, green: 0.64, blue: 0.7), Color(red: 0.42, green: 0.455, blue: 0.52)]
         }
@@ -37,6 +39,7 @@ extension SessionRow.Status {
         switch self {
         case .waiting: "Waiting for you"
         case .working: "Working"
+        case .background: "Running in background"
         case .finished: "Finished"
         case .idle: "Idle"
         case .unknown: "Unknown"

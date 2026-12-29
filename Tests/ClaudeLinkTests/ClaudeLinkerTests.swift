@@ -81,7 +81,7 @@ struct ClaudeLinkerTests {
     @Test func anOldCopyIsBroughtUpToDate() async throws {
         try home.write(".claude/on", "1")
         let linker = try linker()
-        #expect(await linker.logins().map(\.isLinked) == [false])
+        #expect(await linker.logins() == [AgentLogin(id: usual, name: nil, isLinked: false, isOutdated: true)])
         #expect(await linker.link(usual))
         #expect(log.contains("plugin update notch-hub@notch-hub-local"))
     }

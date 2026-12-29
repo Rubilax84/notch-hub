@@ -9,6 +9,7 @@ The requests of Claude Code and Codex come to the notch only when each has the h
 - **In the open hub:** for each of the two a line, "Connect Claude" or "Connect Codex", with the button "Connect", as long as no login of it is connected. A click beside the button opens a page that says what it does and what it changes, with "Not Now", which ends the offer for good. Afterwards the line says "Claude is connected" until the hub is closed. If it fails, it says so and can be tried again.
 - **In the closed notch:** a quiet sign until the hub has been opened once after the start, so that a new user finds the offer.
 - **In the settings, under Sessions:** a switch for each login, at any time. Turning one off also ends the offer.
+- **An earlier plugin:** where a login has the plugin of an earlier hub, the line says "Update Codex Plugin" with the button "Update", and so does the row in the settings. It counts as connected there: the switch stands on. One click brings all such logins of the agent up to date.
 - **Not offered:** without the agent, without the plugin beside the app, with "Sessions" or "Answer Requests from the Notch" off, or once a login is connected: whoever has several has chosen.
 
 It works in sessions started afterwards. Only the usual login is connected from the hub, the others in the settings.

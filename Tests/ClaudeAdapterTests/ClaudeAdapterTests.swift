@@ -41,7 +41,7 @@ struct SessionFolderReaderTests {
         return Array(reader.read(previous: Dictionary(uniqueKeysWithValues: previous.map { (url, $0) })).sessions.values)
     }
 
-    @Test(arguments: [("busy" as String?, Session.Activity.working), ("waiting", .waiting), ("idle", .idle), ("new-word", .unknown), (nil, .unknown)])
+    @Test(arguments: [("busy" as String?, Session.Activity.working), ("waiting", .waiting), ("idle", .idle), ("shell", .background), ("new-word", .unknown), (nil, .unknown)])
     func readsStatus(status: String?, activity: Session.Activity) throws {
         #expect(try read("7.json", json(status: status)).map(\.activity) == [activity])
     }

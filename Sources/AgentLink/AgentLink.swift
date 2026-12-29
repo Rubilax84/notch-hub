@@ -5,11 +5,14 @@ public struct AgentLogin: Equatable, Sendable, Identifiable {
     /// `nil` for the usual one.
     public let name: String?
     public let isLinked: Bool
+    /// It has the plugin of an earlier hub. Then it does not count as linked.
+    public let isOutdated: Bool
 
-    public init(id: String, name: String?, isLinked: Bool) {
+    public init(id: String, name: String?, isLinked: Bool, isOutdated: Bool = false) {
         self.id = id
         self.name = name
         self.isLinked = isLinked
+        self.isOutdated = isOutdated && !isLinked
     }
 }
 

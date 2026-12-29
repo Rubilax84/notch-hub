@@ -32,7 +32,7 @@ public struct ClaudeLinker: AgentLinker {
         var logins: [AgentLogin] = []
         for profile in known() { // one after another: each is a program of some weight
             guard let list = await list(claude, profile) else { continue }
-            logins.append(AgentLogin(id: profile.folder.path, name: profile.name, isLinked: list.runs(Self.plugin, version: version)))
+            logins.append(AgentLogin(id: profile.folder.path, name: profile.name, isLinked: list.runs(Self.plugin, version: version), isOutdated: list.runs(Self.plugin)))
         }
         return logins
     }

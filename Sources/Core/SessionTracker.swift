@@ -9,9 +9,9 @@ public struct SessionTracker: Equatable, Sendable {
         let before = Dictionary(sessions.map { ($0.id, $0.activity) }, uniquingKeysWith: { first, _ in first })
         for session in latest {
             switch session.activity {
-            case .idle where before[session.id] == .working:
+            case .idle where before[session.id] == .working || before[session.id] == .background:
                 finished.insert(session.id)
-            case .working, .waiting:
+            case .working, .waiting, .background:
                 finished.remove(session.id)
             case .idle, .unknown:
                 break

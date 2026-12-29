@@ -63,7 +63,7 @@ public final class AgentsStore {
 
 public struct SessionRow: Identifiable, Equatable {
     public enum Status: Equatable, CaseIterable, Sendable {
-        case waiting, working, finished, idle, unknown
+        case waiting, working, background, finished, idle, unknown
 
         var rank: Int { Self.allCases.firstIndex(of: self)! }
     }
@@ -88,6 +88,7 @@ public struct SessionRow: Identifiable, Equatable {
         status = switch session.activity {
         case .waiting: .waiting
         case .working: .working
+        case .background: .background
         case .idle: isFinished ? .finished : .idle
         case .unknown: .unknown
         }

@@ -54,11 +54,12 @@ struct CodexLinkerTests {
         try home.write(".codex/on", "1")
         try home.write(".codex/from", "/elsewhere")
         let linker = try linker()
-        #expect(await linker.logins().map(\.isLinked) == [false])
+        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false, isOutdated: true)])
         #expect(await linker.link("codex"))
+        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: true)])
         #expect(try String(contentsOf: home.url.appending(path: ".codex/from"), encoding: .utf8) == hub + "\n")
         try home.write(".codex/enabled", "false")
-        #expect(await linker.logins().map(\.isLinked) == [false])
+        #expect(await linker.logins() == [AgentLogin(id: "codex", name: nil, isLinked: false)], "switched off is not old")
     }
 
     @Test(arguments: ["marketplace add", "add notch-hub@notch-hub-local", "list --json"])

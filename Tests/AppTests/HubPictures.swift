@@ -46,7 +46,7 @@ struct HubPictures {
             case .code: "Build failed, "
             case .envai: "2 things in quarantine"
             case .link: "Connect Claude"
-            case .codexLink: "Connect Codex"
+            case .codexLink: "Update Codex Plugin"
             default: nil
             }
         }
@@ -144,7 +144,8 @@ private final class Cast {
 
     private struct DrawnLinker: AgentLinker {
         let works: Bool
-        func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false)] }
+        var isOutdated = false
+        func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false, isOutdated: isOutdated)] }
         func link(_ id: String) async -> Bool { works }
         func unlink(_ id: String) async -> Bool { works }
     }
@@ -176,7 +177,7 @@ private final class Cast {
             all.insert(.update(updates), at: 0)
         }
         if kind == .offers || kind == .codexLink {
-            for words in [LinkWords.codex, .claude] { all.insert(.link(LinkStore(DrawnLinker(works: true)), words, isWanted: { true }) {}, at: 0) }
+            for words in [LinkWords.codex, .claude] { all.insert(.link(LinkStore(DrawnLinker(works: true, isOutdated: words == .codex)), words, isWanted: { true }) {}, at: 0) }
         }
         if [.offer, .link, .failed, .linked].contains(kind) {
             let store = LinkStore(DrawnLinker(works: kind != .failed))
@@ -216,7 +217,7 @@ private final class Cast {
         let ended = usual.dropLast() + [session("Slow query", "api", .idle, 2)]
         let more = [
             session("Release notes with a name that is much too long for one line", "documentation", .waiting, 3), session("Third", "shop", .waiting, 4),
-            session("Payments", "a-project-with-a-long-name", .working, 70), session("Icons", "app", .idle, 300), session("Old one", "app", .idle, 900),
+            session("Payments", "a-project-with-a-long-name", .working, 70), session("Screenshot attachment", "shop", .background, 6), session("Icons", "app", .idle, 300), session("Old one", "app", .idle, 900),
             session("Older one", "app", .idle, 2000),
         ]
         switch kind {

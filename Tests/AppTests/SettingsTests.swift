@@ -22,7 +22,8 @@ struct SettingsTests {
     private struct Logins: AgentLinker {
         let isLinked: Bool
         var names: [String?] = [nil, "work"]
-        func logins() async -> [AgentLogin] { names.map { AgentLogin(id: $0 ?? "usual", name: $0, isLinked: isLinked && $0 == nil) } }
+        var isOutdated = false
+        func logins() async -> [AgentLogin] { names.map { AgentLogin(id: $0 ?? "usual", name: $0, isLinked: isLinked && $0 == nil && !isOutdated, isOutdated: isOutdated) } }
         func link(_ id: String) async -> Bool { true }
         func unlink(_ id: String) async -> Bool { true }
     }
@@ -123,7 +124,7 @@ struct SettingsTests {
         }
         let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences, clients, nil), preferences)
         let answering = Answering(preferences, gate: engine.gate, hasFailed: false)
-        let connections = [AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: isOn))), AgentConnection(id: "codex", words: .codex, store: LinkStore(Logins(isLinked: isOn, names: [nil])))]
+        let connections = [AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: isOn))), AgentConnection(id: "codex", words: .codex, store: LinkStore(Logins(isLinked: isOn, names: [nil], isOutdated: isOn)))]
         for connection in connections { await connection.store.look() }
         #expect(Set(ConnectedLogin.all(of: connections).map(\.id)).count == 3) // else two rows are drawn as one
         let updates = isOn ? UpdateStore(Updates()) : nil // a build of one's own has none

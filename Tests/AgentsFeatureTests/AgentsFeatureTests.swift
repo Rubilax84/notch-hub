@@ -132,7 +132,7 @@ struct AgentsStoreTests {
         func word(_ activity: Session.Activity, isFinished: Bool = false) -> String {
             SessionRow(session: session("a", activity, since: now.timeIntervalSince1970 - 300), isFinished: isFinished).state(at: now, locale: locale)
         }
-        #expect([word(.working), word(.waiting), word(.idle), word(.idle, isFinished: true), word(.unknown)] == ["5 min", "5 min", "5 min. ago", "Done", "Unknown"])
+        #expect([word(.working), word(.waiting), word(.idle), word(.idle, isFinished: true), word(.background), word(.unknown)] == ["5 min", "5 min", "5 min. ago", "Done", "In background", "Unknown"])
     }
 
     @Test func everyStatusHasASymbolThatExists() {

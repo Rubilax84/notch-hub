@@ -18,6 +18,7 @@ extension SessionRow {
         switch status {
         case .waiting, .working, .idle: time(at: now, locale: locale)
         case .finished: "Done"
+        case .background: "In background"
         case .unknown: status.title
         }
     }
@@ -27,7 +28,7 @@ extension SessionRow {
         let elapsed = now.timeIntervalSince(session.since)
         if elapsed < 60 { return "Just now" }
         switch status {
-        case .waiting, .working:
+        case .waiting, .working, .background:
             return Duration.seconds(elapsed).formatted(
                 .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 1, fractionalPart: .hide(rounded: .down)).locale(locale)
             )

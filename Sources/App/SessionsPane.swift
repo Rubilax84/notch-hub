@@ -61,22 +61,36 @@ private struct LoginRow: View {
     let preferences: Preferences
 
     var body: some View {
-        SwitchRow(login.name.map { "\(connection.words.title), \($0)" } ?? connection.words.title, detail, isOn: Binding { isOn } set: { isOn in
+        VStack(alignment: .leading, spacing: 6) {
+            row
+            if login.isOutdated, step == nil {
+                Button("Update") { connection.store.turn(login, on: true) }.accessibilityLabel("Update the plugin, \(name)")
+            }
+        }
+    }
+
+    private var name: String { login.name.map { "\(connection.words.title), \($0)" } ?? connection.words.title }
+
+    private var row: some View {
+        SwitchRow(name, detail, isOn: Binding { isOn } set: { isOn in
             if !isOn { preferences.offersOff.insert(connection.id) } // who takes it out does not want it offered again
             connection.store.turn(login, on: isOn)
         })
-        .disabled(step == .working)
+        .disabled(isWorking)
     }
 
     private var step: LinkStore.Step? { connection.store.steps[login.id] }
 
+    private var isWorking: Bool { if case .working = step { true } else { false } }
+
     /// Under way it stands where the user has put it.
-    private var isOn: Bool { step == .working ? !login.isLinked : login.isLinked }
+    private var isOn: Bool { if case .working(let on) = step { on } else { login.isLinked || login.isOutdated } }
 
     private var detail: String {
         switch step {
-        case .working: login.isLinked ? "Disconnecting…" : "Connecting…"
+        case .working(let on): !on ? "Disconnecting…" : login.isOutdated ? "Updating…" : "Connecting…"
         case .failed: "\(connection.words.agent) did not take the change. Try again."
+        case nil where login.isOutdated: "Its plugin is from an earlier Notch Hub."
         case nil: login.isLinked ? "\(connection.words.afterwards)." : "Its requests come to the notch."
         }
     }
