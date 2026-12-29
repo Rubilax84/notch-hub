@@ -12,6 +12,8 @@ public enum Motion {
     public static let change = Animation.smooth(duration: 0.32)
     /// The still edge of the closed surface comes as the light around it goes.
     static let edge = Animation.easeInOut(duration: 0.8)
+    /// It is gone before the surface has grown.
+    static let edgeLeaves = Animation.easeOut(duration: 0.1)
     /// When the springs have come to rest: a closed window may shrink, and what is in an open one keeps its place.
     public static let settled = Duration.milliseconds(700)
 

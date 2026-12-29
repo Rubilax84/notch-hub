@@ -8,16 +8,13 @@ struct StillEdge: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        ZStack {
-            if let color {
-                Contour(shape: shape)
-                    .stroke(color.opacity(contrast == .increased ? 1 : 0.6), lineWidth: contrast == .increased ? 4 : 2) // the outer half is clipped away
-                    .clipShape(shape)
-                    .transition(.opacity.animation(Motion.edge)) // only this: its form moves with the surface
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true) // the words say it
+        // Always there, and only its colour comes and goes: a line that was taken out would stand still inside the surface that opens around it.
+        Contour(shape: shape)
+            .stroke(lineWidth: contrast == .increased ? 4 : 2) // the outer half is clipped away
+            .animation(color == nil ? Motion.edgeLeaves : Motion.edge) { $0.foregroundStyle(color?.opacity(contrast == .increased ? 1 : 0.6) ?? .clear) }
+            .clipShape(shape)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true) // the words say it
     }
 }
 
