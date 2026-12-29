@@ -20,6 +20,8 @@ public struct HubSignal: Equatable, Sendable {
         self.attention = attention
     }
 
+    /// The most important thing that lasts: the closed surface has an edge in its colour.
+    var lasting: Happening? { happenings.filter(\.weight.lasts).foremost }
     /// The closed surface in words, for VoiceOver.
     var label: String { attention?.announcement ?? glance?.spoken ?? title }
     /// What the closed surface says in words now. A dot says none.

@@ -25,6 +25,8 @@ struct SurfaceLayout: Equatable {
     private static let openRowLimit: CGFloat = 28
     /// The words under the camera, and the line of progress with the room below it.
     static let noteHeight: CGFloat = 20, lineHeight: CGFloat = 7
+    /// The housing is black glass over the display and hides what lies under it. So much lower, the still edge goes all the way round.
+    static let edgeHeight: CGFloat = 4
     private static let capsuleHeight: CGFloat = 26 // with the gap it stays inside the 30 pt menu bar
     private static let capsuleGap: CGFloat = 2
     /// Of a capsule with nothing to tell: plain and black as a notch, and as wide as the two sides of one.
@@ -48,11 +50,12 @@ struct SurfaceLayout: Equatable {
     /// The lower edge of the display.
     private let floor: CGFloat
 
-    init(surface: Surface, compact: Compact, words: [String] = [], hasNote: Bool = false, hasLine: Bool = false, floor: CGFloat = -.infinity) {
+    init(surface: Surface, compact: Compact, words: [String] = [], hasNote: Bool = false, hasLine: Bool = false, hasEdge: Bool = false, floor: CGFloat = -.infinity) {
         self.surface = surface
         self.compact = compact
         self.floor = floor
-        stripHeight = surface.housing != nil && compact == .glance ? (hasNote ? Self.noteHeight : 0) + (hasLine ? Self.lineHeight : 0) : 0
+        let telling = compact == .glance ? (hasNote ? Self.noteHeight : 0) + (hasLine ? Self.lineHeight : 0) : 0
+        stripHeight = surface.housing == nil ? 0 : max(telling, hasEdge ? Self.edgeHeight : 0)
         wordsWidth = surface.housing == nil && compact == .glance ? Self.width(of: words) : 0
     }
 
@@ -61,7 +64,7 @@ struct SurfaceLayout: Equatable {
         self.init(
             surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance,
             words: telling.map { [$0.title, $0.state] } ?? [signal.glance?.inCapsule].compactMap(\.self),
-            hasNote: telling != nil, hasLine: signal.glance?.progress != nil, floor: floor
+            hasNote: telling != nil, hasLine: signal.glance?.progress != nil, hasEdge: signal.lasting != nil, floor: floor
         )
     }
 

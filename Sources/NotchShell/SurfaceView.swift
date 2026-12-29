@@ -41,7 +41,7 @@ final class SurfaceModel {
     var edge: Color? {
         switch light {
         case _ where mode.isOpen: nil
-        case .none: signal.happenings.filter(\.weight.lasts).foremost?.color
+        case .none: signal.lasting?.color
         case .breathing: nil
         case .still(let color): color
         }
@@ -125,7 +125,7 @@ struct SurfaceView<Content: View>: View {
     private var compactRow: some View {
         VStack(spacing: 0) {
             CompactRow(signal: model.signal, layout: model.layout, touch: touch.words).frame(height: model.layout.rowHeight(isOpen: false))
-            if model.layout.stripHeight > 0, let glance = model.signal.glance { StatusStrip(glance: glance, touch: touch.words).transition(Motion.compact) }
+            if model.layout.compact == .glance, let glance = model.signal.glance { StatusStrip(glance: glance, touch: touch.words).transition(Motion.compact) }
         }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(model.signal.label)

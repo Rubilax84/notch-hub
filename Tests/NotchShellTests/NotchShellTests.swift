@@ -257,6 +257,19 @@ struct StripLayoutTests {
         #expect(layout(.notch(hole), attention: Attention(id: UUID(), title: "a", announcement: "a")).stripHeight == 0)
         #expect(layout(.capsule(below: CGPoint(x: 100, y: 900))).stripHeight == 0, "a capsule has its words in itself")
     }
+
+    /// The camera's housing hides what lies under it, on a real display only: a line at its lower edge was seen at the two ends alone.
+    @Test(arguments: [(.waiting, 4), (.failure, 4), (.warning, 0), (.news, 0)] as [(Happening.Weight, CGFloat)])
+    func theStillEdgeLiesBelowTheHousing(weight: Happening.Weight, height: CGFloat) {
+        let hole = Surface.notch(CGRect(x: 663, y: 950, width: 185, height: 32)), happenings = [Happening("a", weight, .red)]
+        func layout(_ surface: Surface, _ note: Glance.Note? = nil, attention: Attention? = nil) -> SurfaceLayout {
+            SurfaceLayout(surface: surface, signal: HubSignal(title: "Hub", glance: Glance(urgency: .news, symbol: "x", color: .red, label: "x", note: note), happenings: happenings, attention: attention))
+        }
+        #expect(layout(hole).stripHeight == height && layout(hole).windowFrame(isOpen: false).height == 32 + height)
+        #expect(layout(hole, attention: Attention(id: UUID(), title: "a", announcement: "a")).stripHeight == height)
+        #expect(layout(hole, .init(id: "a", title: "a", state: "Failed", color: .red)).stripHeight == 20, "the words are below it already")
+        #expect(layout(.capsule(below: CGPoint(x: 100, y: 900))).stripHeight == 0, "nothing hides the edge of a capsule")
+    }
 }
 
 struct NotchShapeTests {
