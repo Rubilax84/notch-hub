@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The notch: square at the top with outward curves, round at the bottom. Without a flare all four corners are round.
-struct NotchShape: Shape {
+struct NotchShape: Shape, Equatable {
     var flare: CGFloat
     var bottomRadius: CGFloat
     var roundsTop: Bool

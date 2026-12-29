@@ -1,33 +1,39 @@
 import AppKit
 import SwiftUI
 
-/// Draws a breath around a shape, once. All of it is handed to the window server at the beginning, and the app has nothing to do while it runs.
+/// Draws a breath around a shape, once, or only the calm glow at its end. All of it is handed to the window server at the beginning, and the app
+/// has nothing to do while it runs.
 final class BreathView: NSView {
-    /// One of the three layers that lie over each other: a thin line, a near glow and a far one.
+    /// One of the three layers that lie over each other: a bright line, a near glow and a far one.
     private struct Band {
-        let width: CGFloat, blur: CGFloat, strength: Double, white: Double
+        let width: CGFloat, blur: CGFloat, white: Double
         /// A blurred one needs few parts to look like one line.
         let parts: Int
+        /// The lower, the less it fades as the light grows weak. So the light draws back to the edge and does not turn grey over a coloured wallpaper.
+        let fading: Double
 
         static let all = [
-            Band(width: 16, blur: 16, strength: 0.6, white: 0, parts: 30), Band(width: 6, blur: 5, strength: 0.85, white: 0.1, parts: 45),
-            Band(width: 1.6, blur: 0, strength: 1, white: 0.5, parts: 90),
+            Band(width: 60, blur: 26, white: 0, parts: 30, fading: 1), Band(width: 20, blur: 9, white: 0.05, parts: 45, fading: 0.6),
+            Band(width: 5, blur: 1.5, white: 0.4, parts: 90, fading: 0.4),
         ]
     }
 
     /// How far the glow can be seen from the edge.
-    static let reach: CGFloat = 48
-    /// Colours between which the window server goes over by itself. All of them move slowly.
-    private static let shadesASecond = 10.0, powersASecond = 30.0
+    static let reach: CGFloat = 100
+    /// Values between which the window server goes over by itself.
+    private static let shadesASecond = 15.0, powersASecond = 60.0
 
     private let breath: Breath
+    private let isCalm: Bool
     private let shape: NotchShape
     private let form: CGRect
+    /// Not `bounds`: a window that is still being made gives its view no size, and the mask would then keep the inside in place of the outside.
+    private let whole: CGRect
 
-    /// `form` is where the shape stands in this view, counted from below.
-    init(_ breath: Breath, around shape: NotchShape, form: CGRect, size: CGSize) {
-        (self.breath, self.shape, self.form) = (breath, shape, form)
-        super.init(frame: CGRect(origin: .zero, size: size))
+    /// `form` is where the shape stands in this view, counted from below. With `isCalm` nothing of it moves.
+    init(_ breath: Breath, isCalm: Bool = false, around shape: NotchShape, form: CGRect, size: CGSize) {
+        (self.breath, self.isCalm, self.shape, self.form, whole) = (breath, isCalm, shape, form, CGRect(origin: .zero, size: size))
+        super.init(frame: whole)
         wantsLayer = true
         layerUsesCoreImageFilters = true
     }
@@ -42,52 +48,54 @@ final class BreathView: NSView {
         let turned = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: form.minX, ty: form.maxY), local = CGRect(origin: .zero, size: form.size)
         let contour = shape.contour(in: local).applying(turned).cgPath
         let light = CALayer()
-        light.frame = bounds
-        light.opacity = 0
-        light.mask = Self.outside(of: shape.path(in: local).applying(turned).cgPath, in: bounds)
-        Band.all.map { Self.layer($0, breath, along: contour, in: bounds) }.forEach(light.addSublayer)
-        light.add(Self.course("opacity", each: Self.powersASecond) { [breath] in breath.power(at: $0) }, forKey: "power")
+        light.frame = whole
+        light.mask = Self.outside(of: shape.path(in: local).applying(turned).cgPath, in: whole)
+        for band in Band.all { light.addSublayer(layer(band, along: contour)) }
         return light
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a file") }
 
     /// The shape itself stays as it is: the capsule is of glass, and the glow would shine through it.
-    private static func outside(of shape: CGPath, in bounds: CGRect) -> CALayer {
+    private static func outside(of shape: CGPath, in whole: CGRect) -> CALayer {
         let path = CGMutablePath(), mask = CAShapeLayer()
-        path.addRect(bounds)
+        path.addRect(whole)
         path.addPath(shape)
-        mask.frame = bounds
+        mask.frame = whole
         mask.path = path
         mask.fillRule = .evenOdd
         return mask
     }
 
-    private static func layer(_ band: Band, _ breath: Breath, along contour: CGPath, in bounds: CGRect) -> CALayer {
+    private func layer(_ band: Band, along contour: CGPath) -> CALayer {
         let layer = CALayer()
-        layer.frame = bounds
-        if band.blur > 0, let blur = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: band.blur]) { layer.filters = [blur] }
+        layer.frame = whole
+        if let blur = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: band.blur]) { layer.filters = [blur] }
         for part in 0..<band.parts {
             let count = Double(band.parts), line = CAShapeLayer()
-            line.frame = bounds
+            line.frame = whole
             line.path = contour
             line.fillColor = nil
             line.lineWidth = band.width
             line.strokeStart = Double(part) / count
             line.strokeEnd = min(1, (Double(part) + 1.15) / count) // or a seam would be seen between two
-            line.add(course("strokeColor", each: shadesASecond) { time in
+            run(line, "strokeColor", each: Self.shadesASecond) { [breath] time in
                 let shade = breath.shade(at: (Double(part) + 0.5) / count, time: time)
-                return NSColor(hue: shade.hue, saturation: 0.88 - band.white * shade.light, brightness: 1, alpha: band.strength * (0.35 + 0.65 * shade.light)).cgColor
-            }, forKey: "shade")
+                return NSColor(hue: shade.hue, saturation: 0.92 - band.white * shade.light, brightness: 1, alpha: 0.45 + 0.55 * shade.light).cgColor
+            }
             layer.addSublayer(line)
         }
+        run(layer, "opacity", each: Self.powersASecond) { [breath] in pow(breath.power(at: $0), band.fading) }
         return layer
     }
 
-    private static func course(_ key: String, each rate: Double, value: (Double) -> Any) -> CAAnimation {
+    /// The layer has the last value from the beginning: that is what stays.
+    private func run(_ layer: CALayer, _ key: String, each rate: Double, value: (Double) -> Any) {
+        layer.setValue(value(Breath.length), forKey: key)
+        if isCalm { return }
         let course = CAKeyframeAnimation(keyPath: key), steps = Int((Breath.length * rate).rounded(.up))
         course.values = (0...steps).map { value(Double($0) / Double(steps) * Breath.length) }
         course.duration = Breath.length
-        return course
+        layer.add(course, forKey: key)
     }
 }

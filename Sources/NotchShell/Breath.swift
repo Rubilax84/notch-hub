@@ -1,32 +1,39 @@
 import Foundation
 
 /// The light along the edge as numbers, for each moment of it: two breaths, while shades of one colour flow from the middle to both sides.
-/// They are those of the film that the owner has chosen. It is only drawn elsewhere.
+/// The owner has chosen it on the real notch. It is only drawn elsewhere.
 struct Breath: Equatable {
     /// 0 to 1, of the state's colour.
     let hue: Double
-    /// Something is to stay after it, so it goes later and gives way to that.
-    let leavesEdge: Bool
+    /// Something lasts, so the second breath goes over into a calm glow. Else it goes out.
+    let staysLit: Bool
 
     /// How far a shade goes from the colour. More, and orange would become green and say the wrong thing.
     static let spread = 0.055
-    static let length = 3.7
-    /// From here on it goes, and what stays may come.
-    var fade: ClosedRange<Double> { leavesEdge ? 2.9...3.7 : 2.5...3.4 }
+    /// The strip has grown by the first moment. Between two moments the power goes over without a corner.
+    private static let start = 0.3, firstTop = 1.25, between = 2.2, secondTop = 3.15
+    static let length = 4.75
+    /// Of the calm glow. It lies over what is beside the notch for as long as somebody waits.
+    static let calmPower = 0.6
+    /// From here on the light goes over into what stays.
+    static let fade = secondTop
 
     /// How bright all of it is, 0 to 1.
     func power(at time: Double) -> Double {
-        let start = 0.35, breath = 1.375 // the strip has grown by then
-        let swell = time < start + 2 * breath ? pow(sin((time - start) / breath * .pi), 2) : 0
-        return Self.ease(start, 0.9, time) * (0.35 + 0.65 * swell) * (1 - Self.ease(fade.lowerBound, fade.upperBound, time))
+        switch time {
+        case ..<Self.firstTop: Self.ease(Self.start, Self.firstTop, time)
+        case ..<Self.between: 1 - 0.5 * Self.ease(Self.firstTop, Self.between, time)
+        case ..<Self.secondTop: 0.5 + 0.5 * Self.ease(Self.between, Self.secondTop, time)
+        default: 1 - (staysLit ? 1 - Self.calmPower : 1) * Self.ease(Self.secondTop, Self.length, time)
+        }
     }
 
-    /// The colour at one place of the edge, 0 at its beginning and 1 at its end.
+    /// The colour at one place of the edge, 0 at its beginning and 1 at its end. In the calm glow it is the same everywhere.
     func shade(at place: Double, time: Double) -> (hue: Double, light: Double) {
-        let fromMiddle = abs(place - 0.5) * 2
-        let flow = sin(2 * .pi * (fromMiddle * 1.1 - time * 0.42)), slow = sin(2 * .pi * (place * 1.7 + time * 0.27) + 1.3)
-        let shade = hue + Self.spread * (0.65 * flow + 0.35 * slow) + 1
-        return (shade.truncatingRemainder(dividingBy: 1), 0.5 + 0.5 * (0.6 * flow + 0.4 * slow))
+        let fromMiddle = abs(place - 0.5) * 2, life = staysLit ? 1 - Self.ease(Self.secondTop, Self.length, time) : 1
+        let flow = sin(2 * .pi * (fromMiddle * 1.1 - time * 0.3)), slow = sin(2 * .pi * (place * 1.7 + time * 0.2) + 1.3)
+        let shade = hue + life * Self.spread * (0.65 * flow + 0.35 * slow) + 1
+        return (shade.truncatingRemainder(dividingBy: 1), 0.5 + 0.5 * (life * (0.6 * flow + 0.4 * slow) + (1 - life) * 0.6))
     }
 
     private static func ease(_ from: Double, _ to: Double, _ time: Double) -> Double {

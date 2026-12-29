@@ -4,17 +4,22 @@ import Testing
 
 /// The figures of the light, not how smoothly it moves: that is only judged live.
 struct BreathTests {
-    @Test(arguments: [true, false]) func breathesTwiceAndLeavesNothing(leavesEdge: Bool) {
-        let breath = Breath(hue: 0.1, leavesEdge: leavesEdge)
+    @Test(arguments: [(true, 0.6), (false, 0)]) func breathesTwiceAndLeavesWhatLasts(staysLit: Bool, rest: Double) {
+        let breath = Breath(hue: 0.1, staysLit: staysLit)
         func isNear(_ time: Double, _ power: Double) -> Bool { abs(breath.power(at: time) - power) < 0.01 }
         #expect(isNear(0, 0) && isNear(0.3, 0), "the strip grows first")
-        #expect(isNear(1.0375, 1) && isNear(1.725, 0.35) && isNear(2.4125, 1), "in, out and in again")
-        #expect(isNear(breath.fade.upperBound, 0) && breath.power(at: Breath.length) == 0)
-        #expect(breath.fade.upperBound <= Breath.length && breath.power(at: breath.fade.lowerBound) > 0.35)
+        #expect(isNear(1.25, 1) && isNear(2.2, 0.5) && isNear(Breath.fade, 1), "in, out and in again")
+        #expect(isNear(Breath.length, rest) && isNear(Breath.length + 5, rest))
+        for step in 0..<Int(Breath.length * 100) { #expect(abs(breath.power(at: Double(step + 1) / 100) - breath.power(at: Double(step) / 100)) < 0.02, "no leap") }
+    }
+
+    @Test func theCalmGlowHasOneColour() {
+        let calm = Breath(hue: 0.1, staysLit: true), places = stride(from: 0.0, through: 1, by: 0.1).map { calm.shade(at: $0, time: Breath.length) }
+        #expect(places.allSatisfy { abs($0.hue - 0.1) < 0.0001 && abs($0.light - 0.8) < 0.0001 })
     }
 
     @Test(arguments: [0.0, 0.09, 0.592, 0.995]) func itsShadesStayWithTheColour(hue: Double) {
-        let breath = Breath(hue: hue, leavesEdge: false)
+        let breath = Breath(hue: hue, staysLit: false)
         for step in 0...400 {
             let shade = breath.shade(at: Double(step % 21) / 20, time: Double(step) / 100), away = abs(shade.hue - hue)
             #expect(min(away, 1 - away) <= Breath.spread + 0.0001 && (0...1).contains(shade.hue) && (0...1).contains(shade.light))

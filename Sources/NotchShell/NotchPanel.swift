@@ -28,6 +28,14 @@ final class NotchPanel: NSPanel {
         contentView = view
     }
 
+    func fadeIn() {
+        alphaValue = 0
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.6
+            animator().alphaValue = 1
+        }
+    }
+
     /// Nobody can click it any more, and it is gone in a moment. AppKit tells of the end of an animation only while a display is awake,
     /// so nothing waits for that.
     func fadeAway() {

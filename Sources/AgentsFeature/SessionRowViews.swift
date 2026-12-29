@@ -67,6 +67,9 @@ private struct HidesBehindCross: ViewModifier {
     func body(content: Content) -> some View { content.opacity(yields ? 0 : 1) }
 }
 
+/// Of the cross, under the pointer and for VoiceOver.
+private let clearName = "Clear"
+
 /// What a session is behind each of its looks: a badge and a button, which VoiceOver calls by all that is known of it. One that has a result
 /// to show has a cross under the pointer, which takes that away and not the session.
 /// One without a window here cannot be opened, and so is no button.
@@ -95,11 +98,11 @@ private struct SessionButton<Content: View>: View {
         }
         .padding(.horizontal, 4)
         .help(row.session.path)
-        .putAwayOnHover(row.finished == nil ? nil : clear)
+        .putAwayOnHover(row.finished == nil ? nil : clear, named: clearName)
     }
 
     @ViewBuilder private var clearAction: some View {
-        if row.finished != nil { Button("Clear", action: clear) }
+        if row.finished != nil { Button(clearName, action: clear) }
     }
 
     private func line(at now: Date) -> some View {

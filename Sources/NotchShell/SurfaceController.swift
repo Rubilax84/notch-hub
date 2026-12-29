@@ -69,8 +69,16 @@ final class SurfaceController {
     /// The user is to notice that something has happened. Not where nobody can see it, and not over what is open.
     func shine(for happening: Happening, isStill: Bool) {
         guard model.isAwake, !model.mode.isOpen, let panel else { return }
-        light.breathe(happening, around: model.layout.shape(isOpen: false), model.layout.closedForm, below: model.place.frame.maxY, behind: panel, isStill: isStill)
+        light.breathe(happening, at: lightPlace, behind: panel, isStill: isStill)
     }
+
+    /// What lasts glows for as long as it does, around the closed surface.
+    func glow() {
+        guard !model.mode.isOpen, let panel else { return }
+        light.rest(model.signal.lasting?.color, at: lightPlace, behind: panel)
+    }
+
+    private var lightPlace: LightPlace { LightPlace(shape: model.layout.shape(isOpen: false), form: model.layout.closedForm, top: model.place.frame.maxY) }
 
     /// A click on the words of the closed surface.
     func followWords() {

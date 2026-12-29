@@ -48,8 +48,8 @@ public final class NotchShell<Content: View> {
     }
 
     public func start() {
-        watch.start(onChange: { [weak self] in self?.arrange() }, onSleep: { [weak self] in self?.displaysChanged(areAwake: $0) }, onClick: { [weak self] in self?.clicked() })
-        arrange()
+        watch.start(onChange: { [weak self] in self?.arrangeAll() }, onSleep: { [weak self] in self?.displaysChanged(areAwake: $0) }, onClick: { [weak self] in self?.clicked() })
+        arrangeAll()
     }
 
     public func show(_ signal: HubSignal) {
@@ -58,6 +58,7 @@ public final class NotchShell<Content: View> {
         self.signal = signal
         arrange()
         shine()
+        glow()
         if isNew, let attention = signal.attention { surroundings.announce(attention.announcement) }
     }
 
@@ -67,12 +68,22 @@ public final class NotchShell<Content: View> {
         surfaces.values.forEach { $0.shine(for: new, isStill: surroundings.reducesMotion()) }
     }
 
+    /// What lasts, on every display that is not the one where the user has the hub open: there is nothing to call them for.
+    private func glow() {
+        if !surfaces.values.contains(where: { $0.model.mode.isOpen }) { surfaces.values.forEach { $0.glow() } }
+    }
+
+    private func arrangeAll() {
+        arrange()
+        glow()
+    }
+
     func displaysChanged(areAwake: Bool) { surfaces.values.forEach { $0.model.isAwake = areAwake } }
 
     private func modeChanged(from old: NotchMode, to new: NotchMode) {
         if old.overview == .closed, new.overview != .closed { listener.opened() }
         if old.overview != .closed, new.overview == .closed { listener.closed() }
-        if new.isOpen { surfaces.values.forEach { $0.light.end() } } else { arrange() }
+        if new.isOpen { surfaces.values.forEach { $0.light.end() } } else { arrangeAll() }
     }
 
     private func tellRoom(_ hasRoom: Bool) {

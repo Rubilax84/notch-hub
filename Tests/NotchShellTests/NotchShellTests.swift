@@ -626,7 +626,8 @@ struct NotchShellTests {
         return signal
     }
 
-    private func lit(_ shell: NotchShell<Text>) -> Set<Screen.ID> { Set(shell.surfaces.filter { $0.value.light.panel != nil }.keys) }
+    private func lit(_ shell: NotchShell<Text>) -> Set<Screen.ID> { Set(shell.surfaces.filter { $0.value.light.isBreathing }.keys) }
+    private func glowing(_ shell: NotchShell<Text>) -> Set<Screen.ID> { Set(shell.surfaces.filter { $0.value.light.panel != nil && !$0.value.light.isBreathing }.keys) }
 
     @Test func oneLightForEachEventOnEveryDisplay() {
         let world = World([inner, outer], pointer: onInner), shell = shell(world), waits = Happening("w", .waiting, .orange), done = Happening("d", .news, .green)
@@ -634,14 +635,14 @@ struct NotchShellTests {
         shell.show(telling(waits))
         #expect(lit(shell) == [1, 2])
         shell.surfaces.values.forEach { $0.light.end() }
-        shell.show(telling(waits, text: "2"))
         world.screens = [outer]
         shell.arrange()
         world.screens = [inner, outer]
         shell.arrange()
+        shell.show(telling(waits, text: "2"))
         shell.displaysChanged(areAwake: false)
         shell.displaysChanged(areAwake: true)
-        #expect(lit(shell) == [] && shell.surfaces.count == 2, "the same thing told again, another display, a wake")
+        #expect(lit(shell) == [] && glowing(shell) == [1, 2] && shell.surfaces.count == 2, "the same thing told again, another display, a wake")
         shell.show(telling(waits, done))
         #expect(lit(shell) == [1, 2])
     }
@@ -653,12 +654,13 @@ struct NotchShellTests {
         shell.surfaces[1]?.handle(.clicked)
         #expect(lit(shell) == [], "on no display once it is open on one")
         shell.show(telling(waits, done))
+        #expect(glowing(shell) == [], "nor a glow")
         shell.surfaces[1]?.handle(.dismissed)
-        #expect(lit(shell) == [] && shell.surfaces[1]?.model.edge == .orange)
+        #expect(lit(shell) == [] && shell.surfaces[1]?.model.edge == .orange && glowing(shell) == [1, 2], "what lasts glows again")
         var asking = telling(waits, Happening("w2", .waiting, .orange))
         asking.attention = attention
         shell.show(asking)
-        #expect(lit(shell) == [], "it opens by itself")
+        #expect(lit(shell) == [] && glowing(shell) == [], "it opens by itself")
         shell.show(telling(waits, Happening("w2", .waiting, .orange)))
         #expect(lit(shell) == [])
     }

@@ -27,23 +27,25 @@ struct SurfaceLightTests {
     private let shape = NotchShape(flare: 6, bottomRadius: 9, roundsTop: false)
     private let surface = NSWindow(contentRect: CGRect(x: -19370, y: -19070, width: 253, height: 52), styleMask: .borderless, backing: .buffered, defer: false)
 
+    private var place: LightPlace { LightPlace(shape: shape, form: form, top: -19018) }
+
     private func make() -> SurfaceLight {
         surface.isReleasedWhenClosed = false
         return SurfaceLight(sleep: { [time] in try await time.sleep($0) }, tell: { [log] in log.phases.append($0) })
     }
 
     private func breathe(_ light: SurfaceLight, _ what: Happening, isStill: Bool = false) {
-        light.breathe(what, around: shape, form, below: -19018, behind: surface, isStill: isStill)
+        light.breathe(what, at: place, behind: surface, isStill: isStill)
     }
 
-    @Test(arguments: [(waits, 2.9), (done, 2.5)]) func breathesOnceAndIsGone(what: Happening, fades: Double) async throws {
+    @Test func breathesOnceAndIsGone() async throws {
         let light = make()
-        breathe(light, what)
+        breathe(light, done)
         let panel = try #require(light.panel)
         #expect(log.phases == [.breathing] && panel.isVisible && panel.contentView is BreathView)
         #expect(panel.ignoresMouseEvents, "every click goes to what lies below")
-        #expect(panel.frame.maxY == -19018 && panel.frame.contains(CGRect(x: form.minX - 47, y: form.minY - 47, width: form.width + 94, height: 99)), "room for the glow, but none on the display above")
-        #expect(await eventually { time.asked == [.seconds(fades)] })
+        #expect(panel.frame.maxY == -19018 && panel.frame.contains(CGRect(x: form.minX - 99, y: form.minY - 99, width: form.width + 198, height: 151)), "room for the glow, but none on the display above")
+        #expect(await eventually { time.asked == [.seconds(Breath.fade)] })
         time.pass()
         #expect(await eventually { time.asked.count == 2 } && log.phases == [.breathing, .none] && light.panel != nil, "what stays comes while the light goes")
         time.pass()
@@ -72,6 +74,71 @@ struct SurfaceLightTests {
         light.end()
         breathe(light, done)
         #expect(light.panel != nil, "that one is over")
+        light.end()
+    }
+
+    @Test func whatLastsKeepsItsLight() async throws {
+        let light = make()
+        breathe(light, waits)
+        let panel = try #require(light.panel)
+        light.rest(.orange, at: place, behind: surface)
+        for count in 1...2 {
+            #expect(await eventually { time.asked.count == count })
+            time.pass()
+        }
+        #expect(await eventually { log.phases == [.breathing, .none] })
+        try await Task.sleep(for: .milliseconds(50))
+        light.rest(.orange, at: place, behind: surface)
+        #expect(light.panel === panel && panel.isVisible, "the breath has become the glow")
+        light.rest(nil, at: place, behind: surface)
+        #expect(light.panel == nil && time.asked.count == 2)
+        #expect(await eventually { !panel.isVisible })
+    }
+
+    @Test func whatLastedBeforeTheStartGlowsWithoutABreath() throws {
+        let light = make()
+        light.rest(.red, at: place, behind: surface)
+        let first = try #require(light.panel)
+        #expect(log.phases.isEmpty && time.asked.isEmpty && first.ignoresMouseEvents)
+        light.rest(.red, at: place, behind: surface)
+        #expect(light.panel === first)
+        light.rest(.orange, at: place, behind: surface)
+        let second = try #require(light.panel)
+        light.rest(.orange, at: LightPlace(shape: shape, form: form.insetBy(dx: 0, dy: 8), top: -19018), behind: surface)
+        #expect(second !== first && light.panel !== second && light.panel != nil, "another colour, then another form")
+        light.end()
+        #expect(light.panel == nil)
+    }
+
+    @Test func theGlowComesBackAfterABreathForSomethingElse() async throws {
+        let light = make()
+        light.rest(.red, at: place, behind: surface)
+        breathe(light, done)
+        let breath = try #require(light.panel)
+        light.rest(.red, at: place, behind: surface)
+        #expect(light.panel === breath, "it is not disturbed")
+        for count in 1...2 {
+            #expect(await eventually { time.asked.count == count })
+            time.pass()
+        }
+        #expect(await eventually { light.panel != nil && light.panel !== breath })
+        light.end()
+    }
+
+    @Test func aBreathForWhatIsOverEnds() {
+        let light = make()
+        breathe(light, waits)
+        light.rest(nil, at: place, behind: surface)
+        #expect(light.panel == nil && log.phases == [.breathing, .none])
+    }
+
+    /// In a window that is still being made the view has no size: the mask kept the inside, and the glow lay under the black surface.
+    @Test func theLightLiesOutsideOfTheForm() throws {
+        let light = make()
+        breathe(light, waits)
+        let view = try #require(light.panel?.contentView as? BreathView), mask = try #require(view.layer?.sublayers?.first?.mask as? CAShapeLayer), path = try #require(mask.path)
+        let inside = CGPoint(x: view.bounds.midX, y: view.bounds.maxY - 20), below = CGPoint(x: view.bounds.midX, y: 20)
+        #expect(!path.contains(inside, using: .evenOdd) && path.contains(below, using: .evenOdd))
         light.end()
     }
 

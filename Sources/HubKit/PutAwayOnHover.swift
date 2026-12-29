@@ -5,7 +5,7 @@ extension View {
     /// Gives a tile, or a row of one, a cross while the pointer is over it. Nothing moves aside for it: what reaches as far as the cross has
     /// `fadesBeforeButton`, or hides while `yieldsTrailingEdge` is true. VoiceOver does not find the cross: whoever has it gives it the action.
     /// `nil` while there is nothing to put away.
-    public func putAwayOnHover(_ putAway: (() -> Void)?) -> some View { modifier(PutAwayOnHover(putAway: putAway)) }
+    public func putAwayOnHover(_ putAway: (() -> Void)?, named name: String? = nil) -> some View { modifier(PutAwayOnHover(putAway: putAway, name: name ?? PutAwayButton.name)) }
 
     /// Words that reach as far as a button of the hub fade out before it.
     public func fadesBeforeButton() -> some View { modifier(FadeBeforeButton()) }
@@ -20,6 +20,7 @@ extension EnvironmentValues {
 
 private struct PutAwayOnHover: ViewModifier {
     let putAway: (() -> Void)?
+    let name: String
     @State private var isHovered = false
     /// Pictures have no pointer.
     @Environment(\.showsTileButtons) private var showsButtons
@@ -28,7 +29,7 @@ private struct PutAwayOnHover: ViewModifier {
         let isShown = putAway != nil && (isHovered || showsButtons)
         content
             .environment(\.yieldsTrailingEdge, isShown)
-            .overlay(alignment: .trailing) { if isShown, let putAway { PutAwayButton(action: putAway) } }
+            .overlay(alignment: .trailing) { if isShown, let putAway { PutAwayButton(name: name, action: putAway) } }
             .contentShape(Rectangle())
             .onHover { isHovered = $0 }
             .animation(.easeOut(duration: 0.12), value: isShown)
@@ -52,12 +53,13 @@ private struct FadeBeforeButton: ViewModifier {
 /// "I have seen it", as macOS has it on a notification: there while the pointer is over what it takes away.
 struct PutAwayButton: View {
     static let name = "Mark as Seen"
+    let name: String
     let action: () -> Void
 
     var body: some View {
-        Button(Self.name, systemImage: "xmark", action: action)
+        Button(name, systemImage: "xmark", action: action)
             .buttonStyle(CrossButtonStyle())
-            .help(Self.name)
+            .help(name)
             .padding(.trailing, 8)
             .frame(maxHeight: .infinity)
             .accessibilityHidden(true)
