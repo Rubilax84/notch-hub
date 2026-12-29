@@ -26,8 +26,9 @@ struct SessionTiles {
     }
 
     /// `notes` tell what does not work. They stand below the sessions, or alone.
+    /// `clear` takes away what those rows have to show.
     @MainActor
-    func tiles(notes: [ListNote], open: @escaping (Session, _ dismiss: () -> Void) -> Void) -> [ModuleTile] {
+    func tiles(notes: [ListNote], clear: @escaping ([SessionRow]) -> Void, open: @escaping (Session, _ dismiss: () -> Void) -> Void) -> [ModuleTile] {
         var tiles = waiting.map { row in
             ModuleTile(id: "waiting \(row.id.session.source.key) \(row.id.session.value) \(row.id.processID)", width: .full, tint: .waiting, opensPage: true, label: { row.waitingWords }) { dismiss in
                 WaitingTile(row: row) { open(row.session, dismiss) }
@@ -41,7 +42,7 @@ struct SessionTiles {
         if !others.isEmpty || !notes.isEmpty {
             let label = (["Sessions"] + more + notes.map(\.words)).joined(separator: ", ")
             tiles.append(ModuleTile(id: "others", width: .full, tint: SessionPage.tint, opensPage: true, label: { label }) { dismiss in
-                OthersTile(rows: others, more: more.isEmpty ? nil : more.joined(separator: " · "), notes: notes) { open($0, dismiss) }
+                OthersTile(rows: others, more: more.isEmpty ? nil : more.joined(separator: " · "), notes: notes, clear: clear) { open($0, dismiss) }
             })
         } else if resting > 0 {
             let words = "\(resting) idle \(resting == 1 ? "session" : "sessions")"

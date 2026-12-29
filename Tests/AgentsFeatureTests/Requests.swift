@@ -1,7 +1,7 @@
 @testable import AgentsFeature
 import Core
 import Foundation
-import HubKit
+@testable import HubKit
 @testable import NotchShell
 import SwiftUI
 import TestSupport
@@ -97,10 +97,12 @@ final class Desk {
         .agents(sessions: sessions, requests: store, changes: changes, isAnsweringOff: isAnsweringOff, open: open, run: {})
     }
 
-    func shell(_ surroundings: Surroundings, reduceMotion: Bool = false, open: @escaping (Session) -> Bool = { _ in true }) -> NotchShell<AnyView> {
+    /// `isHovered`: as if the pointer were over every row at once, for there is none here.
+    func shell(_ surroundings: Surroundings, reduceMotion: Bool = false, isHovered: Bool = false, isContrast: Bool = false, open: @escaping (Session) -> Bool = { _ in true }) -> NotchShell<AnyView> {
         let hub = hub(open: open)
         let shell = NotchShell(signal: hub.signal, surroundings: surroundings, onClose: { hub.seen() }) { page, dismiss in
-            AnyView(HubView(hub: hub, page: page, dismiss: dismiss).environment(\._accessibilityReduceMotion, reduceMotion))
+            AnyView(HubView(hub: hub, page: page, dismiss: dismiss).environment(\._accessibilityReduceMotion, reduceMotion).environment(\.showsTileButtons, isHovered)
+                .environment(\._colorSchemeContrast, isContrast ? .increased : .standard))
         }
         hub.start { shell.show($0) }
         return shell
@@ -111,4 +113,9 @@ extension Question {
     static func test(_ text: String = "Which color?", _ labels: [String] = ["Red", "Blue", "Green"], detail: String = "", several: Bool = false) -> Question {
         Question(topic: "Color", text: text, options: labels.map { Option(label: $0, detail: detail) }, takesSeveral: several)
     }
+}
+
+extension SessionRow {
+    /// Its turn has ended and nobody has looked since, or there is nothing to tell.
+    init(session: Session, isFinished: Bool) { self.init(session: session, finished: isFinished ? FinishedTurn(ended: session.since, isNews: true) : nil) }
 }

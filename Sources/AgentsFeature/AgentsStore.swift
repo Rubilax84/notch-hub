@@ -6,17 +6,18 @@ import SwiftUI
 /// Sessions as the screen shows them, from all sources together.
 @MainActor @Observable
 public final class AgentsStore {
-    private var tracker = SessionTracker()
+    private var tracker: SessionTracker
     private var reports: [AgentSource: SourceReport] = [:]
     /// Whether the list has the sessions too that a program has started for itself.
     public var showsBackground = false { didSet { if showsBackground != oldValue { onChange() } } }
-    /// Whether the list has the sessions too in which nothing happens. One that has just ended is news until it was seen.
+    /// Whether the list has the sessions too in which nothing happens. One whose result was not put away is among them in any case.
     public var showsIdle = false { didSet { if showsIdle != oldValue { onChange() } } }
     private var windows: SessionWindows
     @ObservationIgnored private let onChange: () -> Void
 
-    /// `hasWindow` tells whether a session can be brought to the front. It is asked once for each.
-    public init(hasWindow: @escaping (Session) -> Bool = { _ in true }, onChange: @escaping () -> Void) {
+    /// `hasWindow` tells whether a session can be brought to the front. It is asked once for each. `marks` has the results of the last run.
+    public init(marks: TurnMarks = TurnMarks(), hasWindow: @escaping (Session) -> Bool = { _ in true }, onChange: @escaping () -> Void) {
+        tracker = SessionTracker(marks: marks)
         windows = SessionWindows(hasWindow)
         self.onChange = onChange
     }
@@ -26,12 +27,12 @@ public final class AgentsStore {
     var resting: [SessionRow] { showsIdle ? [] : rows(of: wanted.filter(isResting)) }
 
     private var wanted: [Session] { tracker.sessions.filter { showsBackground || !$0.isBackground || $0.activity == .waiting } } // whoever waits for the user is never hidden
-    private func isResting(_ session: Session) -> Bool { session.activity == .idle && !tracker.finished.contains(session.id) }
+    private func isResting(_ session: Session) -> Bool { session.activity == .idle && tracker.finished[session.id] == nil }
 
     private func rows(of sessions: [Session]) -> [SessionRow] {
         let isMixed = Set(wanted.map(\.id.source.name)).count > 1
         return sessions
-            .map { SessionRow(session: $0, isFinished: tracker.finished.contains($0.id), namesAgent: isMixed, hasWindow: windows.has($0)) }
+            .map { SessionRow(session: $0, finished: tracker.finished[$0.id], namesAgent: isMixed, hasWindow: windows.has($0)) }
             .sorted { ($0.status.rank, $1.session.since, $0.session.id.value, $0.session.id.source.key) < ($1.status.rank, $0.session.since, $1.session.id.value, $1.session.id.source.key) }
     }
 
@@ -89,6 +90,14 @@ public final class AgentsStore {
         windows.markSeen()
         onChange()
     }
+
+    /// The user is done with what these rows tell, as they were drawn: one that has something newer to tell by now stays.
+    func clear(_ rows: [SessionRow]) {
+        withAnimation(Motion.change) {
+            for row in rows { row.finished.map { tracker.clear(row.session.id, ended: $0.ended) } }
+        }
+        onChange()
+    }
 }
 
 public struct SessionRow: Identifiable, Equatable {
@@ -106,6 +115,8 @@ public struct SessionRow: Identifiable, Equatable {
 
     public let session: Session
     public let status: Status
+    /// The turn whose result it still shows, while nothing else happens in it.
+    let finished: FinishedTurn?
     /// Whose session it is and where, as far as that is a question.
     let whose: String?
     /// It is on another computer.
@@ -114,15 +125,16 @@ public struct SessionRow: Identifiable, Equatable {
     let opens: Bool
     public var id: ID { ID(session: session.id, processID: session.processID) }
 
-    init(session: Session, isFinished: Bool, namesAgent: Bool = false, hasWindow: Bool = true) {
+    init(session: Session, finished: FinishedTurn?, namesAgent: Bool = false, hasWindow: Bool = true) {
         self.session = session
+        self.finished = session.activity == .idle ? finished : nil
         opens = hasWindow && session.id.source.computer == nil
         whose = session.id.source.distinction(amongSeveral: namesAgent)
         status = switch session.activity {
         case .waiting: .waiting
         case .working: .working
         case .background: .background
-        case .idle: isFinished ? .finished : .idle
+        case .idle: finished == nil ? .idle : .finished
         case .unknown: .unknown
         }
     }

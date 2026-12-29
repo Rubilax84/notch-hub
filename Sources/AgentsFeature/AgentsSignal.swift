@@ -3,10 +3,10 @@ import NotchShell
 
 /// What agents have to tell the hub.
 extension Glance {
-    /// With a name: whom the user is waited for by, or who has ended last.
+    /// With a name: whom the user is waited for by, or who has ended last. What ended and was seen since is no news: only the hub still has it.
     init?(rows: [SessionRow]) {
-        self.init(rows.map(\.status))
-        if let row = rows.first(where: { $0.status == .waiting }) ?? rows.first(where: { $0.status == .finished }), let id = row.noteID {
+        self.init(rows.filter { $0.finished?.isNews != false }.map(\.status))
+        if let row = rows.first(where: { $0.status == .waiting }) ?? rows.first(where: { $0.finished?.isNews == true }), let id = row.noteID {
             note = Note(id: id, title: row.session.name, state: row.status == .waiting ? "Waiting" : "Done", color: row.status.color, stays: row.status == .waiting)
         }
     }
@@ -38,8 +38,8 @@ extension SessionRow {
         let name = "\(session.id.source.key) \(session.id.value)", since = session.since.timeIntervalSince1970
         return switch status {
         case .waiting: Happening("waiting \(name)", time: .began(since), .waiting, status.color)
-        case .finished: Happening("finished \(name)", time: .began(since), .news, status.color)
-        case .working, .background, .idle, .unknown: nil
+        case .finished where finished?.isNews == true: Happening("finished \(name)", time: .began(since), .news, status.color)
+        case .working, .background, .finished, .idle, .unknown: nil
         }
     }
 }

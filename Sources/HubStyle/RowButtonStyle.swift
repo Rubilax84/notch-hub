@@ -68,6 +68,23 @@ public struct CrossButtonStyle: ButtonStyle {
     }
 }
 
+/// Words that do something, as quiet as those they stand beside.
+public struct QuietButtonStyle: ButtonStyle {
+    /// Between the words and the edge of the light: whoever has them in line with others takes it off.
+    public static let inset: CGFloat = 8
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11.5))
+            .foregroundStyle(.quiet)
+            .padding(.horizontal, Self.inset)
+            .frame(height: 20)
+            .lightsUp(cornerRadius: 6, isPressed: configuration.isPressed)
+            .fixedSize()
+    }
+}
+
 /// A button as wide as its place, for words that may take several lines. While it cannot be pressed it lies flat, and its words are
 /// as clear as ever: they may have to be read first.
 public struct WideButtonStyle: ButtonStyle {

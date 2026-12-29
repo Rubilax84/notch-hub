@@ -52,18 +52,24 @@ struct OthersTile: View {
     /// How many are not in sight.
     let more: String?
     let notes: [ListNote]
+    let clear: ([SessionRow]) -> Void
     let open: (Session) -> Void
 
     var body: some View {
+        let done = rows.filter { $0.finished != nil }, clearsSeveral = done.count >= ClearDoneButton.least
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows) { row in
-                SessionLine(row: row) { open(row.session) }.transition(.opacity)
+                SessionLine(row: row) { clear([row]) } action: { open(row.session) }.transition(.opacity)
             }
-            Group {
-                if let more { Text(more).font(.system(size: 11.5)).foregroundStyle(.quiet).padding(.leading, 46).frame(height: 24) }
-                NoteLines(notes: notes)
+            if more != nil || clearsSeveral {
+                HStack(spacing: 0) {
+                    if let more { Text(more).font(.system(size: 11.5)).foregroundStyle(.quiet).padding(.leading, 46).accessibilityHidden(true) } // the tile says it
+                    Spacer(minLength: 0)
+                    if clearsSeveral { ClearDoneButton { clear(done) } }
+                }
+                .frame(height: ClearDoneButton.height)
             }
-            .accessibilityHidden(true) // the tile says it
+            NoteLines(notes: notes).accessibilityHidden(true) // the tile says it
         }
         .padding(.vertical, 4)
     }

@@ -34,9 +34,10 @@ struct AgentsStoreTests {
         await store.follow(ListSource(lists: [
             [session("ends", .working), session("rests", .idle)], [session("ends", .idle), session("rests", .idle), session("odd", .unknown), session("asks", .waiting)],
         ]))
-        #expect(store.rows.map(\.session.name) == ["asks", "ends", "odd"], "one that has just ended is news")
-        #expect(store.resting.map(\.session.name) == ["rests"])
         store.markSeen()
+        #expect(store.rows.map(\.session.name) == ["asks", "ends", "odd"], "one that has ended stays until its result is put away")
+        #expect(store.resting.map(\.session.name) == ["rests"])
+        store.clear(store.rows)
         #expect(store.rows.map(\.session.name) == ["asks", "odd"] && Set(store.resting.map(\.session.name)) == ["ends", "rests"])
         changes = 0
         store.showsIdle = true
@@ -128,7 +129,7 @@ struct AgentsStoreTests {
     @Test func tellsTheShellOfEveryChange() async {
         let log = Log()
         let store = AgentsStore { log.record() }
-        log.record = { log.glances.append(Glance(store.rows.map(\.status))) }
+        log.record = { log.glances.append(Glance(rows: store.rows)) }
         await store.follow(ListSource(lists: [
             [session("a", .working), session("b", .working)],
             [session("a", .waiting), session("b", .working)],
@@ -162,7 +163,7 @@ struct AgentsStoreTests {
         )
         let row = SessionRow(session: session, isFinished: false)
         #expect(row.project == "shop⟨U+202E⟩gnp⟨U+000A⟩.exe")
-        #expect(SessionTiles([row]).tiles(notes: []) { _, _ in }[0].label() == "a, Claude is waiting for you, shop⟨U+202E⟩gnp⟨U+000A⟩.exe")
+        #expect(SessionTiles([row]).tiles(notes: [], clear: { _ in }) { _, _ in }[0].label() == "a, Claude is waiting for you, shop⟨U+202E⟩gnp⟨U+000A⟩.exe")
     }
 
     @Test func putsTheSessionsOfAllSourcesTogether() async {
@@ -221,7 +222,7 @@ struct SessionTilesTests {
     private func rows(_ activities: Session.Activity...) -> [SessionRow] {
         activities.enumerated().map { SessionRow(session: session("\($0)", $1), isFinished: false) }
     }
-    private func ids(_ rows: [SessionRow], notes: [ListNote] = []) -> [String] { SessionTiles(rows).tiles(notes: notes) { _, _ in }.map(\.id) }
+    private func ids(_ rows: [SessionRow], notes: [ListNote] = []) -> [String] { SessionTiles(rows).tiles(notes: notes, clear: { _ in }) { _, _ in }.map(\.id) }
 
     @Test func eachThatWaitsHasATileUpToTwo() {
         #expect(ids([]).isEmpty)
@@ -238,7 +239,7 @@ struct SessionTilesTests {
         let many = SessionTiles(rows(.waiting, .working, .working, .idle, .idle, .idle, .unknown))
         #expect(many.others.map(\.session.id.value) == ["1", "2", "3"] && many.moreOthers == 3)
         #expect((0...6).map(SessionTiles.othersRoom) == [4, 3, 2, 1, 1, 1, 1], "the more wait, the less room")
-        #expect(many.tiles(notes: [ListNote(words: "Answering could not start")]) { _, _ in }.last?.label() == "Sessions, 3 more, Answering could not start")
+        #expect(many.tiles(notes: [ListNote(words: "Answering could not start")], clear: { _ in }) { _, _ in }.last?.label() == "Sessions, 3 more, Answering could not start")
     }
 
     @Test func restingOnesDoNotCrowdOutTheLiving() async {
@@ -250,22 +251,22 @@ struct SessionTilesTests {
 
     /// They are hidden, and yet it is said that they are there.
     @Test func theOnesThatRestAreCounted() {
-        func label(_ shown: [SessionRow], _ resting: Int) -> [String] { SessionTiles(shown, resting: resting).tiles(notes: []) { _, _ in }.map { "\($0.id): \($0.label())" } }
+        func label(_ shown: [SessionRow], _ resting: Int) -> [String] { SessionTiles(shown, resting: resting).tiles(notes: [], clear: { _ in }) { _, _ in }.map { "\($0.id): \($0.label())" } }
         #expect(label([], 0) == [] && label([], 1) == ["resting: 1 idle session"] && label([], 3) == ["resting: 3 idle sessions"])
         #expect(label(rows(.working), 3) == ["others: Sessions, 3 idle"])
         #expect(label(rows(.working, .working, .working, .working, .working), 3) == ["others: Sessions, 1 more, 3 idle"])
         #expect(label(rows(.waiting), 3).last == "resting: 3 idle sessions")
-        #expect(SessionTiles([], resting: 3).tiles(notes: [ListNote(words: "Answering could not start")]) { _, _ in }.map(\.id) == ["others"])
+        #expect(SessionTiles([], resting: 3).tiles(notes: [ListNote(words: "Answering could not start")], clear: { _ in }) { _, _ in }.map(\.id) == ["others"])
     }
 
     @Test func aNoteIsSeenEvenWhenNothingElseIsThere() {
         #expect(ids([], notes: [ListNote(words: "Claude’s sessions cannot be read")]) == ["others"])
-        let tile = SessionTiles(rows(.waiting)).tiles(notes: [ListNote(words: "Answering could not start")]) { _, _ in }[1]
+        let tile = SessionTiles(rows(.waiting)).tiles(notes: [ListNote(words: "Answering could not start")], clear: { _ in }) { _, _ in }[1]
         #expect(tile.id == "others" && tile.label() == "Sessions, Answering could not start")
     }
 
     @Test func aTileSaysWhoWaits() {
-        let tile = SessionTiles(rows(.waiting)).tiles(notes: []) { _, _ in }[0]
+        let tile = SessionTiles(rows(.waiting)).tiles(notes: [], clear: { _ in }) { _, _ in }[0]
         #expect(tile.label() == "0, Claude is waiting for you, 0" && tile.tint == .waiting)
     }
 

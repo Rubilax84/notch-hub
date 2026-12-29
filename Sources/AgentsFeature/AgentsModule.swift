@@ -24,7 +24,7 @@ extension HubModule {
                     // Answering that is off is worth a line, not a tile of its own.
                     let rows = sessions.rows, resting = sessions.resting
                     guard !rows.isEmpty || !resting.isEmpty || !sessions.failures.isEmpty else { return [] }
-                    return SessionTiles(rows, resting: resting.count).tiles(notes: sessions.notes(isAnsweringOff: isAnsweringOff)) { _ = show($0, $1) }
+                    return SessionTiles(rows, resting: resting.count).tiles(notes: sessions.notes(isAnsweringOff: isAnsweringOff), clear: { sessions.clear($0) }) { _ = show($0, $1) }
                 },
                 seen: { sessions.markSeen() }
             ) { dismiss in

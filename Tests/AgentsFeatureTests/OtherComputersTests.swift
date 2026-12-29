@@ -33,7 +33,7 @@ struct OtherComputersTests {
 
     @Test func twoOfOneIdAreTwo() async {
         let rows = await store(session(server, .waiting), session(other, .waiting)).rows
-        let tiles = SessionTiles(rows).tiles(notes: []) { _, _ in }
+        let tiles = SessionTiles(rows).tiles(notes: [], clear: { _ in }) { _, _ in }
         #expect(Set(rows.map(\.id)).count == 2 && Set(tiles.map(\.id)).count == 2)
         #expect(tiles.map { $0.label() } == ["Checkout, Claude on build-vm is waiting for you, shop", "Checkout, Claude on dev-vm is waiting for you, shop"])
         #expect(Glance(rows: Array(rows.prefix(1)))?.note?.id != Glance(rows: Array(rows.suffix(1)))?.note?.id)
