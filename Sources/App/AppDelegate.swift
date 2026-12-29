@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let quit: () -> Void
     private let preferences: Preferences
     private let engine = RequestEngine()
+    private var servers: Servers?
     private var hub: ModuleHub?
     private var settings: SettingsWindow?
     private var choosing: Task<Void, Never>?
@@ -29,14 +30,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let start = AnsweringStart { try engine.start(in: socketFolder) }
         if start == .notNeeded { return quit() }
 
-        let clients = KnownClients()
-        let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences, clients), preferences)
+        let clients = KnownClients(), servers = Servers(preferences)
+        let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences, clients, servers), preferences)
         let connections = AgentConnection.all(), offers = connections.map { $0.offer(plugins, preferences) }
         let updates = SparkleUpdater().map { UpdateStore($0) }, always = (updates.map { [.update($0)] } ?? []) + offers
         let hub = ModuleHub(always + plugins.modules)
         plugins.onChange = { hub.set(always + $0) }
 
-        let settings = SettingsWindow.hub(plugins, preferences, clients, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off), updates)
+        let settings = SettingsWindow.hub(plugins, preferences, clients, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off), updates, servers)
         NSApplication.shared.mainMenu = MainMenu.make(update: updates.map { updates in { updates.check() } }) { settings.show() }
         let shell = NotchShell(
             signal: hub.signal, commands: [MenuCommand("Settings…") { settings.show() }],
@@ -48,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shell.start()
         hub.start { shell.show($0) }
         updates?.start()
+        self.servers = servers
         self.hub = hub
         self.settings = settings
     }
@@ -58,5 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    func applicationWillTerminate(_ notification: Notification) { engine.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        engine.stop()
+        servers?.end()
+    }
 }

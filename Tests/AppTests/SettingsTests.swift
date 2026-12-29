@@ -2,6 +2,9 @@ import Activities
 import AgentLink
 import AppKit
 import LinkFeature
+import RemoteHosts
+import SwiftUI
+import TestSupport
 @testable import NotchHub
 @testable import SettingsWindow
 import Testing
@@ -49,6 +52,62 @@ struct SettingsTests {
         #expect(opened == 1)
     }
 
+    private func picture(of view: NSView, _ name: String) throws {
+        guard let folder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"] else { return }
+        let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        try picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "\(name).png"))
+    }
+
+    enum Kind: String, CaseIterable { case none, one, failed, many, off }
+
+    @Test(arguments: Kind.allCases)
+    func thePaneOfTheServersFitsItsWindow(kind: Kind) async throws {
+        let desk = ServerDesk(), store = desk.store, connections = ServerConnections()
+        func host(_ name: String) throws -> RemoteHost { try #require(RemoteHost(name)) }
+        func add(_ name: String, _ failure: SetUpFailure? = nil) async throws {
+            store.setUp(try host(name))
+            await desk.installer.end(failure)
+            _ = await eventually { store.steps[try! host(name)] != .settingUp }
+        }
+        var states: [RemoteHost: RemoteState] = [:]
+        switch kind {
+        case .none, .off: break
+        case .one: try await add("dev-vm"); states[devVM] = .connected
+        case .failed:
+            for (name, failure) in [("dev-vm", .noAgent), ("build-vm", .helper)] as [(String, SetUpFailure)] { try await add(name, failure) }
+            store.setUp(try host("new-vm"))
+        case .many:
+            let names = ["dev-vm", "dev@build-vm", "old-vm", "gone-vm", "off-vm", String(repeating: "a", count: 240) + ".example", "last-vm"]
+            for (name, state) in zip(names, [.connected, .takenOver, .needsSettingUp, .unreachable, .off, .connecting, .connected] as [RemoteState]) {
+                try await add(name)
+                states[try host(name)] = state
+            }
+            store.turn(try host("off-vm"), on: false)
+        }
+        let running = Task { await connections.follow({ store.wanted }) { host, tell in
+            tell(states[host] ?? .connecting)
+            while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
+        } }
+        defer { running.cancel() }
+        #expect(await eventually { connections.states.count == store.wanted.count })
+        let settings = SettingsWindow([.servers(store, connections) { kind != .off }], onLook: {}, leave: {})
+        settings.prepare()
+        let window = try #require(settings.window), view = try #require(window.contentView?.superview)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500)
+        try picture(of: view, "servers-\(kind)")
+    }
+
+    @Test(arguments: ["dev-vm", String(repeating: "a", count: 255)])
+    func theSheetFitsWhatItSays(name: String) throws {
+        let view = NSHostingView(rootView: SetUpSheet(name: name) {}.background(.background))
+        view.frame = CGRect(origin: .zero, size: view.fittingSize)
+        view.layoutSubtreeIfNeeded()
+        #expect(view.fittingSize.width == 420 && view.fittingSize.height < 420)
+        try picture(of: view, "servers-sheet-\(name.count)")
+    }
+
     /// Pictures to look at, where asked for: `NOTCH_PICTURES=<folder>`.
     @Test(arguments: [0, 1, 2, 3], [true, false])
     func eachPaneFitsItsWindow(index: Int, isOn: Bool) async throws {
@@ -62,7 +121,7 @@ struct SettingsTests {
             clients.set(.signed(team: "T", identifier: "org.farm", name: "Print Farm"), isAllowed: true)
             clients.set(try #require(.named("my-script")), isAllowed: false)
         }
-        let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences, clients), preferences)
+        let plugins = Plugins(.all(engine: engine, isAnsweringOff: false, preferences, clients, nil), preferences)
         let answering = Answering(preferences, gate: engine.gate, hasFailed: false)
         let connections = [AgentConnection(id: "claude", words: .claude, store: LinkStore(Logins(isLinked: isOn))), AgentConnection(id: "codex", words: .codex, store: LinkStore(Logins(isLinked: isOn, names: [nil])))]
         for connection in connections { await connection.store.look() }
@@ -79,9 +138,6 @@ struct SettingsTests {
         try await Task.sleep(for: .milliseconds(400))
         #expect(window.title == ["General", "Plugins", "Sessions", "Programs"][index])
         #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500)
-        guard let folder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"] else { return }
-        let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: picture)
-        try picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "settings-\(window.title)-\(isOn).png"))
+        try picture(of: view, "settings-\(window.title)-\(isOn)")
     }
 }

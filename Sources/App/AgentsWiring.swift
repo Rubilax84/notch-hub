@@ -8,8 +8,8 @@ import HubKit
 import Observation
 
 extension HubModule {
-    /// The agents' module: Claude Code, which it also answers, and the sessions of Codex and Antigravity. `isAnsweringOff` when the engine could not start.
-    static func agents(answeredBy engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences) -> HubModule {
+    /// The agents' module: Claude Code, which it also answers, the sessions of Codex and Antigravity, and Claude on the user's servers. `isAnsweringOff` when the engine could not start.
+    static func agents(answeredBy engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ servers: Servers?) -> HubModule {
         let changes = ModuleChanges()
         let sessions = AgentsStore { changes.tell() }
         let requests = RequestStore(broker: engine.broker) { changes.tell() }
@@ -28,9 +28,10 @@ extension HubModule {
                 // Past the broker: what a change in these lists says of a request has only been tried with Claude.
                 async let codex: Void = sessions.follow(CodexSessionSource())
                 async let antigravity: Void = sessions.follow(AntigravitySessionSource())
+                async let elsewhere: Void? = servers?.follow(answeredBy: engine, sessions)
                 async let answering: Void = requests.follow()
                 async let choosing: Void = sessions.follow(preferences)
-                _ = await (reading, codex, antigravity, answering, choosing)
+                _ = await (reading, codex, antigravity, elsewhere, answering, choosing)
             }
         )
     }

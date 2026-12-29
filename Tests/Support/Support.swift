@@ -29,9 +29,9 @@ public func ownRequirement() throws -> String {
 /// One that no process meets.
 public let foreignRequirement = #"cdhash H"0000000000000000000000000000000000000000""#
 
-/// Waits for something that other threads bring about.
-public func eventually(isolation: isolated (any Actor)? = #isolation, _ condition: () async throws -> Bool) async rethrows -> Bool {
-    for _ in 0..<2000 {
+/// Waits for something that other threads bring about. What a program has to be started for may take more `tries` on a busy Mac.
+public func eventually(isolation: isolated (any Actor)? = #isolation, tries: Int = 2000, _ condition: () async throws -> Bool) async rethrows -> Bool {
+    for _ in 0..<tries {
         if try await condition() { return true }
         try? await Task.sleep(for: .milliseconds(1))
     }

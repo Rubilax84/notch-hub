@@ -129,7 +129,7 @@ struct OtherComputersTests {
     }
 
     /// NOTCH_PICTURES=<folder>: the list with this Mac and two servers, and the card.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["NOTCH_PICTURES"] != nil), arguments: ["list", "page", "names", "card", "card-long", "notice"])
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NOTCH_PICTURES"] != nil), arguments: ["list", "mixed", "page", "names", "card", "card-long", "notice"])
     func pictures(kind: String) async throws {
         let desk = Desk(), shell = shell(desk), far = AgentSource(name: "Claude", computer: Self.long), isLong = kind == "names" || kind == "card-long"
         defer { shell.surfaces.values.forEach { $0.remove() } }
@@ -139,11 +139,11 @@ struct OtherComputersTests {
             await desk.sessions.follow(ListSource(lists: [sessions], source: source))
         }
         switch kind {
-        case "list", "page":
+        case "list", "mixed", "page":
             await add(.test, ("Checkout tests", .working))
             await add(server, ("Slow query", .waiting), ("Import", .working))
             await add(other, ("Nightly build", .working))
-            if kind == "page" { await add(AgentSource(name: "Codex"), ("Release notes", .working)) }
+            if kind != "list" { await add(AgentSource(name: "Codex"), ("Release notes", .working)) }
         case "names": await add(far, ("Short", .working), (title, .working), ("\(title) that waits", .waiting))
         case "card": await add(server, ("Slow query", .waiting)); await desk.ask(source: server)
         case "card-long": await desk.ask(tool: String(repeating: "mcp__server__tool", count: 3), source: far)
@@ -152,6 +152,11 @@ struct OtherComputersTests {
         let surface = try #require(shell.surfaces[9]), content = try #require(surface.panel?.contentView)
         surface.handle(.clicked)
         try await Task.sleep(for: .milliseconds(900))
+        if kind == "page" {
+            let tile = AccessibleTree(try #require(surface.panel)).button("Sessions, 1 more")
+            _ = tile?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+            try await Task.sleep(for: .milliseconds(900))
+        }
         let bitmap = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
         content.cacheDisplay(in: content.bounds, to: bitmap)
         try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: ProcessInfo.processInfo.environment["NOTCH_PICTURES"]!).appending(path: "hub-\(kind).png"))

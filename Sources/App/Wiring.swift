@@ -8,11 +8,11 @@ import UpdateFeature
 extension [Plugin] {
     /// The order here is the order in the open hub. A new module is one more entry.
     @MainActor
-    static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ clients: KnownClients) -> [Plugin] {
+    static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ clients: KnownClients, _ servers: Servers?) -> [Plugin] {
         [
             Plugin(
                 id: "agents", name: "Sessions", symbol: "sparkles", color: Palette.blue, summary: "Claude, Codex and Antigravity at work.",
-                make: { .agents(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences) },
+                make: { .agents(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences, servers) },
                 willEnd: { engine.gate.set(.drawn, false) } // before the cards are gone from the screen
             ),
             Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, power, temperature and memory.") {
@@ -29,12 +29,11 @@ extension [Plugin] {
 }
 
 extension SettingsWindow {
-    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ clients: KnownClients, _ connections: [AgentConnection], _ answering: Answering, _ updates: UpdateStore?) -> SettingsWindow {
+    static func hub(_ plugins: Plugins, _ preferences: Preferences, _ clients: KnownClients, _ connections: [AgentConnection], _ answering: Answering, _ updates: UpdateStore?, _ servers: Servers?) -> SettingsWindow {
         let login = OpenAtLogin()
-        return SettingsWindow([
-            .general(login, preferences, updates), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") },
-            .programs(clients) { plugins.isOn("programs") },
-        ]) {
+        let first: [SettingsPane] = [.general(login, preferences, updates), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") }]
+        let others = servers.map { [SettingsPane.servers($0.store, $0.connections) { plugins.isOn("agents") }] } ?? []
+        return SettingsWindow(first + others + [.programs(clients) { plugins.isOn("programs") }]) {
             login.refresh()
             connections.forEach { connection in Task { await connection.store.look() } }
         }

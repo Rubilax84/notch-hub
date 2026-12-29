@@ -62,7 +62,7 @@ let package = Package(
                 "Limits", "ClaudeLimits", "CodexLimits", "AntigravityLimits", "LimitsFeature", "MacLoad", "LoadFeature",
                 "CodeHosts", "GitHubCode", "GitLabCode", "MacNews", "CodeFeature",
                 "EnvaiAdapter", "QuarantineFeature", "Activities", "ClientGateway", "ActivitiesFeature",
-                "HookRequests", "AgentLink", "CodexLink", "ClaudeProgram", "ClaudeLink", "LinkFeature", "UpdateFeature", "SparkleUpdates",
+                "HookRequests", "AgentLink", "CodexLink", "ClaudeProgram", "ClaudeLink", "LinkFeature", "UpdateFeature", "SparkleUpdates", "RemoteHosts", "SSHLine",
             ],
             path: "Sources/App",
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
@@ -89,7 +89,7 @@ let package = Package(
         .testTarget(name: "AntigravityAdapterTests", dependencies: ["AntigravityAdapter", "SystemWatch", "Core", "TestSupport"]),
         .testTarget(name: "HookTests", dependencies: ["notch-hook", "Transport", "TestSupport"]),
         .testTarget(name: "AppTests", dependencies: [
-            "NotchHub", "notch-hook", "Activities", "ActivitiesFeature", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "UpdateFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature",
+            "NotchHub", "notch-hook", "Activities", "ActivitiesFeature", "CodexAdapter", "HookRequests", "Transport", "AgentLink", "LinkFeature", "UpdateFeature", "SettingsWindow", "TestSupport", "AgentsFeature", "CodeFeature", "CodeHosts", "Core", "HubKit", "Limits", "LimitsFeature", "LoadCore", "LoadFeature", "NotchShell", "Quarantine", "QuarantineFeature", "RemoteHosts", "SSHLine",
         ]),
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TestSupport"]),
         .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow", "TestSupport"]),

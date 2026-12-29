@@ -155,7 +155,7 @@ struct PreferencesTests {
 
     /// The ids are what the settings remember, so each module has to be the one it is called.
     @Test func everyPluginMakesTheModuleOfItsName() {
-        let plugins = [Plugin].all(engine: RequestEngine(), isAnsweringOff: false, Preferences(shelf.defaults), KnownClients(shelf.defaults))
+        let plugins = [Plugin].all(engine: RequestEngine(), isAnsweringOff: false, Preferences(shelf.defaults), KnownClients(shelf.defaults), nil)
         #expect(plugins.map(\.id) == ["agents", "load", "limits", "envai", "code", "programs"])
         for plugin in plugins {
             let module = plugin.make()

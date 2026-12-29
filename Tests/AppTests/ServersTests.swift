@@ -1,0 +1,339 @@
+@testable import AgentsFeature
+import AppKit
+import Core
+import Foundation
+@testable import NotchHub
+@testable import RemoteHosts
+import SSHLine
+import Testing
+import TestSupport
+
+/// Does to a server what a test says, when it says so.
+@MainActor
+final class FakeInstaller: RemoteInstaller {
+    private(set) var asked: [String] = []
+    private var waiting: [CheckedContinuation<SetUpFailure?, Never>] = []
+
+    func setUp(_ host: RemoteHost) async -> SetUpFailure? { await ask("set up \(host.name)") }
+    func remove(_ host: RemoteHost) async -> SetUpFailure? { await ask("remove \(host.name)") }
+
+    private func ask(_ what: String) async -> SetUpFailure? {
+        asked.append(what)
+        return await withCheckedContinuation { waiting.append($0) }
+    }
+
+    /// Ends the first that is under way.
+    func end(_ failure: SetUpFailure? = nil) async {
+        _ = await eventually { !waiting.isEmpty }
+        waiting.removeFirst().resume(returning: failure)
+    }
+}
+
+@MainActor
+final class ServerDesk {
+    private let name = "NotchHubTests-" + UUID().uuidString
+    let defaults: UserDefaults
+    let installer = FakeInstaller()
+    let store: ServerStore
+
+    init() {
+        defaults = UserDefaults(suiteName: name)!
+        store = ServerStore(Preferences(defaults), installer: installer)
+    }
+
+    isolated deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
+
+    var remembered: [Server] { Preferences(defaults).servers }
+}
+
+let devVM = RemoteHost("dev-vm")!, buildVM = RemoteHost("build-vm")!
+
+@MainActor @Suite(.timeLimit(.minutes(1)))
+struct ServerStoreTests {
+    private let desk = ServerDesk()
+    private var store: ServerStore { desk.store }
+
+    @Test func oneThatIsAddedIsSetUpAndThenConnectedTo() async {
+        #expect(store.all.isEmpty && store.wanted.isEmpty)
+        store.setUp(devVM)
+        #expect(store.steps[devVM] == .settingUp && store.wanted.isEmpty && desk.remembered == [Server(host: devVM)], "something may be on it from now on")
+        store.setUp(devVM)
+        store.remove(devVM)
+        store.keep(devVM)
+        await desk.installer.end()
+        #expect(await eventually { store.wanted == [devVM] })
+        #expect(store.steps.isEmpty && desk.installer.asked == ["set up dev-vm"], "one thing at a time")
+        store.setUp(devVM)
+        await desk.installer.end()
+        #expect(await eventually { store.wanted == [devVM] })
+        #expect(store.all.count == 1)
+    }
+
+    @Test func aFailureStaysUntilItIsTriedAgain() async {
+        store.setUp(devVM)
+        await desk.installer.end(.noAgent)
+        #expect(await eventually { store.steps[devVM] == .notSetUp(.noAgent) })
+        #expect(store.wanted.isEmpty && store.all.count == 1)
+        store.setUp(devVM)
+        #expect(store.steps[devVM] == .settingUp)
+        await desk.installer.end()
+        #expect(await eventually { store.wanted == [devVM] })
+    }
+
+    @Test func oneIsOffWithoutBeingForgotten() async {
+        for host in [devVM, buildVM] {
+            store.setUp(host)
+            await desk.installer.end()
+        }
+        #expect(await eventually { store.wanted == [devVM, buildVM] })
+        store.turn(devVM, on: false)
+        store.turn(RemoteHost("nobody")!, on: true)
+        #expect(store.wanted == [buildVM] && desk.remembered.map(\.isOn) == [false, true] && desk.remembered.map(\.host) == [devVM, buildVM])
+        store.turn(devVM, on: true)
+        #expect(store.wanted == [devVM, buildVM])
+    }
+
+    @Test func oneIsForgottenWhenNothingIsLeftThere() async {
+        store.remove(devVM)
+        #expect(desk.installer.asked.isEmpty, "it is in no list")
+        store.setUp(devVM)
+        await desk.installer.end()
+        #expect(await eventually { store.steps.isEmpty })
+        store.remove(devVM)
+        #expect(store.steps[devVM] == .removing && store.wanted.isEmpty && store.all.count == 1)
+        await desk.installer.end(.unreachable)
+        #expect(await eventually { store.steps[devVM] == .notRemoved(.unreachable) })
+        #expect(desk.remembered.count == 1 && store.wanted.isEmpty, "the user has to be told first")
+        store.keep(devVM)
+        #expect(store.wanted == [devVM])
+
+        store.remove(devVM)
+        await desk.installer.end()
+        #expect(await eventually { store.all.isEmpty && store.steps.isEmpty })
+        #expect(desk.remembered.isEmpty)
+    }
+
+    @Test func oneThatIsGoneMayBeForgottenAllTheSame() async {
+        store.setUp(devVM)
+        await desk.installer.end(.unreachable)
+        #expect(await eventually { store.steps[devVM] == .notSetUp(.unreachable) })
+        store.forget(devVM)
+        #expect(store.all.isEmpty && store.steps.isEmpty && desk.remembered.isEmpty)
+    }
+
+    @Test func whatIsCancelledIsNoFailure() async {
+        store.setUp(devVM)
+        store.cancel(devVM)
+        store.cancel(buildVM)
+        await desk.installer.end(.tooLong)
+        #expect(await eventually { store.steps.isEmpty })
+        #expect(store.wanted == [devVM])
+        store.remove(devVM)
+        store.cancel(devVM)
+        await desk.installer.end()
+        #expect(await eventually { store.steps.isEmpty })
+        #expect(store.all.count == 1, "nobody is sure that it was removed")
+    }
+
+    @Test func aNameIsReadAsItIsTyped() {
+        desk.store.setUp(devVM)
+        #expect(store.read(" build-vm\n") == .new(buildVM) && store.read("dev-vm") == .known)
+        for typed in ["", " ", "-oProxyCommand=x", "dev vm", "ssh dev-vm", "dev;vm"] { #expect(store.read(typed) == .noName, "\(typed)") }
+    }
+
+    @Test func whatMakesNoSenseIsNoServer() {
+        for odd in ["[{\"host\":\"-x\",\"isOn\":true}]", "{}", ""] {
+            desk.defaults.set(Data(odd.utf8), forKey: "servers")
+            #expect(desk.remembered.isEmpty)
+        }
+        desk.defaults.set("dev-vm", forKey: "servers")
+        #expect(desk.remembered.isEmpty)
+    }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1)))
+struct ServerConnectionsTests {
+    @Observable final class Wish { var hosts: Set<RemoteHost> = [] }
+
+    @MainActor final class Log {
+        var lines: [String] = []
+        var tells: [RemoteHost: @Sendable (RemoteState) -> Void] = [:]
+        /// Those that end by themselves when they are told of a final state.
+        var isDone: Set<RemoteHost> = []
+        /// How long one takes to end.
+        var isSlow = false
+        var live = 0, most = 0
+
+        func connect(_ host: RemoteHost, _ tell: @escaping @Sendable (RemoteState) -> Void) async {
+            lines.append("open \(host.name)")
+            (live, tells[host]) = (live + 1, tell)
+            most = max(most, live)
+            while !Task.isCancelled, !isDone.contains(host) { try? await Task.sleep(for: .milliseconds(1)) }
+            while isSlow { await Task.yield() }
+            live -= 1
+            lines.append("close \(host.name)")
+        }
+    }
+
+    private let wish = Wish(), log = Log(), connections = ServerConnections()
+
+    private func start() -> Task<Void, Never> { Task { await connections.follow({ wish.hosts }) { await log.connect($0, $1) } } }
+
+    @Test func keepsUpThoseThatAreWantedAndNoOther() async {
+        let running = start()
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(log.lines.isEmpty, "nobody has added one")
+        wish.hosts = [devVM]
+        #expect(await eventually { log.lines == ["open dev-vm"] })
+        log.tells[devVM]?(.connected)
+        #expect(await eventually { connections.states == [devVM: .connected] })
+        wish.hosts = [devVM, buildVM]
+        #expect(await eventually { log.lines == ["open dev-vm", "open build-vm"] })
+        wish.hosts = [buildVM]
+        #expect(await eventually { log.lines.last == "close dev-vm" && connections.states[devVM] == nil })
+        running.cancel()
+        await running.value
+        #expect(log.lines.count == 4 && log.live == 0 && connections.states.isEmpty)
+    }
+
+    @Test func oneThatHasEndedByItselfKeepsItsStateUntilItIsAskedForAnew() async {
+        let running = start()
+        defer { running.cancel() }
+        wish.hosts = [devVM]
+        #expect(await eventually { log.live == 1 })
+        log.tells[devVM]?(.takenOver)
+        log.isDone = [devVM]
+        #expect(await eventually { log.live == 0 && connections.states[devVM] == .takenOver })
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(log.lines.count == 2 && connections.states[devVM] == .takenOver, "not by itself")
+        log.isDone = []
+        connections.retry(devVM)
+        #expect(await eventually { log.lines == ["open dev-vm", "close dev-vm", "open dev-vm"] })
+    }
+
+    /// Off and on again at once: the first is still ending.
+    @Test func thereAreNeverTwoOfOneServer() async {
+        let running = start()
+        defer { running.cancel() }
+        wish.hosts = [devVM]
+        #expect(await eventually { log.live == 1 })
+        log.isSlow = true
+        for _ in 0..<3 {
+            wish.hosts = []
+            try? await Task.sleep(for: .milliseconds(10))
+            wish.hosts = [devVM]
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(log.lines == ["open dev-vm"])
+        log.isSlow = false
+        #expect(await eventually { log.lines == ["open dev-vm", "close dev-vm", "open dev-vm"] })
+        #expect(log.most == 1)
+    }
+}
+
+@MainActor
+struct ServerFaceTests {
+    private let server = Server(host: devVM)
+
+    private func face(_ step: ServerStore.Step? = nil, _ state: RemoteState? = nil) -> ServerFace { ServerFace(server, step, state) }
+
+    @Test func eachStateHasItsWordsAndOnlySomeAButton() {
+        let states: [RemoteState?] = [.connected, .unreachable, .needsSettingUp, .takenOver, .connecting]
+        #expect(states.map { face(nil, $0).action } == [nil, nil, .setUp, .connect, nil])
+        #expect(Set(states.map { face(nil, $0).detail }).count == 5 && face() == face(nil, .connecting) && face() == face(nil, .off))
+        #expect(ServerFace(Server(host: devVM, isOn: false), nil, .connected).detail == "Off.")
+    }
+
+    @Test func aStepSpeaksBeforeTheState() {
+        #expect(face(.settingUp, .connected) == face(.settingUp) && face(.settingUp).action == .cancel && face(.removing).action == .cancel)
+        for failure in SetUpFailure.allCases {
+            #expect(face(.notSetUp(failure), .connected).action == .setUp && face(.notRemoved(failure)).action == nil)
+            #expect(face(.notSetUp(failure)).detail == failure.words && failure.words.hasSuffix("."))
+        }
+        #expect(Set(SetUpFailure.allCases.map(\.words)).count == SetUpFailure.allCases.count)
+    }
+}
+
+/// One server through the engine to the list, with a program in the place of `ssh` that says what a helper would.
+@MainActor @Suite(.timeLimit(.minutes(1)))
+struct ServedServerTests {
+    private let folder: ScratchFolder
+    private let engine = RequestEngine(), sessions = AgentsStore {}
+    private let there = AgentSource(name: "Claude", computer: "dev-vm")
+
+    init() throws { folder = try ScratchFolder() }
+
+    private func ssh(_ frames: [RemoteFrame]) throws -> SSHProgram {
+        try Data(frames.compactMap(\.bytes).joined()).write(to: folder.file("frames"))
+        let program = folder.file("ssh")
+        try Data("#!/bin/sh\ncat '\(folder.file("frames").path)'\ncat > '\(folder.file("told").path)'\n".utf8).write(to: program)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)
+        return SSHProgram(program: program, environment: ["PATH": "/usr/bin:/bin"])
+    }
+
+    private var frames: [RemoteFrame] {
+        let file = Data(#"{"pid":7,"sessionId":"s","cwd":"/home/dev/shop","status":"waiting","procStart":"5000"}"#.utf8)
+        let ask = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"ls"}}"#.utf8)
+        return [
+            RemoteFrame(kind: .hello, payload: Data("/home/dev".utf8)),
+            RemoteFrame(kind: .sessions, payload: Data(count: 8) + Data([0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0x13, 0x88, 0, 0, 0, UInt8(file.count)]) + file),
+            RemoteFrame(kind: .request, id: Data("0123456789abcdef".utf8), payload: Data("CLAUDE_CODE_ENTRYPOINT=cli\0\0".utf8) + ask),
+        ]
+    }
+
+    private var told: Data { (try? Data(contentsOf: folder.file("told"))) ?? Data() }
+
+    private func start(_ ssh: SSHProgram) -> Task<Void, Never> { Task { await engine.serve(devVM, over: SSHLines(ssh), sessions) { _ in } } }
+
+    /// The plugin for this Mac has no part in it: the engine was not even started.
+    @Test func bringsItsSessionsAndRequestsAndTakesThemWithIt() async throws {
+        for need in [AnsweringGate.Need.wanted, .drawn, .shown] { engine.gate.set(need, true) }
+        #expect(await eventually(tries: 20_000) { await engine.broker.isAccepting })
+        let running = start(try ssh(frames))
+        var cards: [RequestCard] = []
+        for await now in await engine.broker.snapshots() where !now.isEmpty { cards = now; break }
+        let card = try #require(cards.first)
+        #expect(card.request.source == there && card.request.folder == "~/shop" && card.request.parts.map(\.text) == ["ls"])
+        #expect(await eventually(tries: 20_000) { sessions.rows.map(\.place) == ["shop · dev-vm"] })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(sessions.rows.count == 1 && !told.contains(RemoteFrame.Kind.letGo.rawValue), "it stands until it is turned off")
+        running.cancel()
+        await running.value
+        #expect(sessions.rows.isEmpty)
+        #expect(await engine.broker.decide(card.id, .allow) == .gone)
+    }
+
+    /// Whoever has turned answering off is not asked for a server either.
+    @Test func aShutGateSendsItsRequestsBack() async throws {
+        engine.gate.set(.wanted, false)
+        let running = start(try ssh(frames))
+        defer { running.cancel() }
+        #expect(await eventually(tries: 20_000) { told.contains(RemoteFrame.Kind.letGo.rawValue) && sessions.rows.count == 1 })
+        for await now in await engine.broker.snapshots() { #expect(now.isEmpty); break }
+    }
+
+    @Test func withoutTheHelpersThereAreNoServers() throws {
+        let home = try ScratchHome(), desk = ServerDesk()
+        for file in ["Hub.app/Contents/Info.plist", "remote/x86_64/notch-remote"] { try home.write(file) }
+        let shelf = Shelf(of: try #require(Bundle(url: home.url.appending(path: "Hub.app"))))
+        #expect(Servers(Preferences(desk.defaults), shelf: shelf) == nil)
+        try home.write("remote/aarch64/notch-remote")
+        #expect(Servers(Preferences(desk.defaults), shelf: shelf) != nil)
+    }
+
+    /// From the list of servers to that of the sessions, and to the end of the app.
+    @Test func allOfItTogether() async throws {
+        let home = try ScratchHome(), desk = ServerDesk(), preferences = Preferences(desk.defaults)
+        for file in ["Hub.app/Contents/Info.plist", "remote/x86_64/notch-remote", "remote/aarch64/notch-remote"] { try home.write(file) }
+        preferences.servers = [Server(host: devVM)]
+        let shelf = Shelf(of: try #require(Bundle(url: home.url.appending(path: "Hub.app")))), ssh = try ssh(frames)
+        let servers = try #require(Servers(preferences, shelf: shelf, ssh: ssh))
+        let running = Task { await servers.follow(answeredBy: engine, sessions) }
+        #expect(await eventually(tries: 20_000) { sessions.rows.count == 1 && servers.connections.states == [devVM: .connected] })
+        servers.end()
+        #expect(await eventually(tries: 20_000) { sessions.rows.isEmpty })
+        running.cancel()
+        await running.value
+        #expect(servers.connections.states.isEmpty)
+    }
+}

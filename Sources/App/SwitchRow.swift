@@ -18,7 +18,7 @@ struct SwitchRow<Picture: View>: View {
         HStack(spacing: 12) {
             picture.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(title).lineLimit(1).truncationMode(.middle)
                 Text(detail).font(.subheadline).foregroundStyle(.secondary)
             }
             .accessibilityHidden(true) // the switch says both
