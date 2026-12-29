@@ -96,12 +96,11 @@ public final class ModuleHub {
         let front = Arbiter.attending(voices, current: attending.flatMap { now in modules.firstIndex { $0.instance == now.instance } })
         if let front, modules[front].instance != attending?.instance { attending = modules[front] }
 
-        let filled = zip(modules, voices).flatMap { module, voice in
-            (module.section?.tiles() ?? []).map { (tile: HubTile(module: module, tile: $0), alarm: $0.width == .full ? voice.alarm : nil) }
-        }
+        let filled = zip(modules, voices).flatMap { module, voice in (module.section?.tiles() ?? []).map { (tile: HubTile(module: module, tile: $0), alarm: voice.alarm) } }
+        let halves = filled.filter { $0.tile.tile.width == .half }, whole = filled.filter { $0.tile.tile.width == .full }
         withAnimation(Motion.change) { // a tile that grows or goes moves all below it
-            // Who waits for the user comes first, then what is wrong. A half stays with the one beside it.
-            tiles = [.waiting, .warning, nil].flatMap { alarm in filled.filter { $0.alarm == alarm }.map(\.tile) }
+            // The figures that are always there keep one place, above all that comes and goes. Below them who waits for the user is first, then what is wrong.
+            tiles = halves.map(\.tile) + [.waiting, .warning, nil].flatMap { alarm in whole.filter { $0.alarm == alarm }.map(\.tile) }
             pages.keep(Set(tiles.map(\.module.id)))
         }
 

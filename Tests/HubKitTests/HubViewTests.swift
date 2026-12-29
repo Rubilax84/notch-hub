@@ -218,6 +218,6 @@ struct HubViewTests {
         let top = try #require(sizes["top"]), left = try #require(sizes["left"]), right = try #require(sizes["right"]), alone = try #require(sizes["alone"])
         #expect(top.width == whole && alone.width == whole && left.width == (whole - 6) / 2 && right.width == left.width)
         #expect(left.height == right.height && right.height >= 90 && left.minY == right.minY)
-        #expect(right.minX - left.maxX == 6 && left.minY - top.maxY == 6 && alone.minY - left.maxY == 6)
+        #expect(right.minX - left.maxX == 6 && alone.minY - left.maxY == 6 && top.minY - alone.maxY == 6, "halves stand above the rest")
     }
 }
