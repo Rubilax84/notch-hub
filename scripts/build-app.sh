@@ -73,20 +73,23 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>Notch Hub reaches the servers you add in its settings. Without servers it does not use your local network.</string>
+<key>NSAppleEventsUsageDescription</key><string>A click on a session brings up its tab in your terminal. Notch Hub asks only which tab that is. It never reads what is in a tab, and never types.</string>
 <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>
 P
 fact() { codesign --display --verbose=3 "$app" 2>&1 | sed -n "s/^$1=//p"; }
 # The hardened runtime keeps foreign code out of the process, which the check of the signature would not notice.
 seal() {
-  local how=(--force --options runtime --timestamp=none "${signed_by[@]}") may=()
+  local how=(--force --options runtime --timestamp=none "${signed_by[@]}") may=hub
   codesign "${how[@]}" "$sparkle/Versions/B/Autoupdate"
   codesign "${how[@]}" "$sparkle/Versions/B/Updater.app"
   codesign "${how[@]}" "$sparkle"
   # Without a team of Apple's an app may load a framework of its own only with this entitlement.
-  [ "$(codesign --display --verbose=3 "$sparkle" 2>&1 | sed -n 's/^TeamIdentifier=//p')" != "not set" ] || may=(--entitlements scripts/hub.entitlements)
-  codesign "${how[@]}" ${may[@]+"${may[@]}"} "$app"
+  [ "$(codesign --display --verbose=3 "$sparkle" 2>&1 | sed -n 's/^TeamIdentifier=//p')" != "not set" ] || may=hub-without-team
+  codesign "${how[@]}" --entitlements "scripts/$may.entitlements" "$app"
 }
+# Whether macOS may ask the user to let this program control another app. Without that a click never reaches the tab, and nothing says why.
+may_automate() { [[ $(codesign --display --entitlements - --xml "$1" 2> /dev/null) = *com.apple.security.automation.apple-events* ]]; }
 
 # The helpers send requests only to the app this describes. With a certificate that is any build signed with it, so the plugins stay as they are
 # when only the app changes. Without one it is this very build, so they cannot lie inside.
@@ -250,6 +253,10 @@ cat > "$codex/.agents/plugins/marketplace.json" <<'P'
 P
 [ -z "${TO_GIVE_AWAY:-}" ] || seal
 codesign --verify --strict --deep -R="$requirement" "$app"
+may_automate "$app" || { echo "the app may not ask to control a terminal: scripts/hub.entitlements" >&2; exit 1; }
+for helper in "$sparkle/Versions/B/"{Autoupdate,Updater.app} "$shelf/envai/notch-envai" "$shelf/bin/notch-hub" "$plugin/helper/notch-hook" "$codex/plugin/helper/notch-hook" ${servers[0]:+"$shelf/remote/mac/notch-remote"}; do
+  ! may_automate "$helper" || { echo "only the app may control others, not $helper" >&2; exit 1; }
+done
 echo "$app"
 echo "$plugin"
 echo "$codex"

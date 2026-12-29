@@ -84,7 +84,7 @@ class Case:
             "SUFeedURL": self.url + "appcast.xml", "SUPublicEDKey": self.public,
         }
         info.write_bytes(plistlib.dumps(values))
-        run("codesign", "--force", "--options", "runtime", "--entitlements", "scripts/hub.entitlements", "--sign", "-", app)
+        run("codesign", "--force", "--options", "runtime", "--entitlements", "scripts/hub-without-team.entitlements", "--sign", "-", app)
         return folder
 
     def publish(self, version, key="key"):
