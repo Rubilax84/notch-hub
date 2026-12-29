@@ -2,7 +2,12 @@ import Foundation
 
 /// What has been seen of a request's session since the request came.
 struct SessionSighting {
-    enum Change: Equatable { case none, leftWaiting, ended }
+    enum Change: Equatable {
+        case none, leftWaiting
+        /// It is at work, and does not wait.
+        case goesOn
+        case ended
+    }
 
     private let session: Session.ID?
     private let arrived: Date
@@ -24,6 +29,7 @@ struct SessionSighting {
         let wasWaiting = isWaiting
         isWaiting = mine.contains { $0.activity == .waiting }
         // What began before the request came is the end of an earlier wait, told late.
-        return wasWaiting && !isWaiting && latest.since >= arrived ? .leftWaiting : .none
+        if wasWaiting, !isWaiting, latest.since >= arrived { return .leftWaiting }
+        return !isWaiting && latest.activity == .working ? .goesOn : .none
     }
 }

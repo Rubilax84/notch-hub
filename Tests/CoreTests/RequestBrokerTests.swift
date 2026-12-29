@@ -166,8 +166,8 @@ struct RequestBrokerTests {
         #expect(await cards().isEmpty)
     }
 
-    /// An asker that cannot wait for long gets a shorter card, never a longer one, and a notice stands as long as any.
-    @Test(arguments: [(Duration.seconds(20), nil, 20.0), (.seconds(90), nil, 60), (nil, nil, 60), (.seconds(20), .tooLong, 60)] as [(Duration?, NoticeReason?, Double)])
+    /// An asker that cannot wait for long gets a shorter card, never a longer one, and a notice of its stands no longer than its other cards.
+    @Test(arguments: [(Duration.seconds(20), nil, 20.0), (.seconds(90), nil, 60), (nil, nil, 60), (.seconds(20), .tooLong, 20), (nil, .tooLong, 60)] as [(Duration?, NoticeReason?, Double)])
     func aCardStandsNoLongerThanItsAskerWaits(patience: Duration?, obstacle: NoticeReason?, seconds: Double) async {
         let start = clock.now
         await broker.admit(IncomingRequest(
@@ -213,13 +213,39 @@ struct RequestBrokerTests {
         #expect(await broker.decide(id, .allow) == .gone)
         #expect(reply.sent.isEmpty)
 
-        // The notice stands for a time of its own, not for what was left of the card's.
+        // The notice stands for a short time of its own, not for what was left of the card's.
         await waitUntil { clock.sleeping == 2 }
-        clock.advance(by: .seconds(30))
+        clock.advance(by: .seconds(7))
+        try? await Task.sleep(for: .milliseconds(20))
+        #expect(await cards().map(\.id) == [id, b])
+        clock.advance(by: .seconds(1))
+        await waitUntil { await cards().map(\.id) == [b] }
+        #expect(!other.isReleased, "what can still be answered is not in the way of it any more")
+        clock.advance(by: .seconds(22))
         await waitUntil { other.isReleased }
-        #expect(await cards().map(\.id) == [id])
-        clock.advance(by: .seconds(30))
-        await waitUntil { await cards().isEmpty }
+    }
+
+    /// Answered in the agent's window: nobody has to look there any more.
+    @Test func theNoticeToLookElsewhereGoesOnceTheSessionWorksOn() async {
+        let first = await admitted(FakeReply()), notice = await admitted(FakeReply(), obstacle: .unreadable), later = FakeReply()
+        await broker.update([session(.working)], of: .test)
+        #expect(await cards().map(\.id) == [first, notice], "at work from before it asked")
+        await broker.update([session(.waiting)], of: .test)
+        await broker.update([session(.idle, after: 2)], of: .test)
+        #expect(await cards().map(\.kind) == [.notice(.checkInAgent)])
+        await broker.update([session(.idle, after: 2)], of: .test)
+        await broker.update([session(.unknown, after: 2)], of: .test)
+        #expect(await cards().count == 1, "that is no work")
+        let next = await admitted(later)
+        await broker.update([session(.working, after: 3)], of: .test)
+        #expect(await cards().map(\.id) == [next] && !later.isReleased, "a request that came meanwhile stays")
+    }
+
+    /// Exact to the millisecond it would keep the processor from resting, and nobody sees the difference.
+    @Test func theEndOfACardMayBeATenthOfASecondLate() async {
+        _ = await admitted(FakeReply())
+        await waitUntil { clock.sleeping == 1 }
+        #expect(clock.tolerances == [.milliseconds(100)])
     }
 
     @Test func shutItSendsEveryRequestBackAtOnce() async {
@@ -257,15 +283,15 @@ struct RequestBrokerTests {
         let broker = RequestBroker(lifetime: .seconds(60), clock: clock)
         await broker.admit(incoming(FakeReply()))
         await waitUntil { clock.sleeping == 1 }
-        clock.advance(by: .seconds(30))
+        clock.advance(by: .seconds(55)) // the timer of the card, which has not heard that it was called off, goes off first
         await broker.update([session(.waiting)], of: .test)
         await broker.update([session(.working, after: 2)], of: .test)
         await waitUntil { clock.sleeping == 2 }
-        clock.advance(by: .seconds(30))
+        clock.advance(by: .seconds(5))
         try? await Task.sleep(for: .milliseconds(20))
         var cards = await broker.snapshots().makeAsyncIterator()
         #expect(await cards.next()?.map(\.kind) == [.notice(.checkInAgent)])
-        clock.advance(by: .seconds(30))
+        clock.advance(by: .seconds(3))
         #expect(await cards.next() == [])
     }
 

@@ -24,6 +24,11 @@ struct LoginFaceTests {
         #expect(detail(.codex) == "Connected. If nothing comes, trust the hook in Codex.", "nobody can tell from here whether that was done")
     }
 
+    /// Said before they say yes: "allow or deny it there" is not true of all of them.
+    @Test func theOfferOfCodexSaysWhatCannotBeAnsweredHere() {
+        #expect(LinkWords.codex.note.contains("Some requests can only be answered in Codex") && !LinkWords.claude.note.contains("only be answered"))
+    }
+
     @Test func oneThatIsConnectedInVainSaysWhy() {
         for isLately in [true, false] {
             #expect(LoginFace.Hindrance.allCases.map { detail(.codex, isLately: isLately, $0) }

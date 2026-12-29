@@ -6,6 +6,7 @@ public final class TestClock: Clock, Sendable {
     public typealias Instant = ContinuousClock.Instant
     private struct State {
         var now = ContinuousClock.now
+        var tolerances: [Duration?] = []
         var sleepers: [UUID: (Instant, CheckedContinuation<Void, any Error>)] = [:]
     }
 
@@ -20,8 +21,12 @@ public final class TestClock: Clock, Sendable {
     /// How many wait for a moment to come.
     public var sleeping: Int { state.withLock { $0.sleepers.count } }
 
+    /// By how much each wait was allowed to be late.
+    public var tolerances: [Duration?] { state.withLock { $0.tolerances } }
+
     public func sleep(until deadline: Instant, tolerance: Duration?) async throws {
         let id = UUID()
+        state.withLock { $0.tolerances.append(tolerance) }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 let isOver = state.withLock { state in

@@ -47,6 +47,6 @@ extension LinkWords {
     static let claude = LinkWords(agent: "Claude", afterwards: "In sessions you start from now on", note: "It works in sessions you start afterwards.")
     static let codex = LinkWords(
         agent: "Codex", afterwards: "Start it anew and choose to trust the hook",
-        note: "At its next start Codex asks whether to trust the new hook. It works once you do. While the notch asks, for 20 seconds at most, Codex waits with its own question."
+        note: "At its next start Codex asks whether to trust the new hook. It works once you do. While the notch asks, for 20 seconds at most, Codex waits with its own question. Some requests can only be answered in Codex; the notch then says so."
     )
 }

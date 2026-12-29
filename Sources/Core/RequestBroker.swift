@@ -22,6 +22,10 @@ public actor RequestBroker {
     private var sessions: [AgentSource: [Session]] = [:]
     private var watchers: [Int: AsyncStream<[RequestCard]>.Continuation] = [:]
     private var nextWatcher = 0
+    /// How long a card stands that tells the user to look elsewhere: it asks nothing any more, and it is in the way of what does.
+    static let aftermath = Duration.seconds(8)
+    /// What the end of a card may be late by, for macOS to do it together with other work.
+    private static let tolerance = Duration.milliseconds(100)
     public private(set) var isAccepting: Bool
     private let lifetime: Duration
     private let now: @Sendable () -> ContinuousClock.Instant
@@ -34,7 +38,7 @@ public actor RequestBroker {
         self.lifetime = lifetime
         self.isAccepting = isAccepting
         now = { clock.now }
-        sleep = { try await clock.sleep(until: $0, tolerance: nil) }
+        sleep = { try await clock.sleep(until: $0, tolerance: Self.tolerance) }
     }
 
     /// Every element is the whole list, the front card first.
@@ -73,9 +77,8 @@ public actor RequestBroker {
 
     private func admit(_ incoming: IncomingRequest, from origin: Origin?) {
         guard isAccepting, index(of: incoming.id) == nil else { return incoming.reply.release() }
-        // A notice keeps nobody waiting.
-        let stands = incoming.obstacle == nil ? min(incoming.patience ?? lifetime, lifetime) : lifetime
-        let deadline = now().advanced(by: stands)
+        // A notice keeps nobody waiting, but it stands no longer than what can be answered: by then the agent has asked by itself.
+        let deadline = now().advanced(by: min(incoming.patience ?? lifetime, lifetime))
         var sighting = SessionSighting(session: incoming.request.session, arrived: incoming.arrived)
         _ = sighting.see(sessions[incoming.request.source] ?? [])
         let kind: CardKind = incoming.obstacle.map { .notice($0) } ?? .answerable(deadline: deadline)
@@ -116,10 +119,10 @@ public actor RequestBroker {
         var ended: Set<RequestID> = []
         for index in open.indices where open[index].card.request.source == source {
             switch (open[index].sighting.see(latest), open[index].card.kind) {
-            case (.none, _): break
             case (.leftWaiting, .answerable): turnIntoNotice(index)
             // The agent asked, and the session goes on: the notice has done its work.
-            case (.leftWaiting, .notice), (.ended, _): ended.insert(open[index].card.id)
+            case (.leftWaiting, .notice), (.goesOn, .notice(.checkInAgent)), (.ended, _): ended.insert(open[index].card.id)
+            case (.none, _), (.goesOn, _): break
             }
         }
         end { ended.contains($0.card.id) }
@@ -137,7 +140,7 @@ public actor RequestBroker {
         open[index].card.kind = .notice(.checkInAgent)
         open[index].reply.release()
         open[index].expiry.cancel()
-        open[index].expiry = expiry(of: open[index].card.id, at: now().advanced(by: lifetime))
+        open[index].expiry = expiry(of: open[index].card.id, at: now().advanced(by: Self.aftermath))
         publish()
     }
 

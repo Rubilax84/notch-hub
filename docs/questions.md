@@ -12,7 +12,7 @@ Status: built, for Claude Code in a terminal, on this Mac and on a server. Tried
 
 "Leave to Claude" is on each of them. The card stands 60 s, as any other, and Claude's own dialog can be used meanwhile: whoever is first counts. After that Claude's dialog goes on by itself.
 
-What was answered in the terminal turns the card into "Check in Claude" within a second or so, as with a permission: Claude does not tell its hook, only the state of the session does.
+What was answered in the terminal turns the card into "Check in Claude" within a second or so, as with a permission, for 8 s at most: Claude does not tell its hook, only the state of the session does.
 
 ### What stays a notice
 
