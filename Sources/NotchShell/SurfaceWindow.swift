@@ -39,11 +39,7 @@ final class SurfaceWindow {
 
     func remove() {
         shrinkTimer?.cancel()
-        guard let panel else { return }
-        self.panel = nil
-        panel.ignoresMouseEvents = true
-        NSAnimationContext.runAnimationGroup { _ in panel.animator().alphaValue = 0 } completionHandler: {
-            MainActor.assumeIsolated { panel.orderOut(nil) }
-        }
+        panel?.fadeAway()
+        panel = nil
     }
 }

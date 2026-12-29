@@ -5,7 +5,14 @@ import SwiftUI
 final class NotchPanel: NSPanel {
     private let layer: ScreenLayer?
 
-    init(content: some View, layer: ScreenLayer? = .shared) {
+    convenience init(content: some View, layer: ScreenLayer? = .shared) {
+        let hosting = NSHostingView(rootView: content)
+        hosting.safeAreaRegions = [] // the notch would push the content below itself
+        hosting.sizingOptions = [] // the window decides its size, not the content
+        self.init(view: hosting, layer: layer)
+    }
+
+    init(view: NSView, layer: ScreenLayer? = .shared) {
         self.layer = layer
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 1)
@@ -18,10 +25,22 @@ final class NotchPanel: NSPanel {
         canHide = false // the hub hides to give the keyboard back, and stays seen
         becomesKeyOnlyIfNeeded = true
         animationBehavior = .none
-        let hosting = NSHostingView(rootView: content)
-        hosting.safeAreaRegions = [] // the notch would push the content below itself
-        hosting.sizingOptions = [] // the window decides its size, not the content
-        contentView = hosting
+        contentView = view
+    }
+
+    /// Nobody can click it any more, and it is gone in a moment. AppKit tells of the end of an animation only while a display is awake,
+    /// so nothing waits for that.
+    func fadeAway() {
+        ignoresMouseEvents = true
+        let time = 0.25
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = time
+            animator().alphaValue = 0
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(time))
+            orderOut(nil)
+        }
     }
 
     override func orderFrontRegardless() {
