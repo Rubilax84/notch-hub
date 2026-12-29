@@ -266,7 +266,7 @@ struct ServedServerTests {
     private func ssh(_ frames: [RemoteFrame]) throws -> SSHProgram {
         try Data(frames.compactMap(\.bytes).joined()).write(to: folder.file("frames"))
         let program = folder.file("ssh")
-        try Data("#!/bin/sh\ncat '\(folder.file("frames").path)'\n(while ! test -f '\(folder.file("more").path)'; do sleep 0.05; done; cat '\(folder.file("more").path)') &\ncat > '\(folder.file("told").path)'\n".utf8).write(to: program)
+        try Data("#!/bin/sh\ncat '\(folder.file("frames").path)'\n(while kill -0 $$ && ! test -f '\(folder.file("more").path)'; do sleep 0.05; done; cat '\(folder.file("more").path)') &\ncat > '\(folder.file("told").path)'\n".utf8).write(to: program)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)
         return SSHProgram(program: program, environment: ["PATH": "/usr/bin:/bin"])
     }
