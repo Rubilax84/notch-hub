@@ -25,7 +25,8 @@ KINDS = {
     ".png": "image/png",
 }
 # The parts keep their names when they change, so a browser has to ask each time; pictures may be a day old.
-FRESH, A_DAY = "no-cache", "public, max-age=86400"
+# Cloudflare would take a mailto: link for an address to hide and rewrite it: "no-transform" forbids that.
+FRESH, A_DAY = "no-cache, no-transform", "public, max-age=86400"
 
 
 def parts(root):

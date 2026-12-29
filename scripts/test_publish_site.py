@@ -47,15 +47,15 @@ class PublishSite(unittest.TestCase):
         host = Host()
         self.publish(host)
         self.assertEqual(host.files.keys(), {"index.html", "js/main.js", "css/hub.css", "img/a.webp"})
-        self.assertEqual(host.told[-1], ("index.html", "no-cache", "text/html; charset=utf-8"))
+        self.assertEqual(host.told[-1], ("index.html", "no-cache, no-transform", "text/html; charset=utf-8"))
 
     def test_only_pictures_are_kept_by_browsers(self):
         host = Host()
         self.publish(host)
         told = {key: rest for key, *rest in host.told}
         self.assertEqual(told["img/a.webp"], ["public, max-age=86400", "image/webp"])
-        self.assertEqual(told["js/main.js"], ["no-cache", "text/javascript; charset=utf-8"])
-        self.assertEqual(told["css/hub.css"], ["no-cache", "text/css; charset=utf-8"])
+        self.assertEqual(told["js/main.js"], ["no-cache, no-transform", "text/javascript; charset=utf-8"])
+        self.assertEqual(told["css/hub.css"], ["no-cache, no-transform", "text/css; charset=utf-8"])
 
     def test_the_page_waits_for_all_its_parts(self):
         host = Host("js/main.js")
