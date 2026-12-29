@@ -12,6 +12,8 @@ final class CodeAsker {
     private var isHeld = false
     /// How many views show it, one on each display that is open.
     private var watchers = 0
+    /// The hub was opened, and nobody was asked since.
+    private var isOpened = false
     private var steps: AsyncStream<Void>.Continuation?
     /// The one wait until somebody is to be asked again.
     private var alarm: Task<Void, Never>?
@@ -32,6 +34,12 @@ final class CodeAsker {
         steps?.yield()
         for await _ in AsyncStream(Never.self, { _ in }) {} // never says anything, and ends when it is cancelled
         watchers -= 1
+        steps?.yield()
+    }
+
+    /// The hub was opened. For this once it is as if somebody looked: with nothing to show there is nothing to look at.
+    func opened() {
+        isOpened = true
         steps?.yield()
     }
 
@@ -59,9 +67,11 @@ final class CodeAsker {
     /// Asks those whose time has come, all side by side, and sets the alarm for the next.
     private func step(hear: (CodeAnswer, CodeLogin) -> Bool, meet: ([CodeLogin]) -> Void) async {
         alarm?.cancel()
+        defer { isOpened = false }
         guard !isHeld else { return }
         let hosts = await Self.look(findHosts)
-        let due = hosts.filter { pace.due($0.login, isWatched: watchers > 0, at: now()) <= now() }
+        let isWatched = watchers > 0 || isOpened
+        let due = hosts.filter { pace.due($0.login, isWatched: isWatched, at: now()) <= now() }
         due.forEach { pace.begin($0.login, at: now()) }
         await withTaskGroup(of: (CodeLogin, CodeAnswer).self) { group in
             for host in due { group.addTask { (host.login, await host.look()) } }

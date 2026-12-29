@@ -54,6 +54,9 @@ public final class ModuleHub {
         modules.forEach(run)
     }
 
+    /// The overview is open now.
+    public func opened() { modules.forEach { $0.opened() } }
+
     /// The overview has been looked at and is closed again.
     public func seen() { shown.forEach { $0.section?.seen() } }
 

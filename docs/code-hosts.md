@@ -41,7 +41,7 @@ The newest comes first in each group, by the time that its row shows. A row: a b
 
 **Closed notch:** `warning` with the number of my requests and builds that need fixing (a failed build, a conflict, changes requested), for as long as they do and were touched in the last 14 days: it stands before agents at work, and only somebody who waits for the user stands before it. Else `news` with the number of reviews newly asked, until the hub has been open or it is over. Nothing for a build that runs or succeeds. It never opens by itself.
 
-**Empty:** no section without a host the user is signed in to, and none when there is nothing to show. That nobody is signed in is said in the settings, under Plugins. A host that does not answer, asks to wait or tells only a part is a quiet line at the end of the page, and only if it has told something before; its rows stay. The tile tells of it only when there is nothing else to tell.
+**Empty:** no section without a host the user is signed in to, and none when there is nothing to show. That nobody is signed in is said in the settings, under Plugins. A host that does not answer, asks to wait or tells only a part is a quiet line at the end of the page, and only if it has told something before; its rows stay. So is a login that has told something and is signed out now ("GitHub: signed out"); its rows go, for nobody can say whether they are still so. The tile tells of these only when there is nothing else to tell, and of a part only when that login has told all of it before: where a company does not let the program see its projects it is so at every asking, and no news.
 
 **Left out of the first version:** merging, approving, starting a build again. They change something for other people and need a design of their own.
 
@@ -98,6 +98,7 @@ flowchart TD
 - **While closed**, unlike other modules, it has to ask, or it could not tell of a failure: every 5 minutes, and every minute while a build of mine from the last two hours runs. Between askings there is one wait and no timer.
 - **Not while the display sleeps or there is no network.** On waking it asks at once, but never twice within a minute.
 - After a refusal that login waits as long as the host says, a day at most, 15 minutes if it does not say, whoever looks. The others go on. Where nobody is signed in, it asks once an hour.
+- **To open the hub** asks each login that was asked a minute ago or more, also where there is no tile to look at: so whoever signs in again sees it at the next opening. That costs one program for each login, and a minute at least lies between two.
 - One asking at a time, the logins side by side; each program has 15 seconds.
 
 Measured on 2026-12-27, from an ordinary network:

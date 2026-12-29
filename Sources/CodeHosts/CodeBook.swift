@@ -17,6 +17,11 @@ public struct CodeBook: Sendable {
         )
     }
 
+    /// It cannot say any more how it stands with what it has told. It goes on being known, and what it tells next is not new.
+    public mutating func empty(_ login: CodeLogin) {
+        if reports[login] != nil { reports[login] = CodeReport(mine: nil, asked: nil, builds: nil) }
+    }
+
     public mutating func forget(_ login: CodeLogin) { reports[login] = nil }
 
     /// Those that have told something.

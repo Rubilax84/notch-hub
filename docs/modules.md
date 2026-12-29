@@ -69,7 +69,7 @@ The store calls `changes.tell()` after every change of what the hub can see. For
 - **Work only while it is seen** (a sample each second, a question over the network) goes into `.task` of the tile and of the page: it starts when they are shown and is cancelled when they are gone. From one to the other both are there for a moment, so count who looks, as `LoadStore` does. `run` is for what must be known while it is closed, and for work that may outlast the open hub: then `.task` only asks for it, and `run` does it.
 - **The hub can be open on several displays at once**, and each has its own `.task`: they share one piece of work.
 - **A glance that can grow old** takes itself back at the right moment; nobody else will.
-- **Is there anything to show?** A view that is not shown cannot find out. `tiles` answers from what the store knows; the store looks when `run` starts.
+- **Is there anything to show?** A view that is not shown cannot find out. `tiles` answers from what the store knows; the store looks when `run` starts, and, where that is worth it, at each opening of the hub: `opened` is told to every module, also to one without a tile.
 - **Starting a program** of an agent makes a process that the list of sessions leaves out by itself, as long as the hub is its ancestor.
 - **A time beside a word** is the time of what the word says. Where the source does not tell it, name what it is ("Updated 5 min. ago") or leave it out.
 - **A page that can grow long** makes only the rows in sight (`LazyVStack`) and gives the list its height, as `SessionPage` does: a thousand rows made at once took 10 s, now 0.05 s.

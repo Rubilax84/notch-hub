@@ -10,19 +10,18 @@ public final class CodeStore {
     /// In groups, with the most urgent and the counts.
     private(set) var list = CodeList()
     private(set) var tidings = CodeTidings()
-    /// What did not work with those that have told something before.
-    private(set) var troubles: [CodeLogin: CodeTrouble] = [:]
+    private var watch = CodeTroubles()
     /// There are rows of more than one host.
     private(set) var hasSeveralHosts = false
     /// As far as anybody was asked: before the first round it is not known.
     private(set) var isNobodySignedIn = false
 
+    /// What did not work with those that have told something before.
+    var troubles: [CodeLogin: CodeTrouble] { watch.all }
     /// `nil` when there is nothing to show.
-    var summary: CodeSummary? { CodeSummary(list, troubles: troubles) }
+    var summary: CodeSummary? { CodeSummary(list, troubles: watch.new) }
 
     @ObservationIgnored private var book = CodeBook()
-    /// Those that have said so when they were last asked.
-    @ObservationIgnored private var signedOut: Set<CodeLogin> = []
     @ObservationIgnored private let asker: CodeAsker
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let onChange: () -> Void
@@ -41,6 +40,9 @@ public final class CodeStore {
     /// Somebody looks, until this is cancelled.
     func watch() async { await asker.watch() }
 
+    /// The hub was opened, whether there is anything of this in it or not.
+    func opened() { asker.opened() }
+
     /// Works until it is cancelled.
     public func follow() async { await asker.follow(hear: { hear($0, from: $1) }, meet: { keep(only: $0) }) }
 
@@ -51,32 +53,31 @@ public final class CodeStore {
 
     /// Tells whether the user waits for a build there.
     private func hear(_ answer: CodeAnswer, from login: CodeLogin) -> Bool {
-        if answer == .signedOut { signedOut.insert(login) } else { signedOut.remove(login) }
         switch answer {
         case .told(let report):
             let isOld = !book.knowsAll(of: login)
             book.hear(report, from: login)
             tidings.hear(book.items(of: login, at: now()), of: book.items(at: now()), isOld: isOld)
-        case .signedOut: forget(login)
+        case .signedOut:
+            book.empty(login)
+            tidings.settle(book.items(at: now()))
         case .refused, .silent: break
         }
         // One that never told anything may not be in use at all, so nothing complains of it.
-        troubles[login] = book.logins.contains(login) ? CodeTrouble(answer) : nil
+        watch.hear(answer, from: login, isKnown: book.logins.contains(login))
         show()
         return book.isBuilding(for: login, at: now())
     }
 
     /// A login that is not there any more takes its rows along.
     private func keep(only logins: [CodeLogin]) {
-        book.logins.subtracting(logins).forEach(forget)
-        isNobodySignedIn = signedOut.isSuperset(of: logins)
-        show()
-    }
-
-    private func forget(_ login: CodeLogin) {
-        book.forget(login)
-        troubles[login] = nil
+        for login in book.logins.subtracting(logins) {
+            book.forget(login)
+            watch.forget(login)
+        }
         tidings.settle(book.items(at: now()))
+        isNobodySignedIn = watch.signedOut.isSuperset(of: logins)
+        show()
     }
 
     private func show() {
@@ -85,22 +86,5 @@ public final class CodeStore {
             hasSeveralHosts = Set(book.logins.map(\.host)).count > 1
         }
         onChange()
-    }
-}
-
-/// Why something may be missing from the list.
-enum CodeTrouble: Equatable {
-    case silent, refused, partial
-
-    /// `nil` when nothing is.
-    init?(_ answer: CodeAnswer) {
-        switch answer {
-        case .told(let report):
-            guard report.isPartial else { return nil }
-            self = report.refusal == nil ? .partial : .refused
-        case .signedOut: return nil
-        case .refused: self = .refused
-        case .silent: self = .silent
-        }
     }
 }

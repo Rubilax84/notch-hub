@@ -12,7 +12,7 @@ extension HubModule {
             section: ModuleSection(tiles: { ModuleTile.code(store).map { [$0] } ?? [] }, seen: { store.markSeen() }) { dismiss in
                 CodePage(store: store) { link in if open(link.url) { dismiss() } }
             },
-            lack: { store.isNobodySignedIn ? needs : nil }
+            opened: { store.opened() }, lack: { store.isNobodySignedIn ? needs : nil }
         )
     }
 }

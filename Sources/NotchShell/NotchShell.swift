@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 public final class NotchShell<Content: View> {
     private let commands: [MenuCommand]
+    private let onOpen: () -> Void
     private let onClose: () -> Void
     private let onRoom: (Bool) -> Void
     private var hasRoom = false
@@ -18,21 +19,22 @@ public final class NotchShell<Content: View> {
     private var observers: [any NSObjectProtocol] = []
     private var clickMonitors: [Any] = []
 
-    /// `commands` stand in the menu of the hub. `onRoom` tells whether any display could show it now; until it does, none can. `onClose` tells that the user has looked at the overview and it is closed again.
+    /// `commands` stand in the menu of the hub. `onRoom` tells whether any display could show it now; until it does, none can. `onOpen` tells that the user has opened the overview on a display, and `onClose` tells that they have looked at it and it is closed again.
     public convenience init(
-        signal: HubSignal, commands: [MenuCommand] = [], onRoom: @escaping (Bool) -> Void = { _ in }, onClose: @escaping () -> Void,
+        signal: HubSignal, commands: [MenuCommand] = [], onRoom: @escaping (Bool) -> Void = { _ in }, onOpen: @escaping () -> Void = {}, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
-        self.init(signal: signal, commands: commands, surroundings: Surroundings(), onRoom: onRoom, onClose: onClose, content: content)
+        self.init(signal: signal, commands: commands, surroundings: Surroundings(), onRoom: onRoom, onOpen: onOpen, onClose: onClose, content: content)
     }
 
     init(
-        signal: HubSignal, commands: [MenuCommand] = [], surroundings: Surroundings, onRoom: @escaping (Bool) -> Void = { _ in }, onClose: @escaping () -> Void,
+        signal: HubSignal, commands: [MenuCommand] = [], surroundings: Surroundings, onRoom: @escaping (Bool) -> Void = { _ in }, onOpen: @escaping () -> Void = {}, onClose: @escaping () -> Void,
         @ViewBuilder content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     ) {
         self.signal = signal
         self.commands = commands
         self.surroundings = surroundings
+        self.onOpen = onOpen
         self.onClose = onClose
         self.onRoom = onRoom
         self.content = content
@@ -68,6 +70,7 @@ public final class NotchShell<Content: View> {
     func displaysChanged(areAwake: Bool) { surfaces.values.forEach { $0.model.isAwake = areAwake } }
 
     private func modeChanged(from old: NotchMode, to new: NotchMode) {
+        if old.overview == .closed, new.overview != .closed { onOpen() }
         if old.overview != .closed, new.overview == .closed { onClose() }
         if !new.isOpen { arrange() }
     }

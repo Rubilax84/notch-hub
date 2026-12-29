@@ -69,7 +69,8 @@ struct CodeNotes {
             return switch trouble {
             case .silent: "\(name) does not answer"
             case .refused: "\(name) asks to wait before asking again"
-            case .partial: "\(name) told only a part"
+            case .partial, .neverWhole: "\(name) told only a part"
+            case .signedOut: "\(name): signed out"
             }
         }.sorted()
     }

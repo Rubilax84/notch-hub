@@ -1,6 +1,7 @@
 @testable import CodeFeature
 @testable import CodeHosts
 import Foundation
+@testable import HubKit
 import Testing
 import TestSupport
 
@@ -144,14 +145,15 @@ struct CodeStoreTests {
         #expect(host.asked == 5, "though it has told something, it is left in peace")
         host.say(mine: nil)
         await pass(600, desk)
-        #expect(desk.store.troubles == [host.login: .partial] && desk.store.list.rest.count == 2)
+        #expect(desk.store.troubles == [host.login: .partial] && desk.store.list.rest.count == 2, "it was whole before")
         host.say(mine: [])
         await pass(300, desk)
         #expect(desk.store.troubles.isEmpty && desk.store.list.rest.count == 1)
         await desk.stop()
     }
 
-    @Test func whoeverSignsOutIsGoneAndAskedAgainInAnHour() async {
+    /// A login that ran out is not "all is well". What it had told may be over, so it goes.
+    @Test func whoeverSignsOutSaysSoAndIsAskedAgainInAnHour() async {
         host.say(mine: [CodeDesk.item(1)])
         let desk = await start()
         host.say(.silent)
@@ -159,7 +161,88 @@ struct CodeStoreTests {
         #expect(desk.store.troubles.count == 1)
         host.say(.signedOut)
         await pass(300, desk)
-        #expect(desk.store.list.isEmpty && desk.store.troubles.isEmpty && desk.waited.last == 3600)
+        #expect(desk.store.list.isEmpty && desk.store.troubles == [host.login: .signedOut] && desk.waited.last == 3600)
+        #expect(desk.store.summary?.spoken(at: desk.now) == "Code, GitHub: signed out")
+        host.say(mine: [CodeDesk.item(1)], asked: [CodeDesk.item(2, role: .reviewer)])
+        await pass(3600, desk)
+        #expect(desk.store.troubles.isEmpty && desk.store.list.rows.count == 2 && desk.store.tidings.reviews.isEmpty, "what was asked meanwhile is no news: it may have been there before")
+        host.say(.signedOut)
+        await pass(300, desk)
+        desk.setHosts()
+        await pass(3600, desk)
+        #expect(desk.store.troubles.isEmpty, "a login that is not there any more complains of nothing")
+        await desk.stop()
+    }
+
+    @Test func oneThatWasNeverSignedInSaysNothing() async {
+        host.say(.signedOut)
+        let desk = await start()
+        #expect(desk.store.troubles.isEmpty && desk.store.summary == nil)
+        await desk.stop()
+    }
+
+    /// There may be no tile to look at, so the opening itself has them asked.
+    @Test func toOpenTheHubAsksAgainButNotTwiceInAMinute() async {
+        host.say(.signedOut)
+        let desk = await start()
+        #expect(desk.waited == [3600] && host.asked == 1)
+        desk.now += 59
+        desk.module.opened()
+        await pause()
+        #expect(host.asked == 1 && desk.waited.last == 3541, "nor later by itself")
+        desk.now += 1
+        host.say(mine: [CodeDesk.item(1)])
+        desk.module.opened()
+        #expect(await eventually { host.asked == 2 && desk.store.list.rows.count == 1 && desk.waited.last == 300 })
+        desk.now += 60
+        desk.news.say(.hold)
+        await pause()
+        desk.module.opened()
+        await pause()
+        #expect(host.asked == 2, "nobody can be reached")
+        await desk.stop()
+    }
+
+    /// Closed again, the hub asks as seldom as before.
+    @Test func anOpeningCountsOnlyOnce() async {
+        lab.say(.signedOut)
+        let desk = await start(host, lab)
+        desk.now += 59
+        desk.module.opened()
+        #expect(await eventually { desk.waited.last == 241 })
+        await pass(241, desk)
+        #expect(host.asked == 2 && lab.asked == 1)
+        await desk.stop()
+    }
+
+    @Test func aLookThatIsRefusedIsRefusedToWhoeverOpensTheHub() async {
+        host.say(.refused(until: CodeDesk.start + 1000))
+        let desk = await start()
+        desk.now += 100
+        desk.module.opened()
+        await pause()
+        #expect(host.asked == 1)
+        await desk.stop()
+    }
+
+    /// Where a company wants its own sign-in it is so at each asking: nobody can do anything about it from here.
+    @Test func aPartThatWasNeverToldIsOnlyALineOnThePage() async {
+        let part = CodeAnswer.told(CodeReport(mine: [], asked: [], builds: [], isPartial: true)), whole = CodeAnswer.told(CodeReport(mine: [], asked: [], builds: []))
+        host.say(part)
+        let desk = await start()
+        await pass(300, desk)
+        #expect(desk.store.troubles == [host.login: .neverWhole] && desk.store.summary == nil)
+        #expect(CodeNotes(desk.store.troubles).lines == ["GitHub told only a part"])
+        host.say(whole)
+        await pass(300, desk)
+        host.say(part)
+        await pass(300, desk)
+        #expect(desk.store.troubles == [host.login: .partial] && desk.store.summary?.spoken(at: desk.now) == "Code, GitHub told only a part")
+        desk.setHosts()
+        await pass(300, desk)
+        desk.setHosts(host)
+        await pass(3600, desk)
+        #expect(desk.store.troubles == [host.login: .neverWhole], "one that comes again begins anew")
         await desk.stop()
     }
 

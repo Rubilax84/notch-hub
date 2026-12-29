@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.mainMenu = MainMenu.make(update: updates.map { updates in { updates.check() } }) { settings.show() }
         let shell = NotchShell(
             signal: hub.signal, commands: [MenuCommand("Settings…") { settings.show() }],
-            onRoom: { [engine] in engine.gate.set(.shown, $0) }, onClose: { hub.seen() }
+            onRoom: { [engine] in engine.gate.set(.shown, $0) }, onOpen: { hub.opened() }, onClose: { hub.seen() }
         ) { page, dismiss in
             HubView(hub: hub, page: page, dismiss: dismiss)
         }

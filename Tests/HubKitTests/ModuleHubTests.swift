@@ -16,13 +16,13 @@ private final class Fake {
         get { tiles.isEmpty }
         set { tiles = newValue ? [] : [.plain("tile")] }
     }
-    private(set) var seen = 0, runs = 0
+    private(set) var seen = 0, runs = 0, opened = 0
 
     func module(_ id: String) -> HubModule {
         HubModule(
             id: .init(id), name: id.capitalized, changes: changes, run: { self.runs += 1 }, glance: { self.glance },
             section: ModuleSection(tiles: { self.tiles }, seen: { self.seen += 1 }) { _ in Text("Page of \(id)") },
-            attention: ModuleAttention(current: { self.attention }) { _ in Text(id) }
+            attention: ModuleAttention(current: { self.attention }) { _ in Text(id) }, opened: { self.opened += 1 }
         )
     }
 
@@ -183,6 +183,8 @@ struct ModuleHubTests {
         first.set { $0.isEmpty = false }
         hub.seen()
         #expect(first.seen == 1 && second.seen == 0)
+        hub.opened()
+        #expect(first.opened == 1 && second.opened == 1, "also the one with nothing in it: it may have something once it has looked")
     }
 }
 

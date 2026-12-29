@@ -241,7 +241,8 @@ struct HubVisit { let display: CGDirectDisplayID }
 
 // HubKit. A part a module does not have is nil.
 struct HubModule { let id: ID; let name: String; let changes: ModuleChanges; let run: () async -> Void
-  let glance: () -> Glance?; let section: ModuleSection?; let attention: ModuleAttention? }
+  let glance: () -> Glance?; let section: ModuleSection?; let attention: ModuleAttention?
+  let opened: () -> Void } // somebody has opened the hub, also where this module has no tile
 struct ModuleSection { let tiles: () -> [ModuleTile]; let seen: () -> Void; let page: ((_ dismiss: () -> Void) -> AnyView)? }
 struct ModuleTile { let id: String; let width: Width; let tint: Tint; let opensPage: Bool; let label: () -> String; let content: (_ dismiss: () -> Void) -> AnyView }
 struct ModuleAttention { let current: () -> Attention?; let content: (_ dismiss: () -> Void) -> AnyView }

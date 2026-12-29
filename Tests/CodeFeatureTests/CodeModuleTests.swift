@@ -30,7 +30,7 @@ struct CodeModuleTests {
 
         let answers: [(CodeAnswer, isEmpty: Bool)] = [
             (.told(CodeReport(mine: [], asked: [], builds: [])), true), (.signedOut, true), (.silent, true), (.refused(until: nil), true),
-            (.told(CodeReport(mine: [CodeDesk.item(1)], asked: [], builds: [])), false), (.told(CodeReport(mine: nil, asked: [], builds: [])), false),
+            (.told(CodeReport(mine: [CodeDesk.item(1)], asked: [], builds: [])), false), (.told(CodeReport(mine: nil, asked: [], builds: [])), true),
             (.told(CodeReport(mine: [CodeDesk.item(1, "x", .failed)], asked: [CodeDesk.item(2, role: .reviewer)], builds: [CodeDesk.branch(.running)])), false),
         ]
         for (answer, expected) in answers {
@@ -321,9 +321,9 @@ struct CodeWordsTests {
 
     @Test func notesNameTheLogin() {
         let lines = CodeNotes([
-            CodeLogin(host: "GitLab"): .silent, CodeLogin(host: "GitHub", profile: "work"): .refused, CodeLogin(host: "GitHub"): .partial,
+            CodeLogin(host: "GitLab"): .silent, CodeLogin(host: "GitHub", profile: "work"): .refused, CodeLogin(host: "GitHub"): .partial, CodeLogin(host: "GitLab", profile: "old"): .signedOut,
         ]).lines
-        #expect(lines == ["GitHub (work) asks to wait before asking again", "GitHub told only a part", "GitLab does not answer"])
+        #expect(lines == ["GitHub (work) asks to wait before asking again", "GitHub told only a part", "GitLab (old): signed out", "GitLab does not answer"])
         #expect(CodeNotes([:]).lines.isEmpty)
     }
 }

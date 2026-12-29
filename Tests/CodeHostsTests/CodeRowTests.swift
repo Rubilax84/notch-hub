@@ -179,6 +179,15 @@ struct CodeBookTests {
         #expect(book.rows(at: start).isEmpty && book.logins == [hub])
     }
 
+    @Test func oneThatIsSignedOutIsKnownAndHasNothing() {
+        var book = CodeBook()
+        book.empty(hub)
+        #expect(book.logins.isEmpty, "it has never told anything")
+        book.hear(report(mine: [request(1)]), from: hub)
+        book.empty(hub)
+        #expect(book.logins == [hub] && book.rows(at: start).isEmpty && !book.knowsAll(of: hub))
+    }
+
     @Test func aReportWithoutAPartIsPartial() {
         #expect(!report().isPartial && report(mine: nil).isPartial && report(asked: nil).isPartial && report(builds: nil).isPartial)
         #expect(CodeReport(mine: [], asked: [], builds: [], isPartial: true).isPartial)

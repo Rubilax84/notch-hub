@@ -437,7 +437,7 @@ struct NotchShellTests {
         var screens: [Screen]
         var pointer: CGPoint
         var spoken: [String] = []
-        var closes = 0
+        var opens = 0, closes = 0
         init(_ screens: [Screen], pointer: CGPoint) { (self.screens, self.pointer) = (screens, pointer) }
     }
 
@@ -447,7 +447,7 @@ struct NotchShellTests {
 
     private func shell(_ world: World, _ signal: HubSignal = quiet) -> NotchShell<Text> {
         let surroundings = Surroundings(screens: { world.screens }, pointer: { world.pointer }, announce: { world.spoken.append($0) })
-        let shell = NotchShell(signal: signal, surroundings: surroundings, onClose: { world.closes += 1 }) { page, _ in Text(page == .attention ? "attention" : "overview") }
+        let shell = NotchShell(signal: signal, surroundings: surroundings, onOpen: { world.opens += 1 }, onClose: { world.closes += 1 }) { page, _ in Text(page == .attention ? "attention" : "overview") }
         shell.arrange()
         return shell
     }
@@ -468,7 +468,7 @@ struct NotchShellTests {
         #expect(modes(shell) == [1: .collapsed, 2: called])
         shell.show(quiet)
         #expect(modes(shell) == [1: .collapsed])
-        #expect(world.closes == 0) // nobody has looked at the overview
+        #expect(world.closes == 0 && world.opens == 0) // nobody has looked at the overview
     }
 
     @Test func tellsWhenThereIsRoomForItAndWhenThereIsNoMore() {
@@ -574,9 +574,9 @@ struct NotchShellTests {
         shell.show(asking)
         #expect(shell.surfaces[1]?.model.mode.page == .attention)
         shell.show(quiet)
-        #expect(modes(shell)[1] == .pinned && world.closes == 0)
+        #expect(modes(shell)[1] == .pinned && world.opens == 1 && world.closes == 0)
         shell.surfaces[1]?.handle(.dismissed)
-        #expect(modes(shell)[1] == .collapsed && world.closes == 1)
+        #expect(modes(shell)[1] == .collapsed && world.opens == 1 && world.closes == 1)
     }
 
     @Test func anOpenOverviewStaysOnItsDisplayWhenAttentionLeavesIt() {
