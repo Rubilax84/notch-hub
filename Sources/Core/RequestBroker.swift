@@ -87,17 +87,17 @@ public actor RequestBroker {
         publish()
     }
 
-    public func decide(_ id: RequestID, _ decision: Decision) async -> Delivery {
+    public func decide(_ id: RequestID, _ answer: Answer) async -> Delivery {
         guard let index = index(of: id), case .answerable(let deadline) = open[index].card.kind else { return .gone }
-        // The timer may be late, after a sleep of the Mac for one.
-        guard now() < deadline else {
+        // The timer may be late, after a sleep of the Mac for one. An answer to something else is none: the agent's own window decides.
+        guard now() < deadline, answer.fits(open[index].card.request.ask) else {
             end { $0.card.id == id }
             return .gone
         }
         let entry = open.remove(at: index)
         entry.expiry.cancel()
         publish()
-        return await entry.reply.send(decision)
+        return await entry.reply.send(answer)
     }
 
     /// Takes the card away and lets the agent's own window decide.

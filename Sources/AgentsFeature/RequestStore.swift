@@ -7,6 +7,10 @@ import SwiftUI
 /// What a button of a card does.
 enum CardAction {
     case allow, deny
+    case approvePlan, keepPlanning
+    /// An option of the question on that page. Where nothing else is asked it is the answer.
+    case mark(Int, page: Int)
+    case next, back, send
     /// Takes the card away; the agent's own window decides.
     case leave
     /// Shows the session. The card goes when that has worked.
@@ -21,8 +25,9 @@ public final class RequestStore {
 
     public private(set) var front: CardFace?
     public private(set) var count = 0
-    /// The end of the front card's text has been on the screen: before that there is no allowing it.
-    private(set) var isRead = false
+    /// What the user has read of the front card and marked on it. `nil` without one.
+    private(set) var progress: CardProgress?
+    var isRead: Bool { progress?.isRead == true }
 
     @ObservationIgnored private var queue = CardQueue()
     @ObservationIgnored private var gate = ClickGate<RequestID>()
@@ -58,8 +63,9 @@ public final class RequestStore {
     /// The card has been laid out anew, or stands on another display.
     func moved() { gate.changed(at: now()) }
 
-    func reachedEnd(of id: RequestID) {
-        if front?.id == id, !isRead { isRead = true }
+    /// The end of the page has been on the screen.
+    func reachedEnd(of id: RequestID, page: Int = 0) {
+        if front?.id == id, page == progress?.page, !isRead { progress?.reachedEnd(of: page) }
     }
 
     func pressed(on id: RequestID) { gate.pressed(on: id, at: now()) }
@@ -68,22 +74,23 @@ public final class RequestStore {
     func click(_ action: CardAction, on id: RequestID) {
         guard gate.takesClick(on: id, at: now()), let front, front.id == id else { return }
         switch (action, front.kind) {
-        case (.allow, .request(let deadline)):
-            if isRead { answer(.allow, front, deadline) }
-        case (.deny, .request(let deadline)): answer(.deny, front, deadline)
         case (.leave, _): letGo(front)
         case (.open(let show), _): if show() { letGo(front) }
-        case (.allow, _), (.deny, _): break
+        case (_, .request(let deadline)):
+            let page = progress?.page
+            if let answer = progress?.take(action) { send(answer, front, deadline) }
+            if progress?.page != page { gate.changed(at: now()) } // another question stands under the pointer
+        case (_, .sending), (_, .notice), (_, .unconfirmed): break
         }
     }
 
     // MARK: What becomes of a card
 
-    private func answer(_ decision: Decision, _ face: CardFace, _ deadline: ContinuousClock.Instant) {
+    private func send(_ answer: Answer, _ face: CardFace, _ deadline: ContinuousClock.Instant) {
         queue.keep(face, as: .sending(deadline: deadline))
         refresh()
         Task {
-            switch await broker.decide(face.id, decision) {
+            switch await broker.decide(face.id, answer) {
             case .sent: drop(face.id)
             case .gone: standUnconfirmed(face, isCertain: true)
             case .uncertain: standUnconfirmed(face, isCertain: false)
@@ -114,7 +121,7 @@ public final class RequestStore {
 
     private func refresh() {
         let faces = queue.faces, next = faces.first
-        if next?.id != front?.id { isRead = false }
+        if next?.id != front?.id { progress = next.map { CardProgress($0.request.ask) } }
         if next != front { gate.changed(at: now()) }
         withAnimation(Motion.change) { (front, count) = (next, faces.count) }
         onChange()

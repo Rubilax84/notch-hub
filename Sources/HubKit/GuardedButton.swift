@@ -6,7 +6,6 @@ public struct GuardedButton: View {
     private let pressed: () -> Void
     private let pressEnded: () -> Void
     private let click: () -> Void
-    @GestureState private var isDown = false
 
     public init(_ title: String, pressed: @escaping () -> Void, pressEnded: @escaping () -> Void, click: @escaping () -> Void) {
         self.title = title
@@ -20,14 +19,31 @@ public struct GuardedButton: View {
             .buttonStyle(.glass)
             .controlSize(.large)
             .fixedSize()
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($isDown) { _, isDown, _ in
-                        if !isDown { pressed() }
-                        isDown = true
-                    }
-                    // After the button has had its turn.
-                    .onEnded { _ in Task { pressEnded() } }
-            )
+            .guarded(pressed: pressed, pressEnded: pressEnded)
+    }
+}
+
+extension View {
+    /// Has a button of any look tell when the mouse goes down on it and up again, for a `ClickGate`.
+    public func guarded(pressed: @escaping () -> Void, pressEnded: @escaping () -> Void) -> some View {
+        modifier(PressReport(pressed: pressed, pressEnded: pressEnded))
+    }
+}
+
+private struct PressReport: ViewModifier {
+    let pressed: () -> Void
+    let pressEnded: () -> Void
+    @GestureState private var isDown = false
+
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .updating($isDown) { _, isDown, _ in
+                    if !isDown { pressed() }
+                    isDown = true
+                }
+                // After the button has had its turn.
+                .onEnded { _ in Task { pressEnded() } }
+        )
     }
 }

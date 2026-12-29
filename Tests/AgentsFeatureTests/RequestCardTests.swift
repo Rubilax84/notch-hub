@@ -10,52 +10,21 @@ import TestSupport
 /// One after the other: they measure time, and what is drawn in it.
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct RequestCardTests {
-    private final class World {
-        var screens = [Screen(id: 9, frame: CGRect(x: -20000, y: -20000, width: 1512, height: 982), camera: .notch(RequestCardTests.notch))]
-    }
-    private nonisolated static let notch = CGRect(x: -19336.5, y: -19050, width: 185, height: 32)
-    private let world = World()
-    private let desk = Desk()
+    private let stage = CardStage()
+    private var desk: Desk { stage.desk }
+    private var world: CardStage.World { stage.world }
     private var screen: Screen { world.screens[0] }
     private let long = (1...60).map { "echo step \($0)" }.joined(separator: "\n")
 
-    private func shell(reduceMotion: Bool = false, open: @escaping (Session) -> Bool = { _ in true }) -> NotchShell<AnyView> {
-        let centre = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
-        let shell = desk.shell(Surroundings(screens: { [world] in world.screens }, pointer: { centre }, announce: { _ in }), reduceMotion: reduceMotion, open: open)
-        shell.arrange()
-        return shell
-    }
-
-    private func panel(_ shell: NotchShell<AnyView>, _ id: Screen.ID = 9) throws -> NotchPanel { try #require(shell.surfaces[id]?.panel) }
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(900)) }
-
-    private func end(_ shell: NotchShell<AnyView>) { shell.surfaces.values.forEach { $0.remove() } }
-
-    private func button(_ title: String, in panel: NSPanel) -> NSObject? { AccessibleTree(panel).button(title) }
-    private func isOn(_ title: String, in panel: NSPanel) -> Bool? { button(title, in: panel)?.value(forKey: "accessibilityEnabled") as? Bool }
-
-    private func mouse(_ type: NSEvent.EventType, at point: CGPoint, in panel: NSPanel) {
-        let event = NSEvent.mouseEvent(
-            with: type, location: panel.convertPoint(fromScreen: point), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1
-        )
-        event.map(panel.sendEvent)
-    }
-
-    private func middle(of title: String, in panel: NSPanel) throws -> CGPoint {
-        let element = try #require(button(title, in: panel), "no button \(title)")
-        let frame = try #require(element.value(forKey: "accessibilityFrame") as? NSValue).rectValue
-        return CGPoint(x: frame.midX, y: frame.midY)
-    }
-
-    private func click(_ title: String, in panel: NSPanel) async throws {
-        _ = await eventually { button(title, in: panel) != nil }
-        let point = try middle(of: title, in: panel)
-        mouse(.leftMouseDown, at: point, in: panel)
-        try await Task.sleep(for: .milliseconds(60))
-        mouse(.leftMouseUp, at: point, in: panel)
-        try await Task.sleep(for: .milliseconds(60))
-    }
+    private func shell(reduceMotion: Bool = false, open: @escaping (Session) -> Bool = { _ in true }) -> NotchShell<AnyView> { stage.shell(reduceMotion: reduceMotion, open: open) }
+    private func panel(_ shell: NotchShell<AnyView>, _ id: Screen.ID = 9) throws -> NotchPanel { try stage.panel(shell, id) }
+    private func settle() async throws { try await stage.settle() }
+    private func end(_ shell: NotchShell<AnyView>) { stage.end(shell) }
+    private func button(_ title: String, in panel: NSPanel) -> NSObject? { stage.button(title, in: panel) }
+    private func isOn(_ title: String, in panel: NSPanel) -> Bool? { stage.isOn(title, in: panel) }
+    private func mouse(_ type: NSEvent.EventType, at point: CGPoint, in panel: NSPanel) { stage.mouse(type, at: point, in: panel) }
+    private func middle(of title: String, in panel: NSPanel) throws -> CGPoint { try stage.middle(of: title, in: panel) }
+    private func click(_ title: String, in panel: NSPanel) async throws { try await stage.click(title, in: panel) }
 
     @Test func standsOpenUnderTheNotchAndEndsInIt() async throws {
         let shell = shell()
@@ -65,7 +34,7 @@ struct RequestCardTests {
         #expect(await eventually { SurfaceFrame(of: panel).map { $0.width > 410 && $0.height > 150 && abs($0.top - screen.frame.maxY) < 1 } == true })
         desk.pass()
         desk.press(.leave, id)
-        #expect(await eventually { SurfaceFrame(of: panel).map { $0.width < 190 && $0.height < 34 } == true && panel.frame == Self.notch.integral })
+        #expect(await eventually { SurfaceFrame(of: panel).map { $0.width < 190 && $0.height < 34 } == true && panel.frame == CardStage.notch.integral })
     }
 
     @Test(.onlyByEye) func growsOutOfTheNotchAndClosesBackIntoIt() async throws {
@@ -97,7 +66,7 @@ struct RequestCardTests {
         for (before, after) in zip(closing, closing.dropFirst()) { #expect(after.height <= before.height + 1) }
         #expect(open.width > 410 && open.height > 150)
         #expect(closing.last!.width < 190 && closing.last!.height < 34)
-        #expect(await eventually { panel.frame == Self.notch.integral })
+        #expect(await eventually { panel.frame == CardStage.notch.integral })
     }
 
     @Test func aRealClickAnswersOnce() async throws {

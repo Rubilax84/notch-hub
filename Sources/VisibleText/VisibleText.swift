@@ -7,6 +7,9 @@ extension String {
     /// The same for a name, which stands on one line: a break would hide the rest of it.
     public var visibleInLine: String { spelled(keepsLines: false) }
 
+    /// Whether each of its characters is seen, a line break and a tab counting as hidden. One that passes for another is seen all the same.
+    public var hidesNothing: Bool { unicodeScalars.allSatisfy { !$0.isHidden($0.properties.generalCategory) } }
+
     private func spelled(keepsLines: Bool) -> String {
         // Most text is done with here.
         guard !utf8.allSatisfy({ (0x20..<0x7F).contains($0) || keepsLines && ($0 == 0x0A || $0 == 0x09) }) else { return self }

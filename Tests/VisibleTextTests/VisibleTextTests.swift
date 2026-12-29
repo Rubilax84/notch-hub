@@ -87,3 +87,11 @@ struct VisibleTextTests {
         #expect("\u{430}".visibleInLine == "⟨U+0430⟩" && "\u{430} b".visibleInLine == "⟨U+0430⟩ b" && "\u{430}/що".visibleInLine == "⟨U+0430⟩/що" && "b, \u{430} що".visibleInLine == "b, ⟨U+0430⟩ що")
     }
 }
+
+struct HiddenTests {
+    /// What only passes for another character is seen, whatever it is read as.
+    @Test func tellsWhetherEachCharacterIsSeen() {
+        for text in ["", "plain", "пара 🙂 e\u{301}", "1\u{2212}2", "a\u{2013}b"] { #expect(text.hidesNothing, "\(text)") }
+        for text in ["a\nb", "a\tb", "a\u{A0}b", "\u{200B}", "a\u{202E}b", "\u{2800}", "\u{FE0F}", "\u{27E8}"] { #expect(!text.hidesNothing, "\(text.visible)") }
+    }
+}

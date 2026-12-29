@@ -53,10 +53,19 @@ final class Desk {
         _ text: String = "swift test --filter Checkout", as label: String = "command", tool: String? = "Bash", session: String? = "s", agent: String? = nil,
         profile: String? = nil, obstacle: NoticeReason? = nil, folder: String = "~/work/shop", more: [PermissionRequest.Part] = [], source: AgentSource = .test, reply: FakeReply = FakeReply()
     ) async -> RequestID {
-        let request = PermissionRequest(
+        await admit(PermissionRequest(
             source: source, sessionID: session, agentID: agent, profile: profile, folder: folder, tool: tool,
             parts: [.init(label: label, text: text)] + more
-        )
+        ), obstacle, reply)
+    }
+
+    /// Something else than leave for a tool.
+    @discardableResult
+    func ask(_ ask: Ask, folder: String = "~/work/shop", reply: FakeReply = FakeReply()) async -> RequestID {
+        await admit(PermissionRequest(source: .test, sessionID: "s", folder: folder, tool: "Asking", ask: ask), nil, reply)
+    }
+
+    private func admit(_ request: PermissionRequest, _ obstacle: NoticeReason?, _ reply: FakeReply) async -> RequestID {
         let id = RequestID()
         await broker.admit(IncomingRequest(id: id, request: request, obstacle: obstacle, reply: reply))
         return id
@@ -94,5 +103,11 @@ final class Desk {
         }
         hub.start { shell.show($0) }
         return shell
+    }
+}
+
+extension Question {
+    static func test(_ text: String = "Which color?", _ labels: [String] = ["Red", "Blue", "Green"], detail: String = "", several: Bool = false) -> Question {
+        Question(topic: "Color", text: text, options: labels.map { Option(label: $0, detail: detail) }, takesSeveral: several)
     }
 }

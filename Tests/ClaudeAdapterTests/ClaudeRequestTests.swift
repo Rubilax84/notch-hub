@@ -247,15 +247,15 @@ struct ClaudeRequestSourceTests {
     @Test(arguments: [(WriteOutcome.complete, Delivery.sent), (.partial, .uncertain), (.nothing, .gone)])
     func tellsWhatBecameOfAnAnswer(outcome: WriteOutcome, delivery: Delivery) async {
         let connection = FakeConnection(outcome)
-        #expect(await HookReplyChannel(connection: connection, dialect: ClaudeDialect()).send(.allow) == delivery)
+        #expect(await HookReplyChannel(connection: connection, wording: YesOrNo()).send(.allow) == delivery)
         #expect(connection.written.count == 1)
     }
 
     /// Word for word what Claude Code reads: an answer in other words would be no answer.
     @Test func writesADecisionAsClaudeReadsIt() throws {
-        #expect(String(decoding: HookAnswer.bytes(for: .allow), as: UTF8.self)
+        #expect(YesOrNo().bytes(for: .allow).map { String(decoding: $0, as: UTF8.self) }
             == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#)
-        #expect(String(decoding: HookAnswer.bytes(for: .deny), as: UTF8.self)
+        #expect(YesOrNo().bytes(for: .deny).map { String(decoding: $0, as: UTF8.self) }
             == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user denied this in Notch Hub."}}}"#)
     }
 }

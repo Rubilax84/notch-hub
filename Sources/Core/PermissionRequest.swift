@@ -6,7 +6,7 @@ public struct RequestID: Hashable, Sendable {
     public init(_ value: UUID = UUID()) { self.value = value }
 }
 
-/// What an agent asks leave for, as it is to be shown. What the source could not tell is `nil`.
+/// What an agent asks, and in whose name, as it is to be shown. What the source could not tell is `nil`.
 public struct PermissionRequest: Equatable, Sendable {
     /// One piece of what will run. An invisible character stands in `text` as a visible one.
     public struct Part: Equatable, Sendable {
@@ -28,12 +28,11 @@ public struct PermissionRequest: Equatable, Sendable {
     public let profile: String?
     public let folder: String?
     public let tool: String?
-    /// Together they are all that will run. The first is the main one. Empty when it cannot be shown in full.
-    public let parts: [Part]
+    public let ask: Ask
 
     public init(
         source: AgentSource, sessionID: String?, agentID: String? = nil, profile: String? = nil,
-        folder: String?, tool: String?, parts: [Part]
+        folder: String?, tool: String?, ask: Ask
     ) {
         self.source = source
         self.sessionID = sessionID
@@ -41,13 +40,22 @@ public struct PermissionRequest: Equatable, Sendable {
         self.profile = profile
         self.folder = folder
         self.tool = tool
-        self.parts = parts
+        self.ask = ask
     }
+
+    /// One for leave to use a tool.
+    public init(
+        source: AgentSource, sessionID: String?, agentID: String? = nil, profile: String? = nil,
+        folder: String?, tool: String?, parts: [Part]
+    ) {
+        self.init(source: source, sessionID: sessionID, agentID: agentID, profile: profile, folder: folder, tool: tool, ask: .leave(parts))
+    }
+
+    /// What will run, where leave for that is asked.
+    public var parts: [Part] { if case .leave(let parts) = ask { parts } else { [] } }
 
     public var session: SessionID? { sessionID.map { SessionID(source: source, value: $0) } }
 }
-
-public enum Decision: Equatable, Sendable { case allow, deny }
 
 /// What became of an answer. Never "allowed": a write does not prove that the agent applied it.
 public enum Delivery: Equatable, Sendable {
@@ -60,7 +68,7 @@ public enum Delivery: Equatable, Sendable {
 
 /// The way back to the one who asked. One for each request, used at most once.
 public protocol ReplyChannel: Sendable {
-    func send(_ decision: Decision) async -> Delivery
+    func send(_ answer: Answer) async -> Delivery
     /// Lets the asker go without an answer. Does nothing once the request is over.
     func release()
 }

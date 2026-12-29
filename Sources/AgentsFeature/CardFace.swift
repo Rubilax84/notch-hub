@@ -17,6 +17,13 @@ public struct CardFace: Identifiable, Equatable {
     /// The agent waits for a word from here.
     var isAnswerable: Bool { if case .request = kind { true } else { false } }
     public let id: RequestID
+    /// `nil` once nothing can be answered.
+    var deadline: ContinuousClock.Instant? {
+        switch kind {
+        case .request(let deadline), .sending(let deadline): deadline
+        case .notice, .unconfirmed: nil
+        }
+    }
 
     init(id: RequestID, request: PermissionRequest, kind: Kind) {
         self.id = id
@@ -46,10 +53,12 @@ extension CardFace {
     static let longestTool = 60, longestFolder: CGFloat = 160
     static let folderSize: CGFloat = 11.5
 
+    private var words: AskWords { AskWords(request.ask, tool: request.tool.flatMap { Self.isFitForTitle($0) ? $0 : nil }) }
+
     /// In the narrow place beside the camera.
     var heading: String {
         switch kind {
-        case .request, .sending: "Permission"
+        case .request, .sending: words.heading
         case .notice, .unconfirmed: agent
         }
     }
@@ -58,27 +67,31 @@ extension CardFace {
     var announcement: String {
         switch kind {
         case .request, .sending, .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient), .notice(.notAllTold):
-            "\(asker) asks for permission"
+            "\(asker) \(words.aloud)"
         case .notice(.checkInAgent), .unconfirmed: "Check in \(asker)"
         }
     }
 
     var title: String {
-        let tool = request.tool.flatMap { Self.isFitForTitle($0) ? $0 : nil }
         switch kind {
-        case .notice(.needsMoreThanYesOrNo): return "\(asker) has a question for you"
-        case .notice(.checkInAgent), .unconfirmed: return tool.map { "\(asker) asked to use \($0)" } ?? "\(asker) asked for permission"
-        default: return tool.map { "\(asker) asks to use \($0)" } ?? "\(asker) asks for permission"
+        case .notice(.needsMoreThanYesOrNo): "\(asker) has a question for you"
+        case .notice(.checkInAgent), .unconfirmed: "\(asker) \(words.past)"
+        default: "\(asker) \(words.present)"
         }
     }
 
     /// Where it will run, the whole way to it: the same command does something else in another folder.
     var folder: String? { request.folder.flatMap { SignRows($0, size: Self.folderSize).places <= Self.longestFolder ? $0 : nil } }
 
-    /// All that will run. A tool's name or a folder that there is no room for above is a part of it.
+    /// All that is to be read before a yes. A tool's name or a folder that there is no room for above is a part of it.
     var parts: [PermissionRequest.Part] {
         let tool = request.tool.flatMap { Self.isFitForTitle($0) ? nil : $0 }, folder = folder == nil ? request.folder : nil
-        return [("tool", tool), ("folder", folder)].compactMap { label, text in text.map { .init(label: label, text: $0) } } + request.parts
+        let left = [("tool", tool), ("folder", folder)].compactMap { label, text in text.map { PermissionRequest.Part(label: label, text: $0) } }
+        return switch request.ask {
+        case .leave(let parts): left + parts
+        case .plan(let plan): left + [.init(label: "plan", text: plan.text), .init(label: "file", text: plan.file)]
+        case .questions: left
+        }
     }
 
     /// A title is plain text, which can show these characters as they are and no others.

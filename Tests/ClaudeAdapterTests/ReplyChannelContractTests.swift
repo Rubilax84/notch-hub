@@ -23,7 +23,7 @@ struct ReplyChannelContractTests {
         _ = asker.write(try Frame(.request, Data("ask".utf8)).bytes)
         var events = server.events.makeAsyncIterator()
         guard case .received(let connection, _) = await events.next() else { Issue.record("no request"); return }
-        try await check(HookReplyChannel(connection: connection, dialect: ClaudeDialect()))
+        try await check(HookReplyChannel(connection: connection, wording: YesOrNo()))
     }
 
     @Test(arguments: Kind.allCases)

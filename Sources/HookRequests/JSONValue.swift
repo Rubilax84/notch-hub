@@ -1,7 +1,7 @@
 import Foundation
 
 /// Any JSON, kept as it came.
-public enum JSONValue: Encodable, Equatable {
+public enum JSONValue: Encodable, Equatable, Sendable {
     case null
     case bool(Bool)
     case number(Double)
@@ -67,12 +67,18 @@ public enum JSONValue: Encodable, Equatable {
     }
 
     public var string: String? { if case .string(let value) = self { value } else { nil } }
+    public var bool: Bool? { if case .bool(let value) = self { value } else { nil } }
+    public var array: [JSONValue]? { if case .array(let values) = self { values } else { nil } }
     public var object: [String: JSONValue]? { if case .object(let value) = self { value } else { nil } }
 
     /// The whole value, laid out for reading.
-    public var written: String? {
+    public var written: String? { encoded([.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) }
+    /// The whole value in one line, for a program.
+    public var compact: String? { encoded([.sortedKeys, .withoutEscapingSlashes]) }
+
+    private func encoded(_ formatting: JSONEncoder.OutputFormatting) -> String? {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.outputFormatting = formatting
         return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) }
     }
 }

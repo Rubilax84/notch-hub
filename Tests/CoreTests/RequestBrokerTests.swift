@@ -60,13 +60,13 @@ struct RequestBrokerTests {
         #expect(await cards().map(\.id) == [id] && !reply.isReleased)
     }
 
-    @Test(arguments: [Decision.allow, .deny], [Delivery.sent, .gone, .uncertain])
-    func passesAnAnswerOnOnceAndTellsWhatBecameOfIt(decision: Decision, delivery: Delivery) async {
+    @Test(arguments: [Answer.allow, .deny], [Delivery.sent, .gone, .uncertain])
+    func passesAnAnswerOnOnceAndTellsWhatBecameOfIt(answer: Answer, delivery: Delivery) async {
         let reply = FakeReply(delivery)
         let id = await admitted(reply)
-        #expect(await broker.decide(id, decision) == delivery)
-        #expect(await broker.decide(id, decision) == .gone) // no second try, whatever became of the first
-        #expect(reply.sent == [decision])
+        #expect(await broker.decide(id, answer) == delivery)
+        #expect(await broker.decide(id, answer) == .gone) // no second try, whatever became of the first
+        #expect(reply.sent == [answer])
         #expect(await cards().isEmpty)
         await waitUntil { clock.sleeping == 0 }
     }

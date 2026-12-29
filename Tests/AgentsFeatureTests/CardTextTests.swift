@@ -43,7 +43,7 @@ struct CardTextTests {
 
     /// The box of a card with this command in it.
     private func box(_ text: String) throws -> Drawing {
-        try Self.draw(RequestText(parts: [.init(label: "command", text: text)]) {}, width: 432)
+        try Self.draw(RequestText(parts: [.init(label: "command", text: text)], hint: "") {}, width: 432)
     }
 
     /// A comment runs nothing, and what stands on a line of its own behind it does.

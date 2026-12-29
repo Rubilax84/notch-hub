@@ -72,14 +72,14 @@ struct RequestStoreTests {
     /// The broker tells of each request by itself: that one is in front says nothing of the next.
     private func waiting(_ count: Int) async { #expect(await eventually { store.count == count }) }
 
-    @Test(arguments: [(true, Decision.allow), (false, .deny)])
-    func anAnswerGoesOutAndTheCardGoes(allows: Bool, decision: Decision) async {
+    @Test(arguments: [(true, Answer.allow), (false, .deny)])
+    func anAnswerGoesOutAndTheCardGoes(allows: Bool, answer: Answer) async {
         let reply = FakeReply(), id = await desk.ask(reply: reply)
         await ready(id)
         desk.press(allows ? .allow : .deny, id)
         guard case .sending = store.front?.kind else { Issue.record("no card while the answer is on its way"); return }
         #expect(await desk.isFront(nil))
-        #expect(reply.sent == [decision] && store.count == 0 && desk.waits.isEmpty)
+        #expect(reply.sent == [answer] && store.count == 0 && desk.waits.isEmpty)
     }
 
     @Test func nothingIsAllowedBeforeItsEndWasShown() async {

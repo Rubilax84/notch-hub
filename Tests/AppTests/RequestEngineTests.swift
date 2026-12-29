@@ -25,10 +25,10 @@ struct RequestEngineTests {
         for need in [AnsweringGate.Need.wanted, .drawn, .shown] { engine.gate.set(need, true) }
     }
 
-    private func ask(tool: String = "Bash", session: String = "s", command: String = "touch a") throws -> HelperRun {
+    private func ask(tool: String = "Bash", session: String = "s", command: String = "touch a", input: String? = nil) throws -> HelperRun {
         let helper = try HelperRun(in: scratch, requirement: ownRequirement(), environment: ["CLAUDE_CODE_ENTRYPOINT": "cli"])
         helper.send(Data("""
-            {"hook_event_name":"PermissionRequest","session_id":"\(session)","cwd":"/tmp","tool_name":"\(tool)","tool_input":{"command":"\(command)"}}
+            {"hook_event_name":"PermissionRequest","session_id":"\(session)","cwd":"/tmp","tool_name":"\(tool)","tool_input":\(input ?? #"{"command":"\#(command)"}"#)}
             """.utf8))
         return helper
     }
@@ -45,19 +45,35 @@ struct RequestEngineTests {
     }
 
     @Test(arguments: [
-        (Decision.allow, #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#),
+        (Answer.allow, #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#),
         (.deny, #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user denied this in Notch Hub."}}}"#),
     ])
-    func carriesADecisionBack(decision: Decision, printed: String) async throws {
+    func carriesADecisionBack(answer: Answer, printed: String) async throws {
         try await start()
         defer { engine.stop() }
         let helper = try ask()
         let card = try #require(await cards { !$0.isEmpty }.first)
         #expect(card.request.parts == [.init(label: "command", text: "touch a")])
-        #expect(await engine.broker.decide(card.id, decision) == .sent)
+        #expect(await engine.broker.decide(card.id, answer) == .sent)
         let result = await helper.result()
         #expect(String(decoding: result.printed, as: UTF8.self) == printed)
         #expect(result.complained.isEmpty && result.status == 0)
+    }
+
+    @Test func carriesAChoiceAndAWordToAPlanBack() async throws {
+        try await start()
+        defer { engine.stop() }
+        let asking = try ask(tool: "AskUserQuestion", input: #"{"questions":[{"question":"Which?","header":"h","options":[{"label":"a","description":""},{"label":"b","description":""}],"multiSelect":false}]}"#)
+        let question = try #require(await cards { !$0.isEmpty }.first)
+        guard case .questions(let questions) = question.request.ask else { Issue.record("no question"); return }
+        #expect(await engine.broker.decide(question.id, .chosen(try #require(Choices([[1]], of: questions)))) == .sent)
+        #expect(await String(decoding: asking.result().printed, as: UTF8.self)
+            == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow","updatedInput":{"answers":{"Which?":"b"},"questions":[{"header":"h","multiSelect":false,"options":[{"description":"","label":"a"},{"description":"","label":"b"}],"question":"Which?"}]}}}}"#)
+
+        let planning = try ask(tool: "ExitPlanMode", input: #"{"plan":"1. a","planFilePath":"/p.md"}"#)
+        let plan = try #require(await cards { !$0.isEmpty }.first)
+        #expect(await engine.broker.decide(plan.id, .keepPlanning) == .sent)
+        #expect(await planning.result().printed.contains(Data("keep planning".utf8)))
     }
 
     @Test func twoIdenticalRequestsAtOnceGetTheirOwnAnswers() async throws {

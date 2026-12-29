@@ -42,15 +42,10 @@ private struct Card: View {
         VStack(alignment: .leading, spacing: 12) {
             CardTitle(face: face, session: session)
             if let explanation = face.explanation {
-                Text(explanation)
-                    .font(.callout)
-                    .foregroundStyle(.quiet)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 6)
-                noticeButtons
-            } else {
-                RequestText(parts: face.parts) { store.reachedEnd(of: face.id) }
-                requestButtons
+                CardNote(explanation)
+                NoticeButtons(face: face, session: session, store: store, open: open)
+            } else if let progress = store.progress {
+                asked(progress)
             }
         }
         .padding(.horizontal, 14)
@@ -59,35 +54,32 @@ private struct Card: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var noticeButtons: some View {
-        HStack(spacing: 8) {
-            Spacer()
-            CardButton("Dismiss", .leave, on: face.id, store)
-            if let session, session.id.source.computer == nil { CardButton("Open Session", .open { open(session) }, on: face.id, store) }
+    @ViewBuilder private func asked(_ progress: CardProgress) -> some View {
+        switch face.request.ask {
+        case .leave:
+            RequestText(parts: face.parts, hint: "The request can be allowed when its end has been shown.") { store.reachedEnd(of: face.id) }
+            LeaveButtons(face: face, store: store)
+        case .plan:
+            RequestText(parts: face.parts, hint: "The plan can be approved when its end has been shown.") { store.reachedEnd(of: face.id) }
+            CardNote("\(face.agent) then asks before each edit.")
+            PlanButtons(face: face, store: store)
+        case .questions:
+            if let sheet = progress.sheet { QuestionCard(face: face, sheet: sheet, isRead: progress.isRead, store: store) }
         }
     }
+}
 
-    private var requestButtons: some View {
-        HStack(spacing: 8) {
-            CardButton("Leave to \(face.agent)", .leave, on: face.id, store)
-                .accessibilityHint("Takes this card away. \(face.asker) asks in its own window.")
-            TimeLeft(deadline: deadline)
-            Spacer(minLength: 0)
-            CardButton("Deny", .deny, on: face.id, store)
-            CardButton("Allow", .allow, on: face.id, store)
-                .disabled(!store.isRead)
-                .accessibilityHint(store.isRead ? "" : "Read the request to its end first")
-        }
-        .disabled(isSending)
-    }
+/// A sentence of the hub's own on a card.
+private struct CardNote: View {
+    private let words: String
+    init(_ words: String) { self.words = words }
 
-    private var isSending: Bool { if case .sending = face.kind { true } else { false } }
-
-    private var deadline: ContinuousClock.Instant? {
-        switch face.kind {
-        case .request(let deadline), .sending(let deadline): deadline
-        case .notice, .unconfirmed: nil
-        }
+    var body: some View {
+        Text(words)
+            .font(.callout)
+            .foregroundStyle(.quiet)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 6)
     }
 }
 
@@ -145,47 +137,5 @@ private struct TagStyle: LabelStyle {
             configuration.icon.imageScale(.small)
             configuration.title
         }
-    }
-}
-
-/// Changes once a second, and only while it is on the screen.
-struct TimeLeft: View {
-    let deadline: ContinuousClock.Instant?
-
-    var body: some View {
-        if let deadline {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let seconds = Self.seconds(until: deadline, from: .now)
-                Text("\(seconds) s")
-                    .monospacedDigit()
-                    .accessibilityLabel("\(seconds) seconds left")
-            }
-            .font(.subheadline)
-            .foregroundStyle(.quiet)
-            .fixedSize()
-        }
-    }
-
-    nonisolated static func seconds(until deadline: ContinuousClock.Instant, from now: ContinuousClock.Instant) -> Int {
-        max(0, Int((now.duration(to: deadline) / .seconds(1)).rounded(.up)))
-    }
-}
-
-/// A system button whose click counts only when the mouse went down on the same card.
-private struct CardButton: View {
-    let title: String
-    let action: CardAction
-    let id: RequestID
-    let store: RequestStore
-
-    init(_ title: String, _ action: CardAction, on id: RequestID, _ store: RequestStore) {
-        self.title = title
-        self.action = action
-        self.id = id
-        self.store = store
-    }
-
-    var body: some View {
-        GuardedButton(title) { store.pressed(on: id) } pressEnded: { store.pressEnded() } click: { store.click(action, on: id) }
     }
 }
