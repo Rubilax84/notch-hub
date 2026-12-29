@@ -12,7 +12,7 @@
 | Servers | [Other computers](remote-sessions.md) with Claude Code or Codex: add, how it stands with each, a switch, remove. Not there in an app that was built without the helpers |
 | Programs | [Other programs and scripts](clients.md) that have asked to show something, each with a switch |
 
-Everything is on at first, but for idle and background sessions. A session that has just ended stays in the list until the hub has been open with it. A request, and a session that waits for the user, are shown whatever is chosen for the capsule and for background sessions.
+Everything is on at first, but for idle and background sessions. A session that has finished a turn stays in the list until its result is put away. A request, and a session that waits for the user, are shown whatever is chosen for the capsule and for background sessions.
 
 ## How it is built
 
