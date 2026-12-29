@@ -130,6 +130,18 @@ struct PointerRestTests {
         #expect(log.events == [.pointerLeft, .pointerRested])
     }
 
+    @Test func theWordsMayGoWithoutAWord() async throws {
+        let pointer = make()
+        pointer.moved(isOnWords: true)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(log.events.isEmpty, "it is not inside yet")
+        pointer.moved(isInside: true)
+        pointer.moved(isInside: false)
+        pointer.moved(isInside: true)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(log.events == [.pointerRested])
+    }
+
     @Test func stoppedItSaysNothing() async throws {
         let pointer = make()
         pointer.moved(isInside: true)

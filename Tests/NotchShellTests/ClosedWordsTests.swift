@@ -87,6 +87,32 @@ struct ClosedSurfaceTests {
         #expect(log.words.count == 2 && surface.model.mode == .pinned)
     }
 
+    /// The pointer is told to the window as macOS tells it, and nobody's cursor moves.
+    @Test func overTheWordsTheHubGivesTimeForAClick() async throws {
+        let delays = SurfaceController.Delays(pointer: .init(rest: .milliseconds(20), restOnWords: .seconds(30), leave: .milliseconds(20)))
+        let surface = SurfaceController(screen: screen, surface: .notch(hole), signal: signal(), delays: delays, onChange: { _, _ in }) { _, _ in Text("Content") }
+        defer { surface.remove() }
+        let panel = try #require(surface.panel), view = try #require(panel.contentView), form = surface.model.layout.closedForm
+        try await Task.sleep(for: .milliseconds(400))
+        func event(_ x: CGFloat, enters: Bool) throws -> NSEvent {
+            let place = CGPoint(x: form.minX + x - panel.frame.minX, y: form.maxY - 40 - panel.frame.minY), now = ProcessInfo.processInfo.systemUptime
+            guard enters else {
+                return try #require(NSEvent.mouseEvent(with: .mouseMoved, location: place, modifierFlags: [], timestamp: now, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+            }
+            let area = unsafeBitCast(try #require(view.trackingAreas.first), to: Int.self)
+            return try #require(NSEvent.enterExitEvent(with: .mouseEntered, location: place, modifierFlags: [], timestamp: now, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, trackingNumber: area, userData: nil))
+        }
+        view.mouseEntered(with: try event(40, enters: true))
+        for x in [40, form.width - 40] {
+            view.mouseMoved(with: try event(x, enters: false))
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(surface.model.mode == .collapsed, "\(x)")
+        }
+        // Beside them it opens, which also tells that the pointer was heard at all.
+        view.mouseMoved(with: try event(form.width / 2 + 10, enters: false))
+        #expect(await eventually { surface.model.mode == .peeking })
+    }
+
     @Test func voiceOverHasBothWays() async throws {
         let surface = make(opensElsewhere: false)
         defer { surface.remove() }
@@ -103,8 +129,10 @@ struct ClosedSurfaceTests {
 
     /// The state stands whole at its end however long the rest is.
     @Test func onlyWhatItIsAboutIsCut() async throws {
+        let narrow = try #require(Report.notches.min { $0.gap.width < $1.gap.width })
         func state(_ title: String) async throws -> CGRect {
-            let surface = make(signal(.init(id: "n", title: title, state: "Waiting", color: .orange)))
+            let signal = signal(.init(id: "n", title: title, state: "Overloaded", color: .orange))
+            let surface = SurfaceController(screen: narrow.screen, surface: .notch(narrow.hole), signal: signal, onChange: { _, _ in }) { _, _ in Text("Content") }
             defer { surface.remove() }
             try await Task.sleep(for: .milliseconds(400))
             let form = surface.model.layout.closedForm, strip = CGRect(x: form.minX, y: form.minY + 2, width: form.width, height: 17)
@@ -112,7 +140,7 @@ struct ClosedSurfaceTests {
             return try #require(drawing.bounds(in: strip) { $0.redComponent > 0.7 && $0.blueComponent < 0.4 })
         }
         let short = try await state("A")
-        #expect(try await state(String(repeating: "Rechnungsadressen", count: 5)) == short && short.width > 35)
+        #expect(try await state(String(repeating: "Rechnungsadressen", count: 5)) == short && short.width > 60)
     }
 
     @Test func theEdgeStaysForWhatLasts() {
