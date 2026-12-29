@@ -11,7 +11,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 ## Version 1: answering from the notch (built)
 
 4. The answering engine: a request reaches the app, the answer goes back.
-5. The request card: the whole command, Allow, Deny, Leave to Claude.
+5. The request card: the whole command, Allow, Deny, Leave to Claude. [Claude's questions and plans](questions.md) have cards of their own (built).
 6. A queue and several displays: the card opens where the pointer is, and requests never replace each other.
 7. [The built-in Claude integration](integrations.md) works whether Claude is there or not, and notices it coming and going.
 8. [The frame of modules](modules.md): the hub knows a module only by its interface. Sessions are the first one.

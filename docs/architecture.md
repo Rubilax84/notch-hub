@@ -199,11 +199,13 @@ protocol RequestSource: Sendable { func events() -> AsyncStream<RequestEvent> }
 enum RequestEvent { case arrived(IncomingRequest), closed(RequestID) }
 /// One per connection. Used at most once.
 protocol ReplyChannel: Sendable {
-  func send(_ decision: Decision) async -> Delivery
+  func send(_ answer: Answer) async -> Delivery
   func release()                               // lets the hook go without an answer
 }
 
-enum Decision { case allow, deny }
+/// What is asked, and what can be said to it: docs/questions.md. An option is named by its place.
+enum Ask { case leave([Part]), questions([Question]), plan(Plan) }
+enum Answer { case allow, deny, chosen(Choices), approvePlan, keepPlanning }
 enum Delivery { case sent, gone, uncertain }   // never "allowed": a write does not prove Claude applied it
 
 enum CardKind {
@@ -214,7 +216,7 @@ enum CardKind {
 /// The only owner of open requests.
 actor RequestBroker {
   func follow(_ source: some RequestSource) async              // at its end it lets go what came by it, and nothing else
-  func decide(_ id: RequestID, _ decision: Decision) async -> Delivery
+  func decide(_ id: RequestID, _ answer: Answer) async -> Delivery   // one that does not fit what was asked is not passed on
   func leaveToAgent(_ id: RequestID)
   func releaseAll()                            // screen lock
   func setAccepting(_ isAccepting: Bool)       // shut, every request goes back at once
@@ -255,7 +257,7 @@ enum NotchModeReducer { static func reduce(_ mode: NotchMode, _ event: NotchEven
 
 1. Claude starts `notch-hook`. It checks the signature of the listening app **before** sending anything, then sends raw stdin, `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_ENTRYPOINT`, and who asks, if its command line says so (`--agent codex`): a project could set a variable.
 2. The app acknowledges (target 300 ms). No acknowledgement: the hook exits with 0 and no output.
-3. `ClaudeAdapter` decodes the request. Anything unknown, with a name twice in one JSON object (readers do not agree on which counts), without a folder, too large to show in full (over 64 KB of text, tool and folder included), from a client that step 1 has not proven, or in need of more than yes or no (`AskUserQuestion`, `ExitPlanMode`) becomes a notice.
+3. `ClaudeAdapter` decodes the request. Anything unknown, with a name twice in one JSON object (readers do not agree on which counts), without a folder, too large to show in full (over 64 KB of text, tool and folder included), or from a client that step 1 has not proven becomes a notice. A question (`AskUserQuestion`) or a plan (`ExitPlanMode`) gets a card of its own where it can be answered truly, and else a notice: [questions.md](questions.md). With the request goes the way its answers are written (`AnswerWording`).
 4. `RequestBroker` admits it under the id of its connection. Claude gives no `tool_use_id`, so session and command are never used to match an answer.
 5. On a click the broker checks the deadline and consumes the id, both before its first `await`, then writes once. No retry.
 6. The card ends on: an answer, "Leave to Claude", the deadline, a closed connection, the end of the session, sleep, screen lock. A session seen leaving `waiting` turns the card into a "Check in Claude" notice; news that began before the request came is about an earlier one and does not count. A notice ends when its session leaves `waiting`, or after the time of a card.
@@ -265,7 +267,7 @@ The deadline starts at 60 s, or at the patience of the agent where that is short
 
 ## SOLID
 
-- **S** Each target has one reason to change (the table above). Requests have one owner, the broker; `RequestStore` mirrors its snapshots and forwards clicks, `CardQueue` keeps the order, `ClickGate` decides whether a click counts.
+- **S** Each target has one reason to change (the table above). Requests have one owner, the broker; `RequestStore` mirrors its snapshots and forwards clicks, `CardQueue` keeps the order, `ClickGate` decides whether a click counts, `CardProgress` what it means.
 - **O** Another agent is a new adapter behind `SessionSource` and `RequestSource`. Another module is a new target and one line in `App`. Neither edits `Core`, `HubKit` or `NotchShell`.
 - **L** A `ReplyChannel` that cannot deliver returns `gone` or `uncertain`, it does not throw or pretend. A source that cannot tell something leaves it out, it does not guess. One contract test suite runs against the real and the fake implementation.
 - **I** The list needs only sessions, the card only requests, the shell only the signal. A module gives only the parts it has.
