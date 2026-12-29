@@ -3,7 +3,8 @@
 mod common;
 
 use common::{Server, mode};
-use notch_remote::sessions::{self, LIST_ROOM};
+use notch_remote::frame::ROOM;
+use notch_remote::sessions;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::time::{Duration, UNIX_EPOCH};
@@ -87,7 +88,7 @@ fn a_file_has_its_limit_and_the_list_has_one() {
     server.write(".claude/sessions/1.json", vec![b'a'; 1_048_577]);
     server.write(".claude/sessions/2.json", vec![b'b'; 1_048_576]);
     server.write(".claude/sessions/3.json", vec![b'c'; 100_000]); // no room beside the one before
-    server.write(".claude/sessions/4.json", vec![b'd'; LIST_ROOM - 1_048_576 - 17 - 17]);
+    server.write(".claude/sessions/4.json", vec![b'd'; ROOM - 8 - 1_048_576 - 17 - 17]);
     server.write(".claude/sessions/5.json", "");
     assert_eq!(ids(&server), [2, 4], "not even an empty one has room left");
 }
