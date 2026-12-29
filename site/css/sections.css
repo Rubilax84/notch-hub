@@ -68,6 +68,7 @@
 @media (hover: hover) { .asks button:hover { background: var(--ink); color: var(--white); } }
 .asks button:active { background: var(--orange); color: var(--ink); }
 .answers noscript { display: grid; gap: 1rem; }
+.answers noscript img { border-radius: 1.25rem; }
 @media (scripting: none) { .asks { display: none; } }
 
 /* What waits for an answer takes half of it, what is only told the other half. */
@@ -99,7 +100,7 @@
 .mac-words figure { margin-top: 1.25rem; }
 .mac-words figure img { width: 100%; aspect-ratio: 1.2; object-fit: cover; }
 .mac figcaption { padding-top: 0.875rem; }
-.plate img { width: 100%; border-radius: 0 0 1.25rem 1.25rem; }
+.plate img { width: 100%; border-radius: 1.25rem; }
 .plate figcaption { font-size: var(--body); line-height: 1.45; max-width: 30ch; }
 .plate:last-child { margin-top: 6rem; }
 .mac-buttons { display: flex; gap: 0.5rem; }
