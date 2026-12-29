@@ -31,6 +31,30 @@ struct NotchShape: Shape {
         return flare > 0 ? path.union(flares(beside: body)) : path
     }
 
+    /// Its edge as one line without the part that lies on the edge of the display: from the upper left down, along the bottom and up on the right.
+    /// Half of its length is the middle of the bottom. A capsule has it all around, from the middle of its top.
+    func contour(in rect: CGRect) -> Path {
+        var path = Path()
+        if roundsTop {
+            let radius = min(bottomRadius, rect.height / 2)
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            for (corner, next) in [
+                (CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.minX, y: rect.maxY)), (CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY)),
+                (CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.minY)), (CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.minX, y: rect.minY)),
+            ] { path.addArc(tangent1End: corner, tangent2End: next, radius: radius) }
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
+            return path
+        }
+        let body = rect.insetBy(dx: flare, dy: 0), radius = min(bottomRadius, body.width / 2, body.height)
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: body.minX, y: body.minY + flare), control: CGPoint(x: body.minX, y: body.minY))
+        path.addArc(tangent1End: CGPoint(x: body.minX, y: body.maxY), tangent2End: CGPoint(x: body.maxX, y: body.maxY), radius: radius)
+        path.addArc(tangent1End: CGPoint(x: body.maxX, y: body.maxY), tangent2End: CGPoint(x: body.maxX, y: body.minY), radius: radius)
+        path.addLine(to: CGPoint(x: body.maxX, y: body.minY + flare))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: body.maxX, y: body.minY))
+        return path
+    }
+
     /// The outward curves at the top. They reach a little into the body, or a seam would be left between them.
     private func flares(beside body: CGRect) -> Path {
         var path = Path()
