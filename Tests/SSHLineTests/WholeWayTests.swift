@@ -210,7 +210,7 @@ struct WholeWayTests {
         #expect(await printed((process, output)) == "")
         #expect(await waits { !told.withLock { $0.isEmpty } })
         #expect(told.withLock { $0.map { String(decoding: $0, as: UTF8.self) } } == [#"{"session_id":"s","error":"rate_limit"}"#])
-        #expect(TurnStop(claude: told.withLock { $0[0] }, of: source)?.cause == .tooManyRequests)
+        #expect(told.withLock { $0.first }.flatMap { TurnStop(claude: $0, of: source) }?.cause == .tooManyRequests)
         running.cancel()
         await running.value
     }
