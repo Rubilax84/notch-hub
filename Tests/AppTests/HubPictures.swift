@@ -376,7 +376,7 @@ private struct Projects: CodeHost {
     }
 }
 
-private struct DrawnGate: StartKeeper {
+struct DrawnGate: StartKeeper {
     let isAsking: Bool
     func starts() -> AsyncStream<StartEvent> {
         AsyncStream { continuation in
@@ -392,7 +392,7 @@ private struct DrawnGate: StartKeeper {
     func answer(_ id: UUID, isTrusted: Bool) async {}
 }
 
-private struct DrawnKeeper: QuarantineKeeper {
+struct DrawnKeeper: QuarantineKeeper {
     let isMoving: Bool, isHere = true
     private let told = Told()
     init(_ kind: HubPictures.Kind) { isMoving = kind == .moved }

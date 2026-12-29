@@ -6,13 +6,17 @@ import AppKit
 @testable import CodeFeature
 @testable import CodeHosts
 import Core
+@testable import HubKit
 import HubStyle
 @testable import Limits
 @testable import LimitsFeature
 @testable import LinkFeature
 import LoadCore
 @testable import LoadFeature
+@testable import NotchHub
 @testable import NotchShell
+import Quarantine
+import QuarantineFeature
 import SwiftUI
 import Testing
 import TestSupport
@@ -23,8 +27,8 @@ private let folder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"]
 /// The closed notch and the capsule with the words of every module, to look at, not a check: NOTCH_PICTURES=<folder> swift test --filter HubPictures
 @MainActor @Suite("HubPictures, closed", .serialized, .enabled(if: folder != nil))
 struct ClosedHubPictures {
-    @Test(arguments: [false, true]) func closed(isContrast: Bool) throws {
-        let all = Self.glances.map { ($0.0, HubSignal(title: "Hub", glance: $0.1, happenings: $0.2)) }
+    @Test(arguments: [false, true]) func closed(isContrast: Bool) async throws {
+        let all = (await Self.modules() + Self.glances).map { ($0.0, HubSignal(title: "Hub", glance: $0.1, happenings: $0.2)) }
         let sheet = HStack(spacing: 0) {
             ForEach([Color(white: 0.96), Color(red: 0.13, green: 0.17, blue: 0.27)], id: \.self) { ground in
                 VStack(alignment: .leading, spacing: 12) {
@@ -49,13 +53,47 @@ struct ClosedHubPictures {
         let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(view.frame.width * 2), pixelsHigh: Int(view.frame.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
         bitmap.size = view.frame.size
         view.cacheDisplay(in: view.bounds, to: bitmap)
-        try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: "\(try #require(folder))/closed\(isContrast ? "-contrast" : "").png"))
+        try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: "\(try #require(folder))/words\(isContrast ? "-contrast" : "").png"))
     }
 
     private func surface(_ surface: Surface, _ signal: HubSignal, _ isContrast: Bool) -> some View {
         let model = SurfaceModel(signal: signal, surface: surface, place: DisplayPlace(Screen(id: 9, frame: .zero)))
         let touch = SurfaceTouch(hover: { _ in }, click: {}, words: WordsTouch(hover: { _ in }, click: {}))
         return SurfaceView(model: model, commands: [], touch: touch) { _ in EmptyView() }.environment(\._colorSchemeContrast, isContrast ? .increased : .standard)
+    }
+
+    /// Those whose words come only from a module that runs.
+    private static func modules() async -> [(String, Glance?, [Happening])] {
+        struct Linker: AgentLinker {
+            func logins() async -> [AgentLogin] { [AgentLogin(id: "usual", name: nil, isLinked: false, isOutdated: false)] }
+            func absence() -> AgentAbsence { .missing }
+            func link(_ id: String) async -> Bool { true }
+            func unlink(_ id: String) async -> Bool { true }
+        }
+        struct Door: ClientDoor {
+            func serve(_ answer: @escaping @Sendable (Client, ClientMessage) async -> ClientReply) async {
+                _ = await answer(.named("shop-backup")!, .show(Activity(id: "1", title: "Backup")!, lifetime: .seconds(60)))
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+        final class Choices: ClientChoices {
+            func isAllowed(_ client: Client) -> Bool? { nil }
+            func set(_ client: Client, isAllowed: Bool) {}
+        }
+        func envai(_ kind: HubPictures.Kind) -> HubModule {
+            .quarantine(QuarantineStore(keeper: DrawnKeeper(kind)) {}, starts: StartStore(keeper: DrawnGate(isAsking: kind == .stopped)) {}, changes: ModuleChanges()) { _ in }
+        }
+        var all: [(String, Glance?, [Happening])] = []
+        for (name, module) in [
+            ("quarantine", envai(.moved)), ("trust", envai(.stopped)), ("new program", HubModule.activities(ActivityStore(door: Door(), choices: Choices()) {}, changes: ModuleChanges())),
+            ("connect", .link(LinkStore(Linker()), .claude, isWanted: { true }, isRefused: { false }) {}),
+        ] {
+            let run = Task { await module.run() }
+            #expect(await eventually { module.glance() != nil }, "\(name)")
+            all.append((name, module.glance(), module.happenings()))
+            run.cancel()
+        }
+        return all
     }
 
     private static var glances: [(String, Glance?, [Happening])] {
