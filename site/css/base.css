@@ -1,0 +1,92 @@
+/* The page round the notch: a picture book on pale paper, in the inks of the product. */
+:root {
+  --paper: #eef1ee;
+  --paper-low: #dde3df;
+  --ink: #0b0d10;
+  --quiet: #434b48;
+  --white: #ffffff;
+  --night: #101a24;
+  --orange: #ff9f2e;
+  --red: #ff5a55;
+  --green: #32d974;
+  --lilac: #cfa8ff;
+  --yellow: #ffd426;
+  --sky: #8cc4ff;
+
+  --display: clamp(2.125rem, 5.55vw, 6.25rem);
+  --heading: clamp(2.125rem, 3.9vw, 4.25rem);
+  --lead: clamp(1.125rem, 1.5vw, 1.5rem);
+  --body: clamp(1.0625rem, 1.2vw, 1.25rem);
+  --small: 0.9375rem;
+
+  --margin: clamp(1.25rem, 2.3vw, 2.75rem);
+  --gutter: clamp(1rem, 1.6vw, 2rem);
+  --apart: clamp(5rem, 10vw, 10rem);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --face: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html { overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 4rem; }
+body { background: var(--paper); color: var(--ink); font: 400 var(--body)/1.5 var(--face); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.18em; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; text-align: inherit; }
+ul, ol { padding: 0; list-style: none; }
+h1, h2, h3 { font-weight: 700; text-wrap: balance; }
+h2 { font-size: var(--heading); line-height: 1.02; letter-spacing: -0.035em; }
+h3 { font-size: var(--lead); line-height: 1.2; letter-spacing: -0.015em; }
+p { text-wrap: pretty; }
+[hidden] { display: none !important; }
+::selection { background: var(--orange); color: var(--ink); }
+
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--white); }
+
+.sprite { position: absolute; width: 0; height: 0; }
+.icon { width: 1em; height: 1em; display: block; flex: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: var(--margin); top: -10rem; z-index: 60; background: var(--ink); color: var(--white); padding: 0.75rem 1.25rem; border-radius: 99px; }
+.skip:focus { top: 3.5rem; }
+.small { font-size: var(--small); line-height: 1.45; }
+.lead { font-size: var(--lead); line-height: 1.4; }
+
+/* Whoever has a Mac is offered the app, whoever reads on a phone the link to it. */
+.for-phone, .button.for-phone { display: none; }
+@media (hover: none) and (pointer: coarse), (max-width: 640px) {
+  .for-mac { display: none !important; }
+  .for-phone { display: revert; }
+  .button.for-phone { display: inline-flex; }
+}
+/* What only works with a script is there only with one. */
+@media (scripting: none) { .scripted { display: none !important; } }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0.625rem 1.5rem; border-radius: 99px;
+  background: var(--orange); color: var(--ink); font-weight: 600; font-size: var(--body); line-height: 1.2; text-decoration: none; text-align: center;
+  transition: background-color 180ms ease, color 180ms ease, transform 140ms var(--ease-out);
+}
+.button-ink { background: var(--ink); color: var(--white); }
+.button-paper { background: var(--white); color: var(--ink); }
+.button:active { transform: scale(0.97); }
+@media (hover: hover) {
+  .button:hover { background: var(--ink); color: var(--white); }
+  .button-ink:hover, .button-paper:hover { background: var(--orange); color: var(--ink); }
+  .code-card .button:hover { background: var(--white); color: var(--ink); }
+}
+
+figure { position: relative; overflow: clip; }
+figcaption, .label { font-size: var(--small); line-height: 1.4; }
+
+/* Parts of a section come one after the other. Without a script, or with less motion, they are simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  .moves .enters { opacity: 0; transform: translateY(24px); }
+  .moves .enters.is-in { opacity: 1; transform: none; transition: opacity 700ms var(--ease-expo), transform 900ms var(--ease-expo); transition-delay: calc(var(--turn, 0) * 80ms); }
+  .moves .opens { clip-path: inset(12% 0 0 0); }
+  .moves .opens img { transform: scale(1.06); }
+  .moves .opens.is-in { clip-path: inset(0); transition: clip-path 1200ms var(--ease-expo); }
+  .moves .opens.is-in img { transform: none; transition: transform 1600ms var(--ease-expo); }
+}

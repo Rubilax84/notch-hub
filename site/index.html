@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notch Hub: your coding agents in the notch of your MacBook</title>
+<meta name="description" content="A free Mac app for people who run Claude Code, Codex or Antigravity. The notch says when an agent needs you, and you answer right there. macOS 26, Apple silicon, open source.">
+<link rel="canonical" href="https://notch.layerflow3d.com/">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://notch.layerflow3d.com/">
+<meta property="og:title" content="Notch Hub: keep reading, the notch calls you">
+<meta property="og:description" content="Your coding agents in the notch of your MacBook. It says when one needs you, and you answer right there. Free and open source.">
+<meta property="og:image" content="https://notch.layerflow3d.com/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A black notch glowing orange over a painting of a girl who reads in the grass">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preload" as="image" type="image/webp" href="img/new-novel-1880.webp" imagesrcset="img/new-novel-1100.webp 1100w, img/new-novel-1880.webp 1880w" imagesizes="(max-width: 640px) 200vw, 100vw">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/hub.css">
+<link rel="stylesheet" href="css/sections.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#top">Skip the notch, go to the page</a>
+
+<!-- The live notch. Without a script it stays an ordinary black notch, and the pictures further down show the rest. -->
+<div class="screen-top" aria-hidden="true"></div>
+<section class="notch" id="notch" aria-label="Notch Hub, a working demo" data-ui data-state="closed"><div class="body"></div></section>
+
+<header class="bar">
+  <a class="wordmark" href="#top"><img src="img/icon.svg" width="28" height="28" alt=""><span>Notch Hub</span></a>
+  <nav aria-label="Page">
+    <a href="#answers">Answers</a>
+    <a href="#mac">Mac and limits</a>
+    <a href="#questions">Questions</a>
+  </nav>
+  <a class="bar-action" href="https://github.com/Rubilax84/notch-hub">Source</a>
+</header>
+
+<main>
+<section class="hero" id="top" data-section="top">
+  <picture class="hero-picture">
+    <img src="img/new-novel-1880.webp" srcset="img/new-novel-1100.webp 1100w, img/new-novel-1880.webp 1880w" sizes="(max-width: 640px) 200vw, 100vw" width="1880" height="840" fetchpriority="high" alt="Painting of a girl in an orange dress who lies in the grass and reads a book, a dark hedge behind her">
+  </picture>
+  <div class="hero-words">
+    <h1>Keep reading. <br>The notch calls you.</h1>
+    <p class="lead">Notch Hub is a free Mac app for people who run coding agents. The notch says when one needs you, and you answer right there.</p>
+    <div class="hero-action">
+      <a class="button for-mac" data-download href="https://notch.layerflow3d.com/mac/notchHubMac_0.7.0.dmg">Download for macOS</a>
+      <a class="button for-phone" data-share href="mailto:?subject=Notch%20Hub%20for%20my%20Mac&amp;body=https%3A%2F%2Fnotch.layerflow3d.com%2F">Send it to my Mac</a>
+      <p class="for-mac small">Version <span data-version>0.7.0</span>, 6.4 MB. Apple silicon, macOS 26. macOS stops it once: <a href="#first-start">how to open it</a></p>
+      <p class="for-phone small" data-share-said role="status">It is a Mac app, so this phone cannot install it. The notch above works here all the same.</p>
+    </div>
+  </div>
+</section>
+
+<section class="twice" id="twice" data-section="twice" aria-labelledby="twice-title">
+  <div class="field field-seen">
+    <div class="specimen specimen-large" data-ui aria-hidden="true">
+      <span class="flare flare-left"></span><span class="flare flare-right"></span>
+      <div class="face tone-orange edge-orange"><span class="beside-camera"><span class="symbol"><svg class="icon"><use href="#i-hand"/></svg></span><span class="count">1</span></span><span class="words"><span class="what">Checkout tests</span><span class="state">Waiting</span></span></div>
+    </div>
+    <div class="field-words">
+      <h2 id="twice-title">Asked twice, seen once</h2>
+      <p class="took" data-took="notch" hidden></p>
+      <p>While you read, an agent asked the same thing in two places. In the notch <span data-twice="notch">it glows until you answer, wherever you are.</span></p>
+    </div>
+  </div>
+  <div class="field field-unseen" data-found="no">
+    <div class="desk" data-ui>
+      <div class="window window-terminal">
+        <div class="window-bar"><i></i><i></i><i></i><span>shop, claude</span></div>
+<pre><code>Bash command
+
+  git push origin checkout-redesign
+  Publish the branch
+
+Do you want to proceed?
+<b>› 1. Yes</b>
+  2. No, and tell Claude what to do</code></pre>
+      </div>
+      <div class="window window-reader">
+        <div class="window-bar"><i></i><i></i><i></i><span>What you were reading</span></div>
+        <img src="img/new-novel-1100.webp" width="1100" height="491" loading="lazy" alt="">
+        <p>She had meant to stop at the end of the chapter. The chapter ended, the light was still good, and nobody had called.</p>
+      </div>
+    </div>
+    <div class="field-words">
+      <p class="took" data-took="terminal" hidden></p>
+      <p>In the terminal, behind the window you were in, <span data-twice="terminal">it waits, and says nothing.</span></p>
+      <button class="button button-paper" type="button" data-find hidden>Find the terminal</button>
+    </div>
+  </div>
+</section>
+
+<section class="answers" id="answers" data-section="answers" aria-labelledby="answers-title">
+  <div class="answers-words">
+    <h2 id="answers-title">It calls, you answer</h2>
+    <p>The card has all of it: the whole command, every option, the plan to its end. Press the answer and the agent goes on. The app you are in keeps the keyboard.</p>
+    <ul class="asks">
+      <li><button type="button" data-wish="permission"><b>A permission</b><span>Allow or deny a command</span></button></li>
+      <li><button type="button" data-wish="question"><b>A question</b><span>Choose one of Claude’s options</span></button></li>
+      <li><button type="button" data-wish="plan"><b>A plan</b><span>Read it, then approve it</span></button></li>
+    </ul>
+    <p class="scripted">Press one and look up. “Always allow” is not in the notch, on purpose: each request is read before it runs.</p>
+    <noscript><p>With a script these open in the notch. This is the hub it opens into:</p><img src="img/hub-overview.webp" width="460" height="417" alt="The open hub: Checkout tests waits, a build failed, the Mac at 38 percent, limits of four logins, two sessions"></noscript>
+  </div>
+  <figure>
+    <img src="img/dinner-horn-1200.webp" srcset="img/dinner-horn-700.webp 700w, img/dinner-horn-1200.webp 1200w" sizes="(max-width: 900px) 100vw, 50vw" width="1200" height="1019" loading="lazy" alt="Painting of a woman in a red dress on a porch who blows a horn to call people in from the field">
+    <figcaption>Winslow Homer, The Dinner Horn</figcaption>
+  </figure>
+</section>
+
+<section class="light" id="light" data-section="light" aria-labelledby="light-title">
+  <div class="shade-field orange">
+    <div class="pill-notch tone-orange edge-orange" data-ui aria-hidden="true"><svg class="icon"><use href="#i-hand"/></svg><span>Checkout tests</span><b>Waiting</b></div>
+    <h2 id="light-title">The light says what happened</h2>
+    <div><h3>Orange</h3><p>waits for you. The glow stays until you have answered.</p><button type="button" class="button button-ink scripted" data-wish="waits">Light it up</button></div>
+  </div>
+  <div class="shade-field red">
+    <div class="pill-notch tone-rose edge-red" data-ui aria-hidden="true"><svg class="icon"><use href="#i-exclamation"/></svg><span>Slow query</span><b>Stopped</b></div>
+    <div><h3>Red</h3><p>has stopped. An error or a limit ended it, so it never says Done, and the list has the reason.</p><button type="button" class="button button-ink scripted" data-wish="stops">Light it up</button></div>
+  </div>
+  <div class="shade-field green">
+    <div class="pill-notch tone-green" data-ui aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg><span>New homepage</span><b>Done</b></div>
+    <div><h3>Green</h3><p>is done. One breath of light, then quiet. It stays in the list until you clear it.</p><button type="button" class="button button-ink scripted" data-wish="finishes">Light it up</button></div>
+  </div>
+  <div class="shade-field lilac">
+    <div class="pill-notch tone-lilac" data-ui aria-hidden="true"><svg class="icon"><use href="#i-eye"/></svg><span>Larger pictures</span><b>Review</b></div>
+    <div><h3>Purple</h3><p>asks for your review. And if the light bothers you, one switch turns all of it off.</p><button type="button" class="button button-ink scripted" data-wish="review">Light it up</button></div>
+  </div>
+</section>
+
+<section class="code" id="code" data-section="code" aria-labelledby="code-title">
+  <img src="img/snap-the-whip-1700.webp" srcset="img/snap-the-whip-1000.webp 1000w, img/snap-the-whip-1700.webp 1700w" sizes="(max-width: 640px) 180vw, 100vw" width="1700" height="1004" loading="lazy" alt="Painting of boys who run hand in hand over a meadow; the ones at the end of the line have been thrown into the grass">
+  <div class="code-card">
+    <h2 id="code-title">The build broke after you left</h2>
+    <p>It fails some minutes after the push, when nobody looks any more. The notch turns red and names the branch. One click opens the page of the build.</p>
+    <p>Reviews you are asked for, and what is ready to merge, stand in the same place. For GitHub and GitLab.</p>
+    <button type="button" class="button scripted" data-wish="code">Open Code in the notch</button>
+  </div>
+  <p class="label">Winslow Homer, Snap the Whip</p>
+</section>
+
+<section class="mac" id="mac" data-section="mac" aria-labelledby="mac-title">
+  <div class="mac-words">
+    <h2 id="mac-title">What your Mac is busy with</h2>
+    <p>How hard it works, how hot it is, and which job is to blame, by its name. Next to it, how much of each agent’s limit is used and when it starts anew.</p>
+    <p class="scripted mac-buttons"><button type="button" class="button button-ink" data-wish="mac">Open Mac</button> <button type="button" class="button button-ink" data-wish="limits">Open Limits</button></p>
+    <figure>
+      <img src="img/eight-bells-1100.webp" srcset="img/eight-bells-700.webp 700w, img/eight-bells-1100.webp 1100w" sizes="(max-width: 900px) 100vw, 32vw" width="1100" height="916" loading="lazy" alt="Painting of two sailors in oilskins on deck who read their instruments under a heavy sky">
+      <figcaption>Winslow Homer, Eight Bells</figcaption>
+    </figure>
+  </div>
+  <figure class="plate">
+    <img src="img/hub-mac.webp" width="460" height="642" loading="lazy" alt="The page Mac of the hub: processor 38 percent, 74 degrees, 21 GB of memory, 16 watts, the last minute as a line, the cores, the three heaviest jobs with swift-test first, and the switch Keep Mac Awake">
+    <figcaption>In the closed notch it says nothing while the Mac is fine, and only then speaks up when the Mac has been choking for 20 seconds.</figcaption>
+  </figure>
+  <figure class="plate">
+    <img src="img/hub-limits.webp" width="460" height="507" loading="lazy" alt="The page Limits of the hub: for Claude, a second login called work, Codex and Antigravity the five hours and the week, with work at 93 percent in yellow">
+    <figcaption>Your agents are asked for these figures, by their own commands. The hub never takes a login or a token. From 90% used, the closed notch warns you once.</figcaption>
+  </figure>
+</section>
+
+<section class="awake" id="awake" data-section="awake" data-awake="off" aria-labelledby="awake-title">
+  <div class="awake-words">
+    <h2 id="awake-title">Your Mac <span data-awake-word>may sleep</span></h2>
+    <p>An agent works on while nobody touches the keyboard, and after some minutes macOS puts the Mac to sleep in the middle of it. Keep it awake always, or only while an agent works.</p>
+    <div class="awake-switch" data-ui data-awake-switch><img src="img/keep-awake.webp" width="436" height="97" loading="lazy" alt="Keep Mac Awake, a choice of Off, While Agents Work and Always"></div>
+    <p>Below 20% of battery it lets go by itself. Closing the lid still puts the Mac to sleep.</p>
+  </div>
+  <figure>
+    <img src="img/alls-well-1000.webp" srcset="img/alls-well-600.webp 600w, img/alls-well-1000.webp 1000w" sizes="(max-width: 900px) 100vw, 42vw" width="1000" height="1321" loading="lazy" alt="Painting of an old sailor on watch at night who calls out beside the ship’s bell">
+    <figcaption>Winslow Homer, The Lookout, “All’s Well”</figcaption>
+  </figure>
+</section>
+
+<section class="servers" id="servers" data-section="servers" aria-labelledby="servers-title">
+  <figure>
+    <img src="img/fog-warning-1600.webp" srcset="img/fog-warning-900.webp 900w, img/fog-warning-1600.webp 1600w" sizes="(max-width: 640px) 160vw, 100vw" width="1600" height="1001" loading="lazy" alt="Painting of a fisherman alone in a rowing boat on a dark sea who looks over to his ship, far away on the horizon">
+    <figcaption>Winslow Homer, The Fog Warning</figcaption>
+  </figure>
+  <div class="servers-words">
+    <h2 id="servers-title">Far away, in the same notch</h2>
+    <div>
+      <p>Claude Code and Codex on a server, or on another Mac, stand in the same list and ask in the same place. Choose a name from your ssh settings and the hub sets up the rest.</p>
+      <p><button type="button" class="button button-ink scripted" data-wish="server">Let dev-vm ask</button></p>
+    </div>
+    <p>The connection is your own <strong>ssh</strong>, with your keys, and the hub never reads them. Nothing on your Mac listens for it. If the line breaks, the agent asks in its terminal, as it always did. Take the server off the list and what was put there goes too.</p>
+  </div>
+</section>
+
+<section class="script" id="script" data-section="script" aria-labelledby="script-title">
+  <div class="script-words">
+    <h2 id="script-title">Your own script, too</h2>
+    <p>A backup, an export, a long test run: one command shows it in the notch, with how far it is. It cannot open the notch, and it asks you once whether it may show anything at all.</p>
+  </div>
+  <pre class="command"><code>notch-hub show --from backup --id 1 \
+  --title "Backup" --progress <span data-progress-text>0.40</span></code></pre>
+  <div class="progress scripted">
+    <input type="range" id="progress" min="0" max="100" value="40" aria-label="Progress of the backup" aria-describedby="progress-hint">
+    <p id="progress-hint">Drag it, and watch the line in the notch.</p>
+  </div>
+</section>
+
+<section class="sheet-section" id="list" data-section="list" aria-labelledby="list-title">
+  <img class="sheet-ground" src="img/breezing-up-1600.webp" srcset="img/breezing-up-900.webp 900w, img/breezing-up-1600.webp 1600w" sizes="(max-width: 640px) 200vw, 100vw" width="1600" height="1005" loading="lazy" alt="Painting of a man and three boys in a small sailing boat before a fresh wind">
+  <div class="paper">
+    <h2 id="list-title">What it can do for whom</h2>
+    <h3>Agents</h3>
+    <dl>
+      <div><dt>Claude Code</dt><dd>Answers permissions, questions, plans</dd></div>
+      <div><dt>Codex</dt><dd>Answers permissions</dd></div>
+      <div><dt>Antigravity</dt><dd>Seen in the list, not answered</dd></div>
+      <div><dt>Limits</dt><dd>Of all three</dd></div>
+    </dl>
+    <h3>Places</h3>
+    <dl>
+      <div><dt>Terminal</dt><dd>A click opens the app of the session</dd></div>
+      <div><dt>iTerm</dt><dd>A click opens its very tab</dd></div>
+      <div><dt>Servers over ssh</dt><dd>Claude Code and Codex</dd></div>
+      <div><dt>GitHub, GitLab</dt><dd>Builds, reviews, ready to merge</dd></div>
+    </dl>
+    <h3>Displays</h3>
+    <dl>
+      <div><dt>MacBook with a notch</dt><dd>In the notch</dd></div>
+      <div><dt>Any other display</dt><dd>As a capsule at the top</dd></div>
+    </dl>
+    <p>What it does not understand to the last word it leaves to the agent, and says so.</p>
+  </div>
+  <p class="label">Winslow Homer, Breezing Up</p>
+</section>
+
+<section class="questions" id="questions" data-section="questions" aria-labelledby="questions-title">
+  <div>
+    <h2 id="questions-title">Questions</h2>
+    <p>How each part works, and what it cannot do yet, is written down <a href="https://github.com/Rubilax84/notch-hub/tree/main/docs">beside the source</a>.</p>
+  </div>
+  <div class="cards">
+    <details name="q" open><summary><span class="tab">Privacy</span><span class="ask">What does it read, and what does it send?</span></summary>
+      <p>Of a session it reads the name, the folder, the state and the time, not what was said. Requests go from the agent to the app on your Mac. There is no account and no tracking. Once a day the app asks this site for a newer version, and you can turn that off. GitHub, GitLab and the limits are asked through <strong>gh</strong>, <strong>glab</strong> and the agents you are already signed in to.</p></details>
+    <details name="q"><summary><span class="tab">Setting up</span><span class="ask">What do I have to change in Claude Code or Codex?</span></summary>
+      <p>Nothing by hand. Press Connect in the open hub, and the agent’s own command installs the plugin of the hub. It works in sessions you start afterwards. Codex asks you once whether you trust the hook. One switch in the settings takes it out again.</p></details>
+    <details name="q"><summary><span class="tab">Safety</span><span class="ask">Can it allow something I have not seen?</span></summary>
+      <p>No. The card shows everything that will run, and Allow works only once you have reached the end of it. There is no “Always allow” and no global shortcut that could hit a card nobody has read. When no answer comes, the agent asks in its own window.</p></details>
+    <details name="q"><summary><span class="tab">No notch</span><span class="ask">Does it work on an external display?</span></summary>
+      <p>Yes, as a small capsule at the top of the display. It is there while something goes on, only when you are needed, or always, as you choose. It opens into the same hub.</p></details>
+    <details name="q"><summary><span class="tab">Leaving</span><span class="ask">How do I get rid of it?</span></summary>
+      <p>Remove your servers under Servers, turn Claude and Codex off under Sessions, quit, and move the app to the Trash. If you let it put things back for envai, also run <strong>envai asker off</strong>.</p></details>
+  </div>
+</section>
+
+<section class="download" id="download" data-section="download" aria-labelledby="download-title">
+  <div class="download-top">
+    <p class="for-mac">Free, with its source under the GPL&#8209;3.0. Version <span data-version>0.7.0</span>, 6.4 MB, for Macs with Apple silicon and macOS 26. It keeps itself up to date.</p>
+    <p class="for-mac">macOS stops it once, at the first start. The three steps are right below.</p>
+    <p class="for-phone">Free, for Macs with Apple silicon and macOS 26. This phone cannot install it: send yourself the link.</p>
+  </div>
+  <h2 id="download-title">
+    <a class="word for-mac" data-download href="https://notch.layerflow3d.com/mac/notchHubMac_0.7.0.dmg">Download</a>
+    <a class="word for-phone" data-share href="mailto:?subject=Notch%20Hub%20for%20my%20Mac&amp;body=https%3A%2F%2Fnotch.layerflow3d.com%2F">Send it</a>
+  </h2>
+</section>
+
+<section class="first" id="first-start" data-section="first" aria-labelledby="first-title">
+  <div>
+    <h2 id="first-title">macOS stops it once</h2>
+    <p>Notch Hub is not notarized by Apple, so macOS cannot verify it and will not open it at the first try. You decide whether to let it through. This is needed only once.</p>
+  </div>
+  <ol>
+    <li><b>Drag it to Applications</b> <span>and open it from there. macOS says it cannot verify the app. Press Done, not Move to Trash.</span></li>
+    <li><b>Open System Settings,</b> <span>then Privacy &amp; Security. Scroll down to Notch Hub and press Open Anyway.</span></li>
+    <li><b>Rest the pointer on the notch</b> <span>and press Connect. From the next session on, Claude Code and Codex ask up there.</span></li>
+  </ol>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="foot-top">
+    <p class="invite">Go and read something.</p>
+    <ul>
+      <li><a href="https://github.com/Rubilax84/notch-hub">Source on GitHub</a></li>
+      <li><a href="https://github.com/Rubilax84/notch-hub/blob/main/LICENSE">Licence, GPL&#8209;3.0</a></li>
+      <li><a href="https://github.com/Rubilax84/notch-hub/security">Report a vulnerability</a></li>
+    </ul>
+  </div>
+  <div class="foot-notes">
+    <p>Not affiliated with Anthropic, OpenAI, Google or Apple. All sessions and projects on this page are invented.</p>
+    <p>Paintings by Winslow Homer, public domain, via Wikimedia Commons:
+      <a href="https://commons.wikimedia.org/wiki/File:1877-winslow-homer-the-new-novel.jpg">The New Novel</a>,
+      <a href="https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_The_Dinner_Horn.jpg">The Dinner Horn</a>,
+      <a href="https://commons.wikimedia.org/wiki/File:Snap_the_Whip_1872_Winslow_Homer.jpg">Snap the Whip</a>,
+      <a href="https://commons.wikimedia.org/wiki/File:WinslowHomer-Eight_Bells_1886.jpg">Eight Bells</a>,
+      <a href="https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_The_Lookout_%E2%80%93_%E2%80%9EAll%27s_Well%E2%80%9C.jpg">The Lookout, “All’s Well”</a>,
+      <a href="https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_The_Fog_Warning_-_Google_Art_Project.jpg">The Fog Warning</a>,
+      <a href="https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_Breezing_Up_(A_Fair_Wind)_-_Google_Art_Project.jpg">Breezing Up</a>.</p>
+  </div>
+  <p class="foot-name" aria-hidden="true">Notch Hub</p>
+</footer>
+
+<svg class="sprite" aria-hidden="true" width="0" height="0"><defs><linearGradient id="g-purple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#B47BFF"/><stop offset="1" stop-color="#FF5FA8"/></linearGradient><linearGradient id="g-yellow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFD426"/><stop offset="1" stop-color="#FFD426"/></linearGradient><linearGradient id="g-coral" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF7A59"/><stop offset="1" stop-color="#FF9F2E"/></linearGradient><linearGradient id="g-orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF9F2E"/><stop offset="1" stop-color="#FF9F2E"/></linearGradient><linearGradient id="g-mint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4FE3C1"/><stop offset="1" stop-color="#4FE3C1"/></linearGradient><linearGradient id="g-green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#32D974"/><stop offset="1" stop-color="#4FE3C1"/></linearGradient><linearGradient id="g-blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2F8CFF"/><stop offset="1" stop-color="#5AD7FF"/></linearGradient><linearGradient id="g-sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5AD7FF"/><stop offset="1" stop-color="#5AD7FF"/></linearGradient><linearGradient id="g-wave" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5AD7FF" stop-opacity=".42"/><stop offset="1" stop-color="#2F8CFF" stop-opacity="0"/></linearGradient></defs>
+<symbol id="i-hand" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7" d="M7.4 12.5V6.4M10.7 11V3.6M14 11V4.3M17.2 13V7"/><path fill="currentColor" d="M6.05 10.8h12.5v4.4c0 4.2-2.5 7-6.2 7-3.6 0-6.3-2.4-6.3-6.6z"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M17 17l3.6-4.2"/></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24"><path fill="currentColor" d="M14.6 6.2c.5 4.4 1.9 5.900 6.4 6.400-4.500.5-5.900 2-6.400 6.400-.5-4.400-1.900-5.900-6.400-6.400 4.500-.5 5.900-2 6.400-6.400zM6.700 9.200c.3 2.200 1 2.900 3.200 3.200-2.200.3-2.900 1-3.200 3.200-.3-2.200-1-2.900-3.200-3.200 2.200-.3 2.900-1 3.200-3.200zM9.300 2.300c.2 1.700.8 2.300 2.500 2.500-1.700.2-2.300.8-2.500 2.500-.2-1.700-.8-2.300-2.500-2.500 1.700-.2 2.300-.8 2.500-2.500z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4.800 5.200L19 6"/></symbol>
+<symbol id="i-cross" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.800" d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-exclamation" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.400" d="M12 4.500v9"/><circle cx="12" cy="19" r="2" fill="currentColor"/></symbol>
+<symbol id="i-tools" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 19L13.500 10.500"/><path fill="currentColor" d="M20.800 6.900a5.200 5.200 0 0 1-7 5.300 5.200 5.200 0 0 1 3.300-9.200l-2 3 .600 2.300 2.300.600z"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200" d="M4.200 4.200l6 6"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.600" d="M15.500 15.500l3.700 3.700"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zM7 6.200l5.900 3.600a2.600 2.600 0 1 1-2.600 2.700z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 5C6.500 5 2.700 9.300 1.500 12c1.200 2.700 5 7 10.500 7s9.300-4.300 10.500-7C21.300 9.300 17.500 5 12 5zm0 2.600a4.400 4.400 0 1 1 0 8.800 4.400 4.400 0 0 1 0-8.800zm0 2.400a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+<symbol id="i-hammer" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.200" d="M4.500 19.500l8.500-8.500"/><path fill="currentColor" d="M9 5.400c2.600-2.300 6.300-2.500 8.700-.300l2 2 .900-.200 2 2-3.700 3.700-2-2 .200-.900-1.700-1.600-2.200 2.200-2.600-2.600 1.300-1.300c-.900-.600-1.800-.900-2.900-1z"/></symbol>
+<symbol id="i-merge" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200" d="M12 13V4M8.500 7.200L12 3.700l3.500 3.500M12 13c0 3.500-2 5.500-5 7M12 13c0 3.500 2 5.500 5 7"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M7.500 5h9A2.500 2.500 0 0 1 19 7.500v9a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 16.500v-9A2.500 2.500 0 0 1 7.500 5zM8.300 8.300v7.400h7.400V8.300zM10 10h4v4h-4z"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.700" d="M9 2.500V5M12 2.500V5M15 2.500V5M9 19v2.500M12 19v2.500M15 19v2.500M2.500 9H5M2.500 12H5M2.500 15H5M19 9h2.500M19 12h2.500M19 15h2.500"/></symbol>
+<symbol id="i-thermometer" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.900" d="M9 14.200V5a2.500 2.500 0 0 1 5 0v9.200a4.500 4.500 0 1 1-5 0z"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200" d="M11.500 8v9"/><circle cx="11.500" cy="17.800" r="2.200" fill="currentColor"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.600" d="M17.500 5h3M17.500 8.500h2M17.500 12h3"/></symbol>
+<symbol id="i-memory" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2" fill="currentColor"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.800" d="M6 4.500v2M10 4.500v2M14 4.500v2M18 4.500v2M6 17.500v2M10 17.500v2M14 17.500v2M18 17.500v2"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M14 1.800L5.200 13.600h5.600L9.600 22.200l9.200-12.400h-5.900z"/></symbol>
+<symbol id="i-cup" viewBox="0 0 24 24"><path fill="currentColor" d="M4 7h13v5.500a5.500 5.500 0 0 1-5.500 5.500h-2A5.500 5.500 0 0 1 4 12.500z"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.900" d="M17 8.500h1.600a2.400 2.400 0 0 1 0 4.800H17M3 20.500h15"/></symbol>
+<symbol id="i-window" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.500 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500v-11A2.500 2.500 0 0 1 5.500 4zM5 9v8.500c0 .300.200.500.500.500h13c.300 0 .500-.200.500-.500V9z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.500" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.400"/><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600L18 18M18 6l-1.400 1.400M7.400 16.600L6 18"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5 4h14a2.500 2.500 0 0 1 2.500 2.500v11A2.500 2.500 0 0 1 19 20H5a2.500 2.500 0 0 1-2.500-2.500v-11A2.500 2.500 0 0 1 5 4zm1.300 4.100L8.900 10l-2.600 1.900 1 1.400L11.700 10 7.300 6.700zM11.500 12.300V14h5.200v-1.700z"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7"/></symbol>
+</svg>
+</body>
+</html>
