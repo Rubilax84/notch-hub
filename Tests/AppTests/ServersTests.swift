@@ -81,6 +81,19 @@ struct ServerStoreTests {
         #expect(await eventually { store.wanted == [devVM] })
     }
 
+    /// The one agent works: it would be of no use to wait for the other.
+    @Test func whatLacksAPartIsConnectedToAllTheSame() async {
+        store.setUp(devVM)
+        await desk.installer.end(.without(["Codex"]))
+        #expect(await eventually { store.steps[devVM] == .notSetUp(.without(["Codex"])) })
+        #expect(store.wanted == [devVM])
+        store.remove(devVM)
+        #expect(store.wanted.isEmpty)
+        await desk.installer.end(.plugin(["Codex"]))
+        #expect(await eventually { store.steps[devVM] == .notRemoved(.plugin(["Codex"])) })
+        #expect(store.wanted.isEmpty)
+    }
+
     @Test func oneIsOffWithoutBeingForgotten() async {
         for host in [devVM, buildVM] {
             store.setUp(host)
@@ -255,12 +268,18 @@ struct ServerFaceTests {
 
     @Test func aStepSpeaksBeforeTheState() {
         #expect(face(.settingUp, .connected) == face(.settingUp) && face(.settingUp).action == .cancel && face(.removing).action == .cancel)
-        let failures: [SetUpFailure] = [.unreachable(nil), .unknownSystem, .unknownMachine, .noAgent, .folder, .helper, .plugin, .tooLong, .unclear] + Obstacle.allCases.map { .unreachable($0) }
+        let failures: [SetUpFailure] = [.unreachable(nil), .unknownSystem, .unknownMachine, .noAgent, .folder, .helper, .plugin(["Codex"]), .plugin(["Claude Code", "Codex"]), .tooLong, .unclear] + Obstacle.allCases.map { .unreachable($0) }
         for failure in failures {
             #expect(face(.notSetUp(failure), .connected).action == .setUp && face(.notRemoved(failure)).action == nil)
             #expect(face(.notSetUp(failure)).detail == failure.words && failure.words.hasSuffix("."))
         }
         #expect(Set(failures.map(\.words)).count == failures.count)
+    }
+
+    @Test func whatLacksAPartTellsHowItStandsAndWhatIsMissing() {
+        let step = ServerStore.Step.notSetUp(.without(["Codex"]))
+        #expect(face(step, .connected) == face(.notSetUp(.without(["Codex"])), .connected) && face(step, .connected).detail == "Connected. Codex did not take the change there.")
+        #expect(face(step, .connected).action == .setUp && face(step, .takenOver).action == .connect)
     }
 }
 

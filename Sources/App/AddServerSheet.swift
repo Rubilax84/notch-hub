@@ -80,9 +80,10 @@ private struct WhatIsPutThere: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("What Notch Hub puts there").font(.subheadline.weight(.semibold))
-            part("folder", "A small helper in ~/.notch-hub", "While this Mac is connected, it sends the list of Claude’s sessions and what Claude asks for.")
-            part("puzzlepiece.extension", "The plugin “notch-hub-remote” in Claude Code", "What you allow in the notch then runs on the server.")
-            Text("“Remove” takes both away again.").font(.subheadline).foregroundStyle(.secondary)
+            part("folder", "A small helper in ~/.notch-hub", "While this Mac is connected, it sends the list of sessions and what Claude and Codex ask for.")
+            part("puzzlepiece.extension", "The plugin “notch-hub-remote” in Claude Code and Codex",
+                 "What you allow in the notch then runs on the server. At its next start Codex asks whether to trust the hook: it works once you do.")
+            Text("“Remove” takes all of it away again.").font(.subheadline).foregroundStyle(.secondary)
         }
         .fixedSize(horizontal: false, vertical: true)
     }

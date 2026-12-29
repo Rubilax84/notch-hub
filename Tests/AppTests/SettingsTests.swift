@@ -76,7 +76,7 @@ struct SettingsTests {
         case .none, .off: break
         case .one: try await add("dev-vm"); states[devVM] = .connected
         case .failed:
-            for (name, failure) in [("dev-vm", .noAgent), ("build-vm", .helper)] as [(String, SetUpFailure)] { try await add(name, failure) }
+            for (name, failure) in [("dev-vm", .noAgent), ("build-vm", .helper), ("test-vm", .without(["Codex"]))] as [(String, SetUpFailure)] { try await add(name, failure) }
             store.setUp(try host("new-vm"))
         case .many:
             let names = ["dev-vm", "dev@build-vm", "old-vm", "gone-vm", "off-vm", String(repeating: "a", count: 240) + ".example", "last-vm"]

@@ -9,6 +9,8 @@ struct ServerFace: Equatable {
 
     init(_ server: Server, _ step: ServerStore.Step?, _ state: RemoteState?) {
         (detail, action) = switch step {
+        case .notSetUp(let failure) where failure.isPartial:
+            { ("\($0.detail) \(failure.words)", $0.action ?? .setUp) }(ServerFace(server, nil, state))
         case .settingUp: ("Setting up…", .cancel)
         case .removing: ("Removing…", .cancel)
         case .notSetUp(let failure): (failure.words, .setUp)
@@ -33,10 +35,10 @@ extension SetUpFailure {
         case .unreachable(let obstacle): obstacle?.words ?? "ssh could not sign in, or the connection broke."
         case .unknownSystem: "It runs neither Linux nor macOS."
         case .unknownMachine: "There is no helper for its kind of processor."
-        case .noAgent: "Claude Code was not found there."
+        case .noAgent: "Neither Claude Code nor Codex was found there."
         case .folder: "The folder ~/.notch-hub cannot be used there."
         case .helper: "The helper did not arrive whole, or does not start there."
-        case .plugin: "Claude Code did not take the change there."
+        case .plugin(let agents), .without(let agents): "\(agents.joined(separator: " and ")) did not take the change there."
         case .tooLong: "It took too long."
         case .unclear: "Its answer could not be read."
         }

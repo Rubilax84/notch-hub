@@ -4,8 +4,13 @@ import RemoteHosts
 /// The servers the user has added, and the way of a click to what is put on them or taken away.
 @MainActor @Observable
 final class ServerStore {
-    /// What is under way with a server, or how that has failed. It is not connected to meanwhile.
-    enum Step: Equatable { case settingUp, removing, notSetUp(SetUpFailure), notRemoved(SetUpFailure) }
+    /// What is under way with a server, or how that has failed.
+    enum Step: Equatable {
+        case settingUp, removing, notSetUp(SetUpFailure), notRemoved(SetUpFailure)
+
+        /// It is not connected to meanwhile. One that lacks a part only works without it.
+        var isInTheWay: Bool { if case .notSetUp(let failure) = self { !failure.isPartial } else { true } }
+    }
     /// What has been typed as the name of one to add.
     enum Entry: Equatable { case new(RemoteHost), known, noName }
 
@@ -23,7 +28,7 @@ final class ServerStore {
     var all: [Server] { preferences.servers }
 
     /// Those to be connected to.
-    var wanted: Set<RemoteHost> { Set(all.filter { $0.isOn && steps[$0.host] == nil }.map(\.host)) }
+    var wanted: Set<RemoteHost> { Set(all.filter { $0.isOn && steps[$0.host]?.isInTheWay != true }.map(\.host)) }
 
     func read(_ typed: String) -> Entry {
         guard let host = RemoteHost(typed.trimmingCharacters(in: .whitespacesAndNewlines)) else { return .noName }

@@ -2,10 +2,12 @@ import AgentsFeature
 import ClaudeAdapter
 import ClaudeLink
 import CodexAdapter
+import CodexLink
 import Core
 import Foundation
 import HookRequests
 import RemoteHosts
+import ServerSetup
 import SSHLine
 
 /// All that has to do with other computers. Until the user adds one, nothing of it runs.
@@ -17,7 +19,7 @@ struct Servers {
 
     /// `nil` without the helpers, as in an app that was built without them.
     init?(_ preferences: Preferences, shelf: Shelf = Shelf(), ssh: SSHProgram = SSHProgram()) {
-        guard let installer = ClaudeServerInstaller(folder: shelf.folder.appending(path: "remote"), shell: SSHShell(ssh)) else { return nil }
+        guard let installer = ServerInstaller(folder: shelf.folder.appending(path: "remote"), agents: [.claude, .codex], shell: SSHShell(ssh)) else { return nil }
         self.ssh = ssh
         store = ServerStore(preferences, installer: installer)
     }

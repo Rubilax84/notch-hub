@@ -57,6 +57,7 @@ struct RemoteRolloutReaderTests {
     @Test(arguments: [
         "", "{}", "junk", json(String(repeating: "a", count: 4097)), json(cwd: "/" + String(repeating: "a", count: 4096)), json(title: String(repeating: "a", count: 4097)),
         #"{"id":"s","cwd":"/w","x":\#(String(repeating: "[", count: 5000))\#(String(repeating: "]", count: 5000))}"#, #"{"id":7,"cwd":"/w"}"#,
+        #"{"id":"s","cwd":"/w","x":\#(String(repeating: "[", count: 40))\#(String(repeating: "]", count: 40))}"#,
     ])
     func whatIsBeyondReasonIsNotRead(text: String) async {
         let report = await Task.detached { [self] in read([held(text)]) }.value // on the small stack of a shared thread

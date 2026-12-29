@@ -18,13 +18,13 @@ struct ServerWords {
 
     subscript(_ name: String) -> String? { said[name] }
 
-    /// Which step has failed, where the script has said so.
-    var failure: SetUpFailure? {
+    /// Which step has failed, where the script has said so. `agents` are those it had to do with.
+    func failure(of agents: [ServerAgent]) -> SetUpFailure? {
         switch said["failed"] {
         case nil: nil
         case "folder": .folder
         case "helper": .helper
-        case "plugin": .plugin
+        case "plugin": .plugin(agents.filter { said["kept"] == nil || said["kept"] == $0.word }.map(\.name))
         default: .unclear
         }
     }

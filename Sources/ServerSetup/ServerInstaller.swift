@@ -1,31 +1,31 @@
 import Foundation
 import RemoteHosts
 
-/// Puts the helper on a server and has the Claude there take in the plugin that starts it, by Claude's own commands.
-public struct ClaudeServerInstaller: RemoteInstaller {
-    static let plugin = "notch-hub-remote@notch-hub-remote"
-
+/// Puts the helper on a server and has the agents there take in the plugin that starts it, each by its own commands.
+public struct ServerInstaller: RemoteInstaller {
     private static let places = [
         "Linux x86_64": "x86_64", "Linux aarch64": "aarch64", "Linux arm64": "aarch64",
         "Darwin x86_64": "mac", "Darwin arm64": "mac", // one program for both
     ]
 
+    private let agents: [ServerAgent]
     private let shell: any RemoteShell
     /// By what `uname -sm` says there.
     private let helpers: [String: URL]
     private let limit: Duration
 
     /// `folder` has the helpers as `build-app.sh` lays them out. `nil` without them. `limit` is for each connection; a few seconds are usual.
-    public init?(folder: URL, shell: any RemoteShell, limit: Duration = .seconds(240)) {
+    public init?(folder: URL, agents: [ServerAgent], shell: any RemoteShell, limit: Duration = .seconds(240)) {
         helpers = Self.places.mapValues { folder.appending(path: "\($0)/notch-remote") }
         guard helpers.values.allSatisfy({ FileManager.default.isReadableFile(atPath: $0.path(percentEncoded: false)) }) else { return nil }
+        self.agents = agents
         self.shell = shell
         self.limit = limit
     }
 
     public func setUp(_ host: RemoteHost) async -> SetUpFailure? {
         let look: ServerWords
-        switch await ask(ServerScripts.look, host) {
+        switch await ask(ServerScripts(agents: agents).look, host) {
         case .success(let words): look = words
         case .failure(let failure): return failure.reason
         }
@@ -34,25 +34,35 @@ public struct ClaudeServerInstaller: RemoteInstaller {
         guard let place = helpers[system] else {
             return helpers.keys.contains { $0.hasPrefix("\(words[0]) ") } ? .unknownMachine : .unknownSystem
         }
-        guard look["claude"]?.isEmpty == false else { return .noAgent }
+        let there = agents.filter { look[$0.word]?.isEmpty == false }
+        guard !there.isEmpty else { return .noAgent }
         guard let helper = try? Data(contentsOf: place) else { return .helper }
 
-        let said: ServerWords
-        switch await ask(ServerScripts.setUp, host, input: Data("\(helper.count)\n".utf8) + helper) {
-        case .success(let words): said = words
+        switch await ask(ServerScripts(agents: agents).setUp, host, input: Data("\(helper.count)\n".utf8) + helper) {
+        case .success(let said):
+            if let failure = said.failure(of: there) { return failure }
+            return said.isDone ? await settle(host, there, said) : .unclear
         case .failure(let failure): return failure.reason
         }
-        if let failure = said.failure { return failure }
-        guard said.isDone else { return .unclear }
-        // Claude may have taken it in and yet not run it, as where it was switched off before.
-        if let list = said["list"], PluginList(Data(list.utf8))?.runs(Self.plugin) == true { return nil }
-        if said["was"] == "0" { _ = await remove(host) }
-        return .plugin
+    }
+
+    /// An agent may have taken it in and yet not run it, as where it was switched off before. What was not there before is taken back then.
+    private func settle(_ host: RemoteHost, _ there: [ServerAgent], _ said: ServerWords) async -> SetUpFailure? {
+        let idle = there.filter { !$0.runs(ServerScripts.plugin, Data((said[$0.word] ?? "").utf8)) }, names = idle.map(\.name)
+        guard !idle.isEmpty else { return nil }
+        if idle.count == there.count {
+            if said["was"] == "0" { _ = await remove(host) }
+            return .plugin(names)
+        }
+        let had = Set((said["had"] ?? "").split(separator: " ").map(String.init))
+        let new = idle.filter { !had.contains($0.word) && said[$0.word]?.isEmpty == false }
+        if !new.isEmpty { _ = await ask(ServerScripts(agents: new).giveUp, host) }
+        return .without(names)
     }
 
     public func remove(_ host: RemoteHost) async -> SetUpFailure? {
-        switch await ask(ServerScripts.remove, host) {
-        case .success(let words): words.failure ?? (words.isDone ? nil : .unclear)
+        switch await ask(ServerScripts(agents: agents).remove, host) {
+        case .success(let words): words.failure(of: agents) ?? (words.isDone ? nil : .unclear)
         case .failure(let failure): failure.reason
         }
     }

@@ -62,7 +62,7 @@ private struct ServersPane: View {
             Button("Take It off the List", role: .destructive) { store.forget(server.host) }
             Button("Keep It", role: .cancel) { store.keep(server.host) }
         } message: { server in
-            Text("\(ServerFace(server, store.steps[server.host], nil).detail) Without the server the files stay there: ~/.notch-hub, and the plugin “notch-hub-remote” in Claude Code.")
+            Text("\(ServerFace(server, store.steps[server.host], nil).detail) Without the server the files stay there: ~/.notch-hub, and the plugin “notch-hub-remote” in Claude Code and Codex.")
         }
     }
 
@@ -100,7 +100,7 @@ private struct NoServers: View {
         VStack(spacing: 6) {
             Image(systemName: "server.rack").font(.system(size: 28)).foregroundStyle(.secondary).accessibilityHidden(true)
             Text("No Servers").font(.headline)
-            Text("See Claude Code on a Linux server or another Mac in the notch, and answer it from there.")
+            Text("See Claude Code and Codex on a Linux server or another Mac in the notch, and answer them from there.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

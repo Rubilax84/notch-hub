@@ -1,19 +1,25 @@
-@testable import ClaudeLink
+import ClaudeLink
+import CodexLink
 import Foundation
 import RemoteHosts
+@testable import ServerSetup
 import SSHLine
 import Testing
 import TestSupport
 
 private let built = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../helper/target/debug/notch-remote").standardizedFileURL
 
-/// A server made of a folder: a shell in the place of `ssh` runs there what `ssh` would, with a `claude` that keeps its plugins in a file.
+private let claudeName = "Claude Code", codexName = "Codex"
+
+/// A server made of a folder: a shell in the place of `ssh` runs there what `ssh` would, with a `claude` that keeps its plugins in a file,
+/// and where a test puts it there a `codex` that does so in its own way, as the real one was seen to do on 2026-12-29 (0.180.0).
 @Suite(.timeLimit(.minutes(2)))
-struct ClaudeServerInstallerTests {
+struct ServerInstallerTests {
     private let home: ScratchHome
     private var place: String { home.url.path + "/" }
     private let host = RemoteHost("dev-vm")!
-    private static let laid = ["claude/.claude-plugin/marketplace.json", "claude/plugin/.claude-plugin/plugin.json", "claude/plugin/hooks/hooks.json"]
+    private static let laid = ["claude/.claude-plugin/marketplace.json", "claude/plugin/.claude-plugin/plugin.json", "claude/plugin/hooks/hooks.json",
+                               "codex/.agents/plugins/marketplace.json", "codex/plugin/.codex-plugin/plugin.json", "codex/plugin/hooks/hooks.json"]
 
     init() throws {
         home = try ScratchHome()
@@ -54,17 +60,36 @@ struct ClaudeServerInstallerTests {
             """)
     }
 
-    private func installer(login: String = "/bin/sh", sh: String = "/bin/dash", system: String = "Linux aarch64", tools: String = "/usr/bin:/bin", ending: String = "exit $?", limit: Duration = .seconds(60)) throws -> ClaudeServerInstaller {
+    /// The same. It lists nothing without the name of the catalogue: its server would not answer. What it has it writes into its settings.
+    private func codex(at folder: String = "hidden") throws {
+        try program("\(folder)/codex", """
+            mkdir -p "$HOME/.codex"; cd "$HOME/.codex"
+            echo "codex $*" >> "$HOME/log"
+            test -n "$CODEX_HOME" && echo "wrong login" >> "$HOME/log"
+            grep -qx "codex $2 $3" "$HOME/fails" 2>/dev/null && exit 1
+            [ "$2" != list ] || [ "$4 $5" = "--marketplace notch-hub-remote" ] || sleep 60
+            case "$2 $3" in
+              "list --json") cat "$HOME/codex-says" 2>/dev/null || { if [ -f on ]; then printf '{\\n"installed":[{"pluginId":"notch-hub-remote@notch-hub-remote","version":"1.0.0","enabled":true}],\\n"available":[]}'; else echo '{"installed":[],"available":[]}'; fi; } ;;
+              "marketplace add") [ ! -f from ] || [ "$(cat from)" = "$4" ] || exit 1; echo "$4" > from ;;
+              "marketplace remove") rm -f from ;;
+              "add notch-hub-remote@notch-hub-remote") [ -f from ] || exit 1; touch on; echo '[plugins."notch-hub-remote@notch-hub-remote"]' > config.toml ;;
+              "remove notch-hub-remote@notch-hub-remote") rm -f on config.toml ;;
+            esac
+            """)
+    }
+
+    private func installer(login: String = "/bin/sh", sh: String = "/bin/dash", system: String = "Linux aarch64", tools: String = "/usr/bin:/bin", ending: String = "exit $?", limit: Duration = .seconds(60)) throws -> ServerInstaller {
         try? FileManager.default.removeItem(at: home.url.appending(path: "bin/sh"))
         try FileManager.default.createSymbolicLink(at: home.url.appending(path: "bin/sh"), withDestinationURL: URL(filePath: sh))
         try program("ssh", """
             for last; do :; done
+            last=$(printf '%s' "$last" | sed 's|:/opt/homebrew/bin:/usr/local/bin||') # the agents of the Mac that the tests run on are not those of this server
             echo 'Last login: never'; echo 'notch-hub'
-            HOME='\(home.url.path)' SHELL='\(place)bin/typed' SYSTEM='\(system)' CLAUDE_CONFIG_DIR=/elsewhere PATH='\(place)bin:\(tools)' '\(login)' -c "$last"
+            HOME='\(home.url.path)' SHELL='\(place)bin/typed' SYSTEM='\(system)' CLAUDE_CONFIG_DIR=/elsewhere CODEX_HOME=/elsewhere PATH='\(place)bin:\(tools)' '\(login)' -c "$last"
             \(ending)
             """)
         let ssh = SSHProgram(program: home.url.appending(path: "ssh"), environment: [:])
-        return try #require(ClaudeServerInstaller(folder: home.url.appending(path: "machines"), shell: SSHShell(ssh), limit: limit))
+        return try #require(ServerInstaller(folder: home.url.appending(path: "machines"), agents: [.claude, .codex], shell: SSHShell(ssh), limit: limit))
     }
 
     private var log: [String] { ((try? String(contentsOf: home.url.appending(path: "log"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
@@ -119,7 +144,7 @@ struct ClaudeServerInstallerTests {
         #expect(there == text("machines/\(machine)/notch-remote") && there.contains("# for \(machine)\n"))
     }
 
-    @Test func withoutClaudeNothingIsPut() async throws {
+    @Test func withoutAnAgentNothingIsPut() async throws {
         try FileManager.default.removeItem(at: home.url.appending(path: "hidden"))
         let installer = try installer()
         #expect(await installer.setUp(host) == .noAgent)
@@ -137,7 +162,7 @@ struct ClaudeServerInstallerTests {
     }
 
     /// Each step may fail, and what was there before is there again.
-    @Test(arguments: [("marketplace", SetUpFailure.plugin), ("install", .plugin), ("list", .plugin), ("broken", .helper)], [false, true])
+    @Test(arguments: [("marketplace", SetUpFailure.plugin([claudeName])), ("install", .plugin([claudeName])), ("list", .plugin([claudeName])), ("broken", .helper)], [false, true])
     func aStepThatFailsLeavesWhatWasThere(step: (name: String, failure: SetUpFailure), isAgain: Bool) async throws {
         let installer = try installer()
         if isAgain {
@@ -153,11 +178,11 @@ struct ClaudeServerInstallerTests {
 
     @Test func aPluginThatDoesNotRunIsTakenBack() async throws {
         try home.write("says", #"[{"id":"other@x"}]"#)
-        #expect(try await installer().setUp(host) == .plugin)
+        #expect(try await installer().setUp(host) == .plugin([claudeName]))
         #expect(!isThere(".notch-hub") && !isThere("on"))
         // One that the user has switched off was there before and stays.
         try home.write("says", #"[{"id":"notch-hub-remote@notch-hub-remote","scope":"user","enabled":false}]"#)
-        #expect(try await installer().setUp(host) == .plugin)
+        #expect(try await installer().setUp(host) == .plugin([claudeName]))
         #expect(isThere(".notch-hub/notch-remote") && isThere("on"))
     }
 
@@ -166,17 +191,148 @@ struct ClaudeServerInstallerTests {
         #expect(await installer.setUp(host) == nil)
         for step in ["uninstall", "list"] {
             try home.write("fails", step)
-            #expect(await installer.remove(host) == .plugin, "\(step)")
+            #expect(await installer.remove(host) == .plugin([claudeName]), "\(step)")
         }
         #expect(isThere(".notch-hub/notch-remote") && ours.contains(Self.laid[0]))
     }
 
+    // MARK: Codex, and both
+
+    private var isWithCodex: Bool { isThere(".codex/on") }
+
+    @Test(arguments: ["/bin/sh", "/bin/csh"], ["/bin/dash", "/bin/bash", "/bin/zsh"])
+    func codexAloneIsSetUpAndTakenBack(login: String, sh: String) async throws {
+        try FileManager.default.removeItem(at: home.url.appending(path: "hidden/claude"))
+        try codex()
+        let installer = try installer(login: login, sh: sh)
+        #expect(await installer.setUp(host) == nil)
+        let list = "codex plugin list --json --marketplace notch-hub-remote"
+        #expect(log == [list, "codex plugin marketplace add \(home.url.path)/.notch-hub/codex", "codex plugin add notch-hub-remote@notch-hub-remote", list])
+        #expect(isWithCodex && text(".notch-hub/notch-remote") == text("machines/aarch64/notch-remote"))
+        #expect(await installer.setUp(host) == nil, "again over what is there")
+        #expect(await installer.remove(host) == nil)
+        #expect(!isThere(".notch-hub") && !isWithCodex && !isThere(".codex/from"))
+        #expect(await installer.remove(host) == nil, "nothing left is what was wanted")
+    }
+
+    @Test func bothAreSetUpAndTakenBack() async throws {
+        try codex()
+        let installer = try installer()
+        #expect(await installer.setUp(host) == nil)
+        #expect(isThere("on") && isWithCodex && !log.contains("wrong login"))
+        #expect(ours.filter { $0.hasSuffix("json") } == Self.laid)
+        #expect(await installer.remove(host) == nil)
+        #expect(!isThere(".notch-hub") && !isThere("on") && !isWithCodex)
+    }
+
+    /// Known from another place, as after the home folder was moved.
+    @Test func codexIsLedToThisFolder() async throws {
+        try codex()
+        try home.write(".codex/from", "/elsewhere")
+        #expect(try await installer().setUp(host) == nil)
+        #expect(text(".codex/from") == "\(home.url.path)/.notch-hub/codex\n" && isWithCodex)
+    }
+
+    /// One that fails is as it was before, and the other works.
+    @Test(arguments: [
+        ("codex marketplace add", codexName), ("codex add notch-hub-remote@notch-hub-remote", codexName), ("codex list --json", codexName), ("marketplace", claudeName), ("install", claudeName), ("list", claudeName),
+    ], [false, true])
+    func oneThatFailsLeavesTheOther(step: (command: String, name: String), isAgain: Bool) async throws {
+        try codex()
+        let installer = try installer(), isCodex = step.name == codexName
+        if isAgain {
+            #expect(await installer.setUp(host) == nil)
+            try home.write(".notch-hub/notch-remote", "older")
+        }
+        try home.write("fails", step.command)
+        #expect(await installer.setUp(host) == .without([step.name]))
+        #expect(isWithCodex == (isAgain || !isCodex) && isThere("on") == (isAgain || isCodex))
+        #expect(text(".notch-hub/notch-remote") == text("machines/aarch64/notch-remote"))
+        #expect(isAgain || !isCodex || !isThere(".codex/from"), "nor does it know the catalogue")
+    }
+
+    @Test(arguments: [false, true])
+    func whereBothFailWhatWasThereStays(isAgain: Bool) async throws {
+        try codex()
+        let installer = try installer()
+        if isAgain {
+            #expect(await installer.setUp(host) == nil)
+            try home.write(".notch-hub/notch-remote", "older")
+        }
+        try home.write("fails", "install\ncodex add notch-hub-remote@notch-hub-remote")
+        #expect(await installer.setUp(host) == .plugin([claudeName, codexName]))
+        #expect(isThere(".notch-hub") == isAgain && isThere("on") == isAgain && isWithCodex == isAgain && !isThere(".notch-hub/notch-remote.new"))
+        #expect(text(".notch-hub/notch-remote") == (isAgain ? "older" : nil))
+    }
+
+    /// The new helper cannot be put in its place, as where a folder has its name: what has been taken in for it goes again.
+    @Test func whatWasTakenInForAHelperThatIsNotThereGoesAgain() async throws {
+        try codex()
+        try home.write("bin/mv", "#!/bin/sh\nexit 1\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.url.appending(path: "bin/mv").path)
+        #expect(try await installer().setUp(host) == .helper)
+        #expect(!isThere(".notch-hub") && !isThere("on") && !isWithCodex)
+    }
+
+    /// Taken in and switched off: only what is new is taken back, and only from that one.
+    @Test(arguments: [false, true])
+    func onePluginThatDoesNotRunIsTakenBackAlone(isAgain: Bool) async throws {
+        try codex()
+        let installer = try installer()
+        if isAgain { #expect(await installer.setUp(host) == nil) }
+        let off = #"{"installed":[{"pluginId":"notch-hub-remote@notch-hub-remote","enabled":false}]}"#
+        try program("bin/codex-list", #"[ -f "$HOME/.codex/on" ] && echo '\#(off)' || echo '{"installed":[]}'"#)
+        let codex = try #require(text("hidden/codex"))
+        try program("hidden/codex", codex.replacing(#"cat "$HOME/codex-says" 2>/dev/null"#, with: #"codex-list"#))
+        #expect(await installer.setUp(host) == .without([codexName]))
+        #expect(isWithCodex == isAgain && isThere("on") && isThere(".notch-hub/notch-remote"))
+    }
+
+    /// When one keeps the plugin its files stay, and the other is as it was before.
+    @Test(arguments: [
+        ("codex remove notch-hub-remote@notch-hub-remote", codexName), ("codex remove notch-hub-remote@notch-hub-remote\ncodex list --json", codexName), ("uninstall", claudeName), ("list", claudeName),
+    ])
+    func oneThatKeepsThePluginKeepsAll(step: (command: String, name: String)) async throws {
+        try codex()
+        let installer = try installer()
+        #expect(await installer.setUp(host) == nil)
+        try home.write("fails", step.command)
+        #expect(await installer.remove(host) == .plugin([step.name]))
+        #expect(isThere("on") || step.command == "list", "it was asked, and nobody knows what came of it")
+        #expect(isWithCodex)
+        #expect(isThere(".notch-hub/notch-remote") && ours.filter { $0.hasSuffix("json") } == Self.laid)
+    }
+
+    /// What it has never had it is not given when all of it is to go.
+    @Test func whoNeverHadThePluginIsNotGivenItWhenTheOtherKeepsIts() async throws {
+        try codex()
+        try home.write("fails", "install")
+        let installer = try installer()
+        #expect(await installer.setUp(host) == .without([claudeName]))
+        try home.write("fails", "codex remove notch-hub-remote@notch-hub-remote")
+        #expect(await installer.remove(host) == .plugin([codexName]))
+        #expect(isWithCodex && !isThere("on"))
+    }
+
+    /// It has never had the plugin, and cannot say so. That must not keep the rest from being taken away.
+    @Test func aCodexThatKnowsNoPluginsIsInNobodysWay() async throws {
+        try codex()
+        try home.write("fails", "codex list --json\ncodex marketplace add\ncodex marketplace remove\ncodex add notch-hub-remote@notch-hub-remote")
+        try home.write(".codex/config.toml", "model = \"m\"")
+        let installer = try installer()
+        #expect(await installer.setUp(host) == .without([codexName]))
+        #expect(!log.contains { $0.hasPrefix("codex plugin add") }, "it is not even tried")
+        #expect(await installer.remove(host) == nil)
+        #expect(!isThere(".notch-hub") && !isThere("on"))
+    }
+
     /// A shell that somebody types in does not heed a polite end, so the one asked for its `PATH` gets the other kind.
     @Test func eachProgramThereHasATimeLimit() async throws {
+        try codex()
         try program("bin/timeout", #"echo "$1 $2 $3 $(basename "$4")" >> "$HOME/limits"; shift 3; exec "$@""#)
         #expect(try await installer().setUp(host) == nil)
         let limits = Set(try #require(text("limits")).split(separator: "\n").map(String.init))
-        #expect(limits == ["-s KILL 10 typed", "-s TERM 40 claude"])
+        #expect(limits == ["-s KILL 10 typed", "-s TERM 40 claude", "-s TERM 40 codex"])
     }
 
     /// As on a Mac before macOS 27. What the shell has started holds its output open, and has to end with it.
@@ -210,7 +366,7 @@ struct ClaudeServerInstallerTests {
         let installer = try installer(), shell = Cut(ssh: home.url.appending(path: "ssh"))
         #expect(await installer.setUp(host) == nil)
         let before = text(".notch-hub/notch-remote")
-        let other = try #require(ClaudeServerInstaller(folder: home.url.appending(path: "machines"), shell: shell))
+        let other = try #require(ServerInstaller(folder: home.url.appending(path: "machines"), agents: [.claude, .codex], shell: shell))
         #expect(await other.setUp(host) == .helper)
         #expect(text(".notch-hub/notch-remote") == before && !isThere(".notch-hub/notch-remote.new"))
     }
@@ -236,7 +392,7 @@ struct ClaudeServerInstallerTests {
             notch-hub:system=Linux x86_64\nnotch-hub:claude=/bin/claude\nnotch-hub:was=1
             notch-hub:list=[{"id":"notch-hub-remote@notch-hub-remote","scope":"user","enabled":true}]
             """)
-        let installer = try #require(ClaudeServerInstaller(folder: home.url.appending(path: "machines"), shell: all))
+        let installer = try #require(ServerInstaller(folder: home.url.appending(path: "machines"), agents: [.claude, .codex], shell: all))
         #expect(await installer.setUp(host) == .unclear)
         #expect(await installer.remove(host) == .unclear)
     }
@@ -249,7 +405,7 @@ struct ClaudeServerInstallerTests {
     @Test(arguments: ["x86_64", "aarch64", "mac"])
     func withoutAllHelpersThereIsNoInstaller(missing: String) throws {
         try FileManager.default.removeItem(at: home.url.appending(path: "machines/\(missing)"))
-        #expect(ClaudeServerInstaller(folder: home.url.appending(path: "machines"), shell: Cut(ssh: home.url.appending(path: "ssh"))) == nil)
+        #expect(ServerInstaller(folder: home.url.appending(path: "machines"), agents: [.claude, .codex], shell: Cut(ssh: home.url.appending(path: "ssh"))) == nil)
     }
 
     /// The scripts take away by name what the helper lays out: both have to know the same names.
@@ -265,8 +421,10 @@ struct ClaudeServerInstallerTests {
 }
 
 struct ServerScriptsTests {
+    private static let both = ServerScripts(agents: [.claude, .codex])
+
     /// Between single quotes these are read by one shell or another in a way of its own.
-    @Test(arguments: [ServerScripts.look.text, ServerScripts.setUp.text, ServerScripts.remove.text, RemoteCommand.bridge.text])
+    @Test(arguments: [both.look.text, both.setUp.text, both.remove.text, both.giveUp.text, RemoteCommand.bridge.text])
     func anyShellHandsThemOn(text: String) throws {
         let script = try #require(text.wholeMatch(of: /exec sh -c '(.*)'/)?.output.1)
         #expect(!script.contains { "'\\!\n".contains($0) } && text.utf8.allSatisfy { $0 < 0x7F })
@@ -274,7 +432,35 @@ struct ServerScriptsTests {
 
     @Test func readsOnlyItsOwnLines() {
         let words = ServerWords(Data("system=x\nnotch-hub:\nnotch-hub:system=Linux a=b\r\n-- login: system=y notch-hub:\nnotch-hub:odd\n\u{FF}".utf8))
-        #expect(words["system"] == "Linux a=b" && words["odd"] == nil && words.failure == nil && !words.isDone)
-        #expect(ServerWords(Data("notch-hub:failed=rm\nnotch-hub:done=no".utf8)).failure == .unclear)
+        #expect(words["system"] == "Linux a=b" && words["odd"] == nil && words.failure(of: []) == nil && !words.isDone)
+        #expect(ServerWords(Data("notch-hub:failed=rm\nnotch-hub:done=no".utf8)).failure(of: []) == .unclear)
+    }
+
+    @Test func namesThoseThatFailed() {
+        func failure(_ kept: String) -> SetUpFailure? { ServerWords(Data("notch-hub:failed=plugin\n\(kept)".utf8)).failure(of: [.claude, .codex]) }
+        #expect(failure("") == .plugin(["Claude Code", "Codex"]) && failure("notch-hub:kept=codex\n") == .plugin(["Codex"]))
+    }
+}
+
+/// The real Codex with a home folder of the test's own, set up as a server is: NOTCH_LIVE_CODEX=<its program> swift test --filter LiveCodexServer
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["NOTCH_LIVE_CODEX"]?.hasPrefix("/") == true && FileManager.default.isExecutableFile(atPath: built.path)))
+struct LiveCodexServer {
+    @Test func isSetUpAndTakenBack() async throws {
+        let home = try ScratchHome(), codex = try #require(ProcessInfo.processInfo.environment["NOTCH_LIVE_CODEX"]), files = FileManager.default
+        for (path, text) in [
+            ("bin/codex", "exec '\(codex)' \"$@\""), ("bin/uname", "echo Linux aarch64"),
+            ("ssh", "for last; do :; done\nlast=$(printf '%s' \"$last\" | sed 's|:/opt/homebrew/bin:/usr/local/bin||')\nexec env -i HOME='\(home.url.path)' SHELL=/bin/sh PATH='\(home.url.path)/bin:/usr/bin:/bin' /bin/sh -c \"$last\""),
+        ] + ["x86_64", "aarch64", "mac"].map({ ("machines/\($0)/notch-remote", "exec '\(built.path)' \"$@\"") }) {
+            try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.write(path, "#!/bin/sh\n\(text)\n").path)
+        }
+        let shell = SSHShell(SSHProgram(program: home.url.appending(path: "ssh"), environment: [:])), host = try #require(RemoteHost("dev-vm"))
+        let installer = try #require(ServerInstaller(folder: home.url.appending(path: "machines"), agents: [.claude, .codex], shell: shell))
+        #expect(await installer.setUp(host) == nil)
+        let settings = home.url.appending(path: ".codex/config.toml")
+        #expect(try String(contentsOf: settings, encoding: .utf8).contains("notch-hub-remote"))
+        #expect(await installer.setUp(host) == nil)
+        #expect(await installer.remove(host) == nil)
+        #expect(!files.fileExists(atPath: home.url.appending(path: ".notch-hub").path))
+        #expect(try !String(contentsOf: settings, encoding: .utf8).contains("notch-hub-remote"))
     }
 }

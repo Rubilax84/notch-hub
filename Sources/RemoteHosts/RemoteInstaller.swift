@@ -1,6 +1,6 @@
 /// Puts on a server what the hub needs there, or takes it away. Only where the user has said so.
 public protocol RemoteInstaller: Sendable {
-    /// `nil` when all is there. After a failure the server is as it was before, unless the connection broke meanwhile.
+    /// `nil` when all is there. After a failure the server is as it was before, unless the connection broke meanwhile, or it works all the same (`isPartial`).
     func setUp(_ host: RemoteHost) async -> SetUpFailure?
     /// `nil` when nothing of ours is left.
     func remove(_ host: RemoteHost) async -> SetUpFailure?
@@ -10,15 +10,20 @@ public protocol RemoteInstaller: Sendable {
 public enum SetUpFailure: Equatable, Sendable {
     case unreachable(Obstacle?)
     case unknownSystem, unknownMachine
-    /// The agent is not there, or not where anybody would find it.
+    /// No agent is there, or not where anybody would find it.
     case noAgent
     /// The folder of ours belongs to somebody else, or cannot be made.
     case folder
     /// The helper did not arrive whole, or does not run.
     case helper
-    /// The agent did not take the plugin in, or did not give it up.
-    case plugin
+    /// These agents did not take the plugin in, or did not give it up. By their names.
+    case plugin([String])
+    /// All is there but the plugin of these agents: they are as they were before, and the others work.
+    case without([String])
     case tooLong
     /// Something else was said than was asked.
     case unclear
+
+    /// What was wanted is there in part, and works.
+    public var isPartial: Bool { if case .without = self { true } else { false } }
 }
