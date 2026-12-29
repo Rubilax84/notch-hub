@@ -195,8 +195,9 @@ struct RemoteLinkTests {
         [RemoteFrame(kind: .request, payload: Data([0]))], [RemoteFrame(kind: .hello, payload: Data("/".utf8))], [RemoteFrame(kind: .answer, id: .id(1))],
         [RemoteFrame(kind: .letGo, id: .id(1))], [RemoteFrame(kind: .sessions, payload: Data([1]))],
     ])
-    func whoBreaksTheRulesIsLeft(frames: [RemoteFrame]) async {
+    func whoBreaksTheRulesIsLeft(frames: [RemoteFrame]) async throws {
         frames.forEach { line.bring($0.bytes!) }
+        try #require(await eventually { line.isOver }) // or the next line would wait for ever
         #expect(await running.value == .over)
         #expect(line.isOver)
     }

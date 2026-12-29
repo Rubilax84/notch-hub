@@ -43,15 +43,15 @@ enum ServerScripts {
         """
 
     /// Claude is often known only to a shell that somebody types in, and what it is written for as well. The places after that are those of its
-    /// own installers. `timeout` is there nearly always; without it our own limit is left.
+    /// own installers. Such a shell heeds nothing but KILL. `timeout` is there nearly always; without it our own limit is left.
     private static let findClaude: StaticString = """
-        limit() { s=$1; shift; if command -v timeout >/dev/null 2>&1; then timeout "$s" "$@"; else "$@"; fi; }; \
-        path=$(limit 10 "${SHELL:-/bin/sh}" -ilc env </dev/null 2>/dev/null | sed -n "s/^PATH=//p" | tail -n 1); \
+        limit() { how=$1; s=$2; shift 2; if command -v timeout >/dev/null 2>&1; then timeout -s "$how" "$s" "$@"; else "$@"; fi; }; \
+        path=$(limit KILL 10 "${SHELL:-/bin/sh}" -ilc env </dev/null 2>/dev/null | sed -n "s/^PATH=//p" | tail -n 1); \
         [ -n "$path" ] && PATH="$path:$PATH"; \
         PATH="$PATH:$HOME/.local/bin:$HOME/.claude/local:$HOME/.bun/bin:$HOME/.volta/bin:$HOME/.npm-global/bin"; \
         export PATH DISABLE_AUTOUPDATER=1; unset CLAUDE_CONFIG_DIR; \
-        ask() { limit 40 claude "$@" </dev/null >/dev/null 2>&1; }; \
-        list() { limit 40 claude plugin list --json </dev/null 2>/dev/null | tr -d "[:cntrl:]"; }; \
+        ask() { limit TERM 40 claude "$@" </dev/null >/dev/null 2>&1; }; \
+        list() { limit TERM 40 claude plugin list --json </dev/null 2>/dev/null | tr -d "[:cntrl:]"; }; \
 
         """
 

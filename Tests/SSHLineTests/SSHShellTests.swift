@@ -39,9 +39,10 @@ struct SSHShellTests {
     @Test func beingCancelledEndsIt() async throws {
         let shell = SSHShell(try ssh("echo $$ > '\(folder.file("id").path)'; exec sleep 40"))
         let running = Task { await shell.run(.bridge, on: RemoteHost("dev-vm")!, input: Data(), within: .seconds(50)) }
-        let process = try await startedProcess()
+        let process = try await startedProcess(), start = ContinuousClock.now
         running.cancel()
         #expect(await running.value == .givenUp)
+        #expect(start.duration(to: .now) < .seconds(20))
         #expect(await isOver(process))
     }
 

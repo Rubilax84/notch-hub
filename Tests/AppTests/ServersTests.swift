@@ -60,6 +60,7 @@ struct ServerStoreTests {
         store.setUp(devVM)
         store.remove(devVM)
         store.keep(devVM)
+        #expect(store.steps == [devVM: .settingUp])
         await desk.installer.end()
         #expect(await eventually { store.wanted == [devVM] })
         #expect(store.steps.isEmpty && desk.installer.asked == ["set up dev-vm"], "one thing at a time")
@@ -179,7 +180,7 @@ struct ServerConnectionsTests {
 
     private func start() -> Task<Void, Never> { Task { await connections.follow({ wish.hosts }) { await log.connect($0, $1) } } }
 
-    @Test func keepsUpThoseThatAreWantedAndNoOther() async {
+    @Test func keepsUpThoseThatAreWantedAndNoOther() async throws {
         let running = start()
         try? await Task.sleep(for: .milliseconds(30))
         #expect(log.lines.isEmpty, "nobody has added one")
@@ -192,6 +193,7 @@ struct ServerConnectionsTests {
         wish.hosts = [buildVM]
         #expect(await eventually { log.lines.last == "close dev-vm" && connections.states[devVM] == nil })
         running.cancel()
+        try #require(await eventually { log.live == 0 }) // or the next line would wait for ever
         await running.value
         #expect(log.lines.count == 4 && log.live == 0 && connections.states.isEmpty)
     }

@@ -158,6 +158,14 @@ struct ClaudeServerInstallerTests {
         #expect(isThere(".notch-hub/notch-remote") && ours.contains(Self.laid[0]))
     }
 
+    /// A shell that somebody types in does not heed a polite end, so the one asked for its `PATH` gets the other kind.
+    @Test func eachProgramThereHasATimeLimit() async throws {
+        try program("bin/timeout", #"echo "$1 $2 $3 $(basename "$4")" >> "$HOME/limits"; shift 3; exec "$@""#)
+        #expect(try await installer().setUp(host) == nil)
+        let limits = Set(try #require(text("limits")).split(separator: "\n").map(String.init))
+        #expect(limits == ["-s KILL 10 typed", "-s TERM 40 claude"])
+    }
+
     @Test func aFolderThatIsALinkIsNotOurs() async throws {
         try home.write("elsewhere/notch-remote", "somebody's")
         try FileManager.default.createSymbolicLink(at: home.url.appending(path: ".notch-hub"), withDestinationURL: home.url.appending(path: "elsewhere"))
@@ -191,6 +199,22 @@ struct ClaudeServerInstallerTests {
         #expect(!isThere(".notch-hub"))
     }
 
+    /// The words stop before the end, as when somebody ends the shell there: nobody knows how far it came.
+    @Test func whatDoesNotSayThatItIsDoneIsNot() async throws {
+        let all = Said(words: """
+            notch-hub:system=Linux x86_64\nnotch-hub:claude=/bin/claude\nnotch-hub:was=1
+            notch-hub:list=[{"id":"notch-hub-remote@notch-hub-remote","scope":"user","enabled":true}]
+            """)
+        let installer = try #require(ClaudeServerInstaller(folder: home.url.appending(path: "machines"), shell: all))
+        #expect(await installer.setUp(host) == .unclear)
+        #expect(await installer.remove(host) == .unclear)
+    }
+
+    private struct Said: RemoteShell {
+        let words: String
+        func run(_ command: RemoteCommand, on host: RemoteHost, input: Data, within limit: Duration) async -> RemoteAnswer { .said(Data(words.utf8), .ended(code: 0)) }
+    }
+
     @Test func withoutTheHelpersThereIsNoInstaller() throws {
         try FileManager.default.removeItem(at: home.url.appending(path: "machines/x86_64"))
         #expect(ClaudeServerInstaller(folder: home.url.appending(path: "machines"), shell: Cut(ssh: home.url.appending(path: "ssh"))) == nil)
@@ -217,7 +241,7 @@ struct ServerScriptsTests {
     }
 
     @Test func readsOnlyItsOwnLines() {
-        let words = ServerWords(Data("system=x\nWelcome notch-hub:system=y\nnotch-hub:\nnotch-hub:system=Linux a=b\r\nnotch-hub:odd\n\u{FF}".utf8))
+        let words = ServerWords(Data("system=x\nnotch-hub:\nnotch-hub:system=Linux a=b\r\n-- login: system=y notch-hub:\nnotch-hub:odd\n\u{FF}".utf8))
         #expect(words["system"] == "Linux a=b" && words["odd"] == nil && words.failure == nil && !words.isDone)
         #expect(ServerWords(Data("notch-hub:failed=rm\nnotch-hub:done=no".utf8)).failure == .unclear)
     }
