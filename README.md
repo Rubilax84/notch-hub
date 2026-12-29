@@ -12,7 +12,7 @@ Needs macOS 26 and Xcode 26 or later.
 ./scripts/build-app.sh && open dist/NotchHub.app
 ```
 
-To answer requests from the notch, click "Connect" in the open hub, or turn on "Connect Claude" or "Connect Codex" in the settings under Sessions, where each login has a switch: [docs/connect.md](docs/connect.md). This puts the hub's plugin into the settings of Claude Code or Codex; Codex asks at its next start whether to trust it. By hand, for Claude, it is:
+To answer requests from the notch, click "Connect" in the open hub, or turn on Claude or Codex in the settings, under Sessions, where each login has a switch: [docs/connect.md](docs/connect.md). This puts the hub's plugin into the settings of Claude Code or Codex; Codex asks at its next start whether to trust it. By hand, for Claude, it is:
 
 ```bash
 claude plugin marketplace add "$PWD/dist" && claude plugin install notch-hub@notch-hub-local
@@ -25,7 +25,7 @@ security find-identity -v -p codesigning
 git config notchhub.identity <SHA-1 of the certificate>
 ```
 
-To take it out, turn the switch off, or: `claude plugin uninstall notch-hub@notch-hub-local`.
+To take it all out, remove your servers under Servers, turn off Claude and Codex under Sessions, and move the app to the Trash. By hand, for Claude: `claude plugin uninstall notch-hub@notch-hub-local`.
 
 Claude Code and Codex on a Linux server or another Mac you reach by ssh can stand in the same list, and ask in the notch: add the server in the settings under Servers. What is put there, and how it is taken away: [docs/remote-sessions.md](docs/remote-sessions.md).
 
@@ -39,7 +39,7 @@ Rest the pointer on the notch to open it, click to keep it open. The menu behind
 
 ## In the first version
 
-- Live Claude Code sessions: working, waiting for you, finished, failed.
+- Live Claude Code sessions: working, waiting for you, finished.
 - Allow or deny a permission request from the notch.
 - With nothing going on, the notch looks like an ordinary notch.
 - On an external display, a floating pill in place of the notch.
