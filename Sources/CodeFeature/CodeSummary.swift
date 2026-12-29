@@ -41,6 +41,12 @@ struct CodeSummary {
         }
     }
 
+    /// What stands in front and wants something of the user, who can be done with it.
+    var wanting: CodeRow? {
+        guard case .row(let row) = front, row.want != nil, row.kind != .rest else { return nil }
+        return row
+    }
+
     func spoken(at now: Date, locale: Locale = .current) -> String {
         let first = switch front {
         case .row(let row): [row.state.title, row.item.title, row.shortPlace, row.time(at: now, locale: locale)]

@@ -246,8 +246,11 @@ struct HubModule { let id: ID; let name: String; let changes: ModuleChanges; let
   let glance: () -> Glance?; let section: ModuleSection?; let attention: ModuleAttention?
   let opened: () -> Void } // somebody has opened the hub, also where this module has no tile
 struct ModuleSection { let tiles: () -> [ModuleTile]; let seen: () -> Void; let page: ((_ dismiss: () -> Void) -> AnyView)? }
-struct ModuleTile { let id: String; let width: Width; let tint: Tint; let opensPage: Bool; let label: () -> String; let content: (_ dismiss: () -> Void) -> AnyView }
+struct ModuleTile { let id: String; let width: Width; let tint: Tint; let opensPage: Bool; let label: () -> String; let putAway: (() -> Void)?; let content: (_ dismiss: () -> Void) -> AnyView }
 struct ModuleAttention { let current: () -> Attention?; let content: (_ dismiss: () -> Void) -> AnyView }
+
+/// What the user has seen and is done with, until it stands otherwise or anew. Knows nothing of what the things are; `App` has the settings keep it.
+final class PutAway { func put(_ id: String, _ what: String, since: Date?, at: Date); func has(_ id: String, _ what: String, since: Date?) -> Bool }
 
 /// Pure functions: every row of the display table is a test without a display.
 enum PlacementPolicy { static func place(on: [Screen], signal: HubSignal, pointer: CGPoint, current: Screen.ID?) -> Placement }
@@ -296,7 +299,7 @@ Left out on purpose (YAGNI): modules loaded at run time, settings for things nob
 - A folder that is closed to us, or whose files nobody understands while their processes run, is a failure, not an empty list ([integrations.md](integrations.md)). Reading it again waits for a change, and longer after each failure, up to 8 s; other folders are read as ever.
 - A file caught half-written keeps its last state. A status word we do not know is shown as "Unknown". `shell`, seen while a command of Claude went on after its answer, is "In background"; nothing of Claude's documents says what it means.
 - "Finished" is ours, not Claude's: work was seen to end, and the list has not been opened and closed since. A failed turn cannot be told from a finished one in these files.
-- A click on a session of the Claude app opens that session, by the link the app gives out for use outside it (`claude://claude.ai/epitaxy/<id>`). It only shows the session. It is not in the public documentation; if it stops working, the app still comes forward. For a terminal or an editor the app comes forward, not the tab. Inside `tmux` no app is found, and the Mac beeps.
+- A click on a session of the Claude app opens that session, by the link the app gives out for use outside it (`claude://claude.ai/epitaxy/<id>`). It only shows the session. It is not in the public documentation; if it stops working, the app still comes forward. For a terminal or an editor the app comes forward, not the tab. Inside `tmux` no app is found: such a session is drawn without a button, and where that shows only at the click, the page says that it has no window to open.
 
 macOS has no public way to ask whether a display is in full screen. `CoveredDisplays` takes an ordinary window at the very top of a display as the sign, so with a menu bar that hides itself a maximised window hides the pill too.
 

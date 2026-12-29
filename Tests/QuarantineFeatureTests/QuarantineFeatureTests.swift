@@ -83,9 +83,9 @@ private final class Desk {
         }
     }
 
-    init(_ shelf: QuarantineShelf?) async {
+    init(_ shelf: QuarantineShelf?, putAway: PutAway = PutAway()) async {
         let keeper = FakeKeeper(shelf), clock = Clock(), changes = ModuleChanges()
-        let store = QuarantineStore(keeper: keeper, now: { clock.now }, sleep: { try await clock.sleep($0) }) { changes.tell() }
+        let store = QuarantineStore(keeper: keeper, putAway: putAway, now: { clock.now }, sleep: { try await clock.sleep($0) }) { changes.tell() }
         (self.keeper, self.clock, self.store) = (keeper, clock, store)
         let copies = Copies()
         starts = StartStore(keeper: gatekeeper, now: { clock.now }) { changes.tell() }
@@ -123,6 +123,53 @@ struct QuarantineStoreTests {
             #expect(await eventually { desk.tiles.isEmpty })
             #expect(ModuleContract.breaches(of: desk.module) == [])
         }
+    }
+
+    /// The hub leaves it alone, and envai is told nothing: it lies in quarantine as before.
+    @Test func whatIsPutAwayIsGoneFromTheHubUntilSomethingNewIsThere() async throws {
+        var kept: [PutAway.Mark] = []
+        let left = LeftThing(place: "~/x", why: "y"), desk = await Desk(QuarantineShelf(things: [thing("a")]), putAway: PutAway { kept = $0 })
+        await desk.moves([thing("a"), thing("b")])
+        desk.store.leave(thing("b"))
+        desk.store.closed()
+        desk.tiles.first?.putAway?()
+        #expect(desk.tiles.isEmpty && desk.glance == nil && desk.store.shelf?.things.count == 2 && kept.map(\.id) == ["a", "b"])
+        await desk.store.look()
+        #expect(desk.tiles.isEmpty, "time alone does not bring it back")
+        let again = await Desk(QuarantineShelf(things: [thing("a"), thing("b")]), putAway: PutAway(kept) { kept = $0 })
+        #expect(again.tiles.isEmpty, "over a new start")
+        again.keeper.set(nil, .changed)
+        #expect(await eventually { again.store.shelf == nil })
+        #expect(kept.count == 2, "an envai that does not answer does not say that they are gone")
+        for shelf in [QuarantineShelf(things: [thing("a"), thing("b"), thing("c")]), QuarantineShelf(things: [thing("a")], left: [left])] {
+            again.keeper.set(shelf, .changed)
+            #expect(await eventually { again.store.shelf == shelf })
+            #expect(again.tiles.count == 1)
+        }
+        #expect(kept.map(\.id) == ["a"], "what is gone is forgotten")
+        again.tiles.first?.putAway?()
+        #expect(again.tiles.isEmpty && kept.count == 2)
+        again.keeper.set(QuarantineShelf(), .changed)
+        #expect(await eventually { kept.isEmpty })
+    }
+
+    /// The place is the same, and what was found in it is not.
+    @Test func whatIsLeftAgainInTheSamePlaceIsNew() async {
+        let shelf = QuarantineShelf(things: [thing("a")], left: [LeftThing(place: "~/x", why: "y")]), desk = await Desk(shelf)
+        desk.tiles.first?.putAway?()
+        #expect(desk.tiles.isEmpty)
+        desk.keeper.set(shelf, .notice)
+        #expect(await eventually { desk.glance != nil })
+        #expect(desk.tiles.count == 1)
+        desk.store.closed()
+        await desk.store.look()
+        #expect(desk.tiles.count == 1, "until the user puts it away again")
+    }
+
+    @Test func thePageNamesTheWayToBeDoneWithItForGood() {
+        #expect(QuarantineWords.forgetting(thing("a")) == "envai watch forget a")
+        let odd = QuarantinedThing(id: "a\u{202E}b", digest: "", name: "", place: "", files: [], findings: [])
+        #expect(QuarantineWords.forgetting(odd) == "envai watch forget a⟨U+202E⟩b")
     }
 
     /// An envai that cannot tell, as an old one, is there all the same.

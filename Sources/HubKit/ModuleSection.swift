@@ -45,10 +45,12 @@ public struct ModuleTile {
     /// All that the tile tells, in words. A tile that opens a page is one button for VoiceOver and is called this, so what is drawn
     /// on it has to be hidden from VoiceOver, all but its own buttons. Asked again whenever something it has read changes.
     let label: () -> String
+    /// What it tells of wants something, and the user can be done with that: the hub gives it a button for it. `nil` for all else.
+    let putAway: (() -> Void)?
     let content: (_ dismiss: @escaping () -> Void) -> AnyView
 
     public init(
-        id: String, width: Width, tint: Tint, opensPage: Bool, label: @escaping () -> String,
+        id: String, width: Width, tint: Tint, opensPage: Bool, label: @escaping () -> String, putAway: (() -> Void)? = nil,
         @ViewBuilder content: @escaping (_ dismiss: @escaping () -> Void) -> some View
     ) {
         self.id = id
@@ -56,6 +58,7 @@ public struct ModuleTile {
         self.tint = tint
         self.opensPage = opensPage
         self.label = label
+        self.putAway = putAway
         self.content = { AnyView(content($0)) }
     }
 

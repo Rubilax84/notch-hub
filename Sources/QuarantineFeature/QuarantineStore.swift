@@ -22,6 +22,8 @@ public final class QuarantineStore {
     private(set) var news: Set<String> = []
     /// Something was told of that is not in the quarantine.
     private(set) var hasWord = false
+    /// The user is done with all that is in it.
+    private(set) var isPutAway = false
     private(set) var card: Card?
     private(set) var steps: [String: Step] = [:]
 
@@ -39,20 +41,23 @@ public final class QuarantineStore {
     @ObservationIgnored private var wentUnseen = false
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var gate = ClickGate<String>()
+    @ObservationIgnored private let seen: QuarantineSeen
     @ObservationIgnored private let keeper: any QuarantineKeeper
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let onChange: () -> Void
 
-    public convenience init(keeper: any QuarantineKeeper, onChange: @escaping () -> Void) {
-        self.init(keeper: keeper, now: { .now }, sleep: { try await Task.sleep(for: $0) }, onChange: onChange)
+    /// `putAway` has what the user is done with.
+    public convenience init(keeper: any QuarantineKeeper, putAway: PutAway = PutAway(), onChange: @escaping () -> Void) {
+        self.init(keeper: keeper, putAway: putAway, now: { .now }, sleep: { try await Task.sleep(for: $0) }, onChange: onChange)
     }
 
     init(
-        keeper: any QuarantineKeeper, now: @escaping () -> ContinuousClock.Instant, sleep: @escaping @Sendable (Duration) async throws -> Void,
+        keeper: any QuarantineKeeper, putAway: PutAway = PutAway(), now: @escaping () -> ContinuousClock.Instant, sleep: @escaping @Sendable (Duration) async throws -> Void,
         onChange: @escaping () -> Void
     ) {
         self.keeper = keeper
+        seen = QuarantineSeen(putAway)
         self.now = now
         self.sleep = sleep
         self.onChange = onChange
@@ -78,7 +83,8 @@ public final class QuarantineStore {
         news = news.intersection(ids).union(known.map { ids.subtracting($0) } ?? []) // what is there at first is no news
         if known == nil, latest != nil { known = ids }
         steps = steps.filter { ids.contains($0.key) }
-        withAnimation(Motion.change) { shelf = latest }
+        if let latest { seen.settle(latest) }
+        withAnimation(Motion.change) { (shelf, isPutAway) = (latest, latest.map(seen.covers) ?? false) }
         refresh()
     }
 
@@ -95,6 +101,16 @@ public final class QuarantineStore {
         guard !wentUnseen, card == nil else { return }
         (news, hasWord) = ([], false)
         known?.formUnion(shelf?.things.map(\.id) ?? [])
+        onChange()
+    }
+
+    /// The user is done with all that is there now. It stays in quarantine.
+    func putAway() {
+        guard let shelf else { return }
+        seen.put(shelf)
+        (news, hasWord) = ([], false)
+        known?.formUnion(shelf.things.map(\.id))
+        withAnimation(Motion.change) { isPutAway = true }
         onChange()
     }
 
@@ -126,7 +142,11 @@ public final class QuarantineStore {
 
     private func announce() {
         let new = shelf?.things.map(\.id).filter { known?.contains($0) == false } ?? []
-        if new.isEmpty { hasWord = true }
+        if new.isEmpty { // told of, and not moved: it may be in a place that the user was done with
+            hasWord = true
+            seen.forgetLeft()
+            isPutAway = false
+        }
         known?.formUnion(new)
         news.formUnion(new)
         queue += new

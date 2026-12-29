@@ -3,6 +3,7 @@ import HubStyle
 import NotchShell
 import Quarantine
 import SwiftUI
+import VisibleText
 
 extension HubModule {
     /// What envai has moved away, with a card for each when it happens, and the agent it holds back. `copy` puts a text on the clipboard.
@@ -74,6 +75,8 @@ extension Attention {
 enum QuarantineWords {
     static let symbol = "shield.lefthalf.filled"
 
+    /// The id is envai's own, and yet nothing in it may hide.
+    static func forgetting(_ thing: QuarantinedThing) -> String { "envai watch forget \(thing.id.visibleInLine)" }
     static func things(_ count: Int) -> String { count == 1 ? "1 thing" : "\(count) things" }
     static func files(_ count: Int) -> String { count == 1 ? "1 file" : "\(count) files" }
 }

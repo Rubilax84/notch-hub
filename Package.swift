@@ -56,7 +56,7 @@ let package = Package(
         .target(name: "ActivitiesFeature", dependencies: ["Activities", "HubKit", "HubStyle", "NotchShell"]),
         .target(name: "Quarantine"),
         .target(name: "EnvaiAdapter", dependencies: ["Quarantine", "Programs", "SystemWatch", "Transport", "VisibleText"]),
-        .target(name: "QuarantineFeature", dependencies: ["Quarantine", "HubKit", "HubStyle", "NotchShell"]),
+        .target(name: "QuarantineFeature", dependencies: ["Quarantine", "HubKit", "HubStyle", "NotchShell", "VisibleText"]),
         .executableTarget(
             name: "NotchHub",
             dependencies: [

@@ -41,10 +41,10 @@ public struct CodeBook: Sendable {
         }
     }
 
-    /// What needs the user first, then the newest. What two logins see is there once.
-    public func rows(at now: Date) -> [CodeRow] {
+    /// What needs the user first, then the newest. What two logins see is there once. `isPutAway`: the user is done with it.
+    public func rows(at now: Date, isPutAway: (CodeItem.ID, CodeWant) -> Bool = { _, _ in false }) -> [CodeRow] {
         var known: Set<CodeItem.ID> = []
-        return items(at: now).map { CodeRow($0, at: now) }
+        return items(at: now).map { CodeRow($0, at: now, isPutAway: isPutAway) }
             .sorted {
                 ($0.kind.rawValue, $1.latest, $0.id.host, $0.id.project, $0.id.name)
                     < ($1.kind.rawValue, $0.latest, $1.id.host, $1.id.project, $1.id.name)

@@ -4,12 +4,12 @@ import Quarantine
 import SwiftUI
 
 extension ModuleTile {
-    /// `nil` when nothing is in quarantine and nothing dangerous was left.
+    /// `nil` when nothing is in quarantine and nothing dangerous was left, or the user is done with it.
     static func quarantine(_ store: QuarantineStore) -> ModuleTile? {
-        guard let front = QuarantineFront(store.shelf) else { return nil }
+        guard !store.isPutAway, let front = QuarantineFront(store.shelf) else { return nil }
         return ModuleTile(
             id: "quarantine", width: .full, tint: store.news.isEmpty && !store.hasWord ? QuarantinePage.tint : .warning, opensPage: true,
-            label: { "\(front.title), \(front.detail)" }
+            label: { "\(front.title), \(front.detail)" }, putAway: { store.putAway() }
         ) { _ in
             QuarantineTile(front: front).task { await store.look() }
         }

@@ -2,7 +2,7 @@ import AppKit
 @testable import CodeFeature
 @testable import CodeHosts
 import Foundation
-import HubKit
+@testable import HubKit
 @testable import NotchShell
 import SwiftUI
 import Synchronization
@@ -72,7 +72,7 @@ final class CodeDesk {
     private let present: Present
     private var running: Task<Void, Never>?
     private(set) lazy var store = CodeStore(
-        hosts: { [present] in present.hosts.withLock { $0 } }, news: news, now: { [weak self] in self?.now ?? CodeDesk.start }, wait: { [waits] in try await waits.wait($0) }
+        hosts: { [present] in present.hosts.withLock { $0 } }, news: news, putAway: putAway, now: { [weak self] in self?.now ?? CodeDesk.start }, wait: { [waits] in try await waits.wait($0) }
     ) { [weak self, changes] in
         self?.told += 1
         changes.tell()
@@ -82,7 +82,10 @@ final class CodeDesk {
         return self?.canOpen ?? false
     }
 
-    init(_ hosts: FakeHost...) { present = Present(hosts) }
+    private let putAway: PutAway
+
+    init(putAway: PutAway = PutAway(), _ hosts: [FakeHost]) { (present, self.putAway) = (Present(hosts), putAway) }
+    convenience init(_ hosts: FakeHost...) { self.init(hosts) }
 
     func setHosts(_ hosts: FakeHost...) { present.hosts.withLock { $0 = hosts } }
 
@@ -108,7 +111,7 @@ final class CodeDesk {
             Screen(id: 10, frame: CGRect(x: -17000, y: -20000, width: 1920, height: 1080)),
         ]
         let shell = NotchShell(
-            signal: hub.signal, surroundings: Surroundings(screens: { screens }, pointer: { CGPoint(x: -19244, y: -19500) }, announce: { _ in }), onClose: { hub.seen() }
+            signal: hub.signal, surroundings: Surroundings(screens: { screens }, pointer: { CGPoint(x: -19244, y: -19500) }, announce: { _ in }), onOpen: { hub.opened() }, onClose: { hub.seen() }
         ) { page, dismiss in
             AnyView(HubView(hub: hub, page: page, dismiss: dismiss).environment(\._colorSchemeContrast, isContrast ? .increased : .standard))
         }

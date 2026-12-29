@@ -1,4 +1,5 @@
 import Foundation
+import HubKit
 import NotchShell
 import Observation
 
@@ -6,7 +7,7 @@ import Observation
 @MainActor @Observable
 final class Preferences {
     private enum Key {
-        static let answers = "answersFromNotch", background = "showsBackgroundSessions", idle = "showsIdleSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff", servers = "servers"
+        static let answers = "answersFromNotch", background = "showsBackgroundSessions", idle = "showsIdleSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff", servers = "servers", putAway = "putAway"
     }
 
     var answers: Bool { didSet { defaults.set(answers, forKey: Key.answers) } }
@@ -18,6 +19,8 @@ final class Preferences {
     /// The agents that the user does not want to be asked about again.
     var offersOff: Set<String> { didSet { defaults.set(offersOff.sorted(), forKey: Key.offersOff) } }
     var servers: [Server] { didSet { defaults.set(try? JSONEncoder().encode(servers), forKey: Key.servers) } }
+    /// What the user has seen and is done with, by the module that shows it. Ids and states only.
+    @ObservationIgnored private var putAway: [String: [PutAway.Mark]] { didSet { defaults.set(try? JSONEncoder().encode(putAway), forKey: Key.putAway) } }
     @ObservationIgnored private let defaults: UserDefaults
 
     init(_ defaults: UserDefaults = .standard) {
@@ -28,6 +31,9 @@ final class Preferences {
         capsule = (defaults.object(forKey: Key.capsule) as? String).flatMap(CapsuleRule.init) ?? .whenBusy
         offersOff = Set(defaults.object(forKey: Key.offersOff) as? [String] ?? [])
         servers = defaults.data(forKey: Key.servers).flatMap { try? JSONDecoder().decode([Server].self, from: $0) } ?? []
+        putAway = defaults.data(forKey: Key.putAway).flatMap { try? JSONDecoder().decode([String: [PutAway.Mark]].self, from: $0) } ?? [:]
         pluginsOff = Set(defaults.object(forKey: Key.off) as? [String] ?? [])
     }
+
+    func putAway(for module: String) -> PutAway { PutAway(putAway[module] ?? []) { [weak self] in self?.putAway[module] = $0 } }
 }

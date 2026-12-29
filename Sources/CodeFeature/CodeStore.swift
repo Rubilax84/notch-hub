@@ -1,5 +1,6 @@
 import CodeHosts
 import Foundation
+import HubKit
 import NotchShell
 import Observation
 import SwiftUI
@@ -22,17 +23,19 @@ public final class CodeStore {
     var summary: CodeSummary? { CodeSummary(list, troubles: watch.new) }
 
     @ObservationIgnored private var book = CodeBook()
+    @ObservationIgnored private let seen: CodeSeen
     @ObservationIgnored private let asker: CodeAsker
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let onChange: () -> Void
 
-    /// `hosts` tells who can be asked now; it only looks at files. `wait` lets seconds pass, those included in which the Mac sleeps.
+    /// `hosts` tells who can be asked now; it only looks at files. `putAway` has what the user is done with. `wait` lets seconds pass, those included in which the Mac sleeps.
     public init(
-        hosts: @escaping @Sendable () -> [any CodeHost], news: any CodeNews, now: @escaping () -> Date = { .now },
+        hosts: @escaping @Sendable () -> [any CodeHost], news: any CodeNews, putAway: PutAway = PutAway(), now: @escaping () -> Date = { .now },
         wait: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0), clock: .continuous) },
         onChange: @escaping () -> Void
     ) {
         asker = CodeAsker(hosts: hosts, news: news, now: now, wait: wait)
+        seen = CodeSeen(putAway)
         self.now = now
         self.onChange = onChange
     }
@@ -49,6 +52,12 @@ public final class CodeStore {
     func markSeen() {
         tidings.markSeen()
         onChange()
+    }
+
+    /// The user is done with it, until it wants something new.
+    func putAway(_ row: CodeRow) {
+        seen.put(row, at: now())
+        show()
     }
 
     /// Tells whether the user waits for a build there.
@@ -76,13 +85,14 @@ public final class CodeStore {
             watch.forget(login)
         }
         tidings.settle(book.items(at: now()))
+        seen.settle(book, isWhole: logins.allSatisfy(book.knowsAll), at: now())
         isNobodySignedIn = watch.signedOut.isSuperset(of: logins)
         show()
     }
 
     private func show() {
         withAnimation(Motion.change) {
-            list = CodeList(book.rows(at: now()))
+            list = CodeList(book.rows(at: now(), isPutAway: seen.has))
             hasSeveralHosts = Set(book.logins.map(\.host)).count > 1
         }
         onChange()

@@ -21,9 +21,9 @@ extension [Plugin] {
             },
             Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much of their limits Claude, Codex and Antigravity have used.") { .limits() },
             Plugin(id: "envai", name: "envai", symbol: "shield.lefthalf.filled", color: Palette.yellow, summary: "What envai keeps away from your agents.") {
-                .envai { [gate = engine.gate] in gate.has(.shown) }
+                .envai(preferences.putAway(for: "envai")) { [gate = engine.gate] in gate.has(.shown) }
             },
-            Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code() },
+            Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code(preferences.putAway(for: "code")) },
             Plugin(id: "programs", name: "Programs", symbol: "square.stack.3d.up", color: Palette.pink, summary: "What other programs and scripts show.") { .programs(clients) },
         ]
     }

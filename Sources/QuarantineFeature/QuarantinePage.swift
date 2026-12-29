@@ -52,6 +52,11 @@ private struct ThingRow: View {
                 VStack(alignment: .leading, spacing: 12) {
                     ThingDetails(thing: thing)
                     ThingActions(thing: thing, store: store, isRead: true, copy: copy)
+                    // Not offered as a button: it cannot be undone and is never urgent.
+                    Part("To delete it for good, in Terminal") {
+                        Text(verbatim: QuarantineWords.forgetting(thing)).font(.system(size: 11.5, design: .monospaced)).textSelection(.enabled)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding([.horizontal, .bottom], 12)
                 .padding(.top, 2)

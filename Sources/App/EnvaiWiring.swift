@@ -6,7 +6,7 @@ import Transport
 
 extension HubModule {
     /// envai's quarantine. `isShown`: whether a display has room for the hub, without which envai is to tell its notices in its own way.
-    static func envai(isShown: @escaping @MainActor @Sendable () -> Bool) -> HubModule {
+    static func envai(_ putAway: PutAway, isShown: @escaping @MainActor @Sendable () -> Bool) -> HubModule {
         let changes = ModuleChanges()
         let helper = Shelf().folder.appending(path: "envai/notch-envai", directoryHint: .notDirectory)
         let keeper = EnvaiKeeper(
@@ -15,7 +15,7 @@ extension HubModule {
             canShow: { await isShown() }
         )
         let starts = StartStore(keeper: keeper) { changes.tell() }
-        return .quarantine(QuarantineStore(keeper: keeper) { changes.tell() }, starts: starts, changes: changes) { text in
+        return .quarantine(QuarantineStore(keeper: keeper, putAway: putAway) { changes.tell() }, starts: starts, changes: changes) { text in
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }

@@ -54,6 +54,20 @@ public struct PillButtonStyle: ButtonStyle {
     }
 }
 
+/// A quiet cross that takes something away.
+public struct CrossButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.quiet)
+            .frame(width: 24, height: 28)
+            .lightsUp(cornerRadius: 6, isPressed: configuration.isPressed)
+    }
+}
+
 /// A button as wide as its place, for words that may take several lines. While it cannot be pressed it lies flat, and its words are
 /// as clear as ever: they may have to be read first.
 public struct WideButtonStyle: ButtonStyle {

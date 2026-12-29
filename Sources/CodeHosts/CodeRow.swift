@@ -72,13 +72,19 @@ public struct CodeRow: Identifiable, Equatable, Sendable {
     public let began: Date?
     /// Of all that is known the last: the beginning of the state, or else any change.
     public let latest: Date
-    /// Where it stands in the list: by its state, or among the rest once nobody has touched it for so long.
+    /// `nil` for one that wants nothing.
+    public let want: CodeWant?
+    /// The user has seen that it stands so, and wants to hear no more of it.
+    public let isPutAway: Bool
+    /// Where it stands in the list: by its state, or among the rest once it asks nothing of the user any more.
     public let kind: CodeGroup.Kind
     public var id: CodeItem.ID { item.id }
 
-    init(_ item: CodeItem, at now: Date) {
+    init(_ item: CodeItem, at now: Date, isPutAway: (CodeItem.ID, CodeWant) -> Bool = { _, _ in false }) {
         self.item = item
         state = CodeState(item, at: now)
+        want = CodeWant(item, state)
+        self.isPutAway = want.map { isPutAway(item.id, $0) } ?? false
         began = switch state {
         case .failed, .passed, .stopped: item.build?.ended
         case .reviewAsked, .changesRequested: item.request?.since
@@ -86,7 +92,8 @@ public struct CodeRow: Identifiable, Equatable, Sendable {
         }
         latest = began ?? (state == .running ? item.build?.since : nil) ?? item.changed
         // A build that failed just now is something new, also where nobody has written for long.
-        kind = now.timeIntervalSince(max(latest, item.changed)) >= Self.stands ? .rest : state.kind
+        let isLeft = now.timeIntervalSince(max(latest, item.changed)) >= Self.stands
+        kind = isLeft || self.isPutAway ? .rest : state.kind
     }
 }
 
@@ -116,8 +123,8 @@ public struct CodeList: Equatable, Sendable {
     public init(_ rows: [CodeRow] = []) { self.rows = rows }
 
     public var isEmpty: Bool { rows.isEmpty }
-    /// The most urgent. Its kind tells whether anything is to be done at all.
-    public var first: CodeRow? { rows.first }
+    /// The most urgent of those that the user has not put away. Its kind tells whether anything is to be done at all.
+    public var first: CodeRow? { rows.first { !$0.isPutAway } }
 
     /// Those that have rows, in the order of their kinds.
     public var groups: [CodeGroup] {

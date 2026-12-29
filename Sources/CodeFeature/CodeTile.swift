@@ -7,7 +7,7 @@ extension ModuleTile {
     /// `nil` when there is nothing to show.
     static func code(_ store: CodeStore) -> ModuleTile? {
         guard let summary = store.summary else { return nil }
-        return ModuleTile(id: "code", width: .full, tint: summary.kind.tint, opensPage: true, label: { summary.spoken(at: .now) }) { _ in
+        return ModuleTile(id: "code", width: .full, tint: summary.kind.tint, opensPage: true, label: { summary.spoken(at: .now) }, putAway: summary.wanting.map { row in { store.putAway(row) } }) { _ in
             CodeTile(summary: summary).task { await store.watch() }
         }
     }
@@ -16,6 +16,7 @@ extension ModuleTile {
 /// One line for all requests and builds. While it is on the screen they are kept up to date.
 struct CodeTile: View {
     let summary: CodeSummary
+    @Environment(\.yieldsTrailingEdge) private var yieldsTrailingEdge
 
     var body: some View {
         HStack(spacing: 10) {
@@ -27,6 +28,7 @@ struct CodeTile: View {
             HStack(spacing: 6) {
                 ForEach(summary.counts) { Pill($0.kind.symbol, $0.number.formatted(), $0.kind.color) }
             }
+            .opacity(yieldsTrailingEdge ? 0 : 1)
         }
         .padding(.horizontal, 12)
         .frame(height: 50)
