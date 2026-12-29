@@ -28,3 +28,5 @@ A rehearsal can do without the first two: `NOTCHHUB_KEYCHAIN` and `NOTCHHUB_KEYC
 ## The icon
 
 `assets/NotchHub.icon` opens in Icon Composer, which comes with Xcode. The build makes every size and style of it.
+
+It is Winslow Homer's Breezing Up (A Fair Wind), 1873–1876, in the public domain, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_Breezing_Up_(A_Fair_Wind)_-_Google_Art_Project.jpg), made lighter so that the boat still reads in the Dock. Three layers, from the front: `edge.svg`, a light edge along the shape macOS cuts (a continuous corner of 0.26 of the width; macOS's own edge is too faint on a painting); `notch.svg`; `painting.jpg`. macOS adds the shadow.
