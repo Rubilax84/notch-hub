@@ -26,9 +26,8 @@ final class SurfaceController {
         self.delays = delays
         self.onChange = onChange
         model = SurfaceModel(signal: signal, surface: surface, place: DisplayPlace(screen))
-        // What a command opens is not to stand behind an open hub.
         self.commands = commands.map { command in
-            MenuCommand(command.title) { [weak self] in
+            command.staysOpen ? command : MenuCommand(command.title, isThere: command.isThere) { [weak self] in
                 self?.handle(.dismissed)
                 command.action()
             }

@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = SettingsWindow.hub(plugins, preferences, clients, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off), updates, servers, running)
         NSApplication.shared.mainMenu = MainMenu.make(update: updates.map { updates in { updates.check() } }) { settings.show() }
         let shell = NotchShell(
-            signal: hub.signal, commands: [MenuCommand("Settings…") { settings.show() }],
+            signal: hub.signal, commands: [.showClosed(of: hub), MenuCommand("Settings…") { settings.show() }],
             onRoom: { [engine] in engine.gate.set(.shown, $0) }, onOpen: { hub.opened() }, onClose: { hub.seen() }
         ) { page, dismiss in
             HubView(hub: hub, page: page, dismiss: dismiss)

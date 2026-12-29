@@ -99,6 +99,12 @@ public final class QuarantineStore {
         onChange()
     }
 
+    func takeBack() {
+        seen.takeBack()
+        withAnimation(Motion.change) { isPutAway = false }
+        onChange()
+    }
+
     /// It stays where it is.
     func leave(_ thing: QuarantinedThing) {
         guard gate.takesClick(on: thing.digest, at: now()) else { return }

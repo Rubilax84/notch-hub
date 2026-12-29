@@ -40,6 +40,9 @@ public final class PutAway {
         set(marks.filter { now.timeIntervalSince($0.on) < Self.keeps && !isOver($0) })
     }
 
+    /// All of it is told again.
+    public func takeBack() { set([]) }
+
     private func set(_ latest: [Mark]) {
         guard latest != marks else { return }
         marks = latest

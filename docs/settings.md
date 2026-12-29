@@ -22,7 +22,7 @@ Everything is on at first, but for idle and background sessions. A session that 
 - **No request may hang unseen.** "Answer Requests from the Notch" and the switch of Sessions shut the gate of [architecture.md](architecture.md), Security, before anything leaves the screen.
 - Sessions are left out of the list only where it is drawn: the broker and the cards know them all.
 - One window is made at the first opening and kept: it stays where the user put it. It is as tall as its pane; more than five servers are scrolled.
-- A command of the menu closes the hub before it runs, or the window would stand behind it. A request stays open: it has to be dealt with.
+- "Settings…" closes the hub before it runs, or the window would stand behind it. "Show Closed Items" leaves it open: what comes back is seen there. A request stays open: it has to be dealt with.
 - **The keyboard goes back.** When the window closes, AppKit would hand the keyboard to the next window of the app, which is the surface around the notch, and a key could press a button there. So the app hides for a moment, which gives the keyboard back to the app that had it. It does so only while it is active itself. The surfaces cannot hide.
 
 ## Performance and security

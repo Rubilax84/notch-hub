@@ -11,6 +11,8 @@ public final class ModuleHub {
     private(set) var tiles: [HubTile] = []
     /// Whose attention page is shown, or was last: the page is still seen while the hub closes.
     private(set) var attending: HubModule?
+    /// The user has put away something that is still there.
+    public private(set) var hasClosed = false
     private var pages = OpenPages()
 
     @ObservationIgnored private var modules: [HubModule] = []
@@ -60,6 +62,9 @@ public final class ModuleHub {
     /// The overview has been looked at and is closed again.
     public func seen() { shown.forEach { $0.section?.seen() } }
 
+    /// Whatever the user has put away is told again, of every module.
+    public func showClosed() { modules.forEach { $0.section?.closed?.show() } }
+
     /// The module whose page is open there, `nil` for the overview.
     func page(in visit: HubVisit) -> HubModule? {
         pages[visit].flatMap { id in modules.first { $0.id == id } }
@@ -91,6 +96,8 @@ public final class ModuleHub {
             tiles = [.waiting, .warning, nil].flatMap { alarm in filled.filter { $0.alarm == alarm }.map(\.tile) }
             pages.keep(Set(tiles.map(\.module.id)))
         }
+
+        hasClosed = modules.contains { $0.section?.closed?.areThere() == true }
 
         let next = HubSignal(title: Self.name, glance: glance(voices), attention: front.flatMap { voices[$0].attention })
         guard next != signal else { return }
@@ -156,5 +163,12 @@ enum Arbiter {
     static func attending(_ voices: [Voice], current: Int?) -> Int? {
         if let current, voices[current].attention != nil { return current }
         return voices.firstIndex { $0.attention != nil }
+    }
+}
+
+extension MenuCommand {
+    /// The way back to what was put away by mistake, or for too long. What comes back is seen at once, in the open hub.
+    public static func showClosed(of hub: ModuleHub) -> MenuCommand {
+        MenuCommand("Show Closed Items", staysOpen: true, isThere: { hub.hasClosed }) { hub.showClosed() }
     }
 }

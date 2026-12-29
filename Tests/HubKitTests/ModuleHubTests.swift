@@ -16,12 +16,13 @@ private final class Fake {
         get { tiles.isEmpty }
         set { tiles = newValue ? [] : [.plain("tile")] }
     }
-    private(set) var seen = 0, runs = 0, opened = 0
+    var hasClosed = false
+    private(set) var shown = 0, seen = 0, runs = 0, opened = 0
 
     func module(_ id: String) -> HubModule {
         HubModule(
             id: .init(id), name: id.capitalized, changes: changes, run: { self.runs += 1 }, glance: { self.glance },
-            section: ModuleSection(tiles: { self.tiles }, seen: { self.seen += 1 }) { _ in Text("Page of \(id)") },
+            section: ModuleSection(tiles: { self.tiles }, seen: { self.seen += 1 }, closed: ClosedTiles(areThere: { self.hasClosed }, show: { self.shown += 1 })) { _ in Text("Page of \(id)") },
             attention: ModuleAttention(current: { self.attention }) { _ in Text(id) }, opened: { self.opened += 1 }
         )
     }
@@ -80,6 +81,18 @@ struct ArbiterTests {
 struct ModuleHubTests {
     private let first = Fake(), second = Fake()
     private var hub: ModuleHub { ModuleHub([first.module("agents"), second.module("music")]) }
+
+    @Test func whatIsClosedIsHadBackFromEveryModule() {
+        let one = Fake(), two = Fake(), hub = ModuleHub([one.module("one"), two.module("two"), HubModule(id: .init("plain"), name: "Plain", changes: ModuleChanges(), run: {})])
+        let command = MenuCommand.showClosed(of: hub)
+        #expect(!hub.hasClosed && !command.isThere() && command.staysOpen && command.title == "Show Closed Items")
+        two.set { $0.hasClosed = true }
+        #expect(hub.hasClosed && command.isThere(), "though nothing of it has a tile")
+        command.action()
+        #expect(one.shown == 1 && two.shown == 1)
+        two.set { $0.hasClosed = false }
+        #expect(!command.isThere())
+    }
 
     @Test func withoutModulesItIsAQuietHub() {
         let hub = ModuleHub([])

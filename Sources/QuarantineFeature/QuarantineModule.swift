@@ -10,7 +10,10 @@ extension HubModule {
     public static func quarantine(_ store: QuarantineStore, starts: StartStore, changes: ModuleChanges, copy: @escaping (String) -> Void) -> HubModule {
         HubModule(
             id: ID("envai"), name: "envai", changes: changes, run: { await follow(store, starts) }, glance: { Glance(starts) ?? Glance(store) },
-            section: ModuleSection(tiles: { ModuleTile.quarantine(store).map { [$0] } ?? [] }, seen: { store.closed() }) { _ in
+            section: ModuleSection(
+                tiles: { ModuleTile.quarantine(store).map { [$0] } ?? [] }, seen: { store.closed() },
+                closed: ClosedTiles(areThere: { store.isPutAway }, show: { store.takeBack() })
+            ) { _ in
                 QuarantinePage(store: store, copy: copy)
             },
             // Somebody waits for the one, nobody for the other.

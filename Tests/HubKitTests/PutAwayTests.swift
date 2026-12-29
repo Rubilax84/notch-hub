@@ -23,6 +23,16 @@ struct PutAwayTests {
         #expect(away.has("a", "red", since: now) && away.marks.count == 1)
     }
 
+    @Test func allOfItCanBeTakenBack() {
+        var saved: [[PutAway.Mark]] = []
+        let away = PutAway { saved.append($0) }
+        away.takeBack()
+        #expect(saved.isEmpty)
+        for id in ["a", "b"] { away.put(id, "red", at: now) }
+        away.takeBack()
+        #expect(away.marks.isEmpty && saved.last == [])
+    }
+
     @Test func forgetsWhatIsOverAndWhatIsOld() {
         var saved: [[PutAway.Mark]] = []
         let away = PutAway { saved.append($0) }

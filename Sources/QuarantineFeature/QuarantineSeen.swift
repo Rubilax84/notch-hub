@@ -17,6 +17,8 @@ struct QuarantineSeen {
 
     func put(_ shelf: QuarantineShelf) { all(of: shelf).forEach { marks.put($0.id, $0.what, at: .now) } }
 
+    func takeBack() { marks.takeBack() }
+
     func settle(_ shelf: QuarantineShelf) {
         let here = all(of: shelf)
         marks.forget(at: .now) { mark in !here.contains { $0.id == mark.id && $0.what == mark.what } }

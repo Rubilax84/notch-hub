@@ -166,6 +166,22 @@ struct QuarantineStoreTests {
         #expect(desk.tiles.count == 1, "until the user puts it away again")
     }
 
+    /// As the card says: "you can put it back later".
+    @Test func whatIsPutAwayCanBeHadBackAndIsNoNews() async {
+        let away = PutAway(), desk = await Desk(QuarantineShelf(things: [thing("a")]), putAway: away)
+        #expect(desk.module.section?.closed?.areThere() == false)
+        desk.tiles.first?.putAway?()
+        #expect(desk.tiles.isEmpty && desk.module.section?.closed?.areThere() == true && ModuleContract.breaches(of: desk.module).isEmpty)
+        desk.module.section?.closed?.show()
+        #expect(desk.tiles.count == 1 && desk.glance == nil && away.marks.isEmpty && desk.module.section?.closed?.areThere() == false)
+        await desk.store.look()
+        #expect(desk.tiles.count == 1)
+        desk.tiles.first?.putAway?()
+        desk.keeper.set(nil, .changed)
+        #expect(await eventually { desk.store.shelf == nil })
+        #expect(desk.module.section?.closed?.areThere() == false, "nobody can show it now")
+    }
+
     @Test func thePageNamesTheWayToBeDoneWithItForGood() {
         #expect(QuarantineWords.forgetting(thing("a")) == "envai watch forget a")
         let odd = QuarantinedThing(id: "a\u{202E}b", digest: "", name: "", place: "", files: [], findings: [])
