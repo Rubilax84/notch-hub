@@ -6,7 +6,7 @@ Status: built. Setting up, answering and taking back are tested with a shell in 
 
 Claude Code that runs on a server, with Linux or macOS, stands in the same list as those on this Mac, with the name of the server. Its permission requests come to the notch and are answered there. Where the connection is lost, Claude asks in its terminal, as it does without the hub.
 
-The user names a server in the settings, under Servers; nothing is looked for or connected without that. Before anything is put there a sheet says what: `~/.notch-hub` with the helper and the files of its plugin, and the plugin `notch-hub-remote` in Claude Code. Each server has a line that says how it stands, a switch and a button to remove it. Two states have a button that goes on: "Set Up Again", where the helper is missing or of another version, and "Connect Here", where another Notch Hub has connected.
+The user names a server in the settings, under Servers; nothing is looked for or connected without that. Before anything is put there a sheet says what: `~/.notch-hub` with the helper and the files of its plugin, and the plugin `notch-hub-remote` in Claude Code. Each server has a line that says how it stands, a switch and a button to remove it. Three states have a button that goes on: "Set Up Again", where the helper is missing or speaks another version, "Update Helper", where it works but was put there by an earlier Notch Hub, and "Connect Here", where another Notch Hub has connected. A server that is not reached says why, as far as `ssh` tells: no such name, no answer, not known to `ssh` yet, not the one that was known, or no way in for this user.
 
 Removing takes all of it away and then the server from the list. Where that fails, as with a server that is gone, the user is told what stays there and chooses: off the list all the same, or keep it.
 
@@ -56,6 +56,10 @@ What a script says stands in lines that begin with `notch-hub:`. Greetings and e
 
 The hook may take 90 s, the helper waits 70 and a card stands 60, as on the Mac. Whoever changes `helper/plugin/hooks.json` raises the version in `plugin.json`, or Claude keeps its old copy.
 
+### The first words
+
+The command that starts the helper prints a line before it, `notch-hub:helper=<number>`. All before that line is a greeting of the server's shell and is passed over, up to 64 KiB. The number is what `notch-remote version` tells; the helper of 0.4.0 knows no such word and counts as 0. Whoever changes what the helper does raises `NUMBER` in `helper/src/main.rs` and `HelperStart.newest` in the hub, and the hub then offers "Update Helper". A helper with a higher number, put there by a newer hub on another Mac, is left as it is.
+
 ### The messages
 
 Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), payload. At most 1 MiB and 64 KiB; anything else ends the connection. The same bytes stand in the tests of both sides.
@@ -79,14 +83,14 @@ The helper ends with 3 when it is of another version, with 4 when its folder is 
 
 ### The states
 
-Connecting, connected, unreachable, needs setting up, taken over, off. An unreachable server is tried again after 2, 5, 15, 30 and then every 60 s, after 2 s again when the last connection had held for a minute. In the other states nothing is tried until somebody does something.
+Connecting, connected, connected to an earlier helper, unreachable, needs setting up, taken over, off. An unreachable server is tried again after 2, 5, 15, 30 and then every 60 s, after 2 s again when the last connection had held for a minute. In the other states nothing is tried until somebody does something.
 
 ## Security
 
 - **The server is not trusted.** What it sends is read with the same limits as anything from outside. Its name on the card comes from the settings, never from the server. An answer goes back only by the connection its request came from, and a request gets an id of ours, so a server can deceive only about itself.
 - **It cannot flood the hub.** Bytes are read only as they are dealt with. A connection that brings more than 1000 messages or 64 MiB in a minute is ended. Beyond 32 open requests, or 60 in a minute, a request goes back at once and Claude asks by itself.
 - **Nothing gets into a command.** What runs on the server is one line written in the program. The name of the server is letters, digits and `._-@`, and stands behind `--`.
-- **`ssh` is told** the user's `HOME`, `USER`, `PATH`, `TMPDIR` and where the agent with the keys is, and nothing else of our environment. No forwarding, no local command. It uses a connection the user has open already, and never becomes one that others use: those would end with ours. What it complains of is not read.
+- **`ssh` is told** the user's `HOME`, `USER`, `PATH`, `TMPDIR` and where the agent with the keys is, and nothing else of our environment. No forwarding, no local command. It uses a connection the user has open already, and never becomes one that others use: those would end with ours. Of what it complains of the last 4 KiB are looked at once it has given up, to choose one of our own sentences (`Obstacle`); the words themselves are neither shown nor kept.
 - **The folder on the server** has to be a real one, ours, with mode 0700, or neither the hook nor the helper uses it. The socket has 0600.
 - Whoever runs as the same user on the server can ask in Claude's name, as on the Mac.
 - "Always allow" is not offered there either.
@@ -140,15 +144,15 @@ The same day on another Mac, with an Intel processor, macOS 15.8 and Claude Code
 | A `.zshrc` that never ends, without `timeout` there | Set up after 24 s; no shell was left |
 | The usual home of the user | Set up, connected, told of the sessions, removed. Claude keeps its copy of the plugin in its cache and an empty entry in its settings |
 
+Later that day on the same Mac, behind a shell that greets: the helper of 0.4.0 was told as an earlier one, was replaced, and the new one connected. A name nobody has, a computer where nobody listens and a server that refuses the user were each told as what they are.
+
 A Mac with a processor of Apple's has only run the tests of the helper, not been a server.
 
 ## Known gaps
 
-- A server whose shell greets everybody, also where nobody reads it, says something before the helper does and counts as unreachable. Setting up works there.
 - A server that asks for a password or a code at each login needs a connection the user has opened already.
 - Where the shell on the server exports `CLAUDE_CONFIG_DIR`, the plugin still goes to the usual login.
 - A setting up that was cancelled may go on there to its end. "Set Up Again" and "Remove" work after it.
-- An app with a newer helper that speaks the same version does not replace the older one by itself; "Set Up Again" is offered only for another version.
 - csh gives 1 and not 127 for a program that is not there; the helper is started by `sh` for that reason too.
 - A Mac that has a Notch Hub of its own and is a server of another asks in both. Which of the two answers Claude takes has not been tried.
 - Two Macs that remove and set up at the same time are not kept apart.
