@@ -1,18 +1,15 @@
 //! The files in which Claude Code keeps what each of its sessions is doing: `sessions/<pid>.json` in each of its config folders.
 //! They are passed on as they are. What they say is read on the Mac.
 
-use crate::frame::ROOM;
+use crate::frame::LIST_ROOM;
 use crate::process::{Process, Processes};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 const MOST_FILES: usize = 200;
 const MOST_BYTES: u64 = 1_048_576;
-/// Before a list stands the time at which it is told.
-pub const LIST_ROOM: usize = ROOM - size_of::<u64>();
 
 /// All sessions whose process runs, as the hub is told of them. An error when it cannot be said now which there are:
 /// a list with some left out would say that these are over.
@@ -33,12 +30,6 @@ pub fn list(home: &Path, processes: &dyn Processes) -> io::Result<Vec<u8>> {
         }
     }
     Ok(list)
-}
-
-/// The list with the time of this computer, in milliseconds since 1970: that of the Mac may be another.
-pub fn told_at(time: SystemTime, list: &[u8]) -> Vec<u8> {
-    let time = time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-    [&time.to_be_bytes()[..], list].concat()
 }
 
 fn entry(id: u32, process: &Process, text: &[u8]) -> Vec<u8> {

@@ -1,5 +1,5 @@
-//! What Claude Code starts when it wants to ask: carries the question to the helper and the answer back.
-//! Any doubt gives `None`. Then nothing is printed, and Claude's own question decides.
+//! What an agent starts when it wants to ask: carries the question to the helper and the answer back.
+//! Any doubt gives `None`. Then nothing is printed, and the agent's own question decides.
 
 use crate::folder::Folder;
 use crate::frame::{Frame, Kind, NOBODY};
@@ -13,19 +13,30 @@ use std::thread;
 use std::time::Duration;
 
 const MOST: u64 = 1_048_576;
-/// Longer than a card stands on the Mac, so that it is the hub that ends a request.
-pub const PATIENCE: Duration = Duration::from_secs(70);
-/// Which login and which client asks. Nothing else of the environment is told.
-const PASSED_ON: [&str; 2] = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT"];
+
+/// Who asks.
+pub struct Agent {
+    /// The label that tells it from Claude. It is said on the command line alone, which the settings of a project cannot reach.
+    pub label: Option<&'static str>,
+    /// Which login and which client asks. Nothing else of the environment is told.
+    pub passed_on: &'static [&'static str],
+    /// Longer than a card stands on the Mac, so that it is the hub that ends a request, and shorter than the agent waits (`hooks.json`).
+    pub patience: Duration,
+}
+
+pub const CLAUDE: Agent =
+    Agent { label: None, passed_on: &["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT"], patience: Duration::from_secs(70) };
+/// Asks by itself only once the hook has ended.
+pub const CODEX: Agent = Agent { label: Some("NOTCH_AGENT=codex"), passed_on: &[], patience: Duration::from_secs(25) };
 
 pub fn ask(
     input: impl Read,
     home: &Path,
     processes: &dyn Processes,
+    agent: &Agent,
     variable: impl Fn(&str) -> Option<OsString>,
-    patience: Duration,
 ) -> Option<Vec<u8>> {
-    let request = Frame::new(Kind::Request, NOBODY, request(input, variable)?)?;
+    let request = Frame::new(Kind::Request, NOBODY, request(input, agent, variable)?)?;
     let folder = Folder::open(home, processes).ok()?;
     let (tell, told) = channel();
     // On a thread of its own: neither connecting nor writing to one that does not listen ends by itself.
@@ -37,13 +48,16 @@ pub fn ask(
         };
         let _ = tell.send(answer());
     });
-    told.recv_timeout(patience).ok()?
+    told.recv_timeout(agent.patience).ok()?
 }
 
-/// The labels, an empty one, and what Claude has said, as it was found. Half of it must not be asked about.
-fn request(input: impl Read, variable: impl Fn(&str) -> Option<OsString>) -> Option<Vec<u8>> {
+/// The labels, an empty one, and what the agent has said, as it was found. Half of it must not be asked about.
+fn request(input: impl Read, agent: &Agent, variable: impl Fn(&str) -> Option<OsString>) -> Option<Vec<u8>> {
     let mut all = Vec::new();
-    for name in PASSED_ON {
+    if let Some(label) = agent.label {
+        all.extend([label.as_bytes(), b"\0"].concat());
+    }
+    for name in agent.passed_on {
         if let Some(value) = variable(name) {
             all.extend([name.as_bytes(), b"=", value.as_bytes(), b"\0"].concat());
         }
@@ -69,14 +83,18 @@ mod tests {
     /// The same bytes stand in the tests of the hub.
     #[test]
     fn says_who_asks_before_what() {
-        assert_eq!(request(&b"{}"[..], labels).unwrap(), b"CLAUDE_CONFIG_DIR=/home/dev/.claude-work\0CLAUDE_CODE_ENTRYPOINT=cli\0\0{}");
-        assert_eq!(request(&b"{}"[..], |_| None).unwrap(), b"\0{}");
+        assert_eq!(
+            request(&b"{}"[..], &CLAUDE, labels).unwrap(),
+            b"CLAUDE_CONFIG_DIR=/home/dev/.claude-work\0CLAUDE_CODE_ENTRYPOINT=cli\0\0{}"
+        );
+        assert_eq!(request(&b"{}"[..], &CLAUDE, |_| None).unwrap(), b"\0{}");
+        assert_eq!(request(&b"{}"[..], &CODEX, |name| panic!("{name} is nobody's business")).unwrap(), b"NOTCH_AGENT=codex\0\0{}");
     }
 
     #[test]
     fn nothing_and_too_much_are_not_asked_about() {
-        assert_eq!(request(&b""[..], labels), None);
-        assert_eq!(request(&vec![b'a'; MOST as usize][..], |_| None).unwrap().len(), MOST as usize + 1);
-        assert_eq!(request(&vec![b'a'; MOST as usize + 1][..], |_| None), None);
+        assert_eq!(request(&b""[..], &CLAUDE, labels), None);
+        assert_eq!(request(&vec![b'a'; MOST as usize][..], &CLAUDE, |_| None).unwrap().len(), MOST as usize + 1);
+        assert_eq!(request(&vec![b'a'; MOST as usize + 1][..], &CLAUDE, |_| None), None);
     }
 }

@@ -6,8 +6,13 @@ mod proc_folder;
 
 pub use proc_folder::ProcFolder;
 use std::io;
+use std::path::PathBuf;
 
-pub trait Processes: Send {
+/// All that is asked of a system.
+pub trait System: Processes + Programs + Send + Sync {}
+impl<Any: Processes + Programs + Send + Sync> System for Any {}
+
+pub trait Processes {
     /// Who runs this program.
     fn user(&self) -> io::Result<u32>;
     /// `None` when it has ended.
@@ -24,8 +29,27 @@ pub struct Process {
     pub is_printing: bool,
 }
 
-/// Those of the system this was built for.
-pub fn here() -> Box<dyn Processes> {
+pub trait Programs {
+    /// Those of this user that have this name, by their ids.
+    fn running(&self, name: &str) -> io::Result<Vec<Program>>;
+    /// The files a process holds open, by their paths. An error also where the system does not let this user see them.
+    fn open_files(&self, id: u32) -> io::Result<Vec<PathBuf>>;
+}
+
+/// A process that runs, as far as it matters for whose session is alive.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Program {
+    pub id: u32,
+    /// It was started in a terminal, or in something that acts as one.
+    pub has_terminal: bool,
+    /// Whoever started it is gone or never was there: it serves in the background on its own.
+    pub is_on_its_own: bool,
+    /// In milliseconds since 1970. `None` when the system does not tell.
+    pub started: Option<u64>,
+}
+
+/// The system this was built for.
+pub fn here() -> Box<dyn System> {
     #[cfg(target_os = "macos")]
     return Box::new(mac::Mac);
     #[cfg(not(target_os = "macos"))]

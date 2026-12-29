@@ -12,6 +12,8 @@ pub const MOST: usize = 1_048_576 + 65_536;
 const HEAD: usize = 17;
 /// Room for a payload.
 pub const ROOM: usize = MOST - HEAD;
+/// The same for a list, before which stands the time at which it is told.
+pub const LIST_ROOM: usize = ROOM - size_of::<u64>();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -25,6 +27,8 @@ pub enum Kind {
     /// There is nobody with that id to answer.
     NotOpen = b'G',
     Sessions = b'S',
+    /// Those of an agent that has them in files its processes hold open. Only for a hub that speaks version 2.
+    HeldSessions = b'X',
     /// Another helper has taken the place of this one.
     TakenOver = b'T',
     Alive = b'P',
@@ -35,7 +39,9 @@ pub enum Kind {
 impl Kind {
     fn of(byte: u8) -> Option<Kind> {
         use Kind::*;
-        [Hello, Request, Left, Delivered, NotOpen, Sessions, TakenOver, Alive, Answer, LetGo].into_iter().find(|kind| *kind as u8 == byte)
+        [Hello, Request, Left, Delivered, NotOpen, Sessions, HeldSessions, TakenOver, Alive, Answer, LetGo]
+            .into_iter()
+            .find(|kind| *kind as u8 == byte)
     }
 }
 
@@ -112,10 +118,10 @@ mod tests {
     #[test]
     fn every_kind_is_read_back_as_itself() {
         for byte in 0..=u8::MAX {
-            let known = b"HRCDGSTPAL".contains(&byte);
+            let known = b"HRCDGSXTPAL".contains(&byte);
             assert_eq!(Kind::of(byte).map(|kind| kind as u8), known.then_some(byte));
         }
-        assert_eq!(read(&[&[0, 0, 0, 17, b'X'][..], &NOBODY].concat()), Err(io::ErrorKind::InvalidData));
+        assert_eq!(read(&[&[0, 0, 0, 17, b'Y'][..], &NOBODY].concat()), Err(io::ErrorKind::InvalidData));
     }
 
     #[test]

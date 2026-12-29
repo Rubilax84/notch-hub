@@ -2,10 +2,10 @@
 #![allow(dead_code)] // each test program uses its own part
 
 use notch_remote::frame::{Frame, Id, Kind};
-use notch_remote::process::{ProcFolder, Processes};
+use notch_remote::process::{ProcFolder, System};
 use std::fs;
 use std::io::{Read, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -37,7 +37,7 @@ impl Server {
         self.0.join("proc")
     }
 
-    pub fn processes(&self) -> Box<dyn Processes> {
+    pub fn system(&self) -> Box<dyn System> {
         Box::new(ProcFolder::new(self.proc()))
     }
 
@@ -62,6 +62,27 @@ impl Server {
         fs::write(folder.join("stat"), format!("{id} (a) b) S 1 7 7 0 -1 4 1 2 3 4 5 6 7 8 20 0 1 0 {start} 1 2")).unwrap();
     }
 
+    /// A program of this user or of another, as far as the files of Linux tell of it.
+    pub fn runs(&self, program: Running) {
+        let folder = self.proc().join(program.id.to_string());
+        fs::create_dir_all(folder.join("fd")).unwrap();
+        let Running { id, name, parent, terminal, start, is_ours } = program;
+        let user = fs::metadata(self.proc()).unwrap().uid() + u32::from(!is_ours);
+        fs::write(folder.join("status"), format!("Name:\t{name}\nUid:\t0\t{user}\t0\t0\n")).unwrap();
+        fs::write(folder.join("stat"), format!("{id} ({name}) S {parent} 7 7 {terminal} -1 4 1 2 3 4 5 6 7 8 20 0 1 0 {start} 1 2"))
+            .unwrap();
+    }
+
+    /// The files that a program holds open, and no others.
+    pub fn holds(&self, id: u32, files: &[&str]) {
+        let folder = self.proc().join(format!("{id}/fd"));
+        fs::remove_dir_all(&folder).unwrap();
+        fs::create_dir(&folder).unwrap();
+        for (number, file) in files.iter().enumerate() {
+            symlink(self.home().join(file), folder.join(number.to_string())).unwrap();
+        }
+    }
+
     pub fn ends(&self, id: u32) {
         fs::remove_dir_all(self.proc().join(id.to_string())).unwrap();
     }
@@ -84,6 +105,22 @@ impl Server {
         let mut child = self.helper(&["hook"]).env("CLAUDE_CODE_ENTRYPOINT", "cli").env("SECRET", "x").spawn().unwrap();
         let _ = child.stdin.take().unwrap().write_all(text);
         child
+    }
+}
+
+/// One in a terminal, begun by a shell, if nothing else is said.
+pub struct Running {
+    pub id: u32,
+    pub name: &'static str,
+    pub parent: u32,
+    pub terminal: i32,
+    pub start: u64,
+    pub is_ours: bool,
+}
+
+impl Running {
+    pub fn codex(id: u32) -> Running {
+        Running { id, name: "codex", parent: 900, terminal: 34816, start: 5000, is_ours: true }
     }
 }
 
@@ -138,16 +175,20 @@ impl<W: Write> Hub<W> {
     pub fn next(&self) -> Option<Frame> {
         loop {
             match self.from.recv_timeout(LONG).expect("the helper says nothing") {
-                Some(frame) if matches!(frame.kind, Kind::Alive | Kind::Sessions) => {}
+                Some(frame) if matches!(frame.kind, Kind::Alive | Kind::Sessions | Kind::HeldSessions) => {}
                 other => return other,
             }
         }
     }
 
     pub fn next_list(&self) -> Vec<u8> {
+        self.next_list_of(Kind::Sessions)
+    }
+
+    pub fn next_list_of(&self, kind: Kind) -> Vec<u8> {
         loop {
             let frame = self.from.recv_timeout(LONG).expect("the helper says nothing").expect("it is over");
-            if frame.kind == Kind::Sessions {
+            if frame.kind == kind {
                 let (time, list) = frame.payload.split_at(8);
                 let time = UNIX_EPOCH + Duration::from_millis(u64::from_be_bytes(time.try_into().unwrap()));
                 assert!(time.elapsed().unwrap() < LONG, "it is told when it is told");

@@ -1,24 +1,43 @@
 //! Lives as long as the connection to the hub: brings it what hooks ask, and takes back to each its own answer.
 
 use crate::asker::{self, News};
+use crate::codex::Codex;
 use crate::folder::{Door, Folder, Standing};
 use crate::frame::{Frame, Id, Kind, NOBODY};
 use crate::ids;
 use crate::outlet::Outlet;
 use crate::pace::Pace;
-use crate::process::Processes;
+use crate::process::System;
+use crate::sessions;
 use crate::watch::Watch;
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::UnixStream;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
 use std::time::Instant;
 
-/// A helper and a hub of different versions do not talk.
-pub const VERSION: &str = "1";
+/// Which messages the hub knows. One of another version is not talked to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Version {
+    /// That of the hubs before Codex. They hang up on any kind of message that is new to them.
+    First,
+    /// With the sessions of Codex.
+    Second,
+}
+
+impl Version {
+    pub fn of(word: &str) -> Option<Version> {
+        match word {
+            "1" => Some(Version::First),
+            "2" => Some(Version::Second),
+            _ => None,
+        }
+    }
+}
 
 enum Event {
     Hub(Frame),
@@ -33,10 +52,11 @@ pub fn run(
     input: impl Read + Send + 'static,
     output: impl Write + Send + 'static,
     home: &Path,
-    processes: Box<dyn Processes>,
+    system: Box<dyn System>,
+    version: Version,
     pace: Pace,
 ) -> io::Result<()> {
-    let folder = Folder::make(home, &*processes)?;
+    let folder = Folder::make(home, &*system)?;
     let door = Door::open(&folder, &ids::file_name()?)?;
     let outlet = Outlet::new(output);
     let (events, news) = channel();
@@ -44,8 +64,7 @@ pub fn run(
     outlet.say(hello);
     hear_the_hub(input, events.clone());
     hear_the_hooks(&door, pace, events.clone())?;
-    let lists = events.clone();
-    let watch = Watch::start(home, processes, pace, move |list| lists.send(Event::Say(list)).is_ok());
+    let watch = watch(home.to_owned(), system.into(), version, pace, &events);
 
     let mut bridge = Bridge { outlet, events, open: HashMap::new(), watch, pace };
     let end = bridge.work(&news, &door);
@@ -164,4 +183,15 @@ fn hear_the_hooks(door: &Door, pace: Pace, events: Sender<Event>) -> io::Result<
     let listener = door.listener.try_clone()?;
     thread::spawn(move || asker::welcome(&listener, pace, move |news| events.send(Event::Hook(news)).is_ok()));
     Ok(())
+}
+
+/// Each agent's sessions on a thread of their own: a long file of one holds up nothing of the other. What is given back is that of Claude,
+/// whose sessions tell what becomes of a request.
+fn watch(home: PathBuf, system: Arc<dyn System>, version: Version, pace: Pace, events: &Sender<Event>) -> Watch {
+    let tell = |events: Sender<Event>| move |list| events.send(Event::Say(list)).is_ok();
+    if version == Version::Second {
+        let (system, mut codex) = (system.clone(), Codex::default());
+        Watch::start(Kind::HeldSessions, pace, move || codex.list(&*system), tell(events.clone()));
+    }
+    Watch::start(Kind::Sessions, pace, move || sessions::list(&home, &*system), tell(events.clone()))
 }

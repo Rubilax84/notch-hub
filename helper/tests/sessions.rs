@@ -7,11 +7,10 @@ use notch_remote::frame::ROOM;
 use notch_remote::sessions;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::time::{Duration, UNIX_EPOCH};
 
 /// The ids in a list, with what stands in their files.
 fn told(server: &Server) -> Vec<(u32, Vec<u8>)> {
-    let list = sessions::list(&server.home(), &*server.processes()).unwrap();
+    let list = sessions::list(&server.home(), &*server.system()).unwrap();
     let mut rest = &list[..];
     let mut found = Vec::new();
     while !rest.is_empty() {
@@ -103,14 +102,6 @@ fn two_hundred_that_live_however_many_are_left_behind() {
     assert_eq!(ids(&server), (301..=500).collect::<Vec<_>>());
 }
 
-/// The same bytes stand in the tests of the hub.
-#[test]
-fn the_time_stands_before_the_list() {
-    let time = UNIX_EPOCH + Duration::from_millis(0x0102_0304_0506);
-    assert_eq!(sessions::told_at(time, b"ab"), b"\0\0\x01\x02\x03\x04\x05\x06ab");
-    assert_eq!(sessions::told_at(UNIX_EPOCH - Duration::from_secs(1), b""), [0; 8], "a clock that was never set");
-}
-
 /// As it is started on a server: nothing stands for the processes there.
 #[test]
 fn asks_the_system_it_runs_on() {
@@ -131,5 +122,5 @@ fn asks_the_system_it_runs_on() {
 fn not_knowing_is_no_list() {
     let server = Server::new();
     fs::remove_dir_all(server.home()).unwrap();
-    assert!(sessions::list(&server.home(), &*server.processes()).is_err());
+    assert!(sessions::list(&server.home(), &*server.system()).is_err());
 }

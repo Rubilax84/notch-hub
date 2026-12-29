@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Bridge, Hub, LONG, Server, asker, eventually};
-use notch_remote::bridge;
+use notch_remote::bridge::{self, Version};
 use notch_remote::frame::{Frame, Kind, NOBODY};
 use notch_remote::pace::Pace;
 use std::fs;
@@ -16,10 +16,10 @@ use std::time::{Duration, Instant};
 fn here(server: &Server, pace: Pace) -> (Hub<UnixStream>, Receiver<bool>) {
     let (ours, theirs) = UnixStream::pair().unwrap();
     let hub = Hub::new(ours.try_clone().unwrap(), ours);
-    let (home, processes, (tell, told)) = (server.home(), server.processes(), channel());
+    let (home, system, (tell, told)) = (server.home(), server.system(), channel());
     thread::spawn(move || {
         let input = theirs.try_clone().unwrap();
-        let is_well = bridge::run(input, theirs.try_clone().unwrap(), &home, processes, pace).is_ok();
+        let is_well = bridge::run(input, theirs.try_clone().unwrap(), &home, system, Version::First, pace).is_ok();
         let _ = theirs.shutdown(std::net::Shutdown::Both);
         let _ = tell.send(is_well);
     });
@@ -52,9 +52,9 @@ fn it_gives_signs_of_life_and_only_counts_words_of_the_hub() {
     let (ours, theirs) = UnixStream::pair().unwrap();
     let pace =
         Pace { silence: Duration::from_secs(2), sign: Duration::from_millis(100), sessions: Duration::from_millis(100), ..Pace::default() };
-    let (home, processes, line) = (server.home(), server.processes(), theirs.try_clone().unwrap());
+    let (home, system, line) = (server.home(), server.system(), theirs.try_clone().unwrap());
     let run = thread::spawn(move || {
-        let is_well = bridge::run(theirs, line.try_clone().unwrap(), &home, processes, pace).is_ok();
+        let is_well = bridge::run(theirs, line.try_clone().unwrap(), &home, system, Version::First, pace).is_ok();
         line.shutdown(std::net::Shutdown::Both).unwrap();
         is_well
     });

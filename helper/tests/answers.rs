@@ -57,6 +57,23 @@ fn who_is_let_go_prints_nothing() {
     assert_eq!(bridge.hub.expect(Kind::NotOpen).0, id, "and of the one who was let go it is not said that it has left");
 }
 
+/// Whose request it is is said on the command line, and nothing of the environment goes with it.
+#[test]
+fn codex_asks_in_its_own_name() {
+    let server = Server::new();
+    for version in ["1", "2"] {
+        let mut bridge = Bridge::of(&server, server.helper(&["bridge", version]));
+        let mut hook = server.helper(&["hook", "codex"]).env("CLAUDE_CODE_ENTRYPOINT", "cli").env("NOTCH_AGENT", "x").spawn().unwrap();
+        hook.stdin.take().unwrap().write_all(b"{}").unwrap();
+        let (id, body) = bridge.hub.expect(Kind::Request);
+        assert_eq!(body, b"NOTCH_AGENT=codex\0\0{}");
+        bridge.hub.say(Kind::Answer, id, b"yes");
+        assert_eq!(printed(hook), "yes");
+        bridge.hub.hang_up();
+        assert_eq!(bridge.code(), Some(0));
+    }
+}
+
 /// As when the user says no in Claude's own window: the answer that comes afterwards is for nobody.
 #[test]
 fn the_hub_is_told_who_has_left() {
@@ -165,7 +182,7 @@ fn the_place_is_closed_to_others() {
 #[test]
 fn only_the_same_version_talks() {
     let server = Server::new();
-    for (words, code) in [(&["bridge", "2"][..], 3), (&["bridge", ""], 3), (&["bridge", "11"], 3), (&["serve"], 2)] {
+    for (words, code) in [(&["bridge", "3"][..], 3), (&["bridge", "0"], 3), (&["bridge", ""], 3), (&["bridge", "11"], 3), (&["serve"], 2)] {
         let output = server.helper(words).output().unwrap();
         assert_eq!((output.status.code(), output.stdout.len()), (Some(code), 0), "{words:?}");
     }
@@ -248,13 +265,13 @@ fn a_hook_does_not_wait_for_ever() {
     fs::create_dir(server.home().join(".notch-hub")).unwrap();
     mode(&server.home().join(".notch-hub"), 0o700);
     let _listener = UnixListener::bind(server.socket()).unwrap();
-    let patience = Duration::from_millis(100);
-    assert_eq!(hook::ask(&b"x"[..], &server.home(), &*server.processes(), |_| None, patience), None);
+    let agent = hook::Agent { patience: Duration::from_millis(100), ..hook::CLAUDE };
+    assert_eq!(hook::ask(&b"x"[..], &server.home(), &*server.system(), &agent, |_| None), None);
 }
 
 #[test]
 fn it_tells_its_number() {
     let server = Server::new();
     let told = printed(server.helper_of_this_system(&["version"]).spawn().unwrap());
-    assert!(told.trim_end().parse::<u32>().unwrap() > 1, "the first ones could not tell");
+    assert!(told.trim_end().parse::<u32>().unwrap() > 2, "from 3 on it knows the sessions of Codex");
 }

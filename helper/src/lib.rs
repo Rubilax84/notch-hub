@@ -3,12 +3,16 @@
 mod asker;
 pub mod bridge;
 pub mod catalogue;
+pub mod codex;
 pub mod folder;
 pub mod frame;
 pub mod hook;
 mod ids;
+mod json;
 mod outlet;
 pub mod pace;
 pub mod process;
+mod rollout;
 pub mod sessions;
+mod thread_names;
 mod watch;

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -x \"$HOME/.notch-hub/notch-remote\" || exit 0; exec \"$HOME/.notch-hub/notch-remote\" hook codex",
+            "timeout": 30,
+            "statusMessage": "Asking in the notch"
+          }
+        ]
+      }
+    ]
+  }
+}

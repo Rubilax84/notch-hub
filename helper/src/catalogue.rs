@@ -1,4 +1,4 @@
-//! The plugin for Claude Code with the catalogue it is installed from, in a folder of their own in `~/.notch-hub`.
+//! The plugins for Claude Code and for Codex, each with the catalogue it is installed from, in folders of their own in `~/.notch-hub`.
 //! They come with the program, so that nothing else has to be brought to a server.
 
 use crate::folder::Folder;
@@ -7,18 +7,22 @@ use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::Path;
 
-/// Claude keeps a copy of a plugin until its version changes: whoever changes `hooks.json` changes the version in `plugin.json`.
-const FILES: [(&str, &str); 3] = [
-    (".claude-plugin/marketplace.json", include_str!("../plugin/marketplace.json")),
-    ("plugin/.claude-plugin/plugin.json", include_str!("../plugin/plugin.json")),
-    ("plugin/hooks/hooks.json", include_str!("../plugin/hooks.json")),
+/// Each agent keeps a copy of a plugin until its version changes: whoever changes a `hooks.json` changes the version in the `plugin.json` beside it.
+/// Codex then asks the user anew whether to trust the hook. What takes these away again on a server knows them by name:
+/// `Sources/ClaudeLink/ClaudeOnServer.swift` and `Sources/CodexLink/CodexOnServer.swift`.
+const FILES: [(&str, &str); 6] = [
+    ("claude/.claude-plugin/marketplace.json", include_str!("../plugin/claude/marketplace.json")),
+    ("claude/plugin/.claude-plugin/plugin.json", include_str!("../plugin/claude/plugin.json")),
+    ("claude/plugin/hooks/hooks.json", include_str!("../plugin/claude/hooks.json")),
+    ("codex/.agents/plugins/marketplace.json", include_str!("../plugin/codex/marketplace.json")),
+    ("codex/plugin/.codex-plugin/plugin.json", include_str!("../plugin/codex/plugin.json")),
+    ("codex/plugin/hooks/hooks.json", include_str!("../plugin/codex/hooks.json")),
 ];
 
 /// Puts them where they belong, each as a whole.
 pub fn write(folder: &Folder) -> io::Result<()> {
-    let root = folder.path().join("claude");
     for (name, text) in FILES {
-        put(&root.join(name), text)?;
+        put(&folder.path().join(name), text)?;
     }
     Ok(())
 }
