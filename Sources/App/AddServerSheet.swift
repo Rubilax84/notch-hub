@@ -4,8 +4,10 @@ import SwiftUI
 /// Asks for a server, as the Finder does: its name above, and below it those that `ssh` knows. It says exactly what is put there, before
 /// anything is.
 struct AddServerSheet: View {
-    /// More than these are scrolled.
+    /// More than these are scrolled. Half of the next one then shows that there are more.
     private static let most = 5, row: CGFloat = 28
+    /// What the list itself leaves free above its first row.
+    private static let margin: CGFloat = 10, tallest = margin + (CGFloat(most) + 0.5) * row
 
     let store: ServerStore
     /// Those `ssh` knows and the list does not have yet.
@@ -15,8 +17,8 @@ struct AddServerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Add a Server").font(.headline)
                 TextField("Server", text: $typed, prompt: Text("Name or user@address"))
                     .textFieldStyle(.roundedBorder)
@@ -29,7 +31,6 @@ struct AddServerSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !known.isEmpty { choice }
-            Divider()
             WhatIsPutThere()
             HStack {
                 Spacer()
@@ -46,11 +47,15 @@ struct AddServerSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("From your ssh settings").font(.subheadline).foregroundStyle(.secondary)
             List(known, id: \.self, selection: Binding { host } set: { if let chosen = $0 { typed = chosen.name } }) { host in
-                Label(host.name, systemImage: "server.rack").lineLimit(1).truncationMode(.middle)
+                Text(host.name).lineLimit(1).truncationMode(.middle)
+                    .listRowSeparator(.hidden) // one short name to a row: the space between them is enough
             }
-            .listStyle(.bordered)
+            .listStyle(.inset)
+            .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, Self.row)
-            .frame(height: CGFloat(min(known.count, Self.most)) * Self.row + 10)
+            .frame(height: known.count > Self.most ? Self.tallest : CGFloat(known.count) * Self.row + 2 * Self.margin)
+            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+            .clipShape(.rect(cornerRadius: 10))
         }
     }
 
