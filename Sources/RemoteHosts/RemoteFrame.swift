@@ -12,6 +12,8 @@ struct RemoteFrame: Equatable {
         /// There is nobody with that id to answer.
         case notOpen = 0x47 // G
         case sessions = 0x53 // S
+        /// Those of an agent that has them in files its processes hold open.
+        case heldSessions = 0x58 // X
         /// Another helper has taken the place of this one.
         case takenOver = 0x54 // T
         case alive = 0x50 // P

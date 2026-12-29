@@ -10,8 +10,11 @@ public final class RemoteLink: Sendable {
     /// For one reader. Each request that comes is closed at the latest with the link.
     public var requests: AsyncStream<ServerEvent> { open.events }
     /// For one reader, who gets the latest list. Each is the whole.
-    public let sessions: AsyncStream<SessionList>
-    private let tellSessions: AsyncStream<SessionList>.Continuation
+    public var sessions: AsyncStream<SessionList> { records.stream }
+    /// The same for an agent that has its sessions in files its processes hold open. An earlier helper tells nothing of them.
+    public var heldSessions: AsyncStream<HeldSessionList> { held.stream }
+    private let records = AsyncStream.makeStream(of: SessionList.self, bufferingPolicy: .bufferingNewest(1))
+    private let held = AsyncStream.makeStream(of: HeldSessionList.self, bufferingPolicy: .bufferingNewest(1))
     private let open: OpenRequests
     private let line: any RemoteLine
     private let clock: LinkClock
@@ -24,7 +27,6 @@ public final class RemoteLink: Sendable {
         self.line = line
         self.clock = clock
         open = OpenRequests(line, clock: clock)
-        (sessions, tellSessions) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
     /// Passes on what comes until the line is over. `frames` begin after the hello. After it nobody can be answered.
@@ -40,7 +42,8 @@ public final class RemoteLink: Sendable {
         beating.cancel()
         line.end()
         open.end()
-        tellSessions.finish()
+        records.continuation.finish()
+        held.continuation.finish()
         return end
     }
 
@@ -53,7 +56,10 @@ public final class RemoteLink: Sendable {
         case .notOpen: open.settle(frame.id, .nothing)
         case .sessions:
             guard let list = SessionList(reading: frame.payload, at: clock.date()) else { return false }
-            tellSessions.yield(list)
+            records.continuation.yield(list)
+        case .heldSessions:
+            guard let list = HeldSessionList(reading: frame.payload, at: clock.date()) else { return false }
+            held.continuation.yield(list)
         case .alive: break
         case .takenOver, .hello, .answer, .letGo: return false
         }

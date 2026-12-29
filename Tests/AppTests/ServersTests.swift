@@ -317,6 +317,40 @@ struct ServedServerTests {
         #expect(await engine.broker.decide(card.id, .allow) == .gone)
     }
 
+    /// Two agents on one server: neither list says anything of the other, and each is asked by its own rules.
+    @Test(arguments: [true, false])
+    func whatIsOfOneAgentLeavesTheOtherAlone(isCodexOver: Bool) async throws {
+        for need in [AnsweringGate.Need.wanted, .drawn, .shown] { engine.gate.set(need, true) }
+        #expect(await eventually(tries: 20_000) { await engine.broker.isAccepting })
+        let ask = #"{"hook_event_name":"PermissionRequest","session_id":"c","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"pwd","sandbox_permissions":"require_escalated"}}"#
+        let codex = [held(#"{"id":"c","cwd":"/home/dev/site","source":"cli","since":"1970-01-01T00:00:00.000Z"}"#),
+                     RemoteFrame(kind: .request, id: Data("fedcba9876543210".utf8), payload: Data("NOTCH_AGENT=codex\0\0\(ask)".utf8))]
+        let running = start(try ssh(frames + codex))
+        var cards: [RequestCard] = []
+        for await now in await engine.broker.snapshots() where now.count == 2 { cards = now; break }
+        #expect(cards.map(\.request.source) == [there, AgentSource(name: "Codex", computer: "dev-vm")] && cards.map(\.request.folder) == ["~/shop", "~/shop"])
+        #expect(await eventually(tries: 20_000) { Set(sessions.rows.map(\.place)) == ["shop · Claude on dev-vm", "site · Codex on dev-vm"] })
+
+        // One of them has no session any more. That of Codex says nothing of its question.
+        let over = isCodexOver ? held(nil) : RemoteFrame(kind: .sessions, payload: Data(count: 8))
+        try over.bytes?.write(to: folder.file("more"), options: .atomic)
+        #expect(await eventually(tries: 20_000) { sessions.rows.map(\.place) == [isCodexOver ? "shop · dev-vm" : "site · dev-vm"] })
+        for await now in await engine.broker.snapshots() {
+            #expect(now.map(\.id) == (isCodexOver ? cards : [cards[1]]).map(\.id))
+            break
+        }
+        running.cancel()
+        await running.value
+        #expect(sessions.rows.isEmpty)
+        for card in cards { #expect(await engine.broker.decide(card.id, .allow) == .gone) }
+    }
+
+    /// One session of a process in a terminal, or none.
+    private func held(_ session: String?) -> RemoteFrame {
+        let process = Data([0, 1, 0, 0, 0, 9, 1] + [UInt8](repeating: 0, count: 8))
+        return RemoteFrame(kind: .heldSessions, payload: Data(count: 8) + process + (session.map { Data([0, 0, 0, 9, 1, 0, 0, 0, UInt8($0.utf8.count)]) + Data($0.utf8) } ?? Data()))
+    }
+
     /// The broker looks on, as it does at the sessions of this Mac: answered in the terminal there, the card says so.
     @Test func aSessionThatGoesOnTakesItsQuestionBack() async throws {
         for need in [AnsweringGate.Need.wanted, .drawn, .shown] { engine.gate.set(need, true) }

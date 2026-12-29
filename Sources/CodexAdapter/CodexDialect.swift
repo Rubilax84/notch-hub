@@ -4,21 +4,28 @@ import HookRequests
 import Transport
 import VisibleText
 
-/// Codex's permission requests.
+/// Codex's permission requests, on this Mac or on another computer.
 public struct CodexDialect: HookDialect {
     public let agent: String? = "codex"
     /// Codex 0.180 asks in its own window only once the hook has ended, and says nothing there until then.
     public let patience: Duration? = .seconds(20)
-    public init() {}
+    private let source: AgentSource
+    private let home: URL
 
-    public func read(_ envelope: Envelope) -> HookRequest { CodexHookInput(envelope.body).read }
+    /// `home` is the home folder on the computer of `source`.
+    public init(source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        self.source = source
+        self.home = home
+    }
+
+    public func read(_ envelope: Envelope) -> HookRequest { CodexHookInput(envelope.body, source: source, home: home).read }
 }
 
 /// What Codex hands to a PermissionRequest hook, turned into a request to show. Only what it is known to tell in full can be answered.
 struct CodexHookInput {
     let read: HookRequest
 
-    init(_ json: Data, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    init(_ json: Data, source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
         let fields = JSONValue(parsing: json)?.object ?? [:]
         let tool = fields["tool_name"]?.string, session = fields["session_id"]?.string
         let folder = fields["cwd"]?.string?.folder(from: home)?.visibleInLine // where the command runs, also when that is not the session's
@@ -28,7 +35,7 @@ struct CodexHookInput {
             asked = Asked(tool, input)
         }
         read = HookRequest(PermissionRequest(
-            source: .codex, sessionID: session, agentID: fields["agent_id"]?.string?.visibleInLine, folder: folder, tool: tool?.visibleInLine, parts: asked.parts
+            source: source, sessionID: session, agentID: fields["agent_id"]?.string?.visibleInLine, folder: folder, tool: tool?.visibleInLine, parts: asked.parts
         ), obstacle: asked.obstacle)
     }
 }

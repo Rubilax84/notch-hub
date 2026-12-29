@@ -31,9 +31,16 @@ public struct SessionList: Equatable, Sendable {
     /// The server's time in milliseconds since 1970, and the sessions. `now` is the time here. `nil` when it is not to the last byte what the helper sends.
     init?(reading payload: Data, at now: Date) {
         var rest = payload
+        guard let lag = rest.takeLag(at: now), let records = [SessionRecord](reading: rest) else { return nil }
+        self.init(records, lag: lag)
+    }
+}
+
+extension Data {
+    /// The time at which a list was told, taken off: by how many seconds `now` is ahead of it.
+    mutating func takeLag(at now: Date) -> Double? {
         // Whatever the time is, a sum of such numbers cannot fail.
-        guard let time = rest.takeNumber(UInt64.self), let records = [SessionRecord](reading: rest) else { return nil }
-        self.init(records, lag: now.timeIntervalSince1970 - Double(time) / 1000)
+        takeNumber(UInt64.self).map { now.timeIntervalSince1970 - Double($0) / 1000 }
     }
 }
 

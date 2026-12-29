@@ -85,4 +85,13 @@ struct CodexRequestTests {
         #expect(dialect.read(Envelope(body: Data("{}".utf8), labels: [:])).obstacle == .unreadable)
         #expect(String(decoding: dialect.answer(.allow), as: UTF8.self) == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#)
     }
+
+    @Test func readsARequestAsOneOfItsComputer() {
+        let body = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"ls","sandbox_permissions":"require_escalated"}}"#.utf8)
+        let server = AgentSource(name: "Codex", computer: "dev-vm"), dialect = CodexDialect(source: server, home: URL(filePath: "/home/dev", directoryHint: .isDirectory))
+        let there = dialect.read(Envelope(body: body, labels: ["NOTCH_AGENT": "codex"])), here = CodexDialect().read(Envelope(body: body, labels: [:]))
+        #expect(there.obstacle == nil && there.request.source == server && there.request.folder == "~/shop")
+        #expect(here.request.source == .codex && here.request.folder == "/home/dev/shop")
+        #expect(dialect.agent == "codex" && dialect.patience == .seconds(20))
+    }
 }

@@ -155,7 +155,7 @@ struct RemoteLinkTests {
 
     @Test func whatIsNotUnderstoodGoesBackAtOnce() async throws {
         var events = link.requests.makeAsyncIterator()
-        line.bring(.request, .id(1), "NOTCH_AGENT=codex\0\0{}")
+        line.bring(.request, .id(1), "NOTCH_AGENT=other\0\0{}")
         _ = try await asked(2, &events)
         #expect(line.sent == [RemoteFrame(kind: .letGo, id: .id(1))])
     }
@@ -193,7 +193,7 @@ struct RemoteLinkTests {
     @Test(arguments: [
         [RemoteFrame(kind: .request, id: .id(1), payload: Data([0])), RemoteFrame(kind: .request, id: .id(1), payload: Data([0]))], // an id comes once
         [RemoteFrame(kind: .request, payload: Data([0]))], [RemoteFrame(kind: .hello, payload: Data("/".utf8))], [RemoteFrame(kind: .answer, id: .id(1))],
-        [RemoteFrame(kind: .letGo, id: .id(1))], [RemoteFrame(kind: .sessions, payload: Data([1]))],
+        [RemoteFrame(kind: .letGo, id: .id(1))], [RemoteFrame(kind: .sessions, payload: Data([1]))], [RemoteFrame(kind: .heldSessions, payload: Data(count: 8))],
     ])
     func whoBreaksTheRulesIsLeft(frames: [RemoteFrame]) async throws {
         frames.forEach { line.bring($0.bytes!) }
@@ -232,6 +232,18 @@ struct RemoteLinkTests {
         line.bring(RemoteFrame(kind: .sessions, payload: Data([0, 0, 0, 0, 0, 0, 0x03, 0xE8, 0, 0, 0, 7] + [UInt8](repeating: 0, count: 13))).bytes!)
         #expect(await lists.next() == SessionList([SessionRecord(processID: 7, isPrinting: false, start: 0, contents: Data())], lag: 999))
         line.stop()
+        #expect(await lists.next() == nil)
+    }
+
+    /// Neither list says anything of the other.
+    @Test func passesOnTheSessionsThatAreHeld() async {
+        var lists = link.sessions.makeAsyncIterator(), held = link.heldSessions.makeAsyncIterator()
+        line.bring(RemoteFrame(kind: .heldSessions, payload: Data(count: 10)).bytes!)
+        #expect(await held.next() == HeldSessionList([], [], lag: 1000))
+        bringList()
+        #expect(await lists.next()?.records == [])
+        line.stop()
+        #expect(await held.next() == nil)
         #expect(await lists.next() == nil)
     }
 

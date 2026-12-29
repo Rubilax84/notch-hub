@@ -3,29 +3,25 @@ import Foundation
 import HookRequests
 import RemoteHosts
 
-/// Claude Code's sessions on another computer, over all the connections to it, one after the other.
-/// While there is none it has nothing to tell: what was going on there may be over.
+/// Claude Code's sessions on another computer, over all the connections to it.
 public struct RemoteClaudeSessions: SessionSource {
-    public let source: AgentSource
+    private let relay: RelayedSessionSource
     private let temporaryFolders: [String]
-    private let told: AsyncStream<SourceReport>
-    private let tell: AsyncStream<SourceReport>.Continuation
 
     /// `temporaryFolders` are those of the other computer: by default of Linux and of a Mac.
     public init(of source: AgentSource, temporaryFolders: [String] = ["/tmp/", "/var/folders/"]) {
-        self.source = source
+        relay = RelayedSessionSource(source)
         self.temporaryFolders = temporaryFolders
-        (told, tell) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
+    public var source: AgentSource { relay.source }
     /// For one reader.
-    public func reports() -> AsyncStream<SourceReport> { told }
+    public func reports() -> AsyncStream<SourceReport> { relay.reports() }
 
     /// Runs for as long as one connection brings lists.
     public func follow(_ lists: AsyncStream<SessionList>) async {
         var reader = RemoteSessionReader(source: source, temporaryFolders: temporaryFolders)
-        for await list in lists { tell.yield(reader.read(list)) }
-        tell.yield(.nothing)
+        await relay.follow(lists) { reader.read($0) }
     }
 }
 

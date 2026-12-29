@@ -9,6 +9,13 @@ struct Rollout {
         let folder: String
         /// The user talks to it, in a terminal or an editor. Others were started by a program or by another session.
         let isForTheUser: Bool
+
+        /// `source` is the word that tells who has started it, where there is one.
+        init(id: String, folder: String, source: String?) {
+            self.id = id
+            self.folder = folder
+            isForTheUser = ["cli", "vscode"].contains(source)
+        }
     }
 
     private static let headLimit = 1_048_576
@@ -56,7 +63,7 @@ struct Rollout {
         let end = data.firstIndex(of: 0x0A)
         isJustBegun = end == nil && data.count < Self.headLimit
         guard let end, let first = try? JSONDecoder().decode(FirstLine.self, from: data[..<end]), first.type == "session_meta" else { return }
-        head = Head(id: first.payload.id, folder: first.payload.cwd, isForTheUser: ["cli", "vscode"].contains(first.payload.source?.word))
+        head = Head(id: first.payload.id, folder: first.payload.cwd, source: first.payload.source?.word)
         since = Self.time(first.timestamp) ?? since
     }
 
@@ -85,7 +92,8 @@ struct Rollout {
         since = words.word(after: #"{"timestamp":""#).flatMap(Self.time) ?? since
     }
 
-    private static func time(_ text: String?) -> Date? {
+    /// As it writes the time of each line.
+    static func time(_ text: String?) -> Date? {
         text.flatMap { try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }
     }
 }

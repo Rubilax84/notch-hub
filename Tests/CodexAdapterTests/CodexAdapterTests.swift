@@ -29,7 +29,7 @@ struct RolloutTests {
 
     @Test func aSessionWithoutATurnRests() throws {
         let rollout = try read("")
-        #expect(rollout.head == .init(id: "s1", folder: "/work/shop", isForTheUser: true))
+        #expect(rollout.head == .init(id: "s1", folder: "/work/shop", source: "cli"))
         #expect(!rollout.isWorking && rollout.since == day + 0.5)
     }
 

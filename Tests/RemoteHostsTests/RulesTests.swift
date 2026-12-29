@@ -1,6 +1,7 @@
 import Foundation
 @testable import RemoteHosts
 import Testing
+import TestSupport
 import Transport
 
 struct RemoteHostTests {
@@ -30,7 +31,7 @@ struct RemoteFrameTests {
     @Test func knowsTheKindsOfTheHelperAndNoOther() throws {
         for byte in UInt8.min...UInt8.max {
             let bytes = Data([0, 0, 0, 17, byte]) + RemoteFrame.nobody
-            if "HRCDGSTPAL".utf8.contains(byte) {
+            if "HRCDGSXTPAL".utf8.contains(byte) {
                 #expect(try read(bytes)?.kind.rawValue == byte)
             } else {
                 #expect(throws: RemoteFrameParser.Fault.self) { try read(bytes.prefix(5)) } // before the rest is there
@@ -77,8 +78,14 @@ struct RequestPayloadTests {
             == Envelope(body: Data("a\0b".utf8), labels: ["CLAUDE_CONFIG_DIR": "a=b"]))
     }
 
-    /// Among them the label that would have another agent's rules read it.
-    @Test(arguments: ["", "{}", "CLAUDE_CONFIG_DIR=a", "CLAUDE_CONFIG_DIR=a\0{}", "CLAUDE_CONFIG_DIR\0\0{}", "NOTCH_AGENT=codex\0\0{}", "=a\0\0{}",
+    /// The label that has another agent's rules read it is taken for those agents alone that a helper names.
+    @Test func tellsWhichAgentAsks() {
+        #expect(read("NOTCH_AGENT=codex\0\0{}") == Envelope(body: Data("{}".utf8), labels: ["NOTCH_AGENT": "codex"]))
+        for other in ["", "Codex", "codex ", "claude", "codex=codex"] { #expect(read("NOTCH_AGENT=\(other)\0\0{}") == nil, "\(other)") }
+        #expect(read("NOTCH_AGENT=codex\0NOTCH_AGENT=codex\0\0{}") == nil)
+    }
+
+    @Test(arguments: ["", "{}", "CLAUDE_CONFIG_DIR=a", "CLAUDE_CONFIG_DIR=a\0{}", "CLAUDE_CONFIG_DIR\0\0{}", "=a\0\0{}", "PATH=a\0\0{}",
                       "CLAUDE_CONFIG_DIR=a\0CLAUDE_CONFIG_DIR=b\0\0{}"])
     func refusesWhatIsNotUnderstood(text: String) { #expect(read(text) == nil) }
 
@@ -132,6 +139,70 @@ struct SessionListTests {
     @Test(arguments: [UInt8(0), 0xFF])
     func anAbsurdTimeIsOnlyANumber(byte: UInt8) {
         #expect(SessionList(reading: Data(repeating: byte, count: 8), at: .now)?.lag.isFinite == true)
+    }
+}
+
+struct HeldSessionListTests {
+    private let time = Data([0, 0, 0, 0, 0, 0, 0x03, 0xE8]), now = Date(timeIntervalSince1970: 100)
+    private let process = Data([0, 0, 0, 7, 1, 0, 0, 0, 0, 0, 0x10, 0x05, 0x90]), session = Data([0, 0, 0, 7, 0, 0, 0, 0, 0x15]) + Data(#"{"id":"s","cwd":"/w"}"#.utf8)
+
+    private func read(_ payload: Data) -> HeldSessionList? { HeldSessionList(reading: payload, at: now) }
+
+    /// The same bytes stand in the tests of the helper.
+    @Test func looksLikeThis() {
+        #expect(read(time + [0, 1] + process + session) == HeldSessionList(
+            [RemoteProcess(id: 7, hasTerminal: true, isOnItsOwn: false, started: Date(timeIntervalSince1970: 1050))],
+            [HeldSession(holder: 7, isWorking: false, contents: Data(#"{"id":"s","cwd":"/w"}"#.utf8))], lag: 99
+        ))
+        #expect(read(time + [0, 0]) == HeldSessionList([], [], lag: 99))
+    }
+
+    @Test func readsEachMark() {
+        let service = Data([0, 0, 0, 8, 2] + [UInt8](repeating: 0, count: 8)), works = Data([0, 0, 0, 8, 1, 0, 0, 0, 0])
+        #expect(read(time + [0, 2] + process + service + works)?.processes.last == RemoteProcess(id: 8, hasTerminal: false, isOnItsOwn: true, started: nil))
+        #expect(read(time + [0, 2] + process + service + works)?.sessions == [HeldSession(holder: 8, isWorking: true, contents: Data())])
+    }
+
+    @Test func refusesWhatIsNotWhole() {
+        let whole = time + [0, 1] + process + session, ends = [time.count + 2 + process.count, whole.count]
+        for cut in 0..<whole.count where !ends.contains(cut) { #expect(read(whole.prefix(cut)) == nil, "\(cut)") }
+        #expect(read(whole + [0]) == nil)
+        for place in [time.count + 2, ends[0]] { // no process has such an id
+            var nobody = whole
+            nobody[place] = 0xFF
+            #expect(read(nobody) == nil)
+        }
+    }
+
+    @Test func refusesMoreThanAHelperTells() {
+        func many(_ one: Data, _ count: Int) -> Data { (0..<count).reduce(Data()) { all, _ in all + one } }
+        #expect(read(time + [0, 200] + many(process, 200) + many(session, 200))?.sessions.count == 200)
+        #expect(read(time + [0, 201] + many(process, 201)) == nil)
+        #expect(read(time + [0, 0] + many(session, 201)) == nil)
+    }
+}
+
+/// The command as a server runs it, with a program that says as much as an earlier helper or a later one.
+struct BridgeCommandTests {
+    @Test(arguments: [(nil, "", "1"), ("2", "2", "1"), ("3", "3", "2"), ("4", "4", "2"), ("12", "12", "2"), ("junk", "junk", "1"), ("-3", "-3", "1")] as [(String?, String, String)])
+    func eachHelperIsStartedWithTheMessagesItKnows(number: String?, told: String, messages: String) throws {
+        let home = try ScratchHome()
+        let version = number.map { "echo '\($0)'" } ?? "exit 2" // the first one did not know the word
+        let helper = try home.write(".notch-hub/notch-remote", "#!/bin/sh\ncase $1 in version) \(version);; *) echo \"$*\";; esac\n")
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: helper.path)
+        for shell in ["/bin/dash", "/bin/bash", "/bin/zsh"] {
+            let process = Process(), output = Pipe(), complaints = Pipe()
+            process.executableURL = URL(filePath: shell)
+            process.arguments = ["-c", RemoteCommand.bridge.text]
+            process.environment = ["HOME": home.url.path, "PATH": "/usr/bin:/bin"]
+            (process.standardOutput, process.standardError) = (output, complaints)
+            try process.run()
+            let said = try output.fileHandleForReading.readToEnd() ?? Data()
+            #expect(String(decoding: said, as: UTF8.self) == "\nnotch-hub:helper=\(told)\nbridge \(messages)\n")
+            #expect(try complaints.fileHandleForReading.readToEnd() ?? Data() == Data())
+            var start = HelperStart()
+            #expect(start.take(said)?.number == Int(told) ?? 0)
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 import AgentsFeature
 import ClaudeAdapter
 import ClaudeLink
+import CodexAdapter
 import Core
 import Foundation
 import HookRequests
@@ -33,17 +34,26 @@ struct Servers {
 }
 
 extension RequestEngine {
-    /// Claude Code on one server: its sessions, and its requests, which wait behind the same gate as those from here.
+    /// The agents on one server: their sessions, and their requests, which wait behind the same gate as those from here.
     func serve(_ host: RemoteHost, over lines: any RemoteLines, _ sessions: AgentsStore, tell: @escaping @Sendable (RemoteState) -> Void) async {
-        let source = AgentSource(name: AgentSource.claude.name, computer: host.name), list = RemoteClaudeSessions(of: source)
-        let showing = Task { await sessions.follow(watching(list)) }
+        let claude = RemoteClaudeSessions(of: .claude.on(host)), codex = RemoteCodexSessions(of: .codex.on(host))
+        // Codex's past the broker, as on this Mac.
+        let showing = [Task { await sessions.follow(watching(claude)) }, Task { await sessions.follow(codex) }]
         await RemoteServer(host, over: lines, tell: tell).run { [broker] link in
-            async let asking: Void = broker.follow(HookRequestSource(connections: link.requests, dialects: [ClaudeDialect(source: source, home: link.home)]))
-            async let listing: Void = list.follow(link.sessions)
-            _ = await (asking, listing)
+            let dialects: [any HookDialect] = [ClaudeDialect(source: claude.source, home: link.home), CodexDialect(source: codex.source, home: link.home)]
+            async let asking: Void = broker.follow(HookRequestSource(connections: link.requests, dialects: dialects))
+            async let listing: Void = claude.follow(link.sessions)
+            async let holding: Void = codex.follow(link.heldSessions)
+            _ = await (asking, listing, holding)
         }
-        showing.cancel()
-        await showing.value
-        sessions.forget(source)
+        for task in showing {
+            task.cancel()
+            await task.value
+        }
+        for source in [claude.source, codex.source] { sessions.forget(source) }
     }
+}
+
+private extension AgentSource {
+    func on(_ host: RemoteHost) -> AgentSource { AgentSource(name: name, computer: host.name) }
 }

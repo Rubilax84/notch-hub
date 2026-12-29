@@ -2,9 +2,10 @@
 /// into it, and what differs from server to server goes over its input.
 public struct RemoteCommand: Sendable {
     /// The helper, for as long as the connection holds, behind a line that says which one it is (`HelperStart`).
-    /// The number at the end is that of the messages: `RemoteFrame` here, `helper/src/bridge.rs` there.
+    /// The number at the end is that of the messages: `RemoteFrame` here, `helper/src/bridge.rs` there. A helper before the third knows only the first.
     public static let bridge = RemoteCommand("""
-        h="$HOME/.notch-hub/notch-remote"; echo; printf "notch-hub:helper=%s" "$("$h" version </dev/null 2>/dev/null)"; echo; exec "$h" bridge 1
+        h="$HOME/.notch-hub/notch-remote"; n=$("$h" version </dev/null 2>/dev/null); v=1; [ "$n" -ge 3 ] 2>/dev/null && v=2; \
+        echo; printf "notch-hub:helper=%s" "$n"; echo; exec "$h" bridge "$v"
         """)
 
     /// One line for the user's shell on the server, which may be of any kind: it only has to hand the script to `sh`.
@@ -12,5 +13,6 @@ public struct RemoteCommand: Sendable {
 
     /// `script` for `sh`, in pieces. It stands in single quotes, in which some shells still read `\`, `!` or a new line in their own way:
     /// so it has none of these, nor a single quote.
-    public init(_ script: StaticString...) { text = "exec sh -c '" + script.map { "\($0)" }.joined() + "'" }
+    public init(_ script: StaticString...) { self.init(script) }
+    public init(_ script: [StaticString]) { text = "exec sh -c '" + script.map { "\($0)" }.joined() + "'" }
 }
