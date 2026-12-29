@@ -12,6 +12,7 @@ struct QuestionCard: View {
     /// All options have been on the screen: before that none can be chosen.
     let isRead: Bool
     let store: RequestStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -19,7 +20,7 @@ struct QuestionCard: View {
             ZStack(alignment: .top) { page.id(sheet.place).transition(Motion.swap) }
             AnswerRow(face: face, store: store) { answers }
         }
-        .animation(Motion.change, value: sheet.place)
+        .animation(reduceMotion ? nil : Motion.change, value: sheet.place)
     }
 
     private var page: some View {
@@ -28,8 +29,8 @@ struct QuestionCard: View {
             store.reachedEnd(of: face.id, page: place)
         } content: {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(face.parts.indices, id: \.self) { PartView(part: face.parts[$0]).padding(.horizontal, 6) }
-                QuestionHead(sheet: sheet, isRead: isRead).padding(.horizontal, 6)
+                ForEach(face.parts.indices, id: \.self) { PartView(part: face.parts[$0]).padding(.horizontal, OptionRow.inset) }
+                QuestionHead(sheet: sheet, isRead: isRead).padding(.horizontal, OptionRow.inset)
                 VStack(spacing: TileSurface.spacing) {
                     ForEach(sheet.question.options.indices, id: \.self) { OptionRow(index: $0, face: face, sheet: sheet, isRead: isRead, store: store) }
                 }
@@ -78,8 +79,11 @@ private struct QuestionHead: View {
     }
 }
 
-/// One option, the whole of it a button.
+/// One option, the whole of it to be clicked: a button where the click is the answer, and else a radio button or a checkbox with its words.
 private struct OptionRow: View {
+    /// Where all words of the card below the tile begin.
+    static let inset: CGFloat = 12
+
     let index: Int
     let face: CardFace
     let sheet: AnswerSheet
@@ -90,28 +94,45 @@ private struct OptionRow: View {
     private var isMarked: Bool { sheet.isMarked(index) }
 
     var body: some View {
-        Button { store.click(.mark(index, page: sheet.place), on: face.id) } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                if !sheet.isOneClick { mark }
-                VStack(alignment: .leading, spacing: 2) {
-                    ProseText(option.label, size: 13, weight: .medium)
-                    if !option.detail.isEmpty { ProseText(option.detail, size: 11.5, isQuiet: true) }
+        look
+            .guarded { store.pressed(on: face.id) } pressEnded: { store.pressEnded() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: option.detail.isEmpty ? option.label : "\(option.label), \(option.detail)"))
+            .accessibilityValue((sheet.isOneClick ? "" : isMarked ? "Chosen, " : "Not chosen, ") + "\(index + 1) of \(sheet.question.options.count)")
+            .accessibilityHint(isRead ? (sheet.isOneClick ? "Sends this answer to \(face.asker)" : "") : "Read all options first")
+            .accessibilityAddTraits(isMarked ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, choose)
+            .disabled(!isRead || !face.isAnswerable) // last, or VoiceOver is not told of it
+    }
+
+    @ViewBuilder private var look: some View {
+        if sheet.isOneClick {
+            Button(action: choose) { words.padding(.horizontal, Self.inset).padding(.vertical, 9) }
+                .buttonStyle(WideButtonStyle())
+                .overlay { if isMarked { TileSurface.shape.strokeBorder(Palette.orange, lineWidth: 1) } } // on its way
+        } else {
+            Button(action: choose) {
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    mark
+                    words
                 }
+                .padding(.horizontal, Self.inset)
+                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .sheet(isMarked: isMarked)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .sheet(isMarked: isMarked)
+            .buttonStyle(MarkStyle())
         }
-        .buttonStyle(OptionStyle())
-        .guarded { store.pressed(on: face.id) } pressEnded: { store.pressEnded() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: option.detail.isEmpty ? option.label : "\(option.label), \(option.detail)"))
-        .accessibilityValue(sheet.isOneClick ? "" : isMarked ? "Chosen" : "Not chosen")
-        .accessibilityHint(isRead ? (sheet.isOneClick ? "Sends this answer to \(face.asker)" : "") : "Read all options first")
-        .accessibilityAddTraits(isMarked ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { store.click(.mark(index, page: sheet.place), on: face.id) }
-        .disabled(!isRead || !face.isAnswerable) // last, or VoiceOver is not told of it
+    }
+
+    private func choose() { store.click(.mark(index, page: sheet.place), on: face.id) }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ProseText(option.label, size: 13, weight: .medium)
+            if !option.detail.isEmpty { ProseText(option.detail, size: 11.5, isQuiet: true) }
+        }
+        .frame(minHeight: 22)
     }
 
     /// As macOS draws a checkbox and a radio button.
@@ -124,7 +145,7 @@ private struct OptionRow: View {
 }
 
 /// Lights up under the pointer where a click counts. Its words are never fainter: they are to be read before it does.
-private struct OptionStyle: ButtonStyle {
+private struct MarkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration) }
 
     private struct Row: View {

@@ -42,7 +42,7 @@ private struct Card: View {
         VStack(alignment: .leading, spacing: 12) {
             CardTitle(face: face, session: session)
             if let explanation = face.explanation {
-                CardNote(explanation)
+                CardNote(explanation).padding(.horizontal, 6)
                 NoticeButtons(face: face, session: session, store: store, open: open)
             } else if let progress = store.progress {
                 asked(progress)
@@ -61,7 +61,7 @@ private struct Card: View {
             LeaveButtons(face: face, store: store)
         case .plan:
             RequestText(parts: face.parts, hint: "The plan can be approved when its end has been shown.") { store.reachedEnd(of: face.id) }
-            CardNote("\(face.agent) then asks before each edit.")
+            CardNote("\(face.agent) then asks before each edit.").padding(.horizontal, 12)
             PlanButtons(face: face, store: store)
         case .questions:
             if let sheet = progress.sheet { QuestionCard(face: face, sheet: sheet, isRead: progress.isRead, store: store) }
@@ -79,7 +79,6 @@ private struct CardNote: View {
             .font(.callout)
             .foregroundStyle(.quiet)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 6)
     }
 }
 

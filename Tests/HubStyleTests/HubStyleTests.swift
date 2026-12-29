@@ -17,6 +17,12 @@ struct PaletteTests {
         #expect(Contrast.least(Palette.rose, on: .failure) >= Contrast.enough, "\(Contrast.least(Palette.rose, on: .failure))")
     }
 
+    /// A button with several lines has quiet ones among them. The other is an option that is marked.
+    @Test(arguments: [(Color.white, ButtonSurface<Capsule>.rest), (Palette.orange, 0.2)])
+    func quietWordsCanBeReadOnAButton(color: Color, strength: Double) {
+        #expect(Contrast.leastQuiet(on: Tint(color, color, strength: strength)) >= Contrast.enough)
+    }
+
     @Test func aTintIsNeverTooStrongForWords() {
         #expect(Tint(.blue, .red, strength: 3).strength == Tint.strongest && Tint(.blue, .red, strength: -1).strength == 0)
         #expect(Tint(.blue, .red, strength: 0.2).strength == 0.2)

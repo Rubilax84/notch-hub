@@ -28,6 +28,7 @@ extension RequestCardTests {
             let reply = FakeReply(), questions = [Question.test(detail: "Warm")], (shell, panel) = try await show(.questions(questions), reply)
             defer { stage.end(shell) }
             #expect(await eventually { stage.isOn("Blue, Warm", in: panel) == true && desk.store.isRead })
+            #expect(value("Blue, Warm", in: panel) == "2 of 3")
             #expect(stage.button("Send", in: panel) == nil && stage.button("Next", in: panel) == nil && stage.button("Leave to Claude", in: panel) != nil)
             try await stage.click("Blue, Warm", in: panel)
             #expect(reply.sent.isEmpty, "the store's clock has not moved: the options are dead")
@@ -75,11 +76,11 @@ extension RequestCardTests {
             let questions = [Question.test("First?"), .test("Second?", ["x", "y"], several: true)], reply = FakeReply(), (shell, panel) = try await show(.questions(questions), reply)
             defer { stage.end(shell) }
             func says(_ words: String) -> Bool { AccessibleTree(panel).words.joined(separator: "|").contains(words) }
-            #expect(await eventually { stage.isOn("Next", in: panel) == false && says("First?") && says("1 of 2") && value("Blue", in: panel) == "Not chosen" })
+            #expect(await eventually { stage.isOn("Next", in: panel) == false && says("First?") && says("1 of 2") && value("Blue", in: panel) == "Not chosen, 2 of 3" })
             #expect(stage.button("Back", in: panel) == nil && stage.button("Send", in: panel) == nil)
             desk.pass()
             try await stage.click("Blue", in: panel)
-            #expect(await eventually { value("Blue", in: panel) == "Chosen" && value("Red", in: panel) == "Not chosen" && stage.isOn("Next", in: panel) == true })
+            #expect(await eventually { value("Blue", in: panel) == "Chosen, 2 of 3" && value("Red", in: panel) == "Not chosen, 1 of 3" && stage.isOn("Next", in: panel) == true })
             #expect(stage.button("Blue", in: panel)?.value(forKey: "accessibilitySelected") as? Bool == true)
             try await stage.click("Next", in: panel)
             try await stage.settle()
@@ -88,12 +89,25 @@ extension RequestCardTests {
             desk.pass()
             try await stage.click("y", in: panel)
             try await stage.click("x", in: panel)
-            #expect(await eventually { value("y", in: panel) == "Chosen" && value("x", in: panel) == "Chosen" && stage.isOn("Send", in: panel) == true })
+            #expect(await eventually { value("y", in: panel) == "Chosen, 2 of 2" && value("x", in: panel) == "Chosen, 1 of 2" && stage.isOn("Send", in: panel) == true })
             #expect(reply.sent.isEmpty)
             desk.pass()
             try await stage.click("Send", in: panel)
             #expect(await eventually { reply.sent.count == 1 })
             #expect(reply.sent == (try chosen([[1], [0, 1]], questions)))
+        }
+
+        /// The whole row, and no button is smaller than a finger's or a tired hand's aim.
+        @Test(arguments: [false, true])
+        func whateverIsClickedIsTallEnough(isPlan: Bool) async throws {
+            let (shell, panel) = try await show(isPlan ? .plan(Plan(text: "1. a", file: "/p")) : .questions([.test(several: true)]), FakeReply())
+            defer { stage.end(shell) }
+            for title in isPlan ? ["Leave to Claude", "Keep Planning", "Approve Plan"] : ["Red", "Leave to Claude", "Send"] {
+                _ = await eventually { stage.button(title, in: panel) != nil }
+                let frame = try #require(stage.button(title, in: panel)?.value(forKey: "accessibilityFrame") as? NSValue).rectValue
+                #expect(frame.height >= 28, "\(title): \(frame.height)")
+                if title == "Red" { #expect(frame.width > 400) }
+            }
         }
 
         /// VoiceOver presses without a mouse.
