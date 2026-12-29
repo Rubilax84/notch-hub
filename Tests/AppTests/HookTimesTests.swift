@@ -22,10 +22,10 @@ struct HookTimesTests {
     /// Of the plugin that is laid out beside the app, and of the one for servers.
     private static let ofClaude = ["scripts/build-app.sh", "helper/plugin/claude/hooks.json"]
 
-    private func hook(_ path: String) throws -> Hooks.Hook {
+    private func hook(_ path: String, for event: String = "PermissionRequest") throws -> Hooks.Hook {
         var text = try Repository.text(path)
         if path.hasSuffix(".sh") { text = try #require(text.components(separatedBy: "\"$plugin/hooks/hooks.json\" <<'P'\n").last?.components(separatedBy: "\nP\n").first) }
-        return try #require(JSONDecoder().decode(Hooks.self, from: Data(text.utf8)).hooks["PermissionRequest"]?.first?.hooks.first)
+        return try #require(JSONDecoder().decode(Hooks.self, from: Data(text.utf8)).hooks[event]?.first?.hooks.first)
     }
 
     @Test(arguments: ofClaude)
@@ -48,8 +48,15 @@ struct HookTimesTests {
     }
 
     @Test func bothPluginsOfClaudeSayTheSame() throws {
-        let hooks = try Self.ofClaude.map(hook)
+        let hooks = try Self.ofClaude.map { try hook($0) }
         #expect(hooks[0].args == ["--patience", "670"] && hooks[1].command.hasSuffix(" hook --patience 670") && hooks[0].timeout == hooks[1].timeout)
+    }
+
+    /// Both cut off what was said, and are over long before that limit.
+    @Test func bothPluginsOfClaudeTellOfAStoppedTurnInTheSameWay() throws {
+        let hooks = try Self.ofClaude.map { try hook($0, for: "StopFailure") }
+        #expect(hooks[0].args == ["--stopped"] && hooks[0].command.hasSuffix("/helper/notch-hook") && hooks[1].command.hasSuffix(" hook --stopped"))
+        #expect(hooks.map(\.timeout) == [10, 10])
     }
 
     /// Codex has its user trust the program and the texts of its plugin as they are. Whoever changes one of these has every user of Codex asked again, and

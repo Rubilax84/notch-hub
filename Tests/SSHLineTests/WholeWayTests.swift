@@ -194,6 +194,27 @@ struct WholeWayTests {
         await running.value
     }
 
+    /// The real hook and helper, with all that Claude says in it. An earlier hub would hang up on it, so it is not told: `helper/tests/answers.rs`.
+    @Test func aTurnThatWasStoppedIsToldOfWithoutWhatWasSaid() async throws {
+        let states = Mutex<[RemoteState]>([]), told = Mutex<[Data]>([]), server = try server { state in states.withLock { $0.append(state) } }
+        let running = Task { await server.run { link in for await word in link.stops { told.withLock { $0.append(word) } } } }
+        #expect(await waits { states.withLock { $0.last } == .connected })
+        let process = Process(), input = Pipe(), output = Pipe()
+        process.executableURL = folder.file(".notch-hub/notch-remote")
+        process.arguments = ["hook", "--stopped"]
+        process.environment = ["HOME": folder.url.path]
+        (process.standardInput, process.standardOutput) = (input, output)
+        try process.run()
+        try input.fileHandleForWriting.write(contentsOf: Data(#"{"hook_event_name":"StopFailure","session_id":"s","error":"rate_limit","error_details":"secret","last_assistant_message":"secret"}"#.utf8))
+        try input.fileHandleForWriting.close()
+        #expect(await printed((process, output)) == "")
+        #expect(await waits { !told.withLock { $0.isEmpty } })
+        #expect(told.withLock { $0.map { String(decoding: $0, as: UTF8.self) } } == [#"{"session_id":"s","error":"rate_limit"}"#])
+        #expect(TurnStop(claude: told.withLock { $0[0] }, of: source)?.cause == .tooManyRequests)
+        running.cancel()
+        await running.value
+    }
+
     /// Longer than the helper takes between two looks at the sessions.
     private func waits(_ condition: () -> Bool) async -> Bool {
         for _ in 0..<2000 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }

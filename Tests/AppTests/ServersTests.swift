@@ -447,6 +447,19 @@ struct ServedServerTests {
         for await now in await engine.broker.snapshots() where now.map(\.kind) == [.notice(.checkInAgent)] { break }
     }
 
+    /// A turn there that no list has told of, and that its hook says was stopped. The gate has no part in it.
+    @Test func oneThatWasStoppedThereIsShownSo() async throws {
+        let listening = Task { [engine, sessions] in await sessions.follow(engine.stops.stream()) }
+        let idle = #"{"pid":7,"sessionId":"s","cwd":"/home/dev/shop","status":"idle","statusUpdatedAt":1,"procStart":"5000"}"#
+        let running = start(try ssh([frames[0], list(idle), RemoteFrame(kind: .stopped, payload: Data(#"{"session_id":"s","error":"billing_error"}"#.utf8))]))
+        #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.stopped] })
+        #expect(sessions.rows.first?.reason == "Billing" && sessions.rows.first?.session.id.source == there)
+        for task in [running, listening] {
+            task.cancel()
+            await task.value
+        }
+    }
+
     /// Whoever has turned answering off is not asked for a server either.
     @Test func aShutGateSendsItsRequestsBack() async throws {
         engine.gate.set(.wanted, false)

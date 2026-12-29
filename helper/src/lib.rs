@@ -14,5 +14,6 @@ pub mod pace;
 pub mod process;
 mod rollout;
 pub mod sessions;
+pub mod stop;
 mod thread_names;
 mod watch;

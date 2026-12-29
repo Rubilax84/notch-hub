@@ -13,8 +13,13 @@ public final class RemoteLink: Sendable {
     public var sessions: AsyncStream<SessionList> { records.stream }
     /// The same for an agent that has its sessions in files its processes hold open. An earlier helper tells nothing of them.
     public var heldSessions: AsyncStream<HeldSessionList> { held.stream }
+    /// For one reader: that a turn of Claude was stopped, as its hook there has said it. An earlier helper tells nothing of that either.
+    public var stops: AsyncStream<Data> { stopped.stream }
+    /// Room for an id and a word, many times over.
+    static let longestStop = 1024
     private let records = AsyncStream.makeStream(of: SessionList.self, bufferingPolicy: .bufferingNewest(1))
     private let held = AsyncStream.makeStream(of: HeldSessionList.self, bufferingPolicy: .bufferingNewest(1))
+    private let stopped = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingNewest(64))
     private let open: OpenRequests
     private let line: any RemoteLine
     private let clock: LinkClock
@@ -44,6 +49,7 @@ public final class RemoteLink: Sendable {
         open.end()
         records.continuation.finish()
         held.continuation.finish()
+        stopped.continuation.finish()
         return end
     }
 
@@ -60,6 +66,9 @@ public final class RemoteLink: Sendable {
         case .heldSessions:
             guard let list = HeldSessionList(reading: frame.payload, at: clock.date()) else { return false }
             held.continuation.yield(list)
+        case .stopped:
+            guard frame.payload.count <= Self.longestStop else { return false }
+            stopped.continuation.yield(frame.payload)
         case .alive: break
         case .takenOver, .hello, .answer, .letGo: return false
         }

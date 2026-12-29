@@ -194,6 +194,7 @@ struct RemoteLinkTests {
         [RemoteFrame(kind: .request, id: .id(1), payload: Data([0])), RemoteFrame(kind: .request, id: .id(1), payload: Data([0]))], // an id comes once
         [RemoteFrame(kind: .request, payload: Data([0]))], [RemoteFrame(kind: .hello, payload: Data("/".utf8))], [RemoteFrame(kind: .answer, id: .id(1))],
         [RemoteFrame(kind: .letGo, id: .id(1))], [RemoteFrame(kind: .sessions, payload: Data([1]))], [RemoteFrame(kind: .heldSessions, payload: Data(count: 8))],
+        [RemoteFrame(kind: .stopped, payload: Data(count: 1025))],
     ])
     func whoBreaksTheRulesIsLeft(frames: [RemoteFrame]) async throws {
         frames.forEach { line.bring($0.bytes!) }
@@ -245,6 +246,16 @@ struct RemoteLinkTests {
         line.stop()
         #expect(await held.next() == nil)
         #expect(await lists.next() == nil)
+    }
+
+    @Test func passesOnThatATurnWasStopped() async {
+        var stops = link.stops.makeAsyncIterator()
+        line.bring(.stopped, RemoteFrame.nobody, #"{"session_id":"s"}"#)
+        #expect(await stops.next() == Data(#"{"session_id":"s"}"#.utf8))
+        line.bring(RemoteFrame(kind: .stopped, payload: Data(count: 1024)).bytes!)
+        #expect(await stops.next()?.count == 1024 && line.sent.isEmpty, "whatever it says, nobody is answered")
+        line.stop()
+        #expect(await stops.next() == nil)
     }
 
     @Test func anotherHubMayTakeItOver() async {

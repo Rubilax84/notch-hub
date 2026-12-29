@@ -17,6 +17,8 @@ pub enum News {
     /// Somebody asks and waits by this stream.
     Asked(Id, UnixStream, Vec<u8>),
     Left(Id),
+    /// Somebody has told that a turn was stopped, and is gone.
+    Stopped(Vec<u8>),
 }
 
 /// Takes in whoever comes, for as long as `tell` says that it is heard.
@@ -43,6 +45,10 @@ pub fn welcome(listener: &UnixListener, pace: Pace, tell: impl Fn(News) -> bool 
 fn attend(mut stream: UnixStream, pace: Pace, tell: impl Fn(News) -> bool) {
     let mut timed = Timed { stream: &stream, until: Instant::now() + pace.request };
     let Ok(Some(request)) = Frame::read(&mut timed) else { return };
+    if request.kind == Kind::Stopped {
+        tell(News::Stopped(request.payload));
+        return;
+    }
     let (Ok(id), Ok(way_back)) = (ids::fresh(), stream.try_clone()) else { return };
     if request.kind != Kind::Request || stream.set_read_timeout(None).is_err() || !tell(News::Asked(id, way_back, request.payload)) {
         return;

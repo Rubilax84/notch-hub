@@ -5,6 +5,7 @@ use notch_remote::{
     hook::{self, Agent},
     pace::Pace,
     process::{self, ProcFolder, Processes, System},
+    stop,
 };
 use std::env;
 use std::fs::File;
@@ -22,7 +23,7 @@ const OTHER_VERSION: u8 = 3;
 /// The folder could be reached into by others, or no socket can be made in it.
 const NO_PLACE: u8 = 4;
 
-/// `hook` for Claude, with `--patience <seconds>` where its plugin says so, or `hook codex`, `bridge <version>`, `catalogue`, which lays out the plugin, or `version`, which tells the number. A last word may name what stands for `/proc`; the settings of a project cannot reach it here.
+/// `hook` for Claude, with `--patience <seconds>` where its plugin says so, `hook --stopped` for its turns that were stopped, or `hook codex`, `bridge <version>`, `catalogue`, which lays out the plugin, or `version`, which tells the number. A last word may name what stands for `/proc`; the settings of a project cannot reach it here.
 fn main() -> ExitCode {
     let words: Vec<String> = env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -35,6 +36,7 @@ fn main() -> ExitCode {
     match words[..] {
         ["hook", "codex", ref rest @ ..] => ask(&hook::CODEX, &*system(rest)),
         ["hook", "--patience", seconds, ref rest @ ..] => ask(&seconds.parse().map_or(hook::CLAUDE, hook::claude_waiting), &*system(rest)),
+        ["hook", "--stopped", ref rest @ ..] => tell_stop(&*system(rest)),
         ["hook", ref rest @ ..] => ask(&hook::CLAUDE, &*system(rest)),
         ["bridge", version, ref rest @ ..] => match Version::of(version) {
             Some(version) => code(serve(version, system(rest))),
@@ -59,6 +61,12 @@ fn lay_out(processes: &dyn Processes) -> io::Result<()> {
 fn serve(version: Version, system: Box<dyn System>) -> io::Result<()> {
     let home = env::home_dir().ok_or(io::ErrorKind::NotFound)?;
     bridge::run(io::stdin(), io::stdout(), &home, system, version, Pace::default())
+}
+
+/// Never fails, and prints nothing: whoever is not there is not told.
+fn tell_stop(processes: &dyn Processes) -> ExitCode {
+    let _ = env::home_dir().and_then(|home| stop::tell(io::stdin(), &home, processes));
+    ExitCode::SUCCESS
 }
 
 /// Never fails: an agent would take that for a word of its hook.

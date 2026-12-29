@@ -39,7 +39,7 @@ fn a_hook_gives_up_before_its_agent_does() {
         rest[..rest.find(|sign: char| !sign.is_ascii_digit())?].parse().ok()
     };
     for (hooks, usual, version, limit) in [
-        (include_str!("../plugin/claude/hooks.json"), CLAUDE, "1.1.0", 690),
+        (include_str!("../plugin/claude/hooks.json"), CLAUDE, "1.2.0", 690),
         (include_str!("../plugin/codex/hooks.json"), CODEX, "1.0.0", 30),
     ] {
         let waits = number(hooks, "--patience ").unwrap_or(usual.patience.as_secs());
@@ -76,9 +76,9 @@ fn the_hook_is_silent_without_the_helper_and_starts_it_where_it_is() {
         printed(shell.spawn().unwrap())
     };
     let helper = server.home().join(".notch-hub/notch-remote");
-    for (agent, words) in [("claude", "hook --patience 670"), ("codex", "hook codex")] {
+    for (agent, place, words) in [("claude", 0, "hook --patience 670"), ("claude", 1, "hook --stopped"), ("codex", 0, "hook codex")] {
         let hooks = fs::read_to_string(server.home().join(format!(".notch-hub/{agent}/plugin/hooks/hooks.json"))).unwrap();
-        let line = hooks.lines().find_map(|line| line.trim().strip_prefix("\"command\": \"")).unwrap();
+        let line = hooks.lines().filter_map(|line| line.trim().strip_prefix("\"command\": \"")).nth(place).unwrap();
         let command = line.strip_suffix("\",").unwrap().replace("\\\"", "\"");
         assert_eq!(run(&command), "");
         fs::write(&helper, "#!/bin/sh\necho \"$$ $*\"\n").unwrap();

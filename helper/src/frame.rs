@@ -29,6 +29,8 @@ pub enum Kind {
     Sessions = b'S',
     /// Those of an agent that has them in files its processes hold open. Only for a hub that speaks version 2.
     HeldSessions = b'X',
+    /// A turn of Claude has ended by an error. It is about no request, and nobody waits. Only for a hub that speaks version 3.
+    Stopped = b'E',
     /// Another helper has taken the place of this one.
     TakenOver = b'T',
     Alive = b'P',
@@ -39,7 +41,7 @@ pub enum Kind {
 impl Kind {
     fn of(byte: u8) -> Option<Kind> {
         use Kind::*;
-        [Hello, Request, Left, Delivered, NotOpen, Sessions, HeldSessions, TakenOver, Alive, Answer, LetGo]
+        [Hello, Request, Left, Delivered, NotOpen, Sessions, HeldSessions, Stopped, TakenOver, Alive, Answer, LetGo]
             .into_iter()
             .find(|kind| *kind as u8 == byte)
     }
@@ -118,7 +120,7 @@ mod tests {
     #[test]
     fn every_kind_is_read_back_as_itself() {
         for byte in 0..=u8::MAX {
-            let known = b"HRCDGSXTPAL".contains(&byte);
+            let known = b"HRCDGSXETPAL".contains(&byte);
             assert_eq!(Kind::of(byte).map(|kind| kind as u8), known.then_some(byte));
         }
         assert_eq!(read(&[&[0, 0, 0, 17, b'Y'][..], &NOBODY].concat()), Err(io::ErrorKind::InvalidData));

@@ -313,3 +313,54 @@ fn it_tells_its_number() {
     let told = printed(server.helper_of_this_system(&["version"]).spawn().unwrap());
     assert!(told.trim_end().parse::<u32>().unwrap() > 3, "from 4 on it says how long a hook waits");
 }
+
+fn tell_stop(server: &Server, text: &[u8]) -> std::process::Child {
+    let mut hook = server.helper(&["hook", "--stopped"]).env("CLAUDE_CODE_ENTRYPOINT", "cli").spawn().unwrap();
+    hook.stdin.take().unwrap().write_all(text).unwrap();
+    hook
+}
+
+const STOP: &[u8] = br#"{"session_id":"s","hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"secret"}"#;
+
+/// It asks nothing: the hub says no word, and the hook is over.
+#[test]
+fn a_turn_that_was_stopped_is_told_and_nobody_waits() {
+    let server = Server::new();
+    let mut bridge = Bridge::of(&server, server.helper(&["bridge", "3"]));
+    assert_eq!(printed(tell_stop(&server, STOP)), "");
+    assert_eq!(bridge.hub.expect(Kind::Stopped), (NOBODY, br#"{"session_id":"s","error":"rate_limit"}"#.to_vec()));
+    assert_eq!(printed(tell_stop(&server, br#"{"session_id":"s","hook_event_name":"StopFailure","agent_id":"a"}"#)), "");
+    let hook = server.hook(b"x"); // what comes next is that one: of the other nothing was told, nor that anybody has left
+    let (id, _) = bridge.hub.expect(Kind::Request);
+    bridge.hub.say(Kind::Answer, id, b"yes");
+    assert_eq!(printed(hook), "yes");
+}
+
+/// It would hang up on a message that it does not know.
+#[test]
+fn an_earlier_hub_is_not_told_of_a_stopped_turn() {
+    let server = Server::new();
+    for version in ["1", "2"] {
+        let mut bridge = Bridge::of(&server, server.helper(&["bridge", version]));
+        assert_eq!(printed(tell_stop(&server, STOP)), "");
+        let hook = server.hook(b"x");
+        let (id, _) = bridge.hub.expect(Kind::Request);
+        bridge.hub.say(Kind::Answer, id, b"yes");
+        assert_eq!(printed(hook), "yes");
+        bridge.hub.hang_up();
+        assert_eq!(bridge.code(), Some(0));
+    }
+}
+
+#[test]
+fn a_stopped_turn_that_nobody_hears_of_is_told_in_silence() {
+    let server = Server::new();
+    assert_eq!(printed(tell_stop(&server, STOP)), "", "without the folder");
+    fs::create_dir(server.home().join(".notch-hub")).unwrap();
+    mode(&server.home().join(".notch-hub"), 0o700);
+    assert_eq!(printed(tell_stop(&server, STOP)), "", "without a socket");
+    let listener = UnixListener::bind(server.socket()).unwrap();
+    assert_eq!(printed(tell_stop(&server, STOP)), "", "one that never takes it in");
+    drop(listener);
+    assert_eq!(printed(tell_stop(&server, STOP)), "", "what is left of one");
+}

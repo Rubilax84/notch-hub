@@ -31,7 +31,7 @@ struct RemoteFrameTests {
     @Test func knowsTheKindsOfTheHelperAndNoOther() throws {
         for byte in UInt8.min...UInt8.max {
             let bytes = Data([0, 0, 0, 17, byte]) + RemoteFrame.nobody
-            if "HRCDGSXTPAL".utf8.contains(byte) {
+            if "HRCDGSXETPAL".utf8.contains(byte) {
                 #expect(try read(bytes)?.kind.rawValue == byte)
             } else {
                 #expect(throws: RemoteFrameParser.Fault.self) { try read(bytes.prefix(5)) } // before the rest is there
