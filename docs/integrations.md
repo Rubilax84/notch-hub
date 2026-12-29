@@ -68,7 +68,7 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 | Waits for the user | **Not told.** It is shown as working | `has_waiting_steps` |
 | Name | The title in `session_index.jsonl`, or the folder | The title in the list, or the folder |
 | Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent | `agy -p`, and a conversation with a parent |
-| A click | The app the process runs in | The same |
+| A click | [Its tab in iTerm](open-session.md), or the app the process runs in | The same |
 
 - **When it is looked at:** at a write into one of these files, when a process ends, when something changes in the folder; at most every 0.5 s, and never without a reason. macOS tells of a folder's file only when it is closed, and both apps keep theirs open, so the open ones are watched each by itself. A look takes 0.6 to 2.4 ms; a minute with a turn of each cost 0.08 s of processor.
 - **What is not read:** what was said. A rollout holds the conversation, so of each line only the first 256 bytes are looked at, for its kind and time. It is read piece by piece, so that a long session takes no more memory than a short one. The list of Antigravity is asked for eight columns by the id of the conversation, never for the preview.

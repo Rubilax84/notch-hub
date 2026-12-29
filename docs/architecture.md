@@ -78,6 +78,9 @@ flowchart TD
   App --> Sources[ClaudeLimits, CodexLimits, AntigravityLimits]
   App --> Adapter[ClaudeAdapter]
   App --> Others[CodexAdapter, AntigravityAdapter]
+  App --> Opening[SessionOpening]
+  Opening --> Core
+  Opening --> SystemWatch
   Adapter --> SystemWatch
   Others --> SystemWatch
   App --> Transport
@@ -158,7 +161,8 @@ flowchart TD
 | `ClaudeAdapter` | Translate Claude's hook JSON and session files | Claude changes a format | windows, views |
 | `HookRequests` | Take in what `notch-hook` brings, and send the answer back | agents share more or less of the hook | which agents there are, views |
 | `CodexAdapter`, `AntigravityAdapter` | Translate the files in which each keeps its sessions, and Codex's requests ([integrations.md](integrations.md)) | that app changes a format | each other, views |
-| `SystemWatch` | Tell when files change and processes end, which programs run and what they hold open | macOS changes | any agent, views |
+| `SessionOpening` | Take the user to a session: its app, and in iTerm its tab ([open-session.md](open-session.md)) | a terminal, or what macOS asks for it, changes | any agent, views |
+| `SystemWatch` | Tell when files change and processes end, which programs run, what they hold open and in which terminal | macOS changes | any agent, views |
 | `Transport` | Carry framed bytes over a Unix socket and check the peer. What runs in an `onCancel` or `onTermination` never waits for a queue or for a lock under which somebody is woken: the runtime holds the task meanwhile, and both would wait for ever. So `SocketServer.serve` stops from a cancellation without waiting, and is over when it returns | the channel changes | what the bytes mean |
 | `notch-hook`, `notch-hook-claude` | stdin to socket to stdout. The second is Claude's: the same source, with the time it waits. Codex keeps the first as the user has trusted it ([connect.md](connect.md)) | almost never | Claude's format, decisions |
 | `RemoteHosts` | Requests and sessions from another computer: the messages, one connection, keeping it up; the ports for lines, commands and setting up ([remote-sessions.md](remote-sessions.md)) | the messages or the rules of connecting change | `ssh`, programs, any agent, views |
@@ -319,7 +323,7 @@ Left out on purpose (YAGNI): modules loaded at run time, settings for things nob
 - **What is kept of it** (`TurnMarks`, "finishedTurns" in the settings of the app): for each session the end of its last turn, why it was stopped if it was, and whether its result was put away, under a digest of agent, computer, session and process; 200 at most, for 30 days. So a new start of the app, a lost connection or a sleep takes no result away and brings none back. The process is in it because a session that is ended and resumed shows no old result. The end may differ by 10 s: the clock of a server is read anew with each connection. What comes back this way is no news, so the closed notch stays quiet. It is not `PutAway` of `HubKit`, which knows only what is gone and keeps names, nor `Novelty`, which forgets after ten minutes.
 - A session open in two places at once has one state: the busier place speaks, and of two alike the later.
 - A turn that ends while nobody looks (the app is off, a server is out of reach) is not told as "Done": that it worked was not seen. Nor as "Stopped": the hook finds nobody, and keeps nothing.
-- A click on a session of the Claude app opens that session, by the link the app gives out for use outside it (`claude://claude.ai/epitaxy/<id>`). It only shows the session. It is not in the public documentation; if it stops working, the app still comes forward. For a terminal or an editor the app comes forward, not the tab. Inside `tmux` no app is found: such a session is drawn without a button, and where that shows only at the click, the page says that it has no window to open.
+- A click on a session of the Claude app opens that session, by the link the app gives out for use outside it (`claude://claude.ai/epitaxy/<id>`). It only shows the session. It is not in the public documentation; if it stops working, the app still comes forward. In iTerm its tab is chosen; of another terminal or an editor the app comes forward, not the tab: [open-session.md](open-session.md). Inside `tmux` no app is found: such a session is drawn without a button, and where that shows only at the click, the page says that it has no window to open.
 
 macOS has no public way to ask whether a display is in full screen. `CoveredDisplays` takes an ordinary window at the very top of a display as the sign, so with a menu bar that hides itself a maximised window hides the pill too.
 

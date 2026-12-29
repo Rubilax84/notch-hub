@@ -6,7 +6,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 
 1. The notch on the MacBook and a glass capsule on external displays.
 2. A live list of Claude Code sessions from all config folders.
-3. A click on a session opens it in the Claude app.
+3. A click on a session [opens it](open-session.md) in the Claude app, or its tab in iTerm. Later: Terminal, Ghostty, Warp.
 
 ## Version 1: answering from the notch (built)
 

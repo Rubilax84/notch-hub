@@ -23,7 +23,7 @@ Versions lie at `notch.layerflow3d.com`. How one is given out: [release.md](rele
 - One request a day for a list of about 1 KB, and one of about 5 MB for a version the user agreed to.
 - An update is believed for its signature alone. The list and the image both need the one of our key; whoever holds the place can keep an update back, not put in one of their own. An older or equal version is never offered.
 - The place learns the version of the app and of Sparkle and, as with any request, the address on the network. No languages, nothing of the Mac.
-- Signed with a certificate of our own instead of a team of Apple's, the app needs the entitlement `disable-library-validation` to load Sparkle. A library of somebody else could then be loaded, but only by whoever can already change the app on the disk. The build for one's own Mac with an Apple certificate goes without.
+- Signed with a certificate of our own instead of a team of Apple's, the app needs the entitlement `disable-library-validation` to load Sparkle. A library of somebody else could then be loaded, but only by whoever can already change the app on the disk. The build for one's own Mac with an Apple certificate goes without. The other entitlement, to ask for control of a terminal, both have: [open-session.md](open-session.md).
 - Not notarized: macOS stops the app once, until it is let through under "Privacy & Security".
 
 ## Tests
