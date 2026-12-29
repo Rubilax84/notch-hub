@@ -8,7 +8,7 @@ Status: built, for Claude Code in a terminal, on this Mac and on a server. Tried
 | --- | --- | --- |
 | Asks one question that takes one option | The question, and each option as a button with its description. "Click an option to send it." | The option |
 | Asks one that takes several, or up to four questions | Radio buttons or checkboxes, one question after the other ("2 of 3"), "Back" and "Next". "Next" works once the question has an answer | "Send", on the last question, once each has an answer |
-| Has a plan (`ExitPlanMode`) | The whole text, word for word, and the file it is kept in. "Claude then asks before each edit." | "Approve Plan", once the text was read to its end, or "Keep Planning", at any time |
+| Has a plan (`ExitPlanMode`) | The whole text with headings and lists to be told by the eye, and the file it is kept in. "Claude then asks before each edit." | "Approve Plan", once the text was read to its end, or "Keep Planning", at any time |
 
 "Leave to Claude" is on each of them. The card stands 60 s, as any other, and Claude's own dialog can be used meanwhile: whoever is first counts. After that Claude's dialog goes on by itself.
 
@@ -20,7 +20,8 @@ The card says "Claude has a question for you. It takes more than a yes or a no. 
 
 - **Another client than the terminal** (`CLAUDE_CODE_ENTRYPOINT` is not `cli`). The desktop app has forms of its own, and what it sends by hand was not seen.
 - **A question that is not understood to its last field:** a preview, another kind, one without a description, a field nobody knows, more than four at once, the same question or the same option twice, fewer than two options.
-- **A question or an option with a character that is not seen,** a line break or a space around it. Claude's own dialog changes such a label and then takes it for the user's own words. An emoji can have one: `⚠️` is a sign and an invisible one behind it.
+- **A question or an option with a character that is not seen,** a line break or a space around it. Claude's own dialog changes such a label and then takes it for the user's own words. The invisible parts of an emoji (`⚠️`, `👩‍💻`) do not count.
+- **Two options of one question that look the same,** such as `Yes` with a Latin and with a Cyrillic "е", or `1-2` and `1–2`: nobody could know which one they choose.
 - **A plan without a text,** as when plan mode is left before anything was written, or with a field nobody knows: it could allow something the card does not say.
 - **More than 64 KB** of text, or one from a helper of the session or a server of tools, which has not been seen.
 
@@ -50,11 +51,19 @@ All by the `PermissionRequest` hook that the plugin has already, so nobody has t
 
 Those of [every card](architecture.md#security): a click counts only when the mouse went down on the same card, 0.4 s after the last change; a locked screen and sleep let go. Turning to another question is such a change, so a double click on "Next" marks nothing. No option can be chosen before all of them were on the screen, and each question has to be read by itself.
 
-Every text goes through `visible`. The words of a question are in the system font where that shows them as they are, and else drawn sign by sign (`ProseText`): letters written from the right, very long ones and those with many lines. A plan is always drawn sign by sign, with its Markdown as it stands: a heading or a link that is only shown as one could hide a part.
+### The words
+
+Questions, options and plans are read, not run. So they have a rule of their own beside that for commands (`Prose` in `VisibleText`): dashes, quotes, arrows, the no-break space, letters of any alphabet in any mix and emoji stand as they are. What is not seen is spelled out as in a command: controls of direction, signs without a width outside an emoji, tags, control characters, other spaces. The file of a plan is a path and keeps the rule for commands.
+
+They are in the system font, laid out by the system, also where they are written from the right (`ProseText`). Very long ones, those with many lines and rare alphabets are drawn sign by sign.
+
+A plan is Markdown, and no mark of it is taken away: a heading or a link that is only shown as one could hide a part. `PlanLine` reads it line by line and knows headings, lists, fenced blocks, `` `code` `` and `**strong**`; all else is plain text, links and tables too. `PlanText` gives headings weight, hangs the lines of a list behind their number, sets code in the font of commands and the marks in the quiet colour. A space at the end of a line is a faint dot, and more than three empty lines are told by their number. Code with letters written from the right is drawn sign by sign, since the system would turn its parts around. So is a plan of more than 300 lines, with the numbers of its lines: each line is a view, and a stack that makes them only when needed guesses its height and was seen to call a plan read with much of it still below.
+
+The file stands at the end, quietly: it is what Claude goes by after a yes.
 
 ## Performance
 
-Nothing is asked for or polled. A plan of 64 KB is on the screen after 0.05 s and options of 64 KB after 0.16 s, on the Mac of development in a debug build.
+Nothing is asked for or polled. A plan of 64 KB is on the screen after 0.06 s, one of 300 lines full of marks, the slowest there is, after 0.26 s, and options of 64 KB after 0.19 s, on the Mac of development in a debug build.
 
 ## What was tried
 
@@ -64,6 +73,8 @@ Nothing is asked for or polled. A plan of 64 KB is on the screen after 0.05 s an
 | --- | --- |
 | One question | The same as by hand |
 | Several options, one with a comma; that one alone | The same as by hand |
+| Options with emoji (`⚠️`, `✅`, `👩‍💻`), Russian words, dashes and quotes, one and several | The same as by hand |
+| An option with a no-break space | Claude got it as it had written it. By hand its dialog makes a plain space of it and then takes it for the user's own words |
 | Three questions, one after the other | The same as by hand |
 | A plan approved, "accept edits" before planning | The same as "manually approve edits" by hand; the mode was `default`, and Claude asked about the next edit |
 | Keep planning | Claude was told why and stayed in plan mode |
@@ -79,4 +90,4 @@ Nothing is asked for or polled. A plan of 64 KB is on the screen after 0.05 s an
 
 - Whoever types in Claude's dialog while the notch answers goes on typing into Claude's prompt, and Return sends that.
 - Claude approves the text that is in the plan's file at that moment. If the file is changed while the card stands, the card shows the text from before, and so does Claude's own dialog.
-- What passes for a plain sign is spelled out in a question too, such as the short dash in `2⟨U+2013⟩3 days`. The rule is one for all texts of the hub.
+- Which options look the same is known only as far as the lists for commands go: `l` and `I`, or `–` and `—`, count as different.
