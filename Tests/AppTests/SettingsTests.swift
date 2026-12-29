@@ -92,7 +92,7 @@ struct SettingsTests {
         } }
         defer { running.cancel() }
         #expect(await eventually { connections.states.count == store.wanted.count })
-        let settings = SettingsWindow([.servers(store, connections) { kind != .off }], onLook: {}, leave: {})
+        let settings = SettingsWindow([.servers(store, connections, names: { kind == .none ? [] : [devVM, RemoteHost("test-vm")!] }) { kind != .off }], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)
         try await Task.sleep(for: .milliseconds(400))

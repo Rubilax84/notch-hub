@@ -136,6 +136,13 @@ struct ServerStoreTests {
         #expect(store.all.count == 1, "nobody is sure that it was removed")
     }
 
+    @Test func onlyThoseThatAreNotInTheListAreToChooseFrom() async {
+        #expect(store.others(of: [devVM, buildVM]) == [devVM, buildVM])
+        store.setUp(devVM)
+        #expect(store.others(of: [devVM, buildVM]) == [buildVM])
+        await desk.installer.end()
+    }
+
     @Test func aNameIsReadAsItIsTyped() {
         desk.store.setUp(devVM)
         #expect(store.read(" build-vm\n") == .new(buildVM) && store.read("dev-vm") == .known)

@@ -2,6 +2,7 @@ import HubKit
 import HubStyle
 import LoadFeature
 import MacLoad
+import SSHLine
 import SettingsWindow
 import UpdateFeature
 
@@ -32,7 +33,7 @@ extension SettingsWindow {
     static func hub(_ plugins: Plugins, _ preferences: Preferences, _ clients: KnownClients, _ connections: [AgentConnection], _ answering: Answering, _ updates: UpdateStore?, _ servers: Servers?) -> SettingsWindow {
         let login = OpenAtLogin()
         let first: [SettingsPane] = [.general(login, preferences, updates), .plugins(plugins), .sessions(preferences, answering, connections) { plugins.isOn("agents") }]
-        let others = servers.map { [SettingsPane.servers($0.store, $0.connections) { plugins.isOn("agents") }] } ?? []
+        let others = servers.map { [SettingsPane.servers($0.store, $0.connections, names: { SSHNames().all() }) { plugins.isOn("agents") }] } ?? []
         return SettingsWindow(first + others + [.programs(clients) { plugins.isOn("programs") }]) {
             login.refresh()
             connections.forEach { connection in Task { await connection.store.look() } }

@@ -4,8 +4,11 @@ import SwiftUI
 
 extension SettingsPane {
     /// `isRunning` tells whether the sessions are in the hub at all.
-    static func servers(_ store: ServerStore, _ connections: ServerConnections, isRunning: @escaping () -> Bool) -> SettingsPane {
-        SettingsPane(title: "Servers", symbol: "server.rack") { ServersPane(store: store, connections: connections, isRunning: isRunning) }
+    /// `names` are those that `ssh` knows, to choose from.
+    static func servers(
+        _ store: ServerStore, _ connections: ServerConnections, names: @escaping @Sendable () -> [RemoteHost] = { [] }, isRunning: @escaping () -> Bool
+    ) -> SettingsPane {
+        SettingsPane(title: "Servers", symbol: "server.rack") { ServersPane(store: store, connections: connections, names: names, isRunning: isRunning) }
     }
 }
 
@@ -15,6 +18,7 @@ private struct ServersPane: View {
 
     let store: ServerStore
     let connections: ServerConnections
+    let names: @Sendable () -> [RemoteHost]
     let isRunning: () -> Bool
     @State private var adding: Server?
     @State private var removing: Server?
@@ -36,7 +40,7 @@ private struct ServersPane: View {
                 }
             }
             Section {
-                NewServer(store: store) { adding = Server(host: $0) }
+                NewServer(store: store, names: names) { adding = Server(host: $0) }
             } footer: {
                 Text(isRunning() ? "Notch Hub signs in with your own ssh settings. A server that asks for a password is not reached." : "Sessions is off in Plugins.")
                     .foregroundStyle(.secondary)
@@ -91,14 +95,23 @@ private struct ServerRow: View {
 /// The name of one to add.
 private struct NewServer: View {
     let store: ServerStore
+    let names: @Sendable () -> [RemoteHost]
     let add: (RemoteHost) -> Void
     @State private var typed = ""
+    @State private var known: [RemoteHost] = []
 
     var body: some View {
         HStack {
             TextField("Server", text: $typed, prompt: Text("Name, as after “ssh”")).autocorrectionDisabled().onSubmit(submit)
+            let others = store.others(of: known)
+            if !others.isEmpty {
+                Menu("Choose…") { ForEach(others, id: \.self) { host in Button(host.name) { add(host) } } }
+                    .fixedSize()
+                    .help("The servers in your ssh settings")
+            }
             Button("Add…", action: submit).disabled(host == nil)
         }
+        .task { known = await Task.detached { [names] in names() }.value }
         if let problem { Text(problem).font(.subheadline).foregroundStyle(.secondary) }
     }
 

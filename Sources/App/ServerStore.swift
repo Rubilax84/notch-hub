@@ -30,6 +30,9 @@ final class ServerStore {
         return all.contains { $0.host == host } ? .known : .new(host)
     }
 
+    /// Those of `names` that are not in the list yet.
+    func others(of names: [RemoteHost]) -> [RemoteHost] { names.filter { name in !all.contains { $0.host == name } } }
+
     func turn(_ host: RemoteHost, on: Bool) {
         guard let index = all.firstIndex(where: { $0.host == host }) else { return }
         preferences.servers[index].isOn = on
