@@ -39,8 +39,8 @@ final class TabChooser {
             if await !choose(terminal, tabs, app) {
                 let answer = await Blocking.run { tabs.consent(of: app.processID, asks: true) }
                 log.notice("asked the user: \("\(answer)", privacy: .public)")
-                // The answer may have taken long: the session may be over, and its number that of another process.
-                if answer == .given, processes.terminal(of: process) == terminal { _ = await choose(terminal, tabs, app) }
+                // The answer may have taken long: the session may be over, and its number that of another process. After a no nothing is searched.
+                if processes.terminal(of: process) == terminal { _ = await choose(terminal, tabs, app) }
             }
             isUnderWay = false
         }

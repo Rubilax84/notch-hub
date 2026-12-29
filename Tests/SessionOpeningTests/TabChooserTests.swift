@@ -49,7 +49,7 @@ struct TabChooserTests {
         }
 
         func click(_ process: Int32, in app: String? = "org.example.terminal") {
-            chooser.show(process, in: OwnerApp(id: app, processID: 77) { [unowned self] in shown.append(app ?? "nameless") })
+            chooser.show(process, in: OwnerApp(id: app, processID: 77) { [weak self] in self?.shown.append(app ?? "nameless") })
         }
     }
 
