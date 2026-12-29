@@ -348,6 +348,11 @@ fn only_a_hub_that_knows_them_is_told_of_them() {
     assert_eq!(sessions(), [(7, true, told("s1", "05.250", ""))]);
     server.ends(7);
     assert_eq!(sessions(), []);
+    drop(second);
+
+    // A later hub is told of them as well.
+    let third = Bridge::of(&server, server.helper(&["bridge", "3"]));
+    assert_eq!(read(&third.hub.next_list_of(Kind::HeldSessions)).1, []);
 }
 
 /// As one that has gone on for days.
