@@ -57,12 +57,9 @@ private struct Card: View {
     @ViewBuilder private func asked(_ progress: CardProgress) -> some View {
         switch face.request.ask {
         case .leave:
-            RequestText(parts: face.parts, hint: "The request can be allowed when its end has been shown.") { store.reachedEnd(of: face.id) }
+            RequestText(parts: face.parts) { store.reachedEnd(of: face.id) }
             LeaveButtons(face: face, store: store)
-        case .plan:
-            RequestText(parts: face.parts, hint: "The plan can be approved when its end has been shown.") { store.reachedEnd(of: face.id) }
-            CardNote("\(face.agent) then asks before each edit.").padding(.horizontal, 12)
-            PlanButtons(face: face, store: store)
+        case .plan(let plan): PlanCard(face: face, plan: plan, store: store)
         case .questions:
             if let sheet = progress.sheet { QuestionCard(face: face, sheet: sheet, isRead: progress.isRead, store: store) }
         }
@@ -70,7 +67,7 @@ private struct Card: View {
 }
 
 /// A sentence of the hub's own on a card.
-private struct CardNote: View {
+struct CardNote: View {
     private let words: String
     init(_ words: String) { self.words = words }
 

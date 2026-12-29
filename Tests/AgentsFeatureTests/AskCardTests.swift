@@ -136,12 +136,13 @@ extension RequestCardTests {
         }
 
         @Test func aPlanHasToBeReadToItsEnd() async throws {
-            let text = (1...60).map { "\($0). Step \($0)" }.joined(separator: "\n"), reply = FakeReply()
+            let lines = ["# The *move*"] + (1...60).map { "\($0). Step \($0) with `code`" } + ["```", "\tgo  now  ", "```", "`שרת`"], text = lines.joined(separator: "\n"), reply = FakeReply()
             let (shell, panel) = try await show(.plan(Plan(text: text, file: "/plans/a.md")), reply)
             defer { stage.end(shell) }
             desk.pass()
             #expect(await eventually { AccessibleTree(panel).words.joined(separator: "|").contains("Claude then asks before each edit.") })
-            #expect(AccessibleTree(panel).words.joined(separator: "|").contains(text))
+            let words = Set(AccessibleTree(panel).words)
+            for line in lines + ["Kept in /plans/a.md"] { #expect(words.contains(line), "\(line)") }
             #expect(!desk.store.isRead && stage.isOn("Approve Plan", in: panel) == false && stage.isOn("Keep Planning", in: panel) == true)
             try await stage.click("Approve Plan", in: panel)
             #expect(reply.sent.isEmpty)
@@ -156,8 +157,9 @@ extension RequestCardTests {
         @Test func theLongestOpensWithoutADelay() async throws {
             let line = "- a step of the plan, with `code` and a reason for it\n"
             let plan = Ask.plan(Plan(text: String(repeating: line, count: 65_000 / line.utf8.count), file: "/p.md"))
+            let ofShortLines = Ask.plan(Plan(text: String(repeating: "- `a` **b**\n", count: PlanText.mostRows), file: "/p.md")), ofMostLines = Ask.plan(Plan(text: String(repeating: "- a\n", count: 16_000), file: "/p.md"))
             let options = (0..<4).map { Question.Option(label: "\($0)", detail: String(repeating: line, count: 16_000 / line.utf8.count)) }
-            for ask in [plan, .questions([Question(topic: "", text: "Which?", options: options, takesSeveral: false)])] {
+            for ask in [plan, ofShortLines, ofMostLines, .questions([Question(topic: "", text: "Which?", options: options, takesSeveral: false)])] {
                 let shell = stage.shell(), start = ContinuousClock.now
                 defer { stage.end(shell) }
                 let id = await desk.ask(ask)

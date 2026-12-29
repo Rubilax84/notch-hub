@@ -16,7 +16,7 @@ private let pictureFolder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct AskHubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case one, several, second = "2-of-3", last = "3-of-3", long, scrolled, other = "other-letters", plan, longPlan = "plan-long", planRead = "plan-long-read"
+        case one, several, second = "2-of-3", last = "3-of-3", long, scrolled, other = "other-letters", russian, emoji, plan, longPlan = "plan-long", planRead = "plan-long-read", russianPlan = "plan-russian"
 
         /// Options to click before the picture, and "Next" by its name.
         var clicks: [String] {
@@ -70,7 +70,7 @@ struct AskHubPictures {
 }
 
 private extension AskHubPictures.Kind {
-    var tool: String { [.plan, .longPlan, .planRead].contains(self) ? "ExitPlanMode" : "AskUserQuestion" }
+    var tool: String { [.plan, .longPlan, .planRead, .russianPlan].contains(self) ? "ExitPlanMode" : "AskUserQuestion" }
 
     var input: String {
         switch self {
@@ -79,9 +79,13 @@ private extension AskHubPictures.Kind {
         case .second, .last: questions([database, place, extras])
         case .long, .scrolled: questions([long])
         case .other: questions([ask("Куди викладати нову версію, коли тести пройдуть?", "Місце", [("Спочатку на перевірку", "Нова версія стане на dev, і її можна буде подивитися."), ("שרת", "בדיקה תחילה"), ("a\u{2212}b", "1–2 дні")])])
+        case .russian: questions([ask("Как быть со старыми заказами — перенести все или только за год?", "Перенос", [("Все — с первого дня", "Займёт 2–3 часа; «корзины» без заказа не переносятся…"), ("Только за год", "Остальные останутся в архиве № 2 → их можно открыть, но не изменить."), ("Решить позже", "Пока ничего не трогать.")])])
+        case .emoji: questions([ask("The old table is still there. What now?", "Clean-up", [("⚠️ Delete it", "There is no way back"), ("✅ Keep it", "It takes 2 GB"), ("👩‍💻 Ask the team 🇺🇦", "1️⃣ first, then decide")])])
+        case .russianPlan:
+            plan("# Перенос магазина — новая оплата\n\n## Зачем\n\nСтарая хранит «корзину» в браузере, и заказ теряется, если закрыть вкладку…\n\n1. Добавить таблицу `orders_v2`\n2. Неделю писать в **обе** таблицы, а расхождения собирать в отчёт, который видно всей команде\n   - сверять суммы\n   - сверять адреса\n\n```sh\nmake migrate TABLE=orders_v2\n```\n\n⚠️ Ничего не удаляется.\n")
         case .plan: plan("# Move the shop to the new checkout\n\n1. Add the table `orders_v2`\n2. Write to both tables for a week\n3. Switch reading over\n\nNothing is deleted.\n")
         case .longPlan, .planRead:
-            plan("# Move the shop to the new checkout\n\n## Why\n\nThe old one keeps the cart in the browser, so an order is lost when the tab is closed. A row that is longer than the card goes on in the next one.\n\n" + (1...30).map { "\($0). Step \($0) of the move, with `code` and **weight**\n" }.joined() + "\n## Afterwards\n\n- Remove the old table\n")
+            plan("# Move the shop to the new checkout\n\n## Why\n\nThe old one keeps the cart in the browser, so an order is lost when the tab is closed. A row that is longer than the card goes on in the next one.\n\n" + (1...30).map { "\($0). Step \($0) of the move, with `code` and **weight**\($0 % 4 == 0 ? ", and with a reason that is so long that it goes on in a second line" : "")\n" }.joined() + "\n```swift\nlet cart = try Cart(from: store)\n    .checked()\n```\n" + "\n## Afterwards\n\n- Remove the old table\n")
         }
     }
 

@@ -83,15 +83,11 @@ extension CardFace {
     /// Where it will run, the whole way to it: the same command does something else in another folder.
     var folder: String? { request.folder.flatMap { SignRows($0, size: Self.folderSize).places <= Self.longestFolder ? $0 : nil } }
 
-    /// All that is to be read before a yes. A tool's name or a folder that there is no room for above is a part of it.
+    /// All that is to be read before a yes, but for questions and a plan, which are shown in ways of their own. A tool's name or a folder that there is no room for above is a part of it.
     var parts: [PermissionRequest.Part] {
         let tool = request.tool.flatMap { Self.isFitForTitle($0) ? nil : $0 }, folder = folder == nil ? request.folder : nil
         let left = [("tool", tool), ("folder", folder)].compactMap { label, text in text.map { PermissionRequest.Part(label: label, text: $0) } }
-        return switch request.ask {
-        case .leave(let parts): left + parts
-        case .plan(let plan): left + [.init(label: "plan", text: plan.text), .init(label: "file", text: plan.file)]
-        case .questions: left
-        }
+        return if case .leave(let parts) = request.ask { left + parts } else { left }
     }
 
     /// A title is plain text, which can show these characters as they are and no others.

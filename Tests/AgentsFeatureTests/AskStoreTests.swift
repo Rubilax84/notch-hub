@@ -232,16 +232,21 @@ struct AskWordsTests {
         #expect(face(.questions([.test()]), .notice(.checkInAgent)).heading == "Claude")
     }
 
-    /// All of a plan is read before a yes, where it is kept too. What there is no room for above stands with the question.
+    /// What there is no room for above stands with the question or the plan.
     @Test func whatIsToBeReadIsAllThere() {
-        #expect(face(.plan(Plan(text: "1. a", file: "/p.md"))).parts == [.init(label: "plan", text: "1. a"), .init(label: "file", text: "/p.md")])
+        #expect(face(.plan(Plan(text: "1. a", file: "/p.md"))).parts.isEmpty)
         #expect(face(.questions([.test()])).parts.isEmpty)
         let far = "/" + String(repeating: "f", count: Int(CardFace.longestFolder))
-        #expect(face(.questions([.test()]), folder: far).parts == [.init(label: "folder", text: far)])
+        for ask in [Ask.questions([.test()]), .plan(Plan(text: "a", file: "/p.md"))] { #expect(face(ask, folder: far).parts == [.init(label: "folder", text: far)]) }
     }
 
     @Test func onlyWordsThatStandAsTheyAreAreSetInTheSystemFont() {
-        for text in ["Plain", "Куди?", "多个世界", "a → b — “c” 🙂", String(repeating: "x", count: ProseText.longest), String(repeating: "\n", count: ProseText.mostLines - 1)] { #expect(ProseText.isPlain(text), "\(text.prefix(20))") }
-        for text in ["שרת", "\u{634}", "a\tb", "\u{FDFD}", "\u{12031}", String(repeating: "x", count: ProseText.longest + 1), String(repeating: "\n", count: ProseText.mostLines)] { #expect(!ProseText.isPlain(text), "\(text.prefix(20))") }
+        for text in ["Plain", "Куди?", "多个世界", "a → b — “c” 🙂", "שרת", "\u{634}", "⚠️ 👩‍💻 🇺🇦", "多，个", String(repeating: "x", count: ProseText.longest), String(repeating: "\n", count: ProseText.mostLines - 1)] { #expect(ProseText.isPlain(text), "\(text.prefix(20))") }
+        for text in ["a\tb", "\u{FDFD}", "\u{12031}", String(repeating: "x", count: ProseText.longest + 1), String(repeating: "\n", count: ProseText.mostLines)] { #expect(!ProseText.isPlain(text), "\(text.prefix(20))") }
+    }
+
+    @Test func tellsWhatIsWrittenFromTheRight() {
+        for text in ["a שרת", "\u{634}", "\u{FEB5}", "\u{FB2A}", "\u{10800}", "\u{1E900}"] { #expect(ProseText.turnsAround(text), "\(text)") }
+        for text in ["", "a", "Куди — 多 ⚠️", "ก", "\u{FE0F}"] { #expect(!ProseText.turnsAround(text), "\(text)") }
     }
 }
