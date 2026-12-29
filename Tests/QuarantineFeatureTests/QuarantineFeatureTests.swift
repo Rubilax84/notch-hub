@@ -206,6 +206,13 @@ struct QuarantineStoreTests {
         #expect(desk.keeper.asked.isEmpty)
     }
 
+    @Test func theCardOfWhatIsGoneMakesWayForTheNext() async {
+        let desk = await Desk(QuarantineShelf())
+        await desk.moves([thing("a"), thing("b")])
+        desk.keeper.set(QuarantineShelf(things: [thing("b")]), .changed)
+        #expect(await eventually { desk.store.card?.thing.id == "b" })
+    }
+
     @Test func aChangeWithoutANoticeIsNewsAndNoCard() async {
         let desk = await Desk(QuarantineShelf())
         desk.keeper.set(QuarantineShelf(things: [thing("a")]), .changed)
@@ -245,6 +252,9 @@ struct QuarantineStoreTests {
         let shown = try #require(desk.store.card).thing
         desk.store.putBack(shown)
         #expect(desk.store.steps["a"] == .sending)
+        desk.timeIsUp()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(desk.attention != nil, "it stands until it is known what became of it")
         desk.armed()
         desk.store.putBack(shown)
         desk.keeper.hold(false)

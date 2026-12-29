@@ -8,9 +8,6 @@ import SwiftUI
 /// The quarantine as the screen shows it, and the way of a click back to its keeper.
 @MainActor @Observable
 public final class QuarantineStore {
-    /// How long a card stands when nobody touches it. The thing stays in the closed notch and in the list.
-    static let cardTime = Duration.seconds(60)
-
     /// What has become of a click on "Put back".
     enum Step: Equatable { case sending, failed }
 
@@ -24,27 +21,16 @@ public final class QuarantineStore {
     private(set) var hasWord = false
     /// The user is done with all that is in it.
     private(set) var isPutAway = false
-    private(set) var card: Card?
+    private let cards: QuarantineCards
+    var card: QuarantineCards.Card? { cards.card }
     private(set) var steps: [String: Step] = [:]
 
-    struct Card: Equatable {
-        /// Another one for each time it is shown.
-        let id: UUID
-        let thing: QuarantinedThing
-    }
-
-    /// Those that a card is still to be shown for, the oldest first.
-    @ObservationIgnored private var queue: [String] = []
     /// Those that were there before, or were told of.
     @ObservationIgnored private var known: Set<String>?
-    /// The card has gone by itself: the hub closes, and nobody has seen it.
-    @ObservationIgnored private var wentUnseen = false
-    @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var gate = ClickGate<String>()
     @ObservationIgnored private let seen: QuarantineSeen
     @ObservationIgnored private let keeper: any QuarantineKeeper
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
-    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let onChange: () -> Void
 
     /// `putAway` has what the user is done with.
@@ -59,7 +45,7 @@ public final class QuarantineStore {
         self.keeper = keeper
         seen = QuarantineSeen(putAway)
         self.now = now
-        self.sleep = sleep
+        cards = QuarantineCards(sleep: sleep)
         self.onChange = onChange
     }
 
@@ -71,7 +57,7 @@ public final class QuarantineStore {
             await look()
             if event == .notice { announce() }
         }
-        expiry?.cancel()
+        cards.hold()
     }
 
     /// Asked also when the hub is opened: some of it changes without a word.
@@ -97,8 +83,7 @@ public final class QuarantineStore {
 
     /// The hub was open and is closed.
     func closed() {
-        defer { wentUnseen = false }
-        guard !wentUnseen, card == nil else { return }
+        guard !cards.takeUnseen(), card == nil else { return }
         (news, hasWord) = ([], false)
         known?.formUnion(shelf?.things.map(\.id) ?? [])
         onChange()
@@ -124,12 +109,12 @@ public final class QuarantineStore {
     func putBack(_ thing: QuarantinedThing) {
         guard gate.takesClick(on: thing.digest, at: now()), canPutBack(thing), steps[thing.id] != .sending else { return }
         steps[thing.id] = .sending
-        expiry?.cancel() // the card stands until it is known what became of it
+        cards.hold() // the card stands until it is known what became of it
         onChange()
         Task {
             let isBack = await keeper.putBack(thing)
             steps[thing.id] = isBack ? nil : .failed
-            if isBack { settle(thing.id) } else { expire() }
+            if isBack { settle(thing.id) } else { cards.expire { [weak self] in self?.refresh() } }
             await look()
         }
     }
@@ -149,39 +134,23 @@ public final class QuarantineStore {
         }
         known?.formUnion(new)
         news.formUnion(new)
-        queue += new
+        cards.add(new)
         refresh()
     }
 
     private func settle(_ id: String) {
         known?.insert(id)
         news.remove(id)
-        queue.removeAll { $0 == id }
+        cards.remove(id)
         refresh()
     }
 
-    /// The first of the queue that is still there stands as the card.
     private func refresh() {
-        let things = shelf?.things ?? []
-        queue.removeAll { id in !things.contains { $0.id == id } }
-        let next = queue.first.flatMap { id in things.first { $0.id == id } }
+        let next = cards.next(of: shelf?.things ?? [])
         if next != card?.thing {
             gate.changed(at: now())
-            let isSame = next?.id == card?.thing.id
-            withAnimation(Motion.change) { card = next.map { Card(id: isSame ? card!.id : UUID(), thing: $0) } }
-            if !isSame { expire() }
+            withAnimation(Motion.change) { cards.show(next) { [weak self] in self?.refresh() } }
         }
         onChange()
-    }
-
-    private func expire() {
-        expiry?.cancel()
-        guard let card else { return }
-        expiry = Task { [sleep] in
-            guard (try? await sleep(Self.cardTime)) != nil, !Task.isCancelled, self.card?.id == card.id else { return }
-            wentUnseen = true
-            queue.removeFirst()
-            refresh()
-        }
     }
 }

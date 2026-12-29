@@ -66,7 +66,7 @@ extension Attention {
         self.init(id: start.id, title: "Trust This?", announcement: "An agent waits for you to let it start")
     }
 
-    init?(_ card: QuarantineStore.Card?) {
+    init?(_ card: QuarantineCards.Card?) {
         guard let card else { return nil }
         self.init(id: card.id, title: "Quarantine", announcement: "envai moved something to quarantine")
     }
