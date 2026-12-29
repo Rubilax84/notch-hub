@@ -118,8 +118,8 @@ struct SettingsTests {
     /// Pictures to look at, where asked for: `NOTCH_PICTURES=<folder>`.
     @Test(arguments: [0, 1, 2, 3], [true, false])
     func eachPaneFitsItsWindow(index: Int, isOn: Bool) async throws {
-        let name = "NotchHubTests-" + UUID().uuidString, defaults = try #require(UserDefaults(suiteName: name))
-        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let scratch = try ScratchSettings(), defaults = scratch.defaults
+        defer { withExtendedLifetime(scratch) {} }
         let preferences = Preferences(defaults), engine = RequestEngine(), login = OpenAtLogin(Item())
         if !isOn { (preferences.pluginsOff, preferences.answers) = (["agents", "code"], false) }
         login.turn(on: isOn)

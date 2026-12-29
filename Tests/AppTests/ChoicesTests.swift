@@ -59,13 +59,18 @@ struct AnsweringGateTests {
 
 @MainActor
 struct PreferencesTests {
-    private final class Shelf {
-        let name = "NotchHubTests-" + UUID().uuidString
-        let defaults: UserDefaults
-        init() { defaults = UserDefaults(suiteName: name)! }
-        deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
+    private let shelf: ScratchSettings
+    init() throws { shelf = try ScratchSettings() }
+
+    @Test func theSettingsOfATestGoWithIt() throws {
+        var settings: ScratchSettings? = try ScratchSettings()
+        let file = try #require(settings?.file)
+        Preferences(settings!.defaults).showsIdle = true
+        settings!.defaults.synchronize()
+        #expect(FileManager.default.fileExists(atPath: file.path) && Preferences(settings!.defaults).showsIdle)
+        settings = nil
+        #expect(!FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path))
     }
-    private let shelf = Shelf()
 
     @Test func beginsWithTheUsual() {
         let preferences = Preferences(shelf.defaults)

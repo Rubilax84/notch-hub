@@ -31,17 +31,12 @@ final class FakeInstaller: RemoteInstaller {
 
 @MainActor
 final class ServerDesk {
-    private let name = "NotchHubTests-" + UUID().uuidString
-    let defaults: UserDefaults
+    private let settings = try! ScratchSettings()
+    var defaults: UserDefaults { settings.defaults }
     let installer = FakeInstaller()
     let store: ServerStore
 
-    init() {
-        defaults = UserDefaults(suiteName: name)!
-        store = ServerStore(Preferences(defaults), installer: installer)
-    }
-
-    isolated deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
+    init() { store = ServerStore(Preferences(settings.defaults), installer: installer) }
 
     var remembered: [Server] { Preferences(defaults).servers }
 }
