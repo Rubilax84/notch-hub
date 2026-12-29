@@ -117,6 +117,24 @@ struct SessionRecordTests {
     }
 }
 
+struct SessionListTests {
+    /// The same bytes stand in the tests of the helper.
+    @Test func theTimeStandsBeforeTheList() {
+        let list = SessionList(reading: Data([0, 0, 1, 2, 3, 4, 5, 6]), at: Date(timeIntervalSince1970: Double(0x0102_0304_0506) / 1000 + 90))
+        #expect(list?.records == [] && abs((list?.lag ?? 0) - 90) < 0.001)
+    }
+
+    @Test func withoutATimeItIsNone() {
+        for size in 0..<8 { #expect(SessionList(reading: Data(count: size), at: .now) == nil) }
+        #expect(SessionList(reading: Data(count: 9), at: .now) == nil)
+    }
+
+    @Test(arguments: [UInt8(0), 0xFF])
+    func anAbsurdTimeIsOnlyANumber(byte: UInt8) {
+        #expect(SessionList(reading: Data(repeating: byte, count: 8), at: .now)?.lag.isFinite == true)
+    }
+}
+
 struct AllowanceTests {
     @Test func isNewEachMinute() {
         let start = ContinuousClock.now

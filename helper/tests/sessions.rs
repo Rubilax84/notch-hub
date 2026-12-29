@@ -3,10 +3,10 @@
 mod common;
 
 use common::{Server, mode};
-use notch_remote::frame::ROOM;
-use notch_remote::sessions;
+use notch_remote::sessions::{self, LIST_ROOM};
 use std::fs;
 use std::os::unix::fs::symlink;
+use std::time::{Duration, UNIX_EPOCH};
 
 /// The ids in a list, with what stands in their files.
 fn told(server: &Server) -> Vec<(u32, Vec<u8>)> {
@@ -87,7 +87,7 @@ fn a_file_has_its_limit_and_the_list_has_one() {
     server.write(".claude/sessions/1.json", vec![b'a'; 1_048_577]);
     server.write(".claude/sessions/2.json", vec![b'b'; 1_048_576]);
     server.write(".claude/sessions/3.json", vec![b'c'; 100_000]); // no room beside the one before
-    server.write(".claude/sessions/4.json", vec![b'd'; ROOM - 1_048_576 - 17 - 17]);
+    server.write(".claude/sessions/4.json", vec![b'd'; LIST_ROOM - 1_048_576 - 17 - 17]);
     server.write(".claude/sessions/5.json", "");
     assert_eq!(ids(&server), [2, 4], "not even an empty one has room left");
 }
@@ -100,6 +100,14 @@ fn two_hundred_that_live_however_many_are_left_behind() {
         server.write(&format!(".claude/sessions/{id}.json"), "{}");
     }
     assert_eq!(ids(&server), (301..=500).collect::<Vec<_>>());
+}
+
+/// The same bytes stand in the tests of the hub.
+#[test]
+fn the_time_stands_before_the_list() {
+    let time = UNIX_EPOCH + Duration::from_millis(0x0102_0304_0506);
+    assert_eq!(sessions::told_at(time, b"ab"), b"\0\0\x01\x02\x03\x04\x05\x06ab");
+    assert_eq!(sessions::told_at(UNIX_EPOCH - Duration::from_secs(1), b""), [0; 8], "a clock that was never set");
 }
 
 /// A list that is empty because nothing could be read would say that all are over.

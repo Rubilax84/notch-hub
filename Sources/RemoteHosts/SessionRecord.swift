@@ -17,10 +17,29 @@ public struct SessionRecord: Equatable, Sendable {
     }
 }
 
+/// All the sessions on a server, as they were told at one moment.
+public struct SessionList: Equatable, Sendable {
+    public let records: [SessionRecord]
+    /// By how many seconds the clock of this Mac is ahead of that of the server, with the way of the message.
+    public let lag: Double
+
+    public init(_ records: [SessionRecord], lag: Double = 0) {
+        self.records = records
+        self.lag = lag
+    }
+
+    /// The server's time in milliseconds since 1970, and the sessions. `now` is the time here. `nil` when it is not to the last byte what the helper sends.
+    init?(reading payload: Data, at now: Date) {
+        var rest = payload
+        // Whatever the time is, a sum of such numbers cannot fail.
+        guard let time = rest.takeNumber(UInt64.self), let records = [SessionRecord](reading: rest) else { return nil }
+        self.init(records, lag: now.timeIntervalSince1970 - Double(time) / 1000)
+    }
+}
+
 extension [SessionRecord] {
     private static let most = 200
 
-    /// `nil` when it is not to the last byte what the helper sends.
     init?(reading payload: Data) {
         var rest = payload, records: [SessionRecord] = []
         while !rest.isEmpty {

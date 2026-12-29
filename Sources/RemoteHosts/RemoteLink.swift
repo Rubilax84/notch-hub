@@ -10,8 +10,8 @@ public final class RemoteLink: Sendable {
     /// For one reader. Each request that comes is closed at the latest with the link.
     public var requests: AsyncStream<ServerEvent> { open.events }
     /// For one reader, who gets the latest list. Each is the whole.
-    public let sessions: AsyncStream<[SessionRecord]>
-    private let tellSessions: AsyncStream<[SessionRecord]>.Continuation
+    public let sessions: AsyncStream<SessionList>
+    private let tellSessions: AsyncStream<SessionList>.Continuation
     private let open: OpenRequests
     private let line: any RemoteLine
     private let clock: LinkClock
@@ -52,7 +52,7 @@ public final class RemoteLink: Sendable {
         case .delivered: open.settle(frame.id, .complete)
         case .notOpen: open.settle(frame.id, .nothing)
         case .sessions:
-            guard let list = [SessionRecord](reading: frame.payload) else { return false }
+            guard let list = SessionList(reading: frame.payload, at: clock.date()) else { return false }
             tellSessions.yield(list)
         case .alive: break
         case .takenOver, .hello, .answer, .letGo: return false

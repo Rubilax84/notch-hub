@@ -19,23 +19,26 @@ struct SessionFile: Decodable {
     /// What started this Claude. One that was started by another has the word of that one.
     let entrypoint: String?
 
-    /// `isPrinting`: it was started to print one answer and end (`claude -p`). `temporaryFolder` is that of the computer of `source`.
-    func session(of source: AgentSource, isPrinting: Bool, temporaryFolder: String) -> Session {
+    /// `isPrinting`: it was started to print one answer and end (`claude -p`). `temporaryFolder` is that of the computer of `source`,
+    /// and `lag` by how many seconds this Mac is ahead of it.
+    func session(of source: AgentSource, isPrinting: Bool, temporaryFolder: String, lag: Double = 0) -> Session {
         let folder = URL(filePath: cwd, directoryHint: .isDirectory)
         let title = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        // A time beyond all reason would end the app when it is put into words.
-        let milliseconds = min(max(statusUpdatedAt ?? updatedAt ?? startedAt ?? 0, 0), 1e14)
         return Session(
             id: SessionID(source: source, value: sessionId),
             name: (title.isEmpty ? folder.lastPathComponent : title).visibleInLine, // it stands on the card of a request too
             folder: folder,
             activity: activity,
-            since: Date(timeIntervalSince1970: milliseconds / 1000),
+            // A time beyond all reason would end the app when it is put into words.
+            since: Date(timeIntervalSince1970: min(max(changedAt / 1000 + lag, 0), 1e11)),
             processID: pid,
             link: link,
             isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true || isIn(temporaryFolder)
         )
     }
+
+    /// When it entered its present activity, as nearly as the file tells, in milliseconds since 1970.
+    var changedAt: Double { statusUpdatedAt ?? updatedAt ?? startedAt ?? 0 }
 
     /// Nobody works in the folder for what programs throw away. A plugin that has Claude sum up a session does it there.
     private func isIn(_ temporaryFolder: String) -> Bool {

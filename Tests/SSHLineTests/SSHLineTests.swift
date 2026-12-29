@@ -18,6 +18,7 @@ struct SSHCommandTests {
         #expect(SSHCommand(RemoteHost("dev@dev-vm")!, SSHCommand.bridge).arguments == [
             "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2",
             "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none",
+            "-o", "ControlMaster=no",
             "--", "dev@dev-vm", "exec ~/.notch-hub/notch-remote bridge 1",
         ])
     }
@@ -34,7 +35,7 @@ struct SSHCommandTests {
         process.waitUntilExit()
         #expect(process.terminationStatus == 0)
         for line in ["host dev-vm", "user dev", "batchmode yes", "connecttimeout 15", "serveraliveinterval 15", "serveralivecountmax 2", "clearallforwardings yes",
-                     "forwardagent no", "forwardx11 no", "permitlocalcommand no", "requesttty false"] {
+                     "forwardagent no", "forwardx11 no", "permitlocalcommand no", "requesttty false", "controlmaster false"] {
             #expect(said.contains(line), "\(line)")
         }
     }

@@ -14,7 +14,7 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 /// A helper and a hub of different versions do not talk.
 pub const VERSION: &str = "1";
@@ -171,8 +171,9 @@ fn watch_the_sessions(home: &Path, processes: Processes, pace: Pace, events: Sen
             if let Ok(list) = sessions::list(&home, &processes)
                 && told.as_ref() != Some(&list)
             {
-                told = Some(list.clone());
-                if !Frame::new(Kind::Sessions, NOBODY, list).is_some_and(|frame| events.send(Event::Say(frame)).is_ok()) {
+                let news = sessions::told_at(SystemTime::now(), &list);
+                told = Some(list);
+                if !Frame::new(Kind::Sessions, NOBODY, news).is_some_and(|frame| events.send(Event::Say(frame)).is_ok()) {
                     return;
                 }
             }

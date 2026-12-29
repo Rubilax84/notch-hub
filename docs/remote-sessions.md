@@ -41,13 +41,15 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 | `C` | the asker has left | `P` | sign of life, every 5 s |
 | `D` | the answer was written whole | | |
 | `G` | there is nobody with that id | | |
-| `S` | all sessions, when something changed | | |
+| `S` | the time there (8 bytes, milliseconds since 1970) and all sessions, when something changed | | |
 | `T` | another helper has taken over | | |
 | `P` | sign of life, every 5 s | | |
 
 What became of an answer: `D` is "sent", `G` is "gone", and 5 s without either, or the end of the line, is "uncertain".
 
 The helper ends with 3 when it is of another version, with 4 when its folder is open to others.
+
+**The clocks of two computers** differ. The broker compares when a session changed with when a request came, and a row says "3 min": so each time in a list is moved by the difference between the time here, when the list came, and the time there, when it was told. A session that has not changed keeps the time it had.
 
 ### The states
 
@@ -58,7 +60,7 @@ Connecting, connected, unreachable, needs setting up, taken over, off. An unreac
 - **The server is not trusted.** What it sends is read with the same limits as anything from outside. Its name on the card comes from the settings, never from the server. An answer goes back only by the connection its request came from, and a request gets an id of ours, so a server can deceive only about itself.
 - **It cannot flood the hub.** Bytes are read only as they are dealt with. A connection that brings more than 1000 messages or 64 MiB in a minute is ended. Beyond 32 open requests, or 60 in a minute, a request goes back at once and Claude asks by itself.
 - **Nothing gets into a command.** What runs on the server is one line written in the program. The name of the server is letters, digits and `._-@`, and stands behind `--`.
-- **`ssh` is told** the user's `HOME`, `USER`, `PATH`, `TMPDIR` and where the agent with the keys is, and nothing else of our environment. No forwarding, no local command. What it complains of is not read.
+- **`ssh` is told** the user's `HOME`, `USER`, `PATH`, `TMPDIR` and where the agent with the keys is, and nothing else of our environment. No forwarding, no local command. It uses a connection the user has open already, and never becomes one that others use: those would end with ours. What it complains of is not read.
 - **The folder on the server** has to be a real one, ours, with mode 0700, or neither the hook nor the helper uses it. The socket has 0600.
 - Whoever runs as the same user on the server can ask in Claude's name, as on the Mac.
 - "Always allow" is not offered there either.
@@ -85,7 +87,6 @@ One `ssh` for each server, one short process for each request, a sign of life ev
 ## To settle while building
 
 - Setting up a server and taking it back, the settings, and what a card and a row say.
-- **The clocks of two computers.** The broker compares when a session changed, by the clock of the server, with when a request came, by that of the Mac. A server whose clock is ahead can have a card become "Check in Claude" too early. That is safe, but a nuisance; one that is behind is caught by the asker leaving. The helper would have to tell its time.
 - A server whose shell greets everybody, also where nobody reads it, says something before the helper does and counts as unreachable.
 - A server that asks for a password or a code at each login needs a connection the user has opened already.
 - A click on such a session cannot bring its terminal tab forward.

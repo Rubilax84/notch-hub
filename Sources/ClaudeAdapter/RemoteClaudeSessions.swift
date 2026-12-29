@@ -22,7 +22,7 @@ public struct RemoteClaudeSessions: SessionSource {
     public func reports() -> AsyncStream<SourceReport> { told }
 
     /// Runs for as long as one connection brings lists.
-    public func follow(_ lists: AsyncStream<[SessionRecord]>) async {
+    public func follow(_ lists: AsyncStream<SessionList>) async {
         var reader = RemoteSessionReader(source: source, temporaryFolder: temporaryFolder)
         for await list in lists { tell.yield(reader.read(list)) }
         tell.yield(.nothing)
@@ -36,31 +36,40 @@ struct RemoteSessionReader {
         let start: UInt64
     }
 
+    private struct Known {
+        let session: Session
+        let changedAt: Double
+        let lag: Double
+    }
+
     let source: AgentSource
     let temporaryFolder: String
     /// Stands in for a file caught halfway through being written.
-    private var last: [Process: Session] = [:]
+    private var last: [Process: Known] = [:]
 
     init(source: AgentSource, temporaryFolder: String) {
         self.source = source
         self.temporaryFolder = temporaryFolder
     }
 
-    mutating func read(_ list: [SessionRecord]) -> SourceReport {
-        var sessions: [Process: Session] = [:], isSomeUnreadable = false
-        for record in list {
+    mutating func read(_ list: SessionList) -> SourceReport {
+        var known: [Process: Known] = [:], isSomeUnreadable = false
+        for record in list.records {
             let process = Process(id: record.processID, start: record.start)
             if let file = SessionFile(record) {
                 guard file.belongs(toProcessStartedAtTick: record.start) else { continue } // left by an earlier owner of the same id
-                sessions[process] = file.session(of: source, isPrinting: record.isPrinting, temporaryFolder: temporaryFolder)
-            } else if let session = last[process] {
-                sessions[process] = session
+                // No two messages take the same time. What has not changed there does not change here either.
+                let lag = last[process].flatMap { $0.changedAt == file.changedAt ? $0.lag : nil } ?? list.lag
+                let session = file.session(of: source, isPrinting: record.isPrinting, temporaryFolder: temporaryFolder, lag: lag)
+                known[process] = Known(session: session, changedAt: file.changedAt, lag: lag)
+            } else if let before = last[process] {
+                known[process] = before
             } else {
                 isSomeUnreadable = true
             }
         }
-        last = sessions
-        return SourceReport(Array(sessions.values), isSomeUnreadable: isSomeUnreadable)
+        last = known
+        return SourceReport(known.values.map(\.session), isSomeUnreadable: isSomeUnreadable)
     }
 }
 

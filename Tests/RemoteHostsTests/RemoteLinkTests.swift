@@ -12,7 +12,7 @@ struct RemoteLinkTests {
     private let running: Task<RemoteLink.End, Never>
 
     init() throws {
-        let clock = LinkClock(clock)
+        let clock = LinkClock(clock) { Date(timeIntervalSince1970: 1000) }
         link = try #require(RemoteLink(line, hello: Self.hello("/home/dev"), clock: clock))
         running = Task { [link, line] in await link.run(FrameReader(line, clock: clock)) }
     }
@@ -34,6 +34,9 @@ struct RemoteLinkTests {
         line.bring(.request, .id(number), "\0{}")
         return try await received(&events).connection
     }
+
+    /// An empty one, with its time.
+    private func bringList() { line.bring(RemoteFrame(kind: .sessions, payload: Data(count: 8)).bytes!) }
 
     // MARK: Answers
 
@@ -181,8 +184,8 @@ struct RemoteLinkTests {
         var lists = link.sessions.makeAsyncIterator()
         for _ in 0..<4 { // the line lives on while it is heard
             clock.advance(by: .seconds(15))
-            line.bring(.sessions)
-            #expect(await lists.next() == [])
+            bringList()
+            #expect(await lists.next()?.records == [])
         }
         _ = try await asked(62, &events)
     }
@@ -212,9 +215,9 @@ struct RemoteLinkTests {
     @Test func aServerThatSendsWithoutEndIsLeft() async {
         let piece = RemoteFrame(kind: .left, payload: Data(count: 1_048_576)).bytes!
         for _ in 0..<63 { line.bring(piece) }
-        line.bring(.sessions)
+        bringList()
         var lists = link.sessions.makeAsyncIterator()
-        #expect(await lists.next() == [], "that much is all right")
+        #expect(await lists.next()?.records == [], "that much is all right")
         line.bring(piece)
         #expect(await running.value == .over)
     }
@@ -223,10 +226,10 @@ struct RemoteLinkTests {
 
     @Test func passesOnTheSessions() async {
         var lists = link.sessions.makeAsyncIterator()
-        line.bring(.sessions)
-        #expect(await lists.next() == [])
-        line.bring(RemoteFrame(kind: .sessions, payload: Data([0, 0, 0, 7] + [UInt8](repeating: 0, count: 13))).bytes!)
-        #expect(await lists.next() == [SessionRecord(processID: 7, isPrinting: false, start: 0, contents: Data())])
+        bringList()
+        #expect(await lists.next()?.records == [])
+        line.bring(RemoteFrame(kind: .sessions, payload: Data([0, 0, 0, 0, 0, 0, 0x03, 0xE8, 0, 0, 0, 7] + [UInt8](repeating: 0, count: 13))).bytes!)
+        #expect(await lists.next() == SessionList([SessionRecord(processID: 7, isPrinting: false, start: 0, contents: Data())], lag: 999))
         line.stop()
         #expect(await lists.next() == nil)
     }

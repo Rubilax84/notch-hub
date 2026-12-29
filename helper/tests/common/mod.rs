@@ -12,7 +12,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// Longer than anything takes on a busy Mac.
 pub const LONG: Duration = Duration::from_secs(30);
@@ -141,7 +141,10 @@ impl<W: Write> Hub<W> {
         loop {
             let frame = self.from.recv_timeout(LONG).expect("the helper says nothing").expect("it is over");
             if frame.kind == Kind::Sessions {
-                return frame.payload;
+                let (time, list) = frame.payload.split_at(8);
+                let time = UNIX_EPOCH + Duration::from_millis(u64::from_be_bytes(time.try_into().unwrap()));
+                assert!(time.elapsed().unwrap() < LONG, "it is told when it is told");
+                return list.to_vec();
             }
         }
     }

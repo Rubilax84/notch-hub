@@ -9,6 +9,7 @@ struct SSHCommand {
     private static let options = [
         "BatchMode=yes", "ConnectTimeout=15", "ServerAliveInterval=15", "ServerAliveCountMax=2", "ClearAllForwardings=yes",
         "ForwardAgent=no", "ForwardX11=no", "PermitLocalCommand=no", "RemoteCommand=none",
+        "ControlMaster=no", // the user's own connections would end with ours. One that is open already may still be used.
     ]
 
     private let host: RemoteHost

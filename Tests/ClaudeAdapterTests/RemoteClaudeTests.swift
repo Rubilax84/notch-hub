@@ -19,7 +19,7 @@ private func json(_ id: Int32 = 7, session: String = "s", cwd: String = "/home/d
 struct RemoteSessionReaderTests {
     private func read(_ list: [SessionRecord]) -> SourceReport {
         var reader = RemoteSessionReader(source: server, temporaryFolder: "/tmp/")
-        return reader.read(list)
+        return reader.read(SessionList(list))
     }
 
     @Test func readsThemAsSessionsOfThatComputer() throws {
@@ -56,12 +56,25 @@ struct RemoteSessionReaderTests {
 
     @Test func aHalfWrittenFileKeepsItsLastState() {
         var reader = RemoteSessionReader(source: server, temporaryFolder: "/tmp/")
-        let first = reader.read([record(json())])
-        #expect(reader.read([record(#"{"pid":7,"#)]) == first)
-        #expect(reader.read([record("")]) == first) // also twice
-        #expect(reader.read([record("", start: 6000)]) == .failing(.unreadable), "another process with the same id is another session")
-        #expect(reader.read([record("")]) == .failing(.unreadable), "nor is the first one remembered for ever")
-        #expect(reader.read([]) == .nothing)
+        let first = reader.read(SessionList([record(json())]))
+        #expect(reader.read(SessionList([record(#"{"pid":7,"#)])) == first)
+        #expect(reader.read(SessionList([record("")])) == first) // also twice
+        #expect(reader.read(SessionList([record("", start: 6000)])) == .failing(.unreadable), "another process with the same id is another session")
+        #expect(reader.read(SessionList([record("")])) == .failing(.unreadable), "nor is the first one remembered for ever")
+        #expect(reader.read(SessionList([])) == .nothing)
+    }
+
+    /// The server's clock is not ours, and no two messages take the same time.
+    @Test func speaksByTheClockOfThisMac() {
+        var reader = RemoteSessionReader(source: server, temporaryFolder: "/tmp/")
+        func since(_ changedAt: Int, lag: Double) -> Double? {
+            reader.read(SessionList([record(json(extra: #""statusUpdatedAt":\#(changedAt),"#))], lag: lag)).sessions.first?.since.timeIntervalSince1970
+        }
+        #expect(since(3_000_000, lag: 100.5) == 3100.5)
+        #expect(since(3_000_000, lag: 101) == 3100.5, "nothing has changed there")
+        #expect(since(3_060_000, lag: 101) == 3161)
+        #expect(since(3_070_000, lag: -1000) == 2070)
+        #expect([since(1, lag: -1e30), since(2, lag: 1e30), since(3, lag: -.infinity)] == [0, 1e11, 0])
     }
 
     @Test func theOrderIsTheSameEachTime() {
@@ -77,9 +90,9 @@ struct RemoteClaudeSessionsTests {
         #expect(sessions.source == server)
         var reports = sessions.reports().makeAsyncIterator()
         for id in ["a", "b"] { // one connection after the other
-            let (lists, tell) = AsyncStream.makeStream(of: [SessionRecord].self)
+            let (lists, tell) = AsyncStream.makeStream(of: SessionList.self)
             let following = Task { await sessions.follow(lists) }
-            tell.yield([record(json(session: id))])
+            tell.yield(SessionList([record(json(session: id))]))
             #expect(await reports.next()?.sessions.map(\.id.value) == [id])
             tell.finish()
             await following.value
