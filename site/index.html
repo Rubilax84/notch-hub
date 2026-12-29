@@ -200,11 +200,13 @@ Do you want to proceed?
     <h2 id="script-title">Your own script, too</h2>
     <p>A backup, an export, a long test run: one command shows it in the notch, with how far it is. It cannot open the notch, and it asks you once whether it may show anything at all.</p>
   </div>
-  <pre class="command"><code>notch-hub show --from backup --id 1 \
+  <div class="try">
+    <pre class="command"><code>notch-hub show --from backup --id 1 \
   --title "Backup" --progress <span data-progress-text>0.40</span></code></pre>
-  <div class="progress scripted">
-    <input type="range" id="progress" min="0" max="100" value="40" aria-label="Progress of the backup" aria-describedby="progress-hint">
-    <p id="progress-hint">Drag it, and watch the line in the notch.</p>
+    <div class="progress scripted">
+      <input type="range" id="progress" min="0" max="100" value="40" aria-label="Progress of the backup" aria-describedby="progress-hint">
+      <p id="progress-hint">Drag it, and watch the line in the notch.</p>
+    </div>
   </div>
 </section>
 
@@ -237,21 +239,25 @@ Do you want to proceed?
 </section>
 
 <section class="questions" id="questions" data-section="questions" aria-labelledby="questions-title">
-  <div>
+  <figure>
+    <img src="img/new-novel-1100.webp" srcset="img/new-novel-1100.webp 1100w, img/new-novel-1880.webp 1880w" sizes="(max-width: 900px) 200vw, 130vw" width="1880" height="840" loading="lazy" alt="The same painting from near: the young woman holds the open book close to her face">
+    <figcaption>Winslow Homer, The New Novel, from near</figcaption>
+  </figure>
+  <div class="questions-words">
     <h2 id="questions-title">Questions</h2>
     <p>How each part works, and what it cannot do yet, is written down <a href="https://github.com/Rubilax84/notch-hub/tree/main/docs">beside the source</a>.</p>
-  </div>
-  <div class="cards">
-    <details name="q" open><summary><span class="tab">Privacy</span><span class="ask">What does it read, and what does it send?</span></summary>
+    <div class="cards">
+    <details name="q" open><summary><span class="ask">What does it read, and what does it send?</span></summary>
       <p>Of a session it reads the name, the folder, the state and the time, not what was said. Requests go from the agent to the app on your Mac. There is no account and no tracking. Once a day the app asks this site for a newer version, and you can turn that off. GitHub, GitLab and the limits are asked through <strong>gh</strong>, <strong>glab</strong> and the agents you are already signed in to.</p></details>
-    <details name="q"><summary><span class="tab">Setting up</span><span class="ask">What do I have to change in Claude Code or Codex?</span></summary>
+    <details name="q"><summary><span class="ask">What do I have to change in Claude Code or Codex?</span></summary>
       <p>Nothing by hand. Press Connect in the open hub, and the agent’s own command installs the plugin of the hub. It works in sessions you start afterwards. Codex asks you once whether you trust the hook. One switch in the settings takes it out again.</p></details>
-    <details name="q"><summary><span class="tab">Safety</span><span class="ask">Can it allow something I have not seen?</span></summary>
+    <details name="q"><summary><span class="ask">Can it allow something I have not seen?</span></summary>
       <p>No. The card shows everything that will run, and Allow works only once you have reached the end of it. There is no “Always allow” and no global shortcut that could hit a card nobody has read. When no answer comes, the agent asks in its own window.</p></details>
-    <details name="q"><summary><span class="tab">No notch</span><span class="ask">Does it work on an external display?</span></summary>
+    <details name="q"><summary><span class="ask">Does it work on an external display?</span></summary>
       <p>Yes, as a small capsule at the top of the display. It is there while something goes on, only when you are needed, or always, as you choose. It opens into the same hub.</p></details>
-    <details name="q"><summary><span class="tab">Leaving</span><span class="ask">How do I get rid of it?</span></summary>
+    <details name="q"><summary><span class="ask">How do I get rid of it?</span></summary>
       <p>Remove your servers under Servers, turn Claude and Codex off under Sessions, quit, and move the app to the Trash. If you let it put things back for envai, also run <strong>envai asker off</strong>.</p></details>
+    </div>
   </div>
 </section>
 

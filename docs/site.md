@@ -18,7 +18,7 @@ The notch at the top of the visitor's own window is the product. The page under 
 | What your Mac is busy with | Load and limits, two pictures of the app | A limit at 93%. |
 | Your Mac may sleep | Keep Mac Awake | The switch on the page and the one in the hub are the same. |
 | Far away, in the same notch | Servers over ssh | A request from a server. |
-| Your own script, too | `notch-hub show --progress` | A bar as wide as the page moves the line in the notch. |
+| Your own script, too | `notch-hub show --progress` | A slider under the command moves the line in the notch. |
 | What it can do for whom, Questions, Download, macOS stops it once | Facts, answers, the file, the steps of `how-to-open.txt` | Goes on with what was left open. |
 
 - Whoever does not touch the notch can read the whole page. Escape, a click elsewhere or reading on folds it up.
@@ -35,7 +35,7 @@ core/    store, clock, one duration in words
 hub/     world (what goes on), glance (what the closed notch tells), surface (closed or open, with which page), hub (both)
 story/   cast, the first request, what follows an answer, what each section tells, the time of a card
 view/    draws hub/ into the notch: parts, tiles, pages, cards, light and edge, shape; touch.js turns pointer and keys into events
-page/    parts of the page that are not the hub: the two waits, the bar, the newest version, the link, how sections come in
+page/    parts of the page that are not the hub: the two waits, the slider, the newest version, the link, how sections come in
 main.js  joins all of them
 ```
 
