@@ -25,7 +25,7 @@ struct SSHNamesTests {
     }
 
     @Test func aPlaceForCodeIsNoServer() throws {
-        try home.write(".ssh/config", "Host github.com gh\n User git\nHost dev\n User dev\nHost gitlab.com\n User git\nMatch host x\n User git\nHost box\n")
+        try home.write(".ssh/config", "Host github.com gh\n User git\nHost dev\n User dev\nHost gitlab.com\n User git\nMatch host x\n User git\nHost box\nMatch host x\n User git\n")
         #expect(names == ["dev", "box"])
     }
 

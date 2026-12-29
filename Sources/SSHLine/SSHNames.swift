@@ -45,8 +45,7 @@ public struct SSHNames: Sendable {
             switch words.removeFirst().lowercased() {
             case "host":
                 reading.endBlock()
-                // A pattern stands for many, and is no name.
-                reading.names = words.filter { !$0.contains(where: "*?!".contains) }.compactMap(RemoteHost.init)
+                reading.names = words.compactMap(RemoteHost.init) // a pattern, which stands for many, is no name
             case "match": reading.endBlock()
             case "user": if words.first == "git" { reading.isForCode = true }
             case "include": for file in words.flatMap(files) { read(file, depth: depth + 1, into: &reading) }
