@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds NotchHub.app and what it gives to other programs: the plugins for Claude Code and Codex and the helper for envai.
+# Builds NotchHub.app and what it gives to other programs: the plugins for Claude Code and Codex, the helper for envai and those for servers.
+# The last need Rust with two targets (README.md). Without it they are left out, and the app says nothing of servers.
 # For this Mac they lie beside the app, in dist or in the folder given. It is signed with the certificate named by
 # `git config notchhub.identity` (its SHA-1), kept out of the repository; without one the signature is ad hoc.
 # TO_GIVE_AWAY=1, set by dmg.sh, makes the app that others get: all of it inside, so that an update brings all of it; signed with the hub's own
@@ -22,6 +23,17 @@ if [ -n "${TO_GIVE_AWAY:-}" ]; then
 else
   identity=$(git config --get notchhub.identity || echo -)
   signed_by=(--sign "$identity")
+fi
+# Asked first: an app to give away is not built for nothing.
+servers=(x86_64 aarch64)
+has_rust() {
+  command -v cargo > /dev/null || return 1
+  for machine in "${servers[@]}"; do [ -d "$(rustc --print target-libdir --target "$machine-unknown-linux-musl" 2> /dev/null)" ] || return 1; done
+}
+if ! has_rust; then
+  echo "without the helpers for servers: Rust or its targets ${servers[*]/%/-unknown-linux-musl} are not here" >&2
+  [ -z "${TO_GIVE_AWAY:-}" ] || exit 1
+  servers=()
 fi
 swift build -c release --product NotchHub
 swift build -c release --product notch-hook
@@ -111,6 +123,14 @@ mkdir -p "$shelf/bin"
 cp "$products/notch-hub" "$shelf/bin/"
 bare "$shelf/bin/notch-hub"
 codesign --force --options runtime --sign - "$shelf/bin/notch-hub"
+
+# What is put on a server when the user adds it. Its plugin is inside (helper/plugin). It names nobody and no app: it is reached over ssh alone.
+rm -rf "$shelf/remote"
+for machine in ${servers[@]+"${servers[@]}"}; do
+  (cd helper && cargo build --quiet --release --locked --target-dir target --target "$machine-unknown-linux-musl")
+  mkdir -p "$shelf/remote/$machine"
+  cp "helper/target/$machine-unknown-linux-musl/release/notch-remote" "$shelf/remote/$machine/"
+done
 
 plugin=$shelf/plugin
 rm -rf "$plugin"
@@ -212,3 +232,4 @@ echo "$plugin"
 echo "$codex"
 echo "$shelf/envai/notch-envai"
 echo "$shelf/bin/notch-hub"
+[ ${#servers[@]} = 0 ] || echo "$shelf/remote"

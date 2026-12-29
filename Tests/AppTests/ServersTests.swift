@@ -266,19 +266,23 @@ struct ServedServerTests {
     private func ssh(_ frames: [RemoteFrame]) throws -> SSHProgram {
         try Data(frames.compactMap(\.bytes).joined()).write(to: folder.file("frames"))
         let program = folder.file("ssh")
-        try Data("#!/bin/sh\ncat '\(folder.file("frames").path)'\ncat > '\(folder.file("told").path)'\n".utf8).write(to: program)
+        try Data("#!/bin/sh\ncat '\(folder.file("frames").path)'\n(while ! test -f '\(folder.file("more").path)'; do sleep 0.05; done; cat '\(folder.file("more").path)') &\ncat > '\(folder.file("told").path)'\n".utf8).write(to: program)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)
         return SSHProgram(program: program, environment: ["PATH": "/usr/bin:/bin"])
     }
 
     private var frames: [RemoteFrame] {
-        let file = Data(#"{"pid":7,"sessionId":"s","cwd":"/home/dev/shop","status":"waiting","procStart":"5000"}"#.utf8)
         let ask = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"ls"}}"#.utf8)
         return [
             RemoteFrame(kind: .hello, payload: Data("/home/dev".utf8)),
-            RemoteFrame(kind: .sessions, payload: Data(count: 8) + Data([0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0x13, 0x88, 0, 0, 0, UInt8(file.count)]) + file),
+            list(#"{"pid":7,"sessionId":"s","cwd":"/home/dev/shop","status":"waiting","procStart":"5000"}"#),
             RemoteFrame(kind: .request, id: Data("0123456789abcdef".utf8), payload: Data("CLAUDE_CODE_ENTRYPOINT=cli\0\0".utf8) + ask),
         ]
+    }
+
+    /// One session, and a clock that has only begun to run.
+    private func list(_ file: String) -> RemoteFrame {
+        RemoteFrame(kind: .sessions, payload: Data(count: 8) + Data([0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0x13, 0x88, 0, 0, 0, UInt8(file.utf8.count)]) + Data(file.utf8))
     }
 
     private var told: Data { (try? Data(contentsOf: folder.file("told"))) ?? Data() }
@@ -301,6 +305,18 @@ struct ServedServerTests {
         await running.value
         #expect(sessions.rows.isEmpty)
         #expect(await engine.broker.decide(card.id, .allow) == .gone)
+    }
+
+    /// The broker looks on, as it does at the sessions of this Mac: answered in the terminal there, the card says so.
+    @Test func aSessionThatGoesOnTakesItsQuestionBack() async throws {
+        for need in [AnsweringGate.Need.wanted, .drawn, .shown] { engine.gate.set(need, true) }
+        #expect(await eventually { await engine.broker.isAccepting })
+        let running = start(try ssh(frames))
+        defer { running.cancel() }
+        for await now in await engine.broker.snapshots() where !now.isEmpty { break }
+        #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.waiting] })
+        try list(#"{"pid":7,"sessionId":"s","cwd":"/home/dev/shop","status":"busy","statusUpdatedAt":60000,"procStart":"5000"}"#).bytes?.write(to: folder.file("more"), options: .atomic)
+        for await now in await engine.broker.snapshots() where now.map(\.kind) == [.notice(.checkInAgent)] { break }
     }
 
     /// Whoever has turned answering off is not asked for a server either.

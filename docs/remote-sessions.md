@@ -1,12 +1,21 @@
 # Sessions on other computers over SSH
 
-Status: the helper, the line to it and the reading of what it brings are built and tested without a server. The app does not use them yet: there is no way to name a server, and nothing is put on one.
+Status: built. Setting up, answering and taking back are tested with a shell in the place of `ssh` and a script in the place of Claude Code; what was tried with the real ones is under "What was proved".
 
-## What it will do
+## What it does
 
-A Claude Code that runs on a server stands in the same list as those on this Mac, with the name of the server. Its permission requests come to the notch and are answered there. Where the connection is lost, Claude asks in its terminal, as it does without the hub.
+Claude Code that runs on a server stands in the same list as those on this Mac, with the name of the server. Its permission requests come to the notch and are answered there. Where the connection is lost, Claude asks in its terminal, as it does without the hub.
 
-The user names a server in the settings; nothing is looked for or connected without that. The hub says what it will put there, and takes it away again when the server is removed.
+The user names a server in the settings, under Servers; nothing is looked for or connected without that. Before anything is put there a sheet says what: `~/.notch-hub` with the helper and the files of its plugin, and the plugin `notch-hub-remote` in Claude Code. Each server has a line that says how it stands, a switch and a button to remove it. Two states have a button that goes on: "Set Up Again", where the helper is missing or of another version, and "Connect Here", where another Notch Hub has connected.
+
+Removing takes all of it away and then the server from the list. Where that fails, as with a server that is gone, the user is told what stays there and chooses: off the list all the same, or keep it.
+
+- A row says "shop · dev-vm", or "shop · Claude on dev-vm" where the list has several agents; a card says "Claude on dev-vm asks to use Bash". A name of more than 24 letters is cut in the middle there.
+- Such a session cannot be opened from here, so its row is no button and its card offers nothing to open.
+- "Answer Requests from the Notch" and the switch of Sessions count for servers too. With Sessions off, nothing is connected.
+- Servers do not need the plugin on this Mac.
+
+Not in this version: Codex on servers, requests of further logins of Claude (`CLAUDE_CONFIG_DIR`), bringing the terminal tab forward, servers that ask for a password.
 
 ## How it is built
 
@@ -27,8 +36,25 @@ Claude on the server -> hook -> socket in a closed folder -> helper == ssh == hu
 | `RemoteHosts` | Which names are taken for a server, the messages, one connection (`RemoteLink`) and keeping it up (`RemoteServer`). It knows neither `ssh` nor Claude |
 | `SSHLine` | Starts `/usr/bin/ssh` and ends it |
 | `RemoteClaudeSessions` in `ClaudeAdapter` | The list of sessions, by the rules for the files on this Mac |
+| `ClaudeServerInstaller` in `ClaudeLink` | Sets a server up and takes that back. `ServerScripts` has every command that is run there, `ServerWords` reads what they say |
+| `ServerStore`, `ServerConnections`, `Servers` in `App` | The list the user has made, one connection for each server that is wanted, and what is connected with what |
 
-The helper is tested by `cargo test` in `helper`, also on a Mac: what stands for `/proc` can be named as a last word on its command line. Where it has been built, `swift test` sends a request the whole way through it, with a shell in the place of `ssh`. For a server it is built by `cargo build --release --target aarch64-unknown-linux-musl`, or `x86_64-unknown-linux-musl`.
+The helper is tested by `cargo test` in `helper`, also on a Mac: what stands for `/proc` can be named as a last word on its command line. Where it has been built, `swift test` sends a request the whole way through it, with a shell in the place of `ssh`. `build-app.sh` builds it for both kinds of server and puts it on the shelf under `remote/`. Without Rust it is left out, and the app then has no Servers.
+
+### Setting up
+
+Two connections, each with one command that is a constant of the program. What differs goes over the input. A command is `exec sh -c '…'`, so that a login shell of any kind only has to pass it on, and the script has none of the signs that some shell reads within such quotes.
+
+1. **Look:** `uname -sm`, and whether there is a `claude`. Often only the shell somebody types in knows where, so the script asks that one for its `PATH` (10 s), and adds the places of Claude's own installers. Nothing is changed.
+2. **Set up:** the size of the helper and the helper itself come over the input, to a file beside the old one. It has to be whole. It lays out its plugin (`notch-remote catalogue`), Claude takes that in by `plugin marketplace add`, `plugin install` and `plugin update`, and `plugin list` has to name it. Only then does the new helper take the old one's place.
+
+What fails is taken back where nothing of ours was there before; where there was, it stays and goes on working. The script does not stop when the connection breaks: half of it would be worse. `claude` gets 40 s for each command, a connection 240 s and 1 MiB.
+
+**Removing** asks Claude to give the plugin up, and goes on only when Claude's list no longer has it: a plugin without its files would be an error in every session. Then it removes the files by their names and each folder if it is empty. Without `claude` only the files go; the hook of a plugin that is left does nothing without the helper.
+
+What a script says stands in lines that begin with `notch-hub:`. Greetings and errors around them are not read, and none of the server's words are shown: each failure has a sentence of ours.
+
+The hook may take 90 s, the helper waits 70 and a card stands 60, as on the Mac. Whoever changes `helper/plugin/hooks.json` raises the version in `plugin.json`, or Claude keeps its old copy.
 
 ### The messages
 
@@ -64,10 +90,13 @@ Connecting, connected, unreachable, needs setting up, taken over, off. An unreac
 - **The folder on the server** has to be a real one, ours, with mode 0700, or neither the hook nor the helper uses it. The socket has 0600.
 - Whoever runs as the same user on the server can ask in Claude's name, as on the Mac.
 - "Always allow" is not offered there either.
+- **Nothing is put anywhere without a click** on "Set Up" below the words that say what. Claude's settings are changed by Claude's own commands alone.
+- **Removing goes by names of ours**, never by a pattern a stranger's file could meet, and not through a folder that is a link or belongs to somebody else.
+- The helper is as trustworthy as the app it came in: it is not signed for the server.
 
 ## Performance
 
-One `ssh` for each server, one short process for each request, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s and at its socket every second; the list is sent only when it differs from the last. The program has about 0.5 MB.
+One `ssh` for each server, one short process for each request, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s and at its socket every second; the list is sent only when it differs from the last. The program has about 0.5 MB, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
 
 ## What was proved
 
@@ -84,9 +113,12 @@ One `ssh` for each server, one short process for each request, a sign of life ev
 | The connection stands still, "no" in the terminal, then the "allow" arrives | Refused, nothing ran |
 | The helper is killed | Claude went on asking |
 
-## To settle while building
+## Known gaps
 
-- Setting up a server and taking it back, the settings, and what a card and a row say.
-- A server whose shell greets everybody, also where nobody reads it, says something before the helper does and counts as unreachable.
+- A server whose shell greets everybody, also where nobody reads it, says something before the helper does and counts as unreachable. Setting up works there.
 - A server that asks for a password or a code at each login needs a connection the user has opened already.
-- A click on such a session cannot bring its terminal tab forward.
+- Where the shell on the server exports `CLAUDE_CONFIG_DIR`, the plugin still goes to the usual login.
+- A setting up that was cancelled may go on there to its end. "Set Up Again" and "Remove" work after it.
+- An app with a newer helper that speaks the same version does not replace the older one by itself; "Set Up Again" is offered only for another version.
+- csh gives 1 and not 127 for a program that is not there; the helper is started by `sh` for that reason too.
+- Two Macs that remove and set up at the same time are not kept apart.

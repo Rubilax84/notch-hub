@@ -9,24 +9,25 @@
 | General | [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, or only when the user is needed; [updates](updates.md), in the app that others get; the version; Quit |
 | Plugins | Every module of the hub with a switch. One that is off does not run at all: it reads nothing, asks nobody and draws nothing |
 | Sessions | Answer requests from the notch, or leave them to Claude; show idle sessions, in which nothing happens now; show background sessions, which a program has started for itself |
+| Servers | [Other computers](remote-sessions.md) with Claude Code: add, how it stands with each, a switch, remove. Not there in an app that was built without the helpers |
 | Programs | [Other programs and scripts](clients.md) that have asked to show something, each with a switch |
 
 Everything is on at first, but for idle and background sessions. A session that has just ended stays in the list until the hub has been open with it. A request, and a session that waits for the user, are shown whatever is chosen for the capsule and for background sessions.
 
 ## How it is built
 
-- `SettingsWindow` shows the panes it is given (`SettingsPane`: title, symbol, content) and does not know what is set there. `App` composes the panes. Another tab is one more pane in `AppDelegate`.
-- `Preferences` keeps what was chosen in `UserDefaults`. A missing or broken value is the usual one. Of plugins it keeps those that are off, so a new one is on.
+- `SettingsWindow` shows the panes it is given (`SettingsPane`: title, symbol, content) and does not know what is set there. `App` composes the panes. Another tab is one more pane in `Wiring.swift`.
+- `Preferences` keeps what was chosen in `UserDefaults`. A missing or broken value is the usual one. Of plugins it keeps those that are off, so a new one is on. Of servers it keeps the name and whether it is on.
 - `Plugins` makes a module when it is on and drops it when it is off; `ModuleHub.set` takes the new list, leaves the others undisturbed and starts a new module of the same id only after the old one has let go.
 - **No request may hang unseen.** "Answer Requests from the Notch" and the switch of Sessions shut the gate of [architecture.md](architecture.md), Security, before anything leaves the screen.
 - Sessions are left out of the list only where it is drawn: the broker and the cards know them all.
-- One window is made at the first opening and kept: it stays where the user put it. It is as tall as its pane.
+- One window is made at the first opening and kept: it stays where the user put it. It is as tall as its pane; more than five servers are scrolled.
 - A command of the menu closes the hub before it runs, or the window would stand behind it. A request stays open: it has to be dealt with.
 - **The keyboard goes back.** When the window closes, AppKit would hand the keyboard to the next window of the app, which is the surface around the notch, and a key could press a button there. So the app hides for a moment, which gives the keyboard back to the app that had it. It does so only while it is active itself. The surfaces cannot hide.
 
 ## Performance and security
 
-Nothing is made before the first opening, and nothing runs while the window is closed. The window grants nothing by itself.
+Nothing is made before the first opening, and nothing runs while the window is closed. The window grants nothing by itself. Adding a server puts something on it, after a sheet has said what.
 
 ## Known gaps
 

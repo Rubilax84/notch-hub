@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where build-app.sh puts what other programs are given: the plugins and the helper for envai.
+/// Where build-app.sh puts what other programs are given: the plugins, the helper for envai and those for servers.
 struct Shelf {
     let folder: URL
 
