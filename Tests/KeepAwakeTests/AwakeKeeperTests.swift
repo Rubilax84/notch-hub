@@ -75,6 +75,7 @@ struct AwakeKeeperTests {
         desk.clock.advance(by: .seconds(1))
         #expect(await desk.stands(.free(.nothingWorks)))
         #expect(desk.blocker.standing.isEmpty && desk.blocker.asked.count == 1 && desk.clock.sleeping == 0)
+        #expect(desk.clock.tolerances.count == 1, "one wait and no more")
         desk.work.say(true)
         #expect(await desk.stands(.held(.work)))
         await desk.end()
@@ -102,7 +103,8 @@ struct AwakeKeeperTests {
         desk.work.say(false)
         #expect(await eventually { desk.clock.sleeping == 1 })
         desk.keeper.choice = .always
-        #expect(await eventually { desk.clock.sleeping == 0 })
+        try? await Task.sleep(for: .milliseconds(20))
+        #expect(desk.clock.sleeping == 0, "it does not matter any more")
         desk.keeper.choice = .whileWorking
         #expect(await eventually { desk.clock.sleeping == 1 })
         #expect(desk.keeper.state == .held(.work), "the minute is not over yet")
