@@ -23,7 +23,7 @@ public actor RequestBroker {
     private var watchers: [Int: AsyncStream<[RequestCard]>.Continuation] = [:]
     private var nextWatcher = 0
     /// How long a card stands that tells the user to look elsewhere: it asks nothing any more, and it is in the way of what does.
-    static let aftermath = Duration.seconds(8)
+    public static let aftermath = Duration.seconds(8)
     /// What the end of a card may be late by, for macOS to do it together with other work.
     private static let tolerance = Duration.milliseconds(100)
     public private(set) var isAccepting: Bool

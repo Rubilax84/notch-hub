@@ -8,11 +8,11 @@ Status: built, for Claude Code in a terminal, on this Mac and on a server. Tried
 | --- | --- | --- |
 | Asks one question that takes one option | The question, and each option as a button with its description. "Click an option to send it." | The option |
 | Asks one that takes several, or up to four questions | Radio buttons or checkboxes, one question after the other ("2 of 3"), "Back" and "Next". "Next" works once the question has an answer | "Send", on the last question, once each has an answer |
-| Has a plan (`ExitPlanMode`) | The whole text with headings and lists to be told by the eye, and the file it is kept in. "Claude then asks before each edit." | "Approve Plan", once the text was read to its end, or "Keep Planning", at any time |
+| Has a plan (`ExitPlanMode`) | The whole text with headings and lists to be told by the eye, and the file it is kept in. "After you approve, Claude asks before each edit." | "Approve Plan", once the text was read to its end, or "Keep Planning", at any time |
 
 "Leave to Claude" is on each of them. The card stands 60 s, as any other, and Claude's own dialog can be used meanwhile: whoever is first counts. After that Claude's dialog goes on by itself.
 
-What was answered in the terminal turns the card into "Check in Claude" within a second or so, as with a permission, for 8 s at most: Claude does not tell its hook, only the state of the session does.
+What was answered in the terminal turns the card into "Check in Claude" within a second or so, as with a permission, for 8 s at most: Claude does not tell its hook, only the state of the session does. A click that came too late, or an answer that may not have arrived, leaves such a card for the same 8 s.
 
 ### What stays a notice
 

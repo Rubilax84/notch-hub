@@ -165,7 +165,7 @@ struct RequestStoreTests {
         await waiting(2)
         await ready(id)
         desk.press(.allow, id)
-        #expect(await eventually { desk.waits == [RequestStore.aftermath] })
+        #expect(await eventually { desk.waits == [.seconds(8)] })
         #expect(store.front?.id == next && store.count == 2) // it hides nobody who can still be answered
         desk.press(.leave, next)
         #expect(store.front?.id == next) // the card has changed under the pointer

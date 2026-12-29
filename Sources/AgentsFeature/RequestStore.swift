@@ -20,9 +20,6 @@ enum CardAction {
 /// The broker's cards as the screen shows them, and the way of a click back to the broker.
 @MainActor @Observable
 public final class RequestStore {
-    /// How long "check in Claude" stands when nobody dismisses it, as long as a card.
-    static let aftermath = Duration.seconds(60)
-
     public private(set) var front: CardFace?
     public private(set) var count = 0
     /// What the user has read of the front card and marked on it. `nil` without one.
@@ -102,7 +99,7 @@ public final class RequestStore {
         queue.keep(face, as: .unconfirmed(isCertain: isCertain))
         refresh()
         Task {
-            repeat { try? await sleep(Self.aftermath) } while isBehind(face.id) // nobody can have read it there
+            repeat { try? await sleep(RequestBroker.aftermath) } while isBehind(face.id) // nobody can have read it there
             drop(face.id)
         }
     }
