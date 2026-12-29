@@ -5,14 +5,14 @@ import Observation
 import SwiftUI
 
 extension HubModule {
-    /// A line in the hub while a new version waits. Nothing is loaded or installed before a yes in the window that a click brings up.
+    /// A line in the hub while a new version waits and new versions are looked for. Nothing is loaded or installed before a yes in the window that a click brings up.
     public static func update(_ store: UpdateStore) -> HubModule {
         let changes = ModuleChanges()
         return HubModule(
             id: ID("update"), name: "Update", changes: changes,
-            run: { for await _ in Observations({ store.waiting }) { changes.tell() } },
-            glance: { store.waiting.flatMap { $0 == store.seen ? nil : Glance(update: $0) } },
-            section: ModuleSection(tiles: { store.waiting.map { [.update($0) { store.check() }] } ?? [] }, seen: { store.closed(); changes.tell() })
+            run: { for await _ in Observations({ store.offered }) { changes.tell() } },
+            glance: { store.offered.flatMap { $0 == store.seen ? nil : Glance(update: $0) } },
+            section: ModuleSection(tiles: { store.offered.map { [.update($0) { store.check() }] } ?? [] }, seen: { store.closed(); changes.tell() })
         )
     }
 }

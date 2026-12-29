@@ -5,7 +5,7 @@ import TestSupport
 
 @MainActor
 private final class Updates: Updater {
-    var looksByItself = false
+    var looksByItself = true
     var tell: (String?) -> Void = { _ in }
     var checks = 0
     func start(tell: @escaping @MainActor (String?) -> Void) { self.tell = tell }
@@ -34,6 +34,25 @@ struct UpdateTests {
         #expect(module.glance() == nil && module.section?.tiles().count == 1)
         updates.tell("0.4.0")
         #expect(module.glance()?.words == "Version 0.4.0")
+    }
+
+    /// "Leave me alone" counts at once and not only for the next version.
+    @Test func turnedOffTheHubDoesNotNameItAndTheSettingsDo() async {
+        let store = UpdateStore(updates), module = HubModule.update(store)
+        var tells = 0
+        module.changes.listener = { tells += 1 }
+        store.start()
+        updates.tell("0.3.0")
+        let running = Task { await module.run() }
+        #expect(await eventually { tells == 1 })
+        store.looksByItself = false
+        #expect(await eventually { tells == 2 })
+        #expect(module.glance() == nil && module.section?.tiles().isEmpty == true && store.waiting == "0.3.0")
+        module.section?.seen()
+        store.looksByItself = true
+        #expect(module.glance() != nil && module.section?.tiles().count == 1, "it was not seen there meanwhile")
+        running.cancel()
+        await running.value
     }
 
     @Test func theHubIsToldOfAChange() async {

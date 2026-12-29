@@ -8,6 +8,8 @@ import SwiftUI
 public final class UpdateStore {
     public private(set) var waiting: String?
     public var looksByItself: Bool { didSet { updater.looksByItself = looksByItself } }
+    /// The same for the hub. Whoever has turned the looking off is not reminded there; the settings go on telling of it.
+    var offered: String? { looksByItself ? waiting : nil }
     /// The version that was in the hub while it was open.
     private(set) var seen: String?
     @ObservationIgnored private let updater: any Updater
@@ -22,5 +24,5 @@ public final class UpdateStore {
     }
 
     public func check() { updater.check() }
-    func closed() { seen = waiting }
+    func closed() { seen = offered }
 }

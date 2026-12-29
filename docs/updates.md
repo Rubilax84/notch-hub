@@ -4,7 +4,7 @@
 
 The app that others get looks once a day for a new version of itself. Right after its start, or when the Mac was left alone for a while, a window may ask at once; it says in English what is new. At any other time the hub names the version in a line, "Version … is ready", and the closed notch shows an arrow until the hub was open. "Look" brings the window up. Nothing is loaded or installed before a yes; then the app is replaced and started again.
 
-The settings, under General, have a switch for the daily look and "Check Now". The menu bar, seen while the settings are open, has "Check for Updates…".
+The settings, under General, have a switch for the daily look and "Check Now". Turned off, it also takes the line out of the hub; the settings go on telling of a version that waits. The menu bar, seen while the settings are open, has "Check for Updates…".
 
 A build made with `build-app.sh` for one's own Mac has none of this: it knows no place for updates.
 
