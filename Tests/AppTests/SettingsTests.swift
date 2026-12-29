@@ -61,7 +61,7 @@ struct SettingsTests {
         try picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "\(name).png"))
     }
 
-    enum Kind: String, CaseIterable { case none, one, failed, many, off }
+    enum Kind: String, CaseIterable { case none, one, failed, unreached, many, off }
 
     @Test(arguments: Kind.allCases)
     func thePaneOfTheServersFitsItsWindow(kind: Kind) async throws {
@@ -74,7 +74,13 @@ struct SettingsTests {
         }
         var states: [RemoteHost: RemoteState] = [:]
         switch kind {
-        case .none, .off: break
+        case .none: break
+        case .off: try await add("dev-vm"); try await add("build-vm", .without(["Codex"]))
+        case .unreached:
+            for (name, obstacle) in zip(["dev-vm", "build-vm", "my-mac", "test-vm"], [.unknownName, .refused, .closed, .noNetwork] as [Obstacle]) {
+                try await add(name)
+                states[try host(name)] = .unreachable(obstacle)
+            }
         case .one: try await add("dev-vm"); states[devVM] = .connected
         case .failed:
             for (name, failure) in [("dev-vm", .noAgent), ("build-vm", .helper), ("test-vm", .without(["Codex"]))] as [(String, SetUpFailure)] { try await add(name, failure) }
@@ -87,12 +93,12 @@ struct SettingsTests {
             }
             store.turn(try host("off-vm"), on: false)
         }
-        let running = Task { await connections.follow({ store.wanted }) { host, tell in
+        let running = Task { await connections.follow({ kind == .off ? [] : store.wanted }) { host, tell in
             tell(states[host] ?? .connecting)
             while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
         } }
         defer { running.cancel() }
-        #expect(await eventually { connections.states.count == store.wanted.count })
+        #expect(await eventually { connections.states.count == (kind == .off ? 0 : store.wanted.count) })
         let settings = SettingsWindow([.servers(store, connections, names: { kind == .none ? [] : [devVM, RemoteHost("test-vm")!] }) { kind != .off }], onLook: {}, leave: {})
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)

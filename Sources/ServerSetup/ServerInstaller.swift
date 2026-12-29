@@ -42,7 +42,7 @@ public struct ServerInstaller: RemoteInstaller {
         case .success(let said):
             if let failure = said.failure(of: there) { return failure }
             return said.isDone ? await settle(host, there, said) : .unclear
-        case .failure(let failure): return failure.reason
+        case .failure(let failure): return if case .unreachable = failure.reason { .broken } else { failure.reason } // it was reached a moment ago
         }
     }
 

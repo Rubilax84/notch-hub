@@ -15,6 +15,10 @@ extension Obstacle {
                 self = .refused
             } else if line.hasPrefix("ssh: connect to host "), line.hasSuffix("No route to host") {
                 self = .noWay
+            } else if line.hasPrefix("ssh: connect to host "), line.hasSuffix("Connection refused") {
+                self = .closed
+            } else if line.hasPrefix("ssh: connect to host "), line.hasSuffix("Network is unreachable") {
+                self = .noNetwork
             } else if line.hasPrefix("ssh: connect to host ") || line.hasPrefix("Connection timed out") {
                 self = .noAnswer
             } else {

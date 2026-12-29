@@ -9,6 +9,8 @@ public protocol RemoteInstaller: Sendable {
 /// What went wrong, as far as the user can do something about it. None of it is in the words of the server.
 public enum SetUpFailure: Equatable, Sendable {
     case unreachable(Obstacle?)
+    /// The connection was lost, or another could not be made, when things were being put there.
+    case broken
     case unknownSystem, unknownMachine
     /// No agent is there, or not where anybody would find it.
     case noAgent
@@ -26,4 +28,12 @@ public enum SetUpFailure: Equatable, Sendable {
 
     /// What was wanted is there in part, and works.
     public var isPartial: Bool { if case .without = self { true } else { false } }
+
+    /// After setting up: it ended before anything of ours could be put there.
+    public var isBeforeAnything: Bool {
+        switch self {
+        case .unreachable, .unknownSystem, .unknownMachine, .noAgent: true
+        case .broken, .folder, .helper, .plugin, .without, .tooLong, .unclear: false
+        }
+    }
 }

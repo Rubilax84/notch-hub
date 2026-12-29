@@ -43,16 +43,27 @@ final class ServerStore {
         preferences.servers[index].isOn = on
     }
 
-    /// Only after the user has been told what is put there. One that is new is remembered at once: something of ours may be on it from now on.
+    /// Only after the user has been told what is put there. One that is new is remembered at once: something of ours may be on it from now on,
+    /// until it is known that setting up has not come so far.
     func setUp(_ host: RemoteHost) {
         guard !isBusy(host) else { return }
+        let mayHoldOurs = all.first { $0.host == host }.map(\.mayHoldOurs) ?? false
         if !all.contains(where: { $0.host == host }) { preferences.servers.append(Server(host: host)) }
-        begin(.settingUp, host) { [installer] in await installer.setUp(host).map(Step.notSetUp) }
+        note(host, mayHoldOurs: true)
+        begin(.settingUp, host) { [weak self, installer] in
+            let failure = await installer.setUp(host)
+            if !mayHoldOurs, failure?.isBeforeAnything == true, !Task.isCancelled { self?.note(host, mayHoldOurs: false) }
+            return failure.map(Step.notSetUp)
+        }
     }
 
-    /// Takes away what is there, and then the server from the list.
+    /// It was signed in to, so what is there may be from another time or another Mac.
+    func reached(_ host: RemoteHost) { note(host, mayHoldOurs: true) }
+
+    /// Takes away what is there, and then the server from the list. Where nothing can be there nobody is asked: it may not even exist.
     func remove(_ host: RemoteHost) {
-        guard !isBusy(host), all.contains(where: { $0.host == host }) else { return }
+        guard !isBusy(host), let server = all.first(where: { $0.host == host }) else { return }
+        guard server.mayHoldOurs else { return forget(host) }
         begin(.removing, host) { [weak self, installer] in
             if let failure = await installer.remove(host) { return .notRemoved(failure) }
             if !Task.isCancelled { self?.forget(host) }
@@ -71,6 +82,11 @@ final class ServerStore {
 
     /// Ends what is under way. How far it has come is seen when it is connected to.
     func cancel(_ host: RemoteHost) { work[host]?.cancel() }
+
+    private func note(_ host: RemoteHost, mayHoldOurs: Bool) {
+        guard let index = all.firstIndex(where: { $0.host == host }), all[index].mayHoldOurs != mayHoldOurs else { return }
+        preferences.servers[index].mayHoldOurs = mayHoldOurs
+    }
 
     private func isBusy(_ host: RemoteHost) -> Bool { steps[host] == .settingUp || steps[host] == .removing }
 

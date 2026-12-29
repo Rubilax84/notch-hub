@@ -29,7 +29,7 @@ private struct ServersPane: View {
             Section {
                 if store.all.isEmpty { NoServers() }
                 ForEach(store.all) { server in
-                    ServerRow(server: server, face: ServerFace(server, store.steps[server.host], connections.states[server.host])) {
+                    ServerRow(server: server, face: ServerFace(server, store.steps[server.host], connections.states[server.host], isSessionsOn: isRunning()), canSetUp: isRunning()) {
                         store.turn(server.host, on: $0)
                     } act: { action in
                         switch action {
@@ -37,17 +37,16 @@ private struct ServersPane: View {
                         case .connect: connections.retry(server.host)
                         case .cancel: store.cancel(server.host)
                         }
-                    } remove: { removing = server }
+                    } remove: { if server.mayHoldOurs { removing = server } else { store.remove(server.host) } }
                 }
             } footer: {
                 HStack(alignment: .firstTextBaseline) {
                     Text(isRunning() ? "Notch Hub signs in with your own ssh settings and keys." : "Sessions is off in Plugins.").foregroundStyle(.secondary)
                     Spacer()
-                    Button("Add Server…") { isAdding = true }
+                    Button("Add Server…") { isAdding = true }.disabled(!isRunning())
                 }
             }
         }
-        .disabled(!isRunning())
         .frame(height: store.all.count > Self.most ? Self.tallest : nil)
         .task(id: isAdding) { known = await Task.detached { [names] in names() }.value }
         .sheet(isPresented: $isAdding) {
@@ -73,6 +72,8 @@ private struct ServersPane: View {
 private struct ServerRow: View {
     let server: Server
     let face: ServerFace
+    /// While Sessions is off it can only be removed.
+    let canSetUp: Bool
     let turn: (Bool) -> Void
     let act: (ServerFace.Action) -> Void
     let remove: () -> Void
@@ -80,10 +81,10 @@ private struct ServerRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
-                SwitchRow(server.host.name, face.detail, isOn: Binding { server.isOn } set: { turn($0) })
+                SwitchRow(server.host.name, face.detail, isOn: Binding { server.isOn } set: { turn($0) }).disabled(!canSetUp)
                 Menu {
-                    Button("Set Up Again", systemImage: "arrow.clockwise") { act(.setUp) } // also for an agent that has been installed there since
-                    Button("Remove…", systemImage: "trash", role: .destructive, action: remove)
+                    Button("Set Up Again", systemImage: "arrow.clockwise") { act(.setUp) }.disabled(!canSetUp) // also for an agent that has been installed there since
+                    Button(server.mayHoldOurs ? "Remove…" : "Remove", systemImage: "trash", role: .destructive, action: remove)
                 } label: {
                     Label("More about \(server.host.name)", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
                 }

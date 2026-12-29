@@ -163,7 +163,8 @@ struct ObstacleTests {
     /// What `ssh` 10 says, word for word but for the names.
     @Test(arguments: [
         ("ssh: Could not resolve hostname x: nodename nor servname provided, or not known", Obstacle.unknownName),
-        ("ssh: connect to host x port 22: Connection refused", .noAnswer), ("ssh: connect to host x port 22: Operation timed out", .noAnswer),
+        ("ssh: connect to host x port 22: Connection refused\r\n", .closed), ("ssh: connect to host x port 22: Network is unreachable", .noNetwork),
+        ("the shop is closed: Connection refused", nil), ("fetch: Network is unreachable", nil), ("ssh: connect to host x port 22: Operation timed out", .noAnswer),
         ("Connection timed out during banner exchange", .noAnswer),
         ("No ED25519 host key is known for x and you have requested strict checking.\nHost key verification failed.", .unknownKey),
         ("Offending ED25519 key in /k:1\nHost key for x has changed and you have requested strict checking.\r\nHost key verification failed.\r\n", .changedKey),

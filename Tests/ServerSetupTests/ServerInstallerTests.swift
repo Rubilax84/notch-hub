@@ -396,6 +396,20 @@ struct ServerInstallerTests {
         #expect(!isThere(".notch-hub"))
     }
 
+    /// By then something of ours may be there: that must not look like a server that was never reached.
+    @Test(arguments: [nil, .noAnswer, .refused] as [Obstacle?])
+    func aConnectionLostAfterTheFirstLookIsBroken(obstacle: Obstacle?) async throws {
+        let made = ServerInstaller(folder: home.url.appending(path: "machines"), agents: [.claude, .codex], shell: Lost(obstacle: obstacle)), installer = try #require(made)
+        #expect(await installer.setUp(host) == .broken)
+    }
+
+    private struct Lost: RemoteShell {
+        let obstacle: Obstacle?
+        func run(_ command: RemoteCommand, on host: RemoteHost, input: Data, within limit: Duration) async -> RemoteAnswer {
+            input.isEmpty ? .said(Data("notch-hub:system=Linux x86_64\nnotch-hub:claude=/bin/claude\n".utf8), .ended(code: 0)) : .said(Data(), .unreached(obstacle))
+        }
+    }
+
     /// The words stop before the end, as when somebody ends the shell there: nobody knows how far it came.
     @Test func whatDoesNotSayThatItIsDoneIsNot() async throws {
         let all = Said(words: """

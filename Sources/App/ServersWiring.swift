@@ -26,8 +26,11 @@ struct Servers {
 
     /// Brings the sessions into the list and the requests to the broker, for as long as it runs.
     func follow(answeredBy engine: RequestEngine, _ sessions: AgentsStore) async {
-        await connections.follow({ store.wanted }) { [lines = SSHLines(ssh)] host, tell in
-            await engine.serve(host, over: lines, sessions, tell: tell)
+        await connections.follow({ store.wanted }) { [lines = SSHLines(ssh), store] host, tell in
+            await engine.serve(host, over: lines, sessions) { state in
+                tell(state)
+                if state.wasReached { Task { @MainActor in store.reached(host) } }
+            }
         }
     }
 

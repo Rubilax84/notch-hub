@@ -130,6 +130,60 @@ struct ServerStoreTests {
         #expect(store.all.isEmpty && store.steps.isEmpty && desk.remembered.isEmpty)
     }
 
+    /// There is no such computer, or nothing was put on it: to ask it, and to warn of files there, would be nonsense.
+    @Test(arguments: [.unreachable(.unknownName), .unreachable(nil), .unknownSystem, .unknownMachine, .noAgent] as [SetUpFailure])
+    func oneThatNothingWasPutOnIsRemovedAtOnce(failure: SetUpFailure) async {
+        for _ in 1...2 { // also when it was tried again
+            store.setUp(devVM)
+            #expect(desk.remembered.map(\.mayHoldOurs) == [true], "the app may end now")
+            await desk.installer.end(failure)
+            #expect(await eventually { store.steps[devVM] == .notSetUp(failure) })
+            #expect(desk.remembered.map(\.mayHoldOurs) == [false])
+        }
+        store.remove(devVM)
+        #expect(store.all.isEmpty && store.steps.isEmpty && desk.remembered.isEmpty && desk.installer.asked == ["set up dev-vm", "set up dev-vm"])
+    }
+
+    @Test(arguments: [.broken, .folder, .helper, .plugin(["Codex"]), .without(["Codex"]), .tooLong, .unclear] as [SetUpFailure])
+    func whatIsUncertainCountsAsBeingThere(failure: SetUpFailure) async {
+        store.setUp(devVM)
+        await desk.installer.end(failure)
+        #expect(await eventually { store.steps[devVM] == .notSetUp(failure) })
+        store.remove(devVM)
+        #expect(store.steps[devVM] == .removing && desk.remembered.map(\.mayHoldOurs) == [true])
+        await desk.installer.end()
+    }
+
+    @Test func whatWasThereOnceIsNotForgottenByAFailure() async {
+        store.setUp(devVM)
+        await desk.installer.end()
+        #expect(await eventually { store.steps.isEmpty })
+        store.setUp(devVM)
+        await desk.installer.end(.unreachable(nil))
+        #expect(await eventually { store.steps[devVM] == .notSetUp(.unreachable(nil)) })
+        #expect(desk.remembered.map(\.mayHoldOurs) == [true])
+    }
+
+    @Test func oneThatWasCancelledOrReachedMayHoldSomething() async {
+        store.setUp(devVM)
+        store.cancel(devVM)
+        await desk.installer.end(.unreachable(nil))
+        #expect(await eventually { store.steps.isEmpty })
+        #expect(desk.remembered.map(\.mayHoldOurs) == [true])
+        store.setUp(buildVM)
+        await desk.installer.end(.unreachable(nil))
+        #expect(await eventually { desk.remembered.map(\.mayHoldOurs) == [true, false] })
+        store.reached(buildVM)
+        store.reached(RemoteHost("nobody")!)
+        #expect(desk.remembered.map(\.mayHoldOurs) == [true, true])
+    }
+
+    /// As 0.5.1 wrote them.
+    @Test func thoseOfAnEarlierHubAreRead() {
+        desk.defaults.set(Data(#"[{"host":"dev-vm","isOn":false},{"isOn":true,"host":"dev@build-vm"}]"#.utf8), forKey: "servers")
+        #expect(desk.remembered == [Server(host: devVM, isOn: false, mayHoldOurs: true), Server(host: RemoteHost("dev@build-vm")!)])
+    }
+
     @Test func whatIsCancelledIsNoFailure() async {
         store.setUp(devVM)
         store.cancel(devVM)
@@ -254,6 +308,22 @@ struct ServerFaceTests {
 
     private func face(_ step: ServerStore.Step? = nil, _ state: RemoteState? = nil) -> ServerFace { ServerFace(server, step, state) }
 
+    @Test func nothingIsConnectedWhileSessionsIsOff() {
+        func face(_ step: ServerStore.Step? = nil, isOn: Bool = true) -> [String?] {
+            let face = ServerFace(Server(host: devVM, isOn: isOn), step, nil, isSessionsOn: false)
+            return [face.detail, face.action?.rawValue]
+        }
+        #expect(face() == ["Off, as Sessions is.", nil] && face(isOn: false) == ["Off.", nil])
+        #expect(face(.removing) == ["Removing…", "Cancel"] && face(.notSetUp(.noAgent)) == [SetUpFailure.noAgent.words, nil])
+        #expect(face(.notSetUp(.without(["Codex"]))) == ["Off, as Sessions is. Codex did not take the change there.", nil])
+    }
+
+    /// What `ssh` says is one thing, what the person can do about it another.
+    @Test func anObstacleSaysWhatToDo() {
+        #expect(Obstacle.unknownName.words == "This name is not found. Is it spelled right, and are you online?" && Obstacle.noNetwork.words == "This Mac has no network.")
+        #expect(Obstacle.closed.words == "It is there, but takes no ssh. On a Mac turn on Remote Login." && Obstacle.refused.words.contains("ssh-add"))
+    }
+
     @Test func eachStateHasItsWordsAndOnlySomeAButton() {
         let states: [RemoteState?] = [.connected, .unreachable(nil), .needsSettingUp, .takenOver, .connecting, .outdated] + Obstacle.allCases.map { .unreachable($0) }
         #expect(states.map { face(nil, $0).action } == [nil, nil, .setUp, .connect, nil, .update] + Obstacle.allCases.map { _ in nil })
@@ -263,10 +333,10 @@ struct ServerFaceTests {
 
     @Test func aStepSpeaksBeforeTheState() {
         #expect(face(.settingUp, .connected) == face(.settingUp) && face(.settingUp).action == .cancel && face(.removing).action == .cancel)
-        let failures: [SetUpFailure] = [.unreachable(nil), .unknownSystem, .unknownMachine, .noAgent, .folder, .helper, .plugin(["Codex"]), .plugin(["Claude Code", "Codex"]), .tooLong, .unclear] + Obstacle.allCases.map { .unreachable($0) }
+        let failures: [SetUpFailure] = [.unreachable(nil), .broken, .unknownSystem, .unknownMachine, .noAgent, .folder, .helper, .plugin(["Codex"]), .plugin(["Claude Code", "Codex"]), .tooLong, .unclear] + Obstacle.allCases.map { .unreachable($0) }
         for failure in failures {
             #expect(face(.notSetUp(failure), .connected).action == .setUp && face(.notRemoved(failure)).action == nil)
-            #expect(face(.notSetUp(failure)).detail == failure.words && failure.words.hasSuffix("."))
+            #expect(face(.notSetUp(failure)).detail == failure.words && [".", "?"].contains(failure.words.last))
         }
         #expect(Set(failures.map(\.words)).count == failures.count)
     }
@@ -413,11 +483,12 @@ struct ServedServerTests {
     @Test func allOfItTogether() async throws {
         let home = try ScratchHome(), desk = ServerDesk(), preferences = Preferences(desk.defaults)
         for file in ["Hub.app/Contents/Info.plist", "remote/x86_64/notch-remote", "remote/aarch64/notch-remote", "remote/mac/notch-remote"] { try home.write(file) }
-        preferences.servers = [Server(host: devVM)]
+        preferences.servers = [Server(host: devVM, mayHoldOurs: false)]
         let shelf = Shelf(of: try #require(Bundle(url: home.url.appending(path: "Hub.app")))), ssh = try ssh(frames)
         let servers = try #require(Servers(preferences, shelf: shelf, ssh: ssh))
         let running = Task { await servers.follow(answeredBy: engine, sessions) }
         #expect(await eventually(tries: 20_000) { sessions.rows.count == 1 && servers.connections.states == [devVM: .connected] })
+        #expect(await eventually { preferences.servers.map(\.mayHoldOurs) == [true] }, "a helper is there, whoever has put it")
         servers.end()
         #expect(await eventually(tries: 20_000) { sessions.rows.isEmpty })
         running.cancel()

@@ -12,11 +12,13 @@ The user names a server in the settings, under Servers, or chooses one of those 
 
 Where only one of the two takes the plugin in, that one works, and the line of the server names the other: "Connected. Codex did not take the change there.", with "Set Up Again". The hub remembers that until it is started anew.
 
-Removing takes all of it away and then the server from the list. Where that fails, as with a server that is gone, the user is told what stays there and chooses: off the list all the same, or keep it.
+The line of a server that is not reached says what the person can do: whether the name is right and this Mac online, that a Mac needs Remote Login, that a key with a passphrase needs `ssh-add`. `ssh` has the same words for a wrong name and for no network or VPN, so the line names both.
+
+Removing takes all of it away and then the server from the list. Where that fails, as with a server that is gone, the user is told what stays there and chooses: off the list all the same, or keep it. The hub remembers of each server whether something of ours may be on it (`Server.mayHoldOurs`). Where setting up ended before anything could be put there, because it was not reached, has another system or processor, or no agent, "Remove" takes it off the list at once and asks nobody. Whatever is uncertain counts as being there: a connection that broke later, one that was cancelled, a server that was signed in to since, and all that were saved by 0.5.1 or earlier.
 
 - A row says "shop · dev-vm", or "shop · Claude on dev-vm" where the list has several agents; a card says "Claude on dev-vm asks to use Bash". A name of more than 24 letters is cut in the middle there.
 - Such a session cannot be opened from here, so its row is no button and its card offers nothing to open.
-- "Answer Requests from the Notch" and the switch of Sessions count for servers too. With Sessions off, nothing is connected.
+- "Answer Requests from the Notch" and the switch of Sessions count for servers too. With Sessions off, nothing is connected or set up, the line says "Off, as Sessions is.", and the menu can still remove a server.
 - A card of Codex stands 20 s, and for Codex on a server counts what counts for it here: what can be answered, what is a notice only, and that nobody can tell when it waits ([integrations.md](integrations.md)).
 - Servers do not need the plugin on this Mac.
 

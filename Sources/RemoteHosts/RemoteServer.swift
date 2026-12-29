@@ -11,6 +11,14 @@ public enum RemoteState: Equatable, Sendable {
     case needsSettingUp
     /// Another hub has connected to it: the requests go there.
     case takenOver
+
+    /// Somebody has let us in there.
+    public var wasReached: Bool {
+        switch self {
+        case .connected, .outdated, .needsSettingUp, .takenOver: true
+        case .off, .connecting, .unreachable: false
+        }
+    }
 }
 
 /// Keeps up the connection to one server for as long as it runs.
