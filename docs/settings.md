@@ -9,7 +9,7 @@
 | General | [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, or only when the user is needed; [updates](updates.md), in the app that others get; the version; Quit |
 | Plugins | Every module of the hub with a switch. One that is off does not run at all: it reads nothing, asks nobody and draws nothing |
 | Sessions | Answer requests from the notch, or leave them to Claude; show idle sessions, in which nothing happens now; show background sessions, which a program has started for itself |
-| Servers | [Other computers](remote-sessions.md) with Claude Code: add, how it stands with each, a switch, remove. Not there in an app that was built without the helpers |
+| Servers | [Other computers](remote-sessions.md) with Claude Code or Codex: add, how it stands with each, a switch, remove. Not there in an app that was built without the helpers |
 | Programs | [Other programs and scripts](clients.md) that have asked to show something, each with a switch |
 
 Everything is on at first, but for idle and background sessions. A session that has just ended stays in the list until the hub has been open with it. A request, and a session that waits for the user, are shown whatever is chosen for the capsule and for background sessions.

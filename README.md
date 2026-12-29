@@ -27,7 +27,7 @@ git config notchhub.identity <SHA-1 of the certificate>
 
 To take it out, turn the switch off, or: `claude plugin uninstall notch-hub@notch-hub-local`.
 
-Claude Code on a Linux server or another Mac you reach by ssh can stand in the same list, and ask in the notch: add the server in the settings under Servers. What is put there, and how it is taken away: [docs/remote-sessions.md](docs/remote-sessions.md).
+Claude Code and Codex on a Linux server or another Mac you reach by ssh can stand in the same list, and ask in the notch: add the server in the settings under Servers. What is put there, and how it is taken away: [docs/remote-sessions.md](docs/remote-sessions.md).
 
 ## Give it to somebody
 

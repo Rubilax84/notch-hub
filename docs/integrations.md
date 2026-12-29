@@ -77,6 +77,7 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 - **What the service leaves behind:** it holds a session for some time after its terminal has been closed, and does not tell. With no Codex in any terminal, its resting sessions are left out. With another one open, such a session stays in the list until the service lets go of it.
 - **Which terminal:** for a session in the service it is known only when there is just one. With more, a click cannot find it and beeps.
 - **A turn cut off with its process** has no end in the file. A turn older than the process is over.
+- **On a server** the same rules hold for Codex, by what a helper there tells of the files ([remote-sessions.md](remote-sessions.md)).
 - **Their sessions go past the broker.** It takes each list it is given for all sessions there are, and one without Claude's would end Claude's requests.
 - A file must be an ordinary one of this user, and links are not followed. The most a forged file can do is a wrong row.
 - With sessions of more than one app in the list, each row names its app beside the project.

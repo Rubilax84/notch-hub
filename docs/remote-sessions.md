@@ -1,64 +1,88 @@
 # Sessions on other computers over SSH
 
-Status: built. Setting up, answering and taking back are tested with a shell in the place of `ssh` and a script in the place of Claude Code; what was tried with the real ones is under "What was proved".
+Status: built. Setting up, answering and taking back are tested with a shell in the place of `ssh` and scripts in the place of Claude Code and Codex; what was tried with the real ones is under "What was proved". Codex on a real server has not been tried.
 
 ## What it does
 
-Claude Code that runs on a server, with Linux or macOS, stands in the same list as those on this Mac, with the name of the server. Its permission requests come to the notch and are answered there. Where the connection is lost, Claude asks in its terminal, as it does without the hub.
+Claude Code and Codex that run on a server, with Linux or macOS, stand in the same list as those on this Mac, with the name of the server. Their permission requests come to the notch and are answered there. Where the connection is lost, the agent asks in its terminal, as it does without the hub.
 
-The user names a server in the settings, under Servers, or chooses one of those that have a name in `~/.ssh/config`; nothing is connected without that. Of that file, and those it includes, only the names are taken, without patterns and without places for code (`User git`); it is read when the pane is opened, and never written. "Add Server…" opens one sheet, as "Connect to Server" of the Finder: the name above, those from `ssh` below it, and what is put there: `~/.notch-hub` with the helper and the files of its plugin, and the plugin `notch-hub-remote` in Claude Code. Each server has a line that says how it stands, a switch and a button to remove it. Three states have a button that goes on: "Set Up Again", where the helper is missing or speaks another version, "Update Helper", where it works but was put there by an earlier Notch Hub, and "Connect Here", where another Notch Hub has connected. A server that is not reached says why, as far as `ssh` tells: no such name, no answer, not known to `ssh` yet, not the one that was known, or no way in for this user.
+The user names a server in the settings, under Servers, or chooses one of those that have a name in `~/.ssh/config`; nothing is connected without that. Of that file, and those it includes, only the names are taken, without patterns and without places for code (`User git`); it is read when the pane is opened, and never written. "Add Server…" opens one sheet, as "Connect to Server" of the Finder: the name above, those from `ssh` below it, and what is put there: `~/.notch-hub` with the helper and the files of its plugins, and the plugin `notch-hub-remote` in Claude Code and in Codex, whichever is there. Each server has a line that says how it stands, a switch and a button to remove it. Three states have a button that goes on: "Set Up Again", where the helper is missing or speaks another version, "Update Helper", where it works but was put there by an earlier Notch Hub, and "Connect Here", where another Notch Hub has connected. A server that is not reached says why, as far as `ssh` tells: no such name, no answer, not known to `ssh` yet, not the one that was known, or no way in for this user.
+
+**Codex has to be told to trust the hook.** At its next start on the server it asks, as on this Mac; until the user has said yes there, its sessions are listed and its requests stay in the terminal. The sheet says so, and nobody says yes for them.
+
+Where only one of the two takes the plugin in, that one works, and the line of the server names the other: "Connected. Codex did not take the change there.", with "Set Up Again". The hub remembers that until it is started anew.
 
 Removing takes all of it away and then the server from the list. Where that fails, as with a server that is gone, the user is told what stays there and chooses: off the list all the same, or keep it.
 
 - A row says "shop · dev-vm", or "shop · Claude on dev-vm" where the list has several agents; a card says "Claude on dev-vm asks to use Bash". A name of more than 24 letters is cut in the middle there.
 - Such a session cannot be opened from here, so its row is no button and its card offers nothing to open.
 - "Answer Requests from the Notch" and the switch of Sessions count for servers too. With Sessions off, nothing is connected.
+- A card of Codex stands 20 s, and for Codex on a server counts what counts for it here: what can be answered, what is a notice only, and that nobody can tell when it waits ([integrations.md](integrations.md)).
 - Servers do not need the plugin on this Mac.
 
-Not in this version: Codex on servers, requests of further logins of Claude (`CLAUDE_CONFIG_DIR`), bringing the terminal tab forward, servers that ask for a password.
+Not in this version: requests of further logins (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), bringing the terminal tab forward, servers that ask for a password.
 
 ## How it is built
 
 ```
-Claude on the server -> hook -> socket in a closed folder -> helper == ssh == hub on the Mac
+Claude or Codex on the server -> hook -> socket in a closed folder -> helper == ssh == hub on the Mac
 ```
 
 - **The hub starts `ssh` itself** and speaks with the helper over its input and output. So nothing listens on the Mac, the server needs no way to reach it, and no forwarding has to be allowed on the server. Jump hosts, keys and the agent are those of the user's own `~/.ssh/config`; the hub reads no key and never answers a question for a password (`BatchMode`).
 - **The helper lives as long as the connection.** It keeps a socket for the hooks in `~/.notch-hub`, which only the user can enter. When the connection ends, or the hub says nothing for 20 s, it ends, and every hook that waits is told nothing.
 - **A later helper takes the place of an earlier one**, whether that was left over from a dead connection or belongs to another Mac. It puts its socket where the other's was; the other notices within a second, says so and ends. The hub that hears this stays away until it is turned on again.
-- **A hook that is told nothing prints nothing.** Then Claude goes on asking by itself.
+- **A hook that is told nothing prints nothing.** Then the agent asks by itself.
+- **Codex is never asked anything.** A client of its service would give the user's sessions its own name ([integrations.md](integrations.md)). Only its files are read, and only its own commands change its settings.
 - **Each request has a number made on the server for once.** An answer to one that was answered, taken back or never asked is refused, and the hub is told so.
-- **For the hub** this is one more `SessionSource`, `RequestSource` and `ReplyChannel`. What a request means is read by the same dialect of Claude, on the Mac.
+- **For the hub** this is one more `SessionSource` for each agent, a `RequestSource` and a `ReplyChannel`. What a request means is read by the same dialects as here, on the Mac. A source is an agent on a computer, so a list of one says nothing of the other. Codex's sessions go past the broker, as on this Mac.
 
 | Part | Its job |
 | --- | --- |
-| `helper/` | `notch-remote`, one small program in Rust without any library, for Linux and macOS on both kinds of processor. What each system tells of processes is asked in a file of its own under `src/process`. `notch-remote hook` is what Claude starts, `notch-remote bridge 1` what `ssh` starts |
-| `RemoteHosts` | Which names are taken for a server, the messages, one connection (`RemoteLink`) and keeping it up (`RemoteServer`). It knows neither `ssh` nor Claude |
+| `helper/` | `notch-remote`, one small program in Rust without any library, for Linux and macOS on both kinds of processor. What each system tells of processes is asked in a file of its own under `src/process`. `notch-remote hook` is what Claude starts, `hook codex` what Codex does, and `bridge` with the version of the messages what `ssh` does |
+| `RemoteHosts` | Which names are taken for a server, the messages, one connection (`RemoteLink`) and keeping it up (`RemoteServer`). It does not know `ssh`, and of the agents only the labels their hooks may send |
 | `SSHLine` | Starts `/usr/bin/ssh` and ends it |
-| `RemoteClaudeSessions` in `ClaudeAdapter` | The list of sessions, by the rules for the files on this Mac |
-| `ClaudeServerInstaller` in `ClaudeLink` | Sets a server up and takes that back. `ServerScripts` has every command that is run there, `ServerWords` reads what they say |
+| `RemoteClaudeSessions` in `ClaudeAdapter`, `RemoteCodexSessions` in `CodexAdapter` | The lists of sessions, by the rules for this Mac. Those for Codex are in `HeldRollouts`, for both places |
+| `ServerInstaller` in `ServerSetup` | Sets a server up and takes that back, for whichever agents it is given. `ServerScripts` has what is run there, `ServerWords` reads what that says |
+| `ServerAgent.claude` in `ClaudeLink`, `.codex` in `CodexLink` | The commands by which each takes the plugin in and gives it up |
 | `ServerStore`, `ServerConnections`, `Servers` in `App` | The list the user has made, one connection for each server that is wanted, and what is connected with what |
 
 The helper is tested by `cargo test` in `helper`, also on a Mac: what stands for `/proc` can be named as a last word on its command line. Where it has been built, `swift test` sends a request the whole way through it, with a shell in the place of `ssh`. `build-app.sh` builds it for Linux twice and once for every Mac from macOS 13, and puts it on the shelf under `remote/`. Without Rust it is left out, and the app then has no Servers.
 
+### The sessions of Codex
+
+Which there are is known by the files that a running `codex` of this user holds open, as on this Mac: by `/proc/<pid>/fd` on Linux, by `libproc` on macOS. A rollout may have hundreds of megabytes and holds the conversation, so it stays where it is. The helper reads on from where it was, looks at the first 256 bytes of each line, and tells of each session its id, folder and title, who has started it, whether it works and since when, and which process holds it. Of the processes it tells whether they have a terminal, whether they serve on their own and when they began. What follows from that is decided on the Mac.
+
+Where the system does not let the helper see what a `codex` holds, it says that something cannot be read, and the list has its quiet line for that. A program can close itself to others of the same user (`PR_SET_DUMPABLE` on Linux), and then this is what happens.
+
+It looks every 2 s, on a thread of its own, so that a long rollout holds up nothing of Claude.
+
 ### Setting up
 
-Two connections, each with one command that is a constant of the program. What differs goes over the input. A command is `exec sh -c '…'`, so that a login shell of any kind only has to pass it on, and the script has none of the signs that some shell reads within such quotes.
+Two connections, each with one command that is made of constants of the program. What differs goes over the input. A command is `exec sh -c '…'`, so that a login shell of any kind only has to pass it on, and the script has none of the signs that some shell reads within such quotes.
 
-1. **Look:** `uname -sm`, and whether there is a `claude`. Often only the shell somebody types in knows where, so the script asks that one for its `PATH` (10 s, by `timeout`, or by Perl where that is missing, as on a Mac before macOS 27), and adds the places of Claude's own installers. Nothing is changed.
-2. **Set up:** the size of the helper and the helper itself come over the input, to a file beside the old one. It has to be whole. It lays out its plugin (`notch-remote catalogue`), Claude takes that in by `plugin marketplace add`, `plugin install` and `plugin update`, and `plugin list` has to name it. Only then does the new helper take the old one's place.
+1. **Look:** `uname -sm`, and whether there is a `claude` or a `codex`. Often only the shell somebody types in knows where, so the script asks that one for its `PATH` (10 s, by `timeout`, or by Perl where that is missing, as on a Mac before macOS 27), and adds the places that installers use. Nothing is changed. Without either agent it ends here.
+2. **Set up:** the size of the helper and the helper itself come over the input, to a file beside the old one. It has to be whole. It lays out its plugins (`notch-remote catalogue`), in `claude` and `codex`. Claude takes its own in by `plugin marketplace add`, `plugin install` and `plugin update`, Codex by `plugin marketplace add` and `plugin add`, and each one's `plugin list` has to name it. Only then does the new helper take the old one's place.
 
-What fails is taken back where nothing of ours was there before; where there was, it stays and goes on working. The script does not stop when the connection breaks: half of it would be worse. `claude` gets 40 s for each command, a connection 240 s and 1 MiB.
+An agent that fails is left as it was before, and the other goes on. When none is left, all is taken back where nothing of ours was there before; where there was, it stays and goes on working. One that cannot even say what plugins it has, such as a Codex from before there were any, is not tried. The script does not stop when the connection breaks: half of it would be worse. An agent gets 40 s for each command, a connection 240 s and 1 MiB.
 
-**Removing** asks Claude to give the plugin up, and goes on only when Claude's list no longer has it: a plugin without its files would be an error in every session. Then it removes the files by their names and each folder if it is empty. Without `claude` only the files go; the hook of a plugin that is left does nothing without the helper.
+`codex plugin list` is always given the name of our catalogue: for all of them it asks its server, and may wait for minutes.
+
+**Removing** asks each agent to give the plugin up, and goes on only when its list no longer has it: a plugin without its files would be an error in every session. Where one keeps it, all the files stay, and the other takes the plugin in again. A Codex that cannot list its plugins counts as one that keeps it only if its `config.toml` names ours. Then the files are removed by their names, and each folder if it is empty. Without an agent only the files go; the hook of a plugin that is left does nothing without the helper.
 
 What a script says stands in lines that begin with `notch-hub:`. Greetings and errors around them are not read, and none of the server's words are shown: each failure has a sentence of ours.
 
-The hook may take 90 s, the helper waits 70 and a card stands 60, as on the Mac. Whoever changes `helper/plugin/hooks.json` raises the version in `plugin.json`, or Claude keeps its old copy.
+| | A card stands | The hook waits | The agent waits for its hook |
+| --- | --- | --- | --- |
+| Claude | 60 s | 70 s | 90 s |
+| Codex, which asks by itself only afterwards | 20 s | 25 s | 30 s |
+
+Whoever changes a `hooks.json` in `helper/plugin` raises the version in the `plugin.json` beside it, or the agent keeps its old copy. Codex then asks anew whether to trust the hook.
 
 ### The first words
 
 The command that starts the helper prints a line before it, `notch-hub:helper=<number>`. All before that line is a greeting of the server's shell and is passed over, up to 64 KiB. The number is what `notch-remote version` tells; the helper of 0.4.0 knows no such word and counts as 0. Whoever changes what the helper does raises `NUMBER` in `helper/src/main.rs` and `HelperStart.newest` in the hub, and the hub then offers "Update Helper". A helper with a higher number, put there by a newer hub on another Mac, is left as it is.
+
+The number also tells which messages to speak: from 3 on `bridge 2`, before that `bridge 1`. So the helpers of 0.4.0 to 0.4.2 go on working for Claude, and are told as earlier ones; Codex comes with "Update Helper". The other way round, the helper of today speaks to an earlier hub as those did.
 
 ### The messages
 
@@ -72,8 +96,11 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 | `D` | the answer was written whole | | |
 | `G` | there is nobody with that id | | |
 | `S` | the time there (8 bytes, milliseconds since 1970) and all sessions, when something changed | | |
+| `X` | only in version 2: the time there, and all sessions of Codex with its processes, when something changed | | |
 | `T` | another helper has taken over | | |
 | `P` | sign of life, every 5 s | | |
+
+In `X` stand, after the time, the number of processes (2 bytes), each with its id (4), whether it has a terminal (1) and serves on its own (2) in one byte, and its start (8, as the time, 0 when it is not known); then each session with the id of its process (4), whether it works (1), and a length (4) with a few fields as JSON, each as Codex wrote it: `id`, `cwd`, `source`, `since`, `title`. Nothing stands there for a file that could not be made out. A request of Codex has the label `NOTCH_AGENT=codex`, which the command line of the hook says and no variable can; no other name is taken.
 
 What became of an answer: `D` is "sent", `G` is "gone", and 5 s without either, or the end of the line, is "uncertain".
 
@@ -88,20 +115,21 @@ Connecting, connected, connected to an earlier helper, unreachable, needs settin
 ## Security
 
 - **The server is not trusted.** What it sends is read with the same limits as anything from outside. Its name on the card comes from the settings, never from the server. An answer goes back only by the connection its request came from, and a request gets an id of ours, so a server can deceive only about itself.
-- **It cannot flood the hub.** Bytes are read only as they are dealt with. A connection that brings more than 1000 messages or 64 MiB in a minute is ended. Beyond 32 open requests, or 60 in a minute, a request goes back at once and Claude asks by itself.
+- **It cannot flood the hub.** Bytes are read only as they are dealt with. A connection that brings more than 1000 messages or 64 MiB in a minute is ended. Beyond 32 open requests, or 60 in a minute, a request goes back at once and the agent asks by itself.
 - **Nothing gets into a command.** What runs on the server is one line written in the program. The name of the server is letters, digits and `._-@`, and stands behind `--`.
 - **`ssh` is told** the user's `HOME`, `USER`, `PATH`, `TMPDIR` and where the agent with the keys is, and nothing else of our environment. No forwarding, no local command. It uses a connection the user has open already, and never becomes one that others use: those would end with ours. Of what it complains of the last 4 KiB are looked at once it has given up, to choose one of our own sentences (`Obstacle`); the words themselves are neither shown nor kept.
 - **The folder on the server** has to be a real one, ours, with mode 0700, or neither the hook nor the helper uses it. The socket has 0600.
-- Whoever runs as the same user on the server can ask in Claude's name, as on the Mac.
+- **What was said to Codex stays on the server.** Of a rollout only the fields named above go to the Mac.
+- Whoever runs as the same user on the server can ask in the name of an agent, as on the Mac.
 - "Always allow" is not offered there either.
-- **Nothing is put anywhere without a click** on "Set Up" below the words that say what. Claude's settings are changed by Claude's own commands alone.
+- **Nothing is put anywhere without a click** on "Set Up" below the words that say what. The settings of an agent are changed by its own commands alone, and to trust the hook is left to the user.
 - **Removing goes by names of ours**, never by a pattern a stranger's file could meet, and not through a folder that is a link or belongs to somebody else.
 - The helper is as trustworthy as the app it came in: it is not signed for the server. The one for Macs has a signature without a name, since Apple's processors start nothing without one.
-- **`unsafe` code** stands only in `src/process/mac.rs`: two calls of macOS that Rust cannot check, for the start and the arguments of a process. Of the arguments only the word is told whether Claude was started to print one answer.
+- **`unsafe` code** stands only in `src/process/mac.rs`: four calls of macOS that Rust cannot check, for the start and the arguments of a process, which there are, and what files they hold open. Of the arguments only the word is told whether Claude was started to print one answer, of the files only the rollouts of Codex are looked at.
 
 ## Performance
 
-One `ssh` for each server, one short process for each request, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, four times a second while somebody waits for an answer, and at its socket every second; the list is sent only when it differs from the last. The program has about 0.5 MB, that for Macs 0.8, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
+One `ssh` for each server, one short process for each request, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, those of Claude four times a second while somebody waits for an answer, and at its socket every second; a list is sent only when it differs from the last. For Codex it goes through the names of all processes, and of a rollout reads only what is new; the first time it reads the whole of each that is open, in pieces of 256 KB. The program has about 0.5 MB, that for Macs 0.8, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
 
 ## What was proved
 
@@ -148,10 +176,16 @@ Later that day on the same Mac, behind a shell that greets: the helper of 0.4.0 
 
 A Mac with a processor of Apple's has only run the tests of the helper, not been a server.
 
+Codex, on 2026-12-29 with 0.180.0 on this Mac, in a home folder of its own and with a shell in the place of `ssh`: its own commands took the plugin in, twice, and gave it up again, and nothing of ours was left in its settings. With stand-ins for the processes and for Codex, a session was listed, and an answer from the notch reached the hook.
+
+**Not tried with Codex:** a real server, neither with Linux nor macOS; whether Codex on Linux lets its open files be seen by others of its user; the question whether to trust the hook, and a request of a running Codex by way of a server.
+
 ## Known gaps
 
 - A server that asks for a password or a code at each login needs a connection the user has opened already.
-- Where the shell on the server exports `CLAUDE_CONFIG_DIR`, the plugin still goes to the usual login.
+- Where the shell on the server exports `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the plugin still goes to the usual login.
+- An agent that is installed on a server later gets the plugin only when the server is removed and added again.
+- A program of Codex that is not called `codex`, as one that was unpacked and never renamed, is not found.
 - A setting up that was cancelled may go on there to its end. "Set Up Again" and "Remove" work after it.
 - csh gives 1 and not 127 for a program that is not there; the helper is started by `sh` for that reason too.
 - A Mac that has a Notch Hub of its own and is a server of another asks in both. Which of the two answers Claude takes has not been tried.

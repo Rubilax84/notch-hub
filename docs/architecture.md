@@ -99,9 +99,11 @@ flowchart TD
   Sources --> Limits
   LinkF[LinkFeature] --> AgentLink
   ClaudeLink --> AgentLink
-  ClaudeLink --> RemoteHosts
+  ClaudeLink --> ServerSetup
   ClaudeLink & Sources --> ClaudeProgram
   CodexLink --> AgentLink
+  CodexLink --> ServerSetup
+  ServerSetup --> RemoteHosts
   SparkleUpdates --> UpdateFeature
   UpdateFeature --> Kit
   UpdateFeature --> Shell
@@ -124,7 +126,7 @@ flowchart TD
   MacNews --> CodeHosts
   Adapter --> Core
   Adapter --> Transport
-  Adapter --> RemoteHosts
+  Adapter & Others --> RemoteHosts
   RemoteHosts --> Transport
   SSHLine --> RemoteHosts
   Hook[notch-hook] --> Transport
@@ -153,8 +155,9 @@ flowchart TD
 | `Transport` | Carry framed bytes over a Unix socket and check the peer | the channel changes | what the bytes mean |
 | `notch-hook` | stdin to socket to stdout | almost never | Claude's format, decisions |
 | `RemoteHosts` | Requests and sessions from another computer: the messages, one connection, keeping it up; the ports for lines, commands and setting up ([remote-sessions.md](remote-sessions.md)) | the messages or the rules of connecting change | `ssh`, programs, any agent, views |
+| `ServerSetup` | Put the helper on a server and have the agents there take in the plugin, or take all of it away ([remote-sessions.md](remote-sessions.md)) | what is put there changes | `ssh`, any agent, views |
 | `SSHLine` | Carry bytes to another computer, or run a command there, by the user's own `ssh` | `ssh` or how we start it changes | what the bytes mean, the hub |
-| `helper/` | On a server: hooks to `ssh` and back, and the files of the sessions as they are | almost never | what a request or a file says, decisions |
+| `helper/` | On a server: hooks to `ssh` and back, the files of the sessions as they are, and of the long ones of Codex a few fields | almost never | what a request or a file says, decisions |
 | `NotchShell` | Notch shape, windows, displays, opening and closing | the look or the display rules change | modules, agents |
 | `SettingsWindow` | The window of the settings and its tabs ([settings.md](settings.md)) | the way settings are shown changes | what is set in a tab |
 | `HubStyle` | The parts every module draws with: palette, tile, badge, ring, wave, bar | the look changes | anybody: it has only SwiftUI |
@@ -166,7 +169,7 @@ flowchart TD
 | `ClaudeLimits`, `CodexLimits`, `AntigravityLimits` | Ask one program and translate its answer | that program changes | each other, views |
 | `ClaudeProgram` | Start Claude Code for one of its logins | how Claude is told its login changes | what it is asked, the hub, views |
 | `AgentLink` | The port for connecting an agent to the notch ([connect.md](connect.md)) | what the hub must know of a login changes | any agent, programs, views |
-| `ClaudeLink`, `CodexLink` | Have the agent take in the plugin, or give it up, by its own commands; `ClaudeLink` on a server too | those commands change | each other, views, the hub |
+| `ClaudeLink`, `CodexLink` | Have the agent take in the plugin, or give it up, by its own commands, here and on a server | those commands change | each other, views, the hub |
 | `LinkFeature` | Offer the connection and show how it went | the offer changes | Claude, programs |
 | `UpdateFeature` | The port to whoever updates the app, and the line in the hub ([updates.md](updates.md)) | what is shown of an update changes | Sparkle |
 | `SparkleUpdates` | New versions by Sparkle | Sparkle changes | views, the hub |
