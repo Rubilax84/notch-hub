@@ -29,7 +29,7 @@ struct LoadTile: View {
                 HStack(spacing: 0) {
                     TileHead(strain.shown?.symbol ?? "cpu.fill", strain.shown?.name ?? "Mac", colors[0])
                     Spacer(minLength: 4) // more, and half a tile cuts "Mac is overloaded" beside three digits
-                    if let heat = dials.first(where: { $0.kind == .heat }) { Pill(heat.kind.symbol, heat.line.text, Palette.orange) }
+                    if let heat = dials.first(where: { $0.kind == .heat }) { Pill(heat.kind.symbol, heat.line.text, heat.colors[0]) }
                 }
                 .frame(height: 21)
                 HStack { // the row above is full while the Mac chokes

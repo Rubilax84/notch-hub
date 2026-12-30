@@ -1,3 +1,4 @@
+import Foundation
 import LoadCore
 
 /// The temperature of the processor: of its hottest core, as heat slows the Mac down where it is worst.
@@ -7,6 +8,7 @@ struct HeatMeter: Instrument {
 
     private let place: Temperature.Place
     private let sensors: () -> [Double]
+    private let slowsDown: () -> Bool
 
     /// The cores' own sensors, or the hottest of the chip's where they are not known. `nil` when there are none at all.
     init?(smc: SMC?) {
@@ -19,14 +21,15 @@ struct HeatMeter: Instrument {
         }
     }
 
-    init(place: Temperature.Place, sensors: @escaping () -> [Double]) {
+    init(place: Temperature.Place, slowsDown: @escaping () -> Bool = { StrainSigns.Heat(ProcessInfo.processInfo.thermalState) == .serious }, sensors: @escaping () -> [Double]) {
         self.place = place
         self.sensors = sensors
+        self.slowsDown = slowsDown
     }
 
     func read(into sample: inout LoadSample, at time: Double) {
         guard let hottest = sensors().filter(Self.plausible.contains).max() else { return }
-        sample.temperature = .known(Temperature(celsius: hottest, place: place))
+        sample.temperature = .known(Temperature(celsius: hottest, place: place, slowsDown: slowsDown()))
     }
 
     /// `Tp` stands for the fast cores and `Te` for the efficient ones. Without the former, which are the hottest by far,

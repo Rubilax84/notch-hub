@@ -1,7 +1,8 @@
 import Foundation
-import HubKit
+@testable import HubKit
 import KeepAwake
 import LoadCore
+import Observation
 @testable import LoadFeature
 @testable import NotchShell
 import SwiftUI
@@ -44,6 +45,10 @@ struct FakeStrain: StrainSource {
     func signs() -> AsyncStream<StrainSigns> { told.stream() }
 }
 
+/// The switch in the settings.
+@MainActor @Observable
+final class Wish { var isOn = true }
+
 /// The module with sources and a clock of a test's own.
 @MainActor
 final class Bench {
@@ -58,15 +63,28 @@ final class Bench {
     /// As the settings have it.
     var choice = AwakeChoice.off
     private var wakers: [CheckedContinuation<Void, Never>] = []
-    private(set) var told = 0
-    private(set) lazy var loadStore = LoadStore(load, uses: use, now: { [unowned self] in wallNow })
+    private(set) var told = 0, toldOfWork = 0, usesSeen: [Double] = []
+    /// How often the hub was told of anything.
+    private(set) var heard = 0
+    let glows = Wish()
+    private(set) lazy var workLevel = WorkLevel(now: { [unowned self] in now }) { [unowned self] in
+        toldOfWork += 1
+        changes.tell()
+    }
+    private(set) lazy var loadStore = LoadStore(load, uses: use, now: { [unowned self] in wallNow }) { [unowned self] in
+        usesSeen.append($0)
+        workLevel.take($0)
+    }
     private(set) lazy var strainStore = StrainStore(strain, now: { [unowned self] in now }, sleep: { [unowned self] in await sleep($0) }) { [unowned self] in
         told += 1
         changes.tell()
     }
-    private(set) lazy var module = HubModule.load(loadStore, strainStore, awake, changes: changes)
+    private(set) lazy var module = HubModule.load(loadStore, strainStore, workLevel, awake, glows: { [glows] in glows.isOn }, changes: changes)
 
-    init(work: FakeWork = FakeWork()) { self.work = work }
+    init(work: FakeWork = FakeWork()) {
+        self.work = work
+        changes.listener = { [unowned self] in heard += 1 }
+    }
 
     private func sleep(_ time: Duration) async {
         waits.append(time)

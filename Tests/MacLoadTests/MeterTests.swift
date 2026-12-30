@@ -210,12 +210,13 @@ struct ChipMeterTests {
 
 struct SmallMeterTests {
     @Test func theHottestSensorThatMakesSenseIsShown() {
-        func temperature(_ values: [Double]) -> Figure<Temperature> {
-            var meter = HeatMeter(place: .processor) { values }
+        func temperature(_ values: [Double], slowsDown: Bool = false) -> Figure<Temperature> {
+            var meter = HeatMeter(place: .processor, slowsDown: { slowsDown }) { values }
             return meter.samples(at: [0])[0].temperature
         }
         #expect(temperature([61, 74.5, 70]) == .known(Temperature(celsius: 74.5, place: .processor)))
         #expect(temperature([-9201, 40, 65_535, .nan, 0]) == .known(Temperature(celsius: 40, place: .processor)))
+        #expect(temperature([80], slowsDown: true) == .known(Temperature(celsius: 80, place: .processor, slowsDown: true)))
         #expect(temperature([-9201, 200]) == .missing && temperature([]) == .missing)
     }
 

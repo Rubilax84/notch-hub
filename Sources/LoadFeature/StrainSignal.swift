@@ -15,26 +15,30 @@ extension Glance {
 }
 
 extension Happening {
-    init(_ strain: Strain) { self.init(strain.name, strain == .heat ? .failure : .warning, strain == .heat ? Palette.red : Palette.yellow) }
+    init(_ strain: Strain) { self.init(strain.name, strain.isTooLate ? .failure : .warning, strain.isTooLate ? Palette.red : Palette.yellow) }
 }
 
 extension Strain {
     var symbol: String {
         switch self {
         case .heat: "thermometer.high"
-        case .memory: "memorychip.fill"
+        case .memory, .memoryOut: "memorychip.fill"
         case .work: "cpu.fill"
         }
     }
 
-    /// Hot is too late: macOS slows the Mac down already.
-    var tint: Tint { self == .heat ? .failure : .warning }
-    var colors: [Color] { self == .heat ? [Palette.rose, Palette.red] : [Palette.yellow, Palette.orange] }
+    /// macOS slows the Mac down already, or ends programs.
+    var isTooLate: Bool { level == .extreme }
+    var tint: Tint { isTooLate ? .failure : .warning }
+    var colors: [Color] { isTooLate ? [Palette.rose, Palette.red] : [Palette.yellow, Palette.orange] }
+
+    var isOfMemory: Bool { self == .memory || self == .memoryOut }
 
     /// In place of the tile's name.
     var name: String {
         switch self {
         case .heat: "Mac is too hot"
+        case .memoryOut: "Mac memory full"
         case .memory: "Mac memory low"
         case .work: "Mac is overloaded"
         }
@@ -44,6 +48,7 @@ extension Strain {
     var words: (what: String, state: String) {
         switch self {
         case .heat: ("Mac", "Too hot")
+        case .memoryOut: ("Mac memory", "Full")
         case .memory: ("Mac memory", "Low")
         case .work: ("Mac", "Overloaded")
         }
@@ -52,6 +57,7 @@ extension Strain {
     var title: String {
         switch self {
         case .heat: "The Mac is hot and slows down"
+        case .memoryOut: "The Mac is out of memory"
         case .memory: "The Mac is low on memory"
         case .work: "The Mac has too much to do"
         }
@@ -61,7 +67,7 @@ extension Strain {
     var meaning: String {
         switch self {
         case .heat: "macOS holds it back until it cools down"
-        case .memory: "Close something you do not need"
+        case .memory, .memoryOut: "Close something you do not need"
         case .work: "More is waiting than the processor can do"
         }
     }

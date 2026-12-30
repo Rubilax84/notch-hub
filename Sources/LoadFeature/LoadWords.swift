@@ -26,10 +26,12 @@ struct Dial: Equatable, Identifiable {
     var share: Double?
     /// What belongs to it and has no ring of its own.
     var detail: String?
+    /// Beyond what is usual, the ring glows.
+    var level = LoadLevel.usual
     var id: Kind { kind }
 
     /// For VoiceOver, after its title.
-    var spoken: String { line.text == Line.awaited ? "" : [line.text, detail].compactMap { $0 }.joined(separator: ", ") }
+    var spoken: String { line.text == Line.awaited ? "" : [line.text, detail, level.spoken].compactMap { $0 }.joined(separator: ", ") }
 }
 
 /// The first to blame, at the foot of the tile.
@@ -53,14 +55,14 @@ extension LoadSample {
     func dials(locale: Locale = .current) -> [Dial] {
         let words = Words(locale: locale), count = cores.reduce(0) { $0 + $1.count }
         let most = Double(count > 0 ? count : Self.usualCores) * Self.wattsForEachCore
-        func dial<Value>(_ kind: Dial.Kind, _ title: String, _ figure: Figure<Value>, _ text: (Value) -> String?, _ share: (Value) -> Double?) -> Dial? {
-            line(title, figure, text).map { Dial(kind: kind, line: $0, share: figure.value.flatMap(share)) }
+        func dial<Value>(_ kind: Dial.Kind, _ title: String, _ figure: Figure<Value>, _ text: (Value) -> String?, _ share: (Value) -> Double?, level: (Value) -> LoadLevel = { _ in .usual }) -> Dial? {
+            line(title, figure, text).map { Dial(kind: kind, line: $0, share: figure.value.flatMap(share), level: figure.value.map(level) ?? .usual) }
         }
         return [
-            dial(.processor, "Processor", processor, words.percent) { $0 },
-            dial(.heat, temperature.value?.place == .hottestSensor ? "Hottest sensor" : "Heat", temperature, { words.degrees($0.celsius) }) { $0.celsius / 100 },
-            dial(.memory, "Memory", memory, { words.gigabytes($0.used, digits: 0) }) { $0.total > 0 ? Double($0.used) / Double($0.total) : nil },
-            // What the whole Mac draws comes from the controller and never stands still, as the counters of the chip sometimes do.
+            dial(.processor, "Processor", processor, words.percent, { $0 }, level: LoadLevel.init(use:)),
+            dial(.heat, temperature.value?.place == .hottestSensor ? "Hottest sensor" : "Heat", temperature, { words.degrees($0.celsius) }, { $0.celsius / 100 }, level: { LoadLevel($0) }),
+            dial(.memory, "Memory", memory, { words.gigabytes($0.used, digits: 0) }, { $0.total > 0 ? Double($0.used) / Double($0.total) : nil }, level: { LoadLevel($0.pressure) }),
+            // Many watts are nothing bad, so this ring never glows. What the whole Mac draws comes from the controller and never stands still, as the counters of the chip sometimes do.
             macPower == .missing
                 ? dial(.power, "Chip power", power, words.watts(\.total)) { $0.total.map { $0 / most } }
                 : dial(.power, "Power", macPower, words.watts) { $0 / (most + Self.wattsBesideTheChip) },
@@ -98,7 +100,7 @@ extension LoadSample {
 
     /// Who has the memory when that is short, else who keeps the processor busy. Nobody is blamed for the wrong thing.
     func culprit(of strain: Strain?, locale: Locale = .current) -> Culprit? {
-        guard strain == .memory else { return jobs.value?.first.map { Culprit(name: $0.name, project: $0.project, figure: $0.coresText(locale: locale)) } }
+        guard strain?.isOfMemory == true else { return jobs.value?.first.map { Culprit(name: $0.name, project: $0.project, figure: $0.coresText(locale: locale)) } }
         return memoryHolder.value.map { Culprit(name: $0.name, project: $0.project, figure: $0.text(locale: locale)) }
     }
 
@@ -115,7 +117,7 @@ extension MemoryHolder {
 extension Strain {
     /// The card of the page in words, for VoiceOver.
     func spoken(holder: MemoryHolder?, locale: Locale = .current) -> String {
-        guard self == .memory, let holder else { return "\(title), \(meaning)" }
+        guard isOfMemory, let holder else { return "\(title), \(meaning)" }
         return [title, "Most is used by \(holder.name)", holder.project, holder.text(locale: locale)].compactMap { $0 }.joined(separator: ", ")
     }
 }

@@ -19,7 +19,7 @@ extension [Plugin] {
                 willEnd: { engine.gate.set(.drawn, false) } // before the cards are gone from the screen
             ),
             Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, temperature and memory, and keeping it awake.") {
-                .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource(), awake: AwakeKeeper(preferences, running))
+                .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource(), awake: AwakeKeeper(preferences, running), glows: { preferences.glowsForLoad })
             },
             Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much of their limits Claude, Codex and Antigravity have used.") { .limits() },
             Plugin(id: "envai", name: "envai", symbol: "shield.lefthalf.filled", color: Palette.yellow, summary: "What envai keeps away from your agents.") {

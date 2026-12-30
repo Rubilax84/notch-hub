@@ -282,6 +282,7 @@ struct StripLayoutTests {
         #expect(layout(hole, attention: Attention(id: UUID(), title: "a", announcement: "a")).stripHeight == height)
         #expect(layout(hole, .init(id: "a", title: "a", state: "Failed", color: .red)).stripHeight == 20, "the words are below it already")
         #expect(layout(.capsule(below: CGPoint(x: 100, y: 900))).stripHeight == 0, "nothing hides the edge of a capsule")
+        #expect(SurfaceLayout(surface: hole, signal: HubSignal(title: "Hub", glow: .yellow)).stripHeight == 4, "a glow has an edge too")
     }
 }
 
@@ -709,6 +710,32 @@ struct NotchShellTests {
         world.reducesMotion = true
         shell.show(telling(waits, Happening("d2", .news, .green)))
         #expect(edges() == [nil, nil], "nor the edge in place of a breath")
+    }
+
+    @Test func aGlowIsThereWithoutABreathAndGivesWayToWhatLasts() {
+        let world = World([inner, outer], pointer: onInner), shell = shell(world), waits = Happening("w", .waiting, .orange)
+        defer { end(shell) }
+        func glow(_ color: Color?, _ happenings: Happening...) { shell.show(HubSignal(title: "Hub", glance: HubSignal.busy(.ongoing).glance, happenings: happenings, glow: color)) }
+        func edges() -> Set<Color?> { Set(shell.surfaces.values.map(\.model.edge)) }
+        glow(.yellow)
+        #expect(lit(shell) == [] && glowing(shell) == [1, 2] && edges() == [.yellow])
+        glow(.red)
+        #expect(lit(shell) == [] && glowing(shell) == [1, 2] && edges() == [.red])
+        glow(.red, waits)
+        #expect(lit(shell) == [1, 2])
+        shell.surfaces.values.forEach { $0.light.end() }
+        shell.arrange()
+        #expect(edges() == [.orange], "who waits for the user goes before it")
+        glow(.red)
+        #expect(edges() == [.red])
+        shell.lightsUp = false
+        #expect(glowing(shell) == [] && edges() == [nil])
+        shell.lightsUp = true
+        shell.surfaces[1]?.handle(.clicked)
+        #expect(glowing(shell) == [], "nothing over an open hub")
+        shell.surfaces[1]?.handle(.dismissed)
+        glow(nil)
+        #expect(glowing(shell) == [] && edges() == [nil])
     }
 
     @Test func aLightForNewsEndsToo() {

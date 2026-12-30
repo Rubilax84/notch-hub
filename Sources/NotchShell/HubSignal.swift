@@ -10,18 +10,24 @@ public struct HubSignal: Equatable, Sendable {
     public var glance: Glance?
     /// All that has come to be so, also what does not stand beside the camera.
     public var happenings: [Happening]
+    /// A calm light around the closed surface for how something is, not for something that has happened: it never breathes, and anything that
+    /// lasts goes before it.
+    public var glow: Color?
     /// Set while something cannot wait: the hub opens for it by itself, on one display.
     public var attention: Attention?
 
-    public init(title: String, glance: Glance? = nil, happenings: [Happening] = [], attention: Attention? = nil) {
+    public init(title: String, glance: Glance? = nil, happenings: [Happening] = [], glow: Color? = nil, attention: Attention? = nil) {
         self.title = title
         self.glance = glance
         self.happenings = happenings
+        self.glow = glow
         self.attention = attention
     }
 
-    /// The most important thing that lasts: the closed surface has an edge in its colour.
+    /// The most important thing that lasts.
     var lasting: Happening? { happenings.filter(\.weight.lasts).foremost }
+    /// The closed surface has an edge and a calm light in this colour.
+    var edge: Color? { lasting?.color ?? glow }
     /// The closed surface in words, for VoiceOver.
     var label: String { attention?.announcement ?? glance?.spoken ?? title }
     /// What the closed surface says in words now. A dot says none.

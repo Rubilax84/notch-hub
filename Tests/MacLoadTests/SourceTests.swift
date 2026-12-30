@@ -304,7 +304,7 @@ struct MacStrainSourceTests {
 
     @Test func theSystemsWordsAreUnderstood() {
         #expect([ProcessInfo.ThermalState.nominal, .fair, .serious, .critical].map(StrainSigns.Heat.init) == [.nominal, .fair, .serious, .serious])
-        #expect([nil, 1, 2, 4].map(MacStrainSource.System.isMemoryShort) == [false, false, true, true])
+        #expect([nil, 1, 2, 4].map(MemoryPressure.init(level:)) == [.normal, .normal, .short, .critical])
         let signs = MacStrainSource.System.ofThisMac.signs()
         #expect(signs.load > 0 && signs.load < 100)
         withExtendedLifetime(MacStrainSource.System.ofThisMac.notices {}) {}

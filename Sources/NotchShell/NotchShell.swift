@@ -73,7 +73,7 @@ public final class NotchShell<Content: View> {
     /// What the surfaces are told: with no light, nothing of what it would be for.
     private var shown: HubSignal {
         var shown = signal
-        if !lightsUp { shown.happenings = [] }
+        if !lightsUp { (shown.happenings, shown.glow) = ([], nil) }
         return shown
     }
 

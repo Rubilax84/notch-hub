@@ -102,21 +102,26 @@ public struct Temperature: Equatable, Sendable {
 
     public var celsius: Double
     public var place: Place
+    /// macOS holds the Mac back to cool it, at whatever temperature.
+    public var slowsDown: Bool
 
-    public init(celsius: Double, place: Place) {
+    public init(celsius: Double, place: Place, slowsDown: Bool = false) {
         self.celsius = celsius
         self.place = place
+        self.slowsDown = slowsDown
     }
 }
 
-/// In bytes.
+/// In bytes, and how macOS copes.
 public struct Memory: Equatable, Sendable {
     public var used: UInt64
     public var total: UInt64
+    public var pressure: MemoryPressure
 
-    public init(used: UInt64, total: UInt64) {
+    public init(used: UInt64, total: UInt64, pressure: MemoryPressure = .normal) {
         self.used = used
         self.total = total
+        self.pressure = pressure
     }
 }
 

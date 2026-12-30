@@ -10,21 +10,24 @@ final class LoadStore {
     @ObservationIgnored private let source: any LoadSource
     @ObservationIgnored private let uses: any UseSource
     @ObservationIgnored private let now: () -> LastMinute.Instant
+    @ObservationIgnored private let onUse: (Double) -> Void
     /// The hub can be open on several displays at once.
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private var sampling: Task<Void, Never>?
 
-    init(_ source: some LoadSource, uses: some UseSource, now: @escaping () -> LastMinute.Instant = { .now }) {
+    /// `onUse` is told how busy the processor is, each time that is known.
+    init(_ source: some LoadSource, uses: some UseSource, now: @escaping () -> LastMinute.Instant = { .now }, onUse: @escaping (Double) -> Void = { _ in }) {
         self.source = source
         self.uses = uses
         self.now = now
+        self.onUse = onUse
     }
 
     /// Until it is cancelled. While somebody looks the measured figures count, so that all on the page changes at one moment.
     func follow() async {
         async let first: Void = measureOnce()
         for await use in uses.uses() where viewers == 0 || lastMinute.isLate(at: now()) {
-            lastMinute.add(use, at: now())
+            add(use)
             if viewers == 0 { sample?.processor = .known(use) }
         }
         await first
@@ -56,7 +59,12 @@ final class LoadStore {
         guard viewers > 0 else { return }
         show(sample)
         guard let use = sample.processor.value else { return }
+        add(use)
+    }
+
+    private func add(_ use: Double) {
         lastMinute.add(use, at: now())
+        onUse(use)
     }
 
     private func show(_ latest: LoadSample) { sample = sample.map(latest.filled) ?? latest }

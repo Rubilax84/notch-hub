@@ -17,7 +17,7 @@ private final class Fake {
         set { tiles = newValue ? [] : [.plain("tile")] }
     }
     var hasClosed = false
-    var happenings: [Happening] = [], opensNotes = false, hasPage = true
+    var happenings: [Happening] = [], opensNotes = false, hasPage = true, glow: Color?
     private(set) var asked: [String] = []
     private(set) var shown = 0, seen = 0, runs = 0, opened = 0
 
@@ -25,7 +25,7 @@ private final class Fake {
         let closed = ClosedTiles(areThere: { self.hasClosed }, show: { self.shown += 1 })
         return HubModule(
             id: .init(id), name: id.capitalized, changes: changes, run: { self.runs += 1 }, glance: { self.glance },
-            happenings: { self.happenings }, openNote: { self.asked.append($0); return self.opensNotes },
+            happenings: { self.happenings }, glow: { self.glow }, openNote: { self.asked.append($0); return self.opensNotes },
             section: hasPage ? ModuleSection(tiles: { self.tiles }, seen: { self.seen += 1 }, closed: closed) { _ in Text("Page of \(id)") } : ModuleSection(tiles: { self.tiles }, closed: closed),
             attention: ModuleAttention(current: { self.attention }) { _ in Text(id) }, opened: { self.opened += 1 }
         )
@@ -308,6 +308,17 @@ struct HubWordsTests {
         first.set { $0.happenings = [Happening("a", .news, .green)] }
         second.set { $0.happenings = [Happening("a", time: .began(1), .waiting, .orange)] }
         #expect(heard == [[], [Happening("first a", .news, .green)], [Happening("first a", .news, .green), Happening("second a", time: .began(1), .waiting, .orange)]], "two may call something the same")
+    }
+
+    @Test func theShellHearsOfTheFirstGlow() {
+        let hub = hub()
+        var heard: [Color?] = []
+        hub.start { heard.append($0.glow) }
+        second.set { $0.glow = .yellow }
+        first.set { $0.glow = .red }
+        first.set { $0.glow = nil }
+        second.set { $0.glow = nil }
+        #expect(heard == [nil, .yellow, .red, .yellow, nil])
     }
 }
 

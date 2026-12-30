@@ -42,7 +42,7 @@ private struct StrainNote: View {
     let holder: MemoryHolder?
 
     var body: some View {
-        let holder = strain == .memory ? holder : nil
+        let holder = strain.isOfMemory ? holder : nil
         HStack(spacing: 11) {
             Badge(strain.symbol, strain.colors, size: 34)
             VStack(alignment: .leading, spacing: 2) {
@@ -79,9 +79,9 @@ private struct DialRow: View {
             ForEach(dials) { dial in
                 VStack(spacing: 5) {
                     ZStack {
-                        Ring(dial.share, dial.kind.colors, width: 7)
+                        Ring(dial.share, dial.colors, width: 7, halo: dial.level.ring?.first)
                         VStack(spacing: 1) {
-                            Image(systemName: dial.kind.symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(dial.kind.colors[0])
+                            Image(systemName: dial.kind.symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(dial.colors[0])
                             Text(dial.line.text)
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
                                 .figure()

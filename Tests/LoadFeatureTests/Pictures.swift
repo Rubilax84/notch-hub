@@ -37,7 +37,7 @@ struct LoadPictures {
         HubModule(id: .init("beside"), name: "Beside", changes: ModuleChanges(), run: {}, section: ModuleSection(tiles: { [ModuleTile(id: "a", width: .half, tint: .warning) { _ in Color.clear }] }))
     }
 
-    @Test(arguments: ["calm", "awaited", "choking", "hot", "choking-closed", "page", "awaited-page", "choking-page", "hot-page", "low", "low-half", "low-page", "low-long-page", "low-unknown-page", "hottest-page", "public-only", "public-only-page", "nothing", "nothing-page"] + Array(awake.keys).sorted())
+    @Test(arguments: ["calm", "awaited", "choking", "hot", "choking-closed", "page", "awaited-page", "choking-page", "hot-page", "low", "low-half", "low-page", "low-long-page", "low-unknown-page", "hottest-page", "full-page", "full-half", "steps-page", "public-only", "public-only-page", "nothing", "nothing-page"] + Array(awake.keys).sorted())
     func section(kind: String) async throws {
         let wish = Self.awake[kind], bench = Bench(work: FakeWork(wish.map(\.isAtWork) ?? false, words: Self.agents)), middle = CGPoint(x: inner.frame.midX, y: inner.frame.midY), inner = inner
         if let wish { bench.choice = wish.choice } // before the module is made
@@ -47,9 +47,9 @@ struct LoadPictures {
         shell.arrange()
         defer { shell.surfaces.values.forEach { $0.remove() } }
         while bench.strain.told.listening == 0 { try await Task.sleep(for: .milliseconds(5)) }
-        let isChoking = kind.hasPrefix("choking") || kind.hasPrefix("hot-") || kind == "hot" || kind.hasPrefix("low")
+        let isChoking = kind.hasPrefix("choking") || kind.hasPrefix("hot-") || kind == "hot" || kind.hasPrefix("low") || kind.hasPrefix("full")
         if isChoking {
-            bench.strain.told.say(kind.hasPrefix("hot") ? StrainSigns(heat: .serious) : kind.hasPrefix("low") ? StrainSigns(isMemoryShort: true) : StrainSigns(load: 4))
+            bench.strain.told.say(kind.hasPrefix("hot") ? StrainSigns(heat: .serious) : kind.hasPrefix("full") ? StrainSigns(memory: .critical) : kind.hasPrefix("low") ? StrainSigns(memory: .short) : StrainSigns(load: 4))
             while bench.waits.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
             bench.pass(20)
             bench.wake()
@@ -62,6 +62,8 @@ struct LoadPictures {
                 sample.temperature = .known(Temperature(celsius: 82, place: .hottestSensor))
                 sample.fans = .known([Fan(turns: 2501, most: 6550), Fan(turns: 2480, most: 6550)])
             }
+            if kind.hasPrefix("full") { sample.memory = .known(Memory(used: 31 << 30, total: 32 << 30, pressure: .critical)) }
+            if kind.hasPrefix("steps") { (sample.temperature, sample.memory) = (.known(Temperature(celsius: 98, place: .processor)), .known(Memory(used: 26 << 30, total: 32 << 30, pressure: .short))) }
             if kind.hasPrefix("low-long") { sample.memoryHolder = .known(MemoryHolder(name: "An app with quite a long name of its own", project: "layer-with-a-long-name", bytes: 12 << 30)) }
             if kind.hasPrefix("low-unknown") { sample.memoryHolder = .missing }
             for second in 0..<(kind.hasPrefix("awaited") ? 0 : 55) {

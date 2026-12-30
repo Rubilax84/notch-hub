@@ -52,6 +52,11 @@ private struct GeneralPane: View {
                         Text("Light Up When Something Happens")
                         Text("A glow stays while something waits for you or has failed.")
                     }
+                    Toggle(isOn: $preferences.glowsForLoad) {
+                        Text("Glow While the Mac Works Hard")
+                        Text("Yellow after 20 seconds at 70% or with little memory left, red at its limit.")
+                    }
+                    .disabled(!preferences.lightsUp)
                 }
                 if let updates { UpdateSection(updates: updates) }
             }

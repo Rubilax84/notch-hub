@@ -47,7 +47,7 @@ struct StrainStoreTests {
         bench.pass(10)
         bench.strain.told.say(StrainSigns())
         bench.pass(1)
-        bench.strain.told.say(StrainSigns(isMemoryShort: true))
+        bench.strain.told.say(StrainSigns(memory: .short))
         #expect(await eventually { bench.waits.last == .seconds(20) && bench.waits.count == 2 })
         bench.pass(9)
         bench.wake()
@@ -207,7 +207,7 @@ struct LoadModuleTests {
         #expect(ModuleContract.breaches(of: bench.module).isEmpty)
         let run = Task { [module = bench.module] in await module.run() }
         #expect(await eventually { bench.strain.told.listening == 1 })
-        for (signs, strain) in [(StrainSigns(load: 4), Strain.work), (StrainSigns(isMemoryShort: true), .memory), (StrainSigns(heat: .serious), .heat)] {
+        for (signs, strain) in [(StrainSigns(load: 4), Strain.work), (StrainSigns(memory: .short), .memory), (StrainSigns(heat: .serious), .heat)] {
             bench.strain.told.say(signs)
             if bench.strainStore.shown == nil {
                 #expect(await eventually { !bench.waits.isEmpty })
@@ -224,7 +224,7 @@ struct LoadModuleTests {
 
     @Test func endsWhenCancelledWhileItWaits() async {
         let bench = Bench()
-        #expect(await ModuleContract.endsWhenCancelled(.load(from: FakeLoad(), uses: FakeUse(), strains: FakeStrain(), awake: bench.awake)))
+        #expect(await ModuleContract.endsWhenCancelled(.load(from: FakeLoad(), uses: FakeUse(), strains: FakeStrain(), awake: bench.awake, glows: { true })))
         let run = Task { [module = bench.module] in await module.run() }
         #expect(await eventually { bench.strain.told.listening == 1 })
         bench.strain.told.say(StrainSigns(load: 4))
@@ -243,10 +243,10 @@ struct LoadModuleTests {
             #expect(glance.text == nil && glance.label == strain.title && glance.urgency == .warning)
             #expect(NSImage(systemSymbolName: glance.symbol, accessibilityDescription: nil) != nil, "\(strain)")
         }
-        #expect(Set(Strain.allCases.map(\.symbol)).count == 3 && Set(Strain.allCases.map(\.title)).count == 3)
-        #expect(Strain.allCases.map { "\($0.words.what), \($0.words.state)" }.sorted() == ["Mac memory, Low", "Mac, Overloaded", "Mac, Too hot"])
+        #expect(Set(Strain.allCases.map(\.symbol)).count == 3 && Set(Strain.allCases.map(\.title)).count == 4)
+        #expect(Strain.allCases.map { "\($0.words.what), \($0.words.state)" }.sorted() == ["Mac memory, Full", "Mac memory, Low", "Mac, Overloaded", "Mac, Too hot"])
         let happenings = Strain.allCases.map(Happening.init)
-        #expect(Set(happenings.map(\.what)).count == 3 && happenings.filter { $0.color == Palette.red }.map(\.weight) == [.failure] && happenings.filter { $0.color == Palette.yellow }.map(\.weight) == [.warning, .warning])
+        #expect(Set(happenings.map(\.what)).count == 4 && happenings.filter { $0.color == Palette.red }.map(\.weight) == [.failure, .failure] && happenings.filter { $0.color == Palette.yellow }.map(\.weight) == [.warning, .warning])
     }
 }
 
@@ -301,6 +301,7 @@ struct LoadWordsTests {
             == "Mac, Processor 38%, Heat 74°, Memory 21 GB, Power 16 W, swift-test, notch-hub, 2.4 cores")
         for strain in [nil, Strain.heat, .work] { #expect(LoadSample.working.culprit(of: strain, locale: locale) == Culprit(name: "swift-test", project: "notch-hub", figure: "2.4 cores")) }
         #expect(LoadSample.working.culprit(of: .memory, locale: locale) == Culprit(name: "node", project: "shop", figure: holder.text(locale: locale)))
+        #expect(LoadSample.working.culprit(of: .memoryOut, locale: locale)?.name == "node" && Strain.memoryOut.spoken(holder: holder, locale: locale).hasPrefix("The Mac is out of memory, Most is used by node"))
         #expect(LoadSample.publicOnly.culprit(of: .memory, locale: locale) == nil && LoadSample().culprit(of: nil, locale: locale) == nil, "nobody is blamed for the wrong thing")
         #expect(LoadSample.working.spoken(strain: .memory, locale: locale).hasSuffix("node, shop, \(holder.text(locale: locale))"))
         #expect(LoadSample.expected.spoken(strain: .heat, locale: locale) == Strain.heat.title)
@@ -382,9 +383,9 @@ struct LoadWordsTests {
 @MainActor
 struct LoadLookTests {
     @Test func theTileTurnsYellowAndRedWithTheReason() {
-        #expect(Strain.allCases.map(\.tint) == [.failure, .warning, .warning])
+        #expect(Strain.allCases.map(\.tint) == [.failure, .failure, .warning, .warning])
         #expect(Glance(.heat).color == Palette.rose && Glance(.memory).color == Palette.yellow)
-        #expect(Set(Strain.allCases.map(\.name)).count == 3 && Strain.allCases.allSatisfy { $0.name.contains("Mac") }, "the tile still names itself")
+        #expect(Set(Strain.allCases.map(\.name)).count == 4 && Strain.allCases.allSatisfy { $0.name.contains("Mac") }, "the tile still names itself")
     }
 
     @Test func wordsCanBeReadOnItsTiles() {
@@ -465,7 +466,7 @@ struct LoadViewTests {
         surface.handle(.clicked)
         #expect(await eventually { bench.load.told.listening == 2 })
         #expect(await eventually { AccessibleTree(panel).button("Mac") != nil })
-        bench.strain.told.say(StrainSigns(isMemoryShort: true))
+        bench.strain.told.say(StrainSigns(memory: .short))
         #expect(await eventually { bench.waits.count == 1 })
         bench.pass(20)
         bench.wake()

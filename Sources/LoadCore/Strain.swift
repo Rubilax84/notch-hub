@@ -1,6 +1,9 @@
 /// Why the Mac chokes. The most serious first.
 public enum Strain: CaseIterable, Sendable {
-    case heat, memory, work
+    case heat
+    /// There is none left.
+    case memoryOut
+    case memory, work
 }
 
 public struct StrainSigns: Equatable, Sendable {
@@ -18,24 +21,25 @@ public struct StrainSigns: Equatable, Sendable {
     static let busy = 0.5
 
     public var heat: Heat
-    public var isMemoryShort: Bool
+    public var memory: MemoryPressure
     /// How many wait for a core or have one, for each core there is. An average of the last minute.
     public var load: Double
 
-    public init(heat: Heat = .nominal, isMemoryShort: Bool = false, load: Double = 0) {
+    public init(heat: Heat = .nominal, memory: MemoryPressure = .normal, load: Double = 0) {
         self.heat = heat
-        self.isMemoryShort = isMemoryShort
+        self.memory = memory
         self.load = load
     }
 
     public var strains: Set<Strain> {
         var strains: Set<Strain> = []
         if heat == .serious { strains.insert(.heat) }
-        if isMemoryShort { strains.insert(.memory) }
+        if memory == .short { strains.insert(.memory) }
+        if memory == .critical { strains.insert(.memoryOut) }
         if load >= Self.tooMuch { strains.insert(.work) }
         return strains
     }
 
     /// No notice comes when the load changes, so it is worth another look soon while this is so.
-    public var suggestWork: Bool { heat > .nominal || isMemoryShort || load >= Self.busy }
+    public var suggestWork: Bool { heat > .nominal || memory > .normal || load >= Self.busy }
 }

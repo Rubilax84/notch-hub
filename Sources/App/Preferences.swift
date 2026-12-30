@@ -9,8 +9,8 @@ import Observation
 @MainActor @Observable
 final class Preferences {
     private enum Key {
-        static let answers = "answersFromNotch", background = "showsBackgroundSessions", idle = "showsIdleSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff", servers = "servers", putAway = "putAway", told = "told", finished = "finishedTurns", awake = "keepAwake", light = "lightsUp"
-        static let all = [answers, background, idle, capsule, off, offersOff, servers, putAway, awake, light]
+        static let answers = "answersFromNotch", background = "showsBackgroundSessions", idle = "showsIdleSessions", capsule = "capsule", off = "pluginsOff", offersOff = "offersOff", servers = "servers", putAway = "putAway", told = "told", finished = "finishedTurns", awake = "keepAwake", light = "lightsUp", loadGlow = "glowsForLoad"
+        static let all = [answers, background, idle, capsule, off, offersOff, servers, putAway, awake, light, loadGlow]
     }
 
     var answers: Bool { didSet { defaults.set(answers, forKey: Key.answers) } }
@@ -18,6 +18,7 @@ final class Preferences {
     var showsIdle: Bool { didSet { defaults.set(showsIdle, forKey: Key.idle) } }
     var capsule: CapsuleRule { didSet { defaults.set(capsule.rawValue, forKey: Key.capsule) } }
     var lightsUp: Bool { didSet { defaults.set(lightsUp, forKey: Key.light) } }
+    var glowsForLoad: Bool { didSet { defaults.set(glowsForLoad, forKey: Key.loadGlow) } }
     var keepAwake: AwakeChoice { didSet { defaults.set(keepAwake.rawValue, forKey: Key.awake) } }
     /// Those that are off, so that a new plugin is on. One that this version does not know keeps its place for another that does.
     var pluginsOff: Set<String> { didSet { defaults.set(pluginsOff.sorted(), forKey: Key.off) } }
@@ -42,6 +43,7 @@ final class Preferences {
         showsIdle = defaults.object(forKey: Key.idle) as? Bool ?? false
         capsule = (defaults.object(forKey: Key.capsule) as? String).flatMap(CapsuleRule.init) ?? .whenBusy
         lightsUp = defaults.object(forKey: Key.light) as? Bool ?? true
+        glowsForLoad = defaults.object(forKey: Key.loadGlow) as? Bool ?? true
         keepAwake = (defaults.object(forKey: Key.awake) as? String).flatMap(AwakeChoice.init) ?? .off
         offersOff = Set(defaults.object(forKey: Key.offersOff) as? [String] ?? [])
         servers = defaults.data(forKey: Key.servers).flatMap { try? JSONDecoder().decode([Server].self, from: $0) } ?? []

@@ -108,7 +108,7 @@ public final class ModuleHub {
 
         hasClosed = modules.contains { $0.section?.closed?.areThere() == true }
 
-        let next = HubSignal(title: Self.name, glance: glance(voices), happenings: modules.flatMap(\.ownHappenings), attention: front.flatMap { voices[$0].attention })
+        let next = HubSignal(title: Self.name, glance: glance(voices), happenings: modules.flatMap(\.ownHappenings), glow: modules.lazy.compactMap { $0.glow() }.first, attention: front.flatMap { voices[$0].attention })
         guard next != signal else { return }
         signal = next
         onSignal(next)

@@ -45,14 +45,15 @@ struct StrainSignsTests {
     @Test func aStrainIsWhatSlowsTheMacDown() {
         #expect(StrainSigns().strains.isEmpty && StrainSigns(heat: .fair).strains.isEmpty && StrainSigns(load: 2.49).strains.isEmpty)
         #expect(StrainSigns(heat: .serious).strains == [.heat])
-        #expect(StrainSigns(isMemoryShort: true).strains == [.memory])
+        #expect(StrainSigns(memory: .short).strains == [.memory])
+        #expect(StrainSigns(memory: .critical).strains == [.memoryOut])
         #expect(StrainSigns(load: 2.5).strains == [.work])
-        #expect(StrainSigns(heat: .serious, isMemoryShort: true, load: 9).strains == [.heat, .memory, .work])
+        #expect(StrainSigns(heat: .serious, memory: .short, load: 9).strains == [.heat, .memory, .work])
     }
 
     @Test func workIsSuspectedLongBeforeItIsTooMuch() {
         #expect(!StrainSigns().suggestWork && !StrainSigns(load: 0.49).suggestWork)
-        #expect(StrainSigns(load: 0.5).suggestWork && StrainSigns(heat: .fair).suggestWork && StrainSigns(isMemoryShort: true).suggestWork)
+        #expect(StrainSigns(load: 0.5).suggestWork && StrainSigns(heat: .fair).suggestWork && StrainSigns(memory: .short).suggestWork && StrainSigns(memory: .critical).suggestWork)
     }
 }
 

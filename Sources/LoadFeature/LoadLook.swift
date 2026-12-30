@@ -19,7 +19,7 @@ extension Dial.Kind {
     var colors: [Color] {
         switch self {
         case .processor: [Palette.cyan, Palette.blue]
-        case .heat: [Palette.yellow, Palette.orange]
+        case .heat: [Palette.mint, Palette.sky] // cool: yellow and orange say that it is not
         case .memory: [Palette.purple, Palette.pink]
         case .power: [Palette.green, Palette.mint]
         case .cores(let place): place == 0 ? [Palette.sky, Palette.purple] : [Palette.mint, Palette.cyan]
@@ -27,6 +27,11 @@ extension Dial.Kind {
         case .fan: [Palette.sky, Palette.cyan]
         }
     }
+}
+
+extension Dial {
+    /// Its own while all is as usual.
+    var colors: [Color] { level.ring ?? kind.colors }
 }
 
 extension Job {

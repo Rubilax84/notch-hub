@@ -41,7 +41,7 @@ final class SurfaceModel {
     var edge: Color? {
         switch light {
         case _ where mode.isOpen: nil
-        case .none: signal.lasting?.color
+        case .none: signal.edge
         case .breathing: nil
         case .still(let color): color
         }

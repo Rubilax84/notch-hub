@@ -22,6 +22,6 @@ struct MemoryMeter: Instrument {
         guard result == KERN_SUCCESS, let total = Sysctl.number("hw.memsize") else { return nil }
         let apps = UInt64(pages.internal_page_count) - min(UInt64(pages.purgeable_count), UInt64(pages.internal_page_count))
         let used = apps + UInt64(pages.wire_count) + UInt64(pages.compressor_page_count)
-        return Memory(used: used * UInt64(getpagesize()), total: UInt64(total))
+        return Memory(used: used * UInt64(getpagesize()), total: UInt64(total), pressure: .ofThisMac())
     }
 }

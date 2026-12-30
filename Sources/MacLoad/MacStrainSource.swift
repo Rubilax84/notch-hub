@@ -58,13 +58,10 @@ public struct MacStrainSource: StrainSource {
 extension MacStrainSource.System {
     static let ofThisMac = Self(
         signs: {
-            StrainSigns(heat: .init(ProcessInfo.processInfo.thermalState), isMemoryShort: isMemoryShort(level: Sysctl.number("kern.memorystatus_vm_pressure_level")), load: load())
+            StrainSigns(heat: .init(ProcessInfo.processInfo.thermalState), memory: .ofThisMac(), load: load())
         },
         notices: { SystemNotices(onNotice: $0) }
     )
-
-    /// The levels are those of the notice: 1 is normal, 2 a warning, 4 critical.
-    static func isMemoryShort(level: Int?) -> Bool { (level ?? 1) >= 2 }
 
     private static func load() -> Double {
         var load = 0.0

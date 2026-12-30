@@ -23,6 +23,8 @@ public struct HubModule: Identifiable {
     let glance: () -> Glance?
     /// All that has come to be so and was neither seen nor put away. The hub decides what of it is new, and has the edge of the notch light up once.
     let happenings: () -> [Happening]
+    /// A calm light around the closed notch, for how something is and not for what has happened. Of several modules the first has it.
+    let glow: () -> Color?
     /// Somebody has clicked on the words of the note or the progress with this id. Opens that very thing, as a click in the hub does, and tells whether
     /// it did. If not, the hub opens with the module's page. It never answers or allows anything.
     let openNote: (_ id: String) -> Bool
@@ -35,7 +37,7 @@ public struct HubModule: Identifiable {
 
     public init(
         id: ID, name: String, changes: ModuleChanges, run: @escaping () async -> Void,
-        glance: @escaping () -> Glance? = { nil }, happenings: @escaping () -> [Happening] = { [] }, openNote: @escaping (_ id: String) -> Bool = { _ in false }, section: ModuleSection? = nil, attention: ModuleAttention? = nil,
+        glance: @escaping () -> Glance? = { nil }, happenings: @escaping () -> [Happening] = { [] }, glow: @escaping () -> Color? = { nil }, openNote: @escaping (_ id: String) -> Bool = { _ in false }, section: ModuleSection? = nil, attention: ModuleAttention? = nil,
         opened: @escaping () -> Void = {}, lack: @escaping () -> String? = { nil }
     ) {
         self.id = id
@@ -44,6 +46,7 @@ public struct HubModule: Identifiable {
         self.run = run
         self.glance = glance
         self.happenings = happenings
+        self.glow = glow
         self.openNote = openNote
         self.section = section
         self.attention = attention
