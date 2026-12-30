@@ -17,8 +17,8 @@ struct SSHCommandTests {
     @Test func saysAllThatIsAgreed() {
         #expect(SSHCommand(RemoteHost("dev@dev-vm")!, .bridge).arguments == [
             "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2",
-            "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none",
-            "-o", "SessionType=default", "-o", "StdinNull=no", "-o", "ForkAfterAuthentication=no", "-o", "LogLevel=INFO",
+            "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "GSSAPIDelegateCredentials=no", "-o", "ForwardX11=no", "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none",
+            "-o", "SessionType=default", "-o", "StdinNull=no", "-o", "ForkAfterAuthentication=no", "-o", "UpdateHostKeys=no", "-o", "LogLevel=INFO",
             "-o", "ControlMaster=no",
             "--", "dev@dev-vm", RemoteCommand.bridge.text,
         ])
@@ -41,7 +41,7 @@ struct SSHCommandTests {
         #expect(missing.0 == "\nnotch-hub:helper=\n" && [.ended(code: 126), .ended(code: 127)].contains(missing.1), "both are read as: it is not there")
         try Data("#!/bin/sh\n[ \"$1\" = version ] && { read line; echo 7$line; exit; }\nread line; echo \"$* $line\"\n".utf8).write(to: place.appending(path: "notch-remote"))
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: place.appending(path: "notch-remote").path)
-        #expect(try await said() == ("\nnotch-hub:helper=7\nbridge 3 input\n", .ended(code: 0)))
+        #expect(try await said() == ("\nnotch-hub:helper=7\nbridge 4 input\n", .ended(code: 0)))
     }
 
     @Test func aConnectionOfItsOwnLeavesThatOfTheUserAlone() {
@@ -61,7 +61,7 @@ struct SSHCommandTests {
         process.waitForEnd()
         #expect(process.terminationStatus == 0)
         for line in ["host dev-vm", "user dev", "batchmode yes", "connecttimeout 15", "serveraliveinterval 15", "serveralivecountmax 2", "clearallforwardings yes",
-                     "forwardagent no", "forwardx11 no", "permitlocalcommand no", "requesttty false", "controlmaster false", "sessiontype default", "stdinnull no", "forkafterauthentication no", "loglevel INFO"] {
+                     "forwardagent no", "forwardx11 no", "permitlocalcommand no", "requesttty false", "controlmaster false", "sessiontype default", "stdinnull no", "forkafterauthentication no", "loglevel INFO", "updatehostkeys false", "gssapidelegatecredentials no"] {
             #expect(said.contains(line), "\(line)")
         }
     }
@@ -125,6 +125,20 @@ struct ProgramLineTests {
     }
 
     /// Somebody else may have been given the other end. When the program is over, so is the line.
+    /// A server can have `ssh` pass on as much as the line carries.
+    @Test func whoComplainsWithoutEndIsLeft() async throws {
+        let line = try line("exec yes complaint >&2"), began = ContinuousClock.now
+        #expect(await readAll(line) == "")
+        _ = await line.ending()
+        #expect(ContinuousClock.now - began < .seconds(20))
+    }
+
+    @Test func manyComplaintsAreNoReason() async throws {
+        let line = try line("head -c 3000000 /dev/zero >&2; echo here; exec sleep 40")
+        #expect(await line.read() == Data("here\n".utf8))
+        line.end()
+    }
+
     @Test func aChildThatStaysDoesNotKeepItOpen() async throws {
         let line = try line("sleep 40 & echo said; exit 0"), start = ContinuousClock.now
         #expect(await readAll(line) == "said\n")

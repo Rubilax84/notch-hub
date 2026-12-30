@@ -80,6 +80,7 @@ struct RequestPayloadTests {
 
     /// The label that has another agent's rules read it is taken for those agents alone that a helper names.
     @Test func tellsWhichAgentAsks() {
+        #expect(read("NOTCH_LINKS=a\u{1F}/b\u{1E}\0\0{}") == Envelope(body: Data("{}".utf8), labels: ["NOTCH_LINKS": "a\u{1F}/b\u{1E}"]))
         #expect(read("NOTCH_PATIENCE=670\0CLAUDE_CODE_ENTRYPOINT=cli\0\0{}")
             == Envelope(body: Data("{}".utf8), labels: ["NOTCH_PATIENCE": "670", "CLAUDE_CODE_ENTRYPOINT": "cli"]))
         #expect(read("NOTCH_AGENT=codex\0\0{}") == Envelope(body: Data("{}".utf8), labels: ["NOTCH_AGENT": "codex"]))
@@ -186,7 +187,7 @@ struct HeldSessionListTests {
 
 /// The command as a server runs it, with a program that says as much as an earlier helper or a later one.
 struct BridgeCommandTests {
-    @Test(arguments: [(nil, "", "1"), ("2", "2", "1"), ("3", "3", "2"), ("4", "4", "3"), ("12", "12", "3"), ("junk", "junk", "1"), ("-3", "-3", "1")] as [(String?, String, String)])
+    @Test(arguments: [(nil, "", "1"), ("2", "2", "1"), ("3", "3", "2"), ("4", "4", "3"), ("5", "5", "4"), ("12", "12", "4"), ("junk", "junk", "1"), ("-3", "-3", "1")] as [(String?, String, String)])
     func eachHelperIsStartedWithTheMessagesItKnows(number: String?, told: String, messages: String) throws {
         let home = try ScratchHome()
         let version = number.map { "echo '\($0)'" } ?? "exit 2" // the first one did not know the word

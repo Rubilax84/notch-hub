@@ -18,7 +18,7 @@ public actor RequestBroker {
         var expiry: Task<Void, Never>
     }
 
-    /// In the order of arrival. Which one is in front: `inOrderOfShowing`.
+    /// In the order in which they get to the front: `place`. Which one is there now: `inOrderOfShowing`.
     private var open: [Entry] = []
     private var sessions: [AgentSource: [Session]] = [:]
     private var watchers: [Int: AsyncStream<[RequestCard]>.Continuation] = [:]
@@ -44,7 +44,7 @@ public actor RequestBroker {
         sleep = { try await clock.sleep(until: $0, tolerance: Self.tolerance) }
     }
 
-    /// Every element is the whole list, in the order of arrival.
+    /// Every element is the whole list, in the order in which they get to the front.
     public func snapshots() -> AsyncStream<[RequestCard]> {
         let (stream, continuation) = AsyncStream.makeStream(of: [RequestCard].self, bufferingPolicy: .bufferingNewest(1))
         let id = nextWatcher
@@ -87,10 +87,10 @@ public actor RequestBroker {
         _ = sighting.see(sessions[incoming.request.source] ?? [])
         let kind: CardKind = incoming.obstacle.map { .notice($0) } ?? .answerable(deadline: time.deadline)
         if incoming.obstacle != nil { incoming.reply.release() }
-        open.append(Entry(
+        open.insert(Entry(
             card: RequestCard(id: incoming.id, request: incoming.request, kind: kind),
             reply: incoming.reply, origin: origin, sighting: sighting, time: time, expiry: expiry(of: incoming.id, at: time.deadline)
-        ))
+        ), at: open.map(\.card).place(for: incoming.request.source))
         publish()
     }
 

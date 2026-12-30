@@ -29,8 +29,7 @@ struct SessionFile: Decodable {
             name: (title.isEmpty ? folder.lastPathComponent : title).visibleInLine, // it stands on the card of a request too
             folder: folder,
             activity: activity,
-            // A time beyond all reason would end the app when it is put into words.
-            since: Date(timeIntervalSince1970: min(max(changedAt / 1000 + lag, 0), 1e11)),
+            since: Date(told: changedAt / 1000 + lag),
             processID: pid,
             link: link,
             isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true || temporaryFolders.contains(where: isIn),

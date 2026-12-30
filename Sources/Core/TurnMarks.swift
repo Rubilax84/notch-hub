@@ -13,16 +13,21 @@ public struct TurnMarks {
         var cause: StopCause?
         /// When this was noted, by the clock of this Mac.
         let noted: Date
+        /// Tells one server from another and names none. `nil` for this Mac, and for all that was kept before this was told.
+        var computer: String?
     }
 
     /// Nobody tells when a session is over while the app does not run.
     static let keeps: TimeInterval = 30 * 24 * 60 * 60
+    /// Of one computer: a server with many sessions does not push out those of this Mac.
     static let most = 200
     /// The end of the same turn is told by the clock of a server, less the way of the message, or as nearly as a file tells it.
     static let wobble: TimeInterval = 10
 
     private var marks: [Mark]
     private let keep: ([Mark]) -> Void
+    /// Something is to be kept that is not yet.
+    private var isNew = false
 
     /// `last` is what `keep` was given in the last run.
     public init(_ last: [Mark] = [], now: Date = .now, keep: @escaping ([Mark]) -> Void = { _ in }) {
@@ -42,8 +47,10 @@ public struct TurnMarks {
     mutating func note(_ session: Session, ended: Date, isCleared: Bool, cause: StopCause? = nil, at now: Date) {
         let id = Self.id(session)
         if let old = marks.first(where: { $0.id == id }), old.ended == ended, old.isCleared == isCleared, old.cause == cause { return }
-        let others = marks.filter { $0.id != id && Self.isRecent($0, at: now) }
-        set(others.suffix(Self.most - 1) + [Mark(id: id, ended: ended, isCleared: isCleared, cause: cause, noted: now)])
+        let computer = session.id.source.computer.map { Self.hash([$0]) }
+        var others = marks.filter { $0.id != id && Self.isRecent($0, at: now) }
+        if others.count(where: { $0.computer == computer }) >= Self.most, let oldest = others.firstIndex(where: { $0.computer == computer }) { others.remove(at: oldest) }
+        set(others + [Mark(id: id, ended: ended, isCleared: isCleared, cause: cause, noted: now, computer: computer)])
     }
 
     /// It works or waits again, so there is no result any more. What was put away is remembered: the same turn may be told again.
@@ -63,12 +70,22 @@ public struct TurnMarks {
 
     private mutating func set(_ latest: [Mark]) {
         marks = latest
-        keep(latest)
+        isNew = true
+    }
+
+    /// Once for all that a list has changed: each time it is written to the settings.
+    mutating func store() {
+        guard isNew else { return }
+        isNew = false
+        keep(marks)
     }
 
     /// With its process: a session that has ended and is taken up again shows no result of before.
     private static func id(_ session: Session) -> String {
-        let name = [session.id.source.name, session.id.source.computer ?? "", session.id.value, String(session.processID)].joined(separator: "\0")
-        return Data(SHA256.hash(data: Data(name.utf8)).prefix(12)).base64EncodedString()
+        hash([session.id.source.name, session.id.source.computer ?? "", session.id.value, String(session.processID)])
+    }
+
+    private static func hash(_ words: [String]) -> String {
+        Data(SHA256.hash(data: Data(words.joined(separator: "\0").utf8)).prefix(12)).base64EncodedString()
     }
 }

@@ -3,7 +3,7 @@ import Transport
 
 extension Envelope {
     /// All that a hook on a server may say beside the request itself.
-    private static let known: Set = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT", "NOTCH_AGENT", "NOTCH_PATIENCE"]
+    private static let known: Set = ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT", "NOTCH_AGENT", "NOTCH_PATIENCE", "NOTCH_LINKS"]
     /// The one that has another agent's rules read the request, with all it may say. Left out where Claude asks.
     private static let agents = ("NOTCH_AGENT", ["codex"])
 

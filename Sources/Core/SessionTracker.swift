@@ -31,6 +31,7 @@ public struct SessionTracker {
     public init(marks: TurnMarks = TurnMarks()) { self.marks = marks }
 
     public mutating func update(_ latest: [Session], at now: Date = .now) {
+        defer { marks.store() }
         let before = Self.speakers(of: sessions), speakers = Self.speakers(of: latest)
         for (id, session) in speakers {
             switch session.activity {
@@ -56,7 +57,9 @@ public struct SessionTracker {
     private mutating func remember(_ before: [Session.ID: Session], without speakers: [Session.ID: Session]) {
         unheard = unheard.filter { speakers[$0.key] == nil }
         for (id, session) in before where speakers[id] == nil && session.activity.isWork { unheard[id] = session }
-        if unheard.count > TurnMarks.most { unheard = Dictionary(uniqueKeysWithValues: unheard.sorted { $0.value.since > $1.value.since }.prefix(TurnMarks.most).map { ($0, $1) }) }
+        guard unheard.count > TurnMarks.most else { return }
+        let latest = Dictionary(grouping: unheard.values) { $0.id.source.computer }.values.flatMap { $0.sorted { $0.since > $1.since }.prefix(TurnMarks.most) }
+        unheard = Dictionary(uniqueKeysWithValues: latest.map { ($0.id, $0) })
     }
 
     /// A turn was stopped. Its end may be known already, or a list still has to tell of it.
@@ -64,6 +67,7 @@ public struct SessionTracker {
         stops.add(stop)
         guard let session = Self.speakers(of: sessions)[stop.session], session.activity == .idle else { return }
         settle(session, after: nil, at: now)
+        marks.store()
     }
 
     /// An agent has asked what to do next. It is open once its turn is over.
@@ -86,6 +90,7 @@ public struct SessionTracker {
         finished[id] = nil
         stops.forget(id)
         marks.note(session, ended: ended, isCleared: true, at: now)
+        marks.store()
     }
 
     private mutating func findAsked() {

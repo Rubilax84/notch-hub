@@ -156,7 +156,7 @@ struct WholeWayTests {
     }
 
     /// Those that were put on servers before: they know the first messages alone.
-    @Test(arguments: [("version) exit 2;;", 1), ("version) echo 2; exit;;", 1), ("version) echo 3; exit;;", 2)])
+    @Test(arguments: [("version) exit 2;;", 1), ("version) echo 2; exit;;", 1), ("version) echo 3; exit;;", 2), ("version) echo 4; exit;;", 3)])
     func anEarlierHelperGoesOnWorkingForClaude(version: String, messages: Int) async throws {
         try put("case \"$1\" in \(version) esac; [ \"$1\" != bridge ] || [ \"$2\" = \(messages) ] || exit 3")
         let states = Mutex<[RemoteState]>([]), held = Mutex(0), server = try server { state in states.withLock { $0.append(state) } }

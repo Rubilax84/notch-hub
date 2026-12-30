@@ -3,9 +3,9 @@
 public struct RemoteCommand: Sendable {
     /// The helper, for as long as the connection holds, behind a line that says which one it is (`HelperStart`).
     /// The number at the end is that of the messages: `RemoteFrame` here, `helper/src/bridge.rs` there. A helper before the third knows only the first,
-    /// and one before the fourth not the third.
+    /// one before the fourth not the third, and one before the fifth not the fourth.
     public static let bridge = RemoteCommand("""
-        h="$HOME/.notch-hub/notch-remote"; n=$("$h" version </dev/null 2>/dev/null); v=1; [ "$n" -ge 3 ] 2>/dev/null && v=2; [ "$n" -ge 4 ] 2>/dev/null && v=3; \
+        h="$HOME/.notch-hub/notch-remote"; n=$("$h" version </dev/null 2>/dev/null); v=1; [ "$n" -ge 3 ] 2>/dev/null && v=2; [ "$n" -ge 4 ] 2>/dev/null && v=3; [ "$n" -ge 5 ] 2>/dev/null && v=4; \
         echo; printf "notch-hub:helper=%s" "$n"; echo; exec "$h" bridge "$v"
         """)
 

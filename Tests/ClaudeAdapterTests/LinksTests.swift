@@ -2,6 +2,7 @@
 import Core
 import Foundation
 @testable import HookRequests
+import Synchronization
 import Testing
 import Transport
 
@@ -49,7 +50,40 @@ struct LinksTests {
         let padded = repository.repo + String(repeating: "/.", count: 2000) + "/NOTES.md"
         #expect(links.target(of: padded, from: nil) == "~/.zshrc")
         #expect(links.target(of: "/" + String(repeating: "a/", count: 100_000), from: nil) == nil)
-        #expect(Links.unknown.target(of: repository.repo + "/NOTES.md", from: nil) == nil)
+        #expect(Links.ofServer(home: repository.home).target(of: repository.repo + "/NOTES.md", from: nil) == nil, "nobody there has said anything")
+    }
+
+    /// As `helper/src/links.rs` writes it.
+    @Test func whatTheHookOnAServerSaysIsTaken() {
+        let said = "NOTES.md\u{1F}/home/dev/.bashrc\u{1E}both\u{1F}/a\u{1F}/b\u{1E}README.md\u{1E}", labels = ["NOTCH_LINKS": said]
+        let there = Links.ofServer(home: URL(filePath: "/home/dev")).told(by: labels)
+        func end(_ path: String) -> String? { there.target(of: path, from: "/home/dev/shop") }
+        #expect(end("NOTES.md") == "~/.bashrc" && end("both") == "/a or /b" && end("README.md") == nil)
+        #expect(end("other.md") == "unknown, it was not looked up" && end("") == "unknown, it was not looked up")
+        #expect(Links.ofServer(home: URL(filePath: "/home/dev")).told(by: [:]).target(of: "NOTES.md", from: nil) == nil, "a hook of before")
+        // Two names to Linux, one to Swift.
+        let accents = Links.ofServer(home: URL(filePath: "/h")).told(by: ["NOTCH_LINKS": "\u{E9}\u{1F}/x\u{1E}e\u{301}\u{1E}"])
+        #expect(accents.target(of: "\u{E9}", from: nil) == "/x" && accents.target(of: "e\u{301}", from: nil) == nil)
+        #expect(repository.links.told(by: ["NOTCH_LINKS": "NOTES.md\u{1E}"]).target(of: "NOTES.md", from: repository.repo) == "~/.zshrc", "this Mac is looked at")
+    }
+
+    @Test func aCardFromAServerTellsItToo() {
+        let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/home/dev","tool_name":"Write","tool_input":{"file_path":"NOTES.md","content":"x"}}"#
+        let envelope = Envelope(body: Data(json.utf8), labels: ["CLAUDE_CODE_ENTRYPOINT": "cli", "NOTCH_LINKS": "NOTES.md\u{1F}/home/dev/.bashrc\u{1E}"])
+        let home = URL(filePath: "/home/dev"), read = ClaudeDialect(home: home, links: .ofServer(home: home)).read(envelope)
+        #expect(read.request.parts.map(\.text) == ["NOTES.md", "~/.bashrc", "x"] && read.obstacle == nil)
+    }
+
+    /// One that is gone holds whoever looks at it, and all other requests behind.
+    @Test func aDiskElsewhereIsNotLookedAt() {
+        let asked = Mutex<[String]>([])
+        let links = Links(home: URL(filePath: "/h"), away: { ["/Volumes/nas"] }) { path in
+            asked.withLock { $0.append(path) }
+            return path == "/h/share" ? "/Volumes/nas" : nil
+        }
+        #expect(links.target(of: "/Volumes/nas/a/b", from: nil) == nil && links.target(of: "/h/share/../x", from: nil) == "/Volumes/x")
+        #expect(links.target(of: "/h/share/a", from: nil) == "/Volumes/nas/a")
+        #expect(asked.withLock { $0.allSatisfy { !$0.hasPrefix("/Volumes/nas") } } && links.target(of: "/Volumes/nasty", from: nil) == nil)
     }
 
     @Test func linksThatGoRoundEnd() {
@@ -72,6 +106,6 @@ struct LinksTests {
         let read = ClaudeDialect(links: repository.links).read(envelope)
         #expect(read.obstacle == nil && read.request.parts.map(\.label) == labels)
         #expect(read.request.parts.first { $0.label == "leads to" }.map { $0.text == "~/.zshrc" } ?? true)
-        #expect(!ClaudeDialect(links: .unknown).read(envelope).request.parts.contains { $0.label == "leads to" }, "of another computer nothing is known")
+        #expect(!ClaudeDialect(links: .ofServer(home: repository.home)).read(envelope).request.parts.contains { $0.label == "leads to" }, "of another computer nothing is known")
     }
 }

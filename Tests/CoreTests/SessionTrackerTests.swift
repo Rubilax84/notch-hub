@@ -222,6 +222,41 @@ struct SessionTrackerTests {
         #expect(try JSONDecoder().decode([TurnMarks.Mark].self, from: JSONEncoder().encode(kept.last)) == kept.last)
     }
 
+    /// A server with any number of sessions neither pushes those of this Mac out, nor has the settings written once for each.
+    @Test func eachComputerHasRoomOfItsOwnAndAListIsKeptOnce() {
+        let kept = Kept()
+        var tracker = SessionTracker(marks: TurnMarks { kept.last = $0; kept.count += 1 })
+        func there(_ activity: Session.Activity, since: Double, count: Int = 200) -> [Session] { (0..<count).map { session("t\($0)", activity, since: since, on: "dev-vm") } }
+        let here = session("here", .idle, since: 10)
+        tracker.update([session("here", .working, since: 5)] + there(.working, since: 5), at: at(0))
+        #expect(kept.count == 0)
+        tracker.update([here] + there(.idle, since: 10), at: at(0))
+        #expect(kept.count == 1 && kept.last.count == 201)
+        var next = SessionTracker(marks: TurnMarks(kept.last, now: at(0)))
+        next.update([here], at: at(0))
+        #expect(next.finished.count == 1)
+        tracker.update([here] + there(.idle, since: 10), at: at(1))
+        #expect(kept.count == 1, "nothing is other")
+        tracker.update([here] + there(.working, since: 20), at: at(2))
+        #expect(kept.count == 2 && kept.last.count == 1)
+        tracker.update([here] + there(.idle, since: 30, count: 250), at: at(31))
+        #expect(kept.count == 3 && kept.last.count == 201 && kept.last.count { $0.computer == nil } == 1)
+    }
+
+    @Test func whatIsLostOfOneServerDoesNotPushOutAnother() {
+        var tracker = SessionTracker()
+        let other = session("o", .working, since: 5, on: "other")
+        tracker.update([other] + (0..<250).map { session("t\($0)", .working, since: 9, on: "dev-vm") }, at: at(9))
+        tracker.update([], at: at(10))
+        tracker.update([session("o", .idle, since: 20, on: "other")], at: at(30))
+        #expect(tracker.finished.count == 1)
+    }
+
+    @Test(arguments: [(-1.0, 0.0), (0, 0), (5, 5), (1000, 1000), (1060, 1060), (1061, 0), (1e300, 0), (.infinity, 0), (-.infinity, 0), (.nan, 0)])
+    func aTimeThatIsStillToComeIsNone(told: Double, seconds: Double) {
+        #expect(Date(told: told, now: Date(timeIntervalSince1970: 1000)) == Date(timeIntervalSince1970: seconds))
+    }
+
     @Test func itIsBoundedInNumberAndAge() {
         let kept = Kept(), many = (0..<250).map { "s\($0)" }
         var tracker = SessionTracker(marks: TurnMarks { kept.last = $0 })

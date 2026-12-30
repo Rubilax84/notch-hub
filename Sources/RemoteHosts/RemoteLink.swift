@@ -66,8 +66,8 @@ public final class RemoteLink: Sendable {
             guard let list = HeldSessionList(reading: frame.payload, at: clock.date()) else { return false }
             held.continuation.yield(list)
         case .stopped:
-            guard frame.payload.count <= Self.longestStop else { return false }
-            stopped.continuation.yield(frame.payload)
+            // One that is longer an earlier helper passes on from whatever process of the user there: no reason to hang up.
+            if frame.payload.count <= Self.longestStop { stopped.continuation.yield(frame.payload) }
         case .alive: break
         case .takenOver, .hello, .answer, .letGo: return false
         }

@@ -16,8 +16,8 @@ struct HeldRollout {
     /// By how many seconds this Mac is ahead of that clock.
     var lag = 0.0
 
-    /// By the clock of this Mac. A time beyond all reason would end the app when it is put into words.
-    var shownSince: Date { Date(timeIntervalSince1970: min(max(since.timeIntervalSince1970 + lag, 0), 1e11)) }
+    /// By the clock of this Mac.
+    var shownSince: Date { Date(told: since.timeIntervalSince1970 + lag) }
 }
 
 /// Which sessions there are, by the processes and what they hold: the same rules for this Mac and for a server.

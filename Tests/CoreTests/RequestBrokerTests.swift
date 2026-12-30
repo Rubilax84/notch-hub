@@ -143,6 +143,34 @@ struct RequestBrokerTests {
         #expect(first.sent == [.deny] && second.sent == [.allow])
     }
 
+    /// A server can ask in any number. It is never put before the card in front, nor before one of this Mac, and no server hides another.
+    @Test func thoseOfThisMacComeBeforeThoseOfServers() async {
+        let other = AgentSource(name: "Codex", computer: "other")
+        func admit(_ source: AgentSource, _ obstacle: NoticeReason? = nil) async -> RequestID {
+            let request = incoming(FakeReply(), obstacle: obstacle, source: source)
+            await broker.admit(request)
+            return request.id
+        }
+        let front = await admit(.server), second = await admit(.server), third = await admit(.server), here = await admit(.test)
+        #expect(await cards().map(\.id) == [front, here, second, third])
+        let hereToo = await admit(.test), there = await admit(other), thereToo = await admit(other), fourth = await admit(.server)
+        #expect(await cards().map(\.id) == [front, here, hereToo, there, second, thereToo, third, fourth])
+        await broker.leaveToAgent(front)
+        #expect(await cards().first?.id == here)
+        for id in [here, hereToo, there] { await broker.leaveToAgent(id) }
+        #expect(await cards().map(\.id) == [second, thereToo, third, fourth])
+        let late = await admit(.test)
+        #expect(await cards().map(\.id) == [second, late, thereToo, third, fourth], "the one in front stays there")
+    }
+
+    @Test func aNoticeIsNoFront() async {
+        await broker.admit(incoming(FakeReply(), obstacle: .tooLong, source: .server))
+        let first = incoming(FakeReply(), source: .server), here = incoming(FakeReply())
+        await broker.admit(first)
+        await broker.admit(here)
+        #expect(await cards().inOrderOfShowing.map(\.id).prefix(2) == [first.id, here.id])
+    }
+
     @Test func theSameConnectionTwiceIsRefused() async {
         let first = FakeReply(), second = FakeReply()
         let request = incoming(first)

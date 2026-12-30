@@ -76,7 +76,7 @@ struct RemoteRolloutReaderTests {
         #expect(since("2026-12-28T09:00:07.000Z", lag: 100.5) == nine + 107.5)
         #expect(since("2026-12-28T09:00:07.000Z", lag: 101) == nine + 107.5, "nothing has changed there")
         #expect(since("2026-12-28T09:00:08.000Z", lag: 101) == nine + 109)
-        #expect(since("2026-12-28T09:00:09.000Z", lag: -1e30) == 0 && since("2026-12-28T09:00:10.000Z", lag: 1e30) == 1e11)
+        #expect(since("2026-12-28T09:00:09.000Z", lag: -1e30) == 0 && since("2026-12-28T09:00:10.000Z", lag: 1e30) == 0)
         #expect(since("yesterday", lag: 5) == 0 && since(nil, lag: 5) == 0)
         // However far apart the clocks are: whether a turn is from before is asked by the one there.
         #expect(reader.read(HeldSessionList([terminal(7)], [held(json("t"))], lag: -5000)).sessions.map(\.activity) == [.working])

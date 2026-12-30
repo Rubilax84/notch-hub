@@ -20,7 +20,7 @@ public struct CodexDialect: HookDialect {
         self.links = links
     }
 
-    public func read(_ envelope: Envelope) -> HookRequest { CodexHookInput(envelope.body, source: source, home: home, links: links).read }
+    public func read(_ envelope: Envelope) -> HookRequest { CodexHookInput(envelope.body, source: source, home: home, links: links.told(by: envelope.labels)).read }
 }
 
 /// What Codex hands to a PermissionRequest hook, turned into a request to show. Only what it is known to tell in full can be answered.

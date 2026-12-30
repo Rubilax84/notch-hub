@@ -51,6 +51,7 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
         if let ours { _ = fcntl(ours.fileDescriptor, F_SETNOSIGPIPE, 1) }
         process.terminationHandler = { [weak self] process in self?.hasEnded(process) }
         guard (try? process.run()) != nil else { return nil }
+        complaints.whenTooMuch { [weak self] in self?.end() }
     }
 
     /// Without a word more from us it ends by itself.

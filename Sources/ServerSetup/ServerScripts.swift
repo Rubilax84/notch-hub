@@ -26,7 +26,7 @@ struct ServerScripts {
             n="$d/notch-remote.new"; was=1; laid=0; had=" "; new=" "; mute=" "; ok=0; \
             stop() { rm -f "$n"; for a in $new; do "${a}_drop"; done; if [ "$was" = 0 ]; then forget; elif [ "$laid" = 1 ]; then "$d/notch-remote" catalogue >/dev/null 2>&1; fi; rmdir "$d" 2>/dev/null; say "failed=$1"; exit 0; }; \
             read size; [ -L "$d" ] && stop folder; mkdir -p "$d" && [ -O "$d" ] && chmod 700 "$d" || stop folder; \
-            cat > "$n"; [ "$(wc -c < "$n")" -eq "$size" ] && chmod 700 "$n" || stop helper; \
+            rm -f "$n"; cat > "$n"; [ "$(wc -c < "$n")" -eq "$size" ] && chmod 700 "$n" || stop helper; \
             was=0; [ -e "$d/notch-remote" ] && was=1; \
             for a in $agents; do if here "$a"; then case "$("${a}_list")" in *"$p"*) had="$had$a "; was=1;; "") mute="$mute$a ";; esac; fi; done; \
             laid=1; "$n" catalogue || stop helper; \

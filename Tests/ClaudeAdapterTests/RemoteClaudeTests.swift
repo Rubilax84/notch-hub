@@ -74,7 +74,7 @@ struct RemoteSessionReaderTests {
         #expect(since(3_000_000, lag: 101) == 3100.5, "nothing has changed there")
         #expect(since(3_060_000, lag: 101) == 3161)
         #expect(since(3_070_000, lag: -1000) == 2070)
-        #expect([since(1, lag: -1e30), since(2, lag: 1e30), since(3, lag: -.infinity)] == [0, 1e11, 0])
+        #expect([since(1, lag: -1e30), since(2, lag: 1e30), since(3, lag: -.infinity)] == [0, 0, 0])
     }
 
     @Test func theOrderIsTheSameEachTime() {
