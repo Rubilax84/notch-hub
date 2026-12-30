@@ -32,12 +32,15 @@ struct VisibleTextTests {
         #expect("rm \(scalar)x".visible == "rm \(scalar.spelled)x" && "\(scalar)".visibleInLine == scalar.spelled)
     }
 
-    /// Each word looks back at the one before it, not at all of the text: a long one held up every other request.
-    @Test(.timeLimit(.minutes(1))) func aLongTextIsReadInItsLength() {
-        let text = String(repeating: "\u{430} ", count: 300_000), clock = ContinuousClock()
-        var shown = ""
-        let took = clock.measure { shown = text.visible }
-        #expect(took < .seconds(15) && shown.hasPrefix("⟨U+0430⟩ ⟨U+0430⟩ "))
+    /// Neither looks each word back at all of the text, nor is all of it copied for each sign: a long one held up every other request for a minute.
+    @Test func aLongTextIsReadInItsLength() {
+        let clock = ContinuousClock()
+        let words = String(repeating: "\u{430} ", count: 300_000), hidden = String(repeating: "a\u{200B}", count: 300_000)
+        for (text, read) in [(words, \String.visible), (hidden, \String.visible), (hidden, \String.prose)] {
+            var shown = ""
+            let took = clock.measure { shown = text[keyPath: read] }
+            #expect(took < .seconds(8) && shown.hasPrefix(text == words ? "⟨U+0430⟩ ⟨U+0430⟩ " : "a⟨U+200B⟩a⟨U+200B⟩"), "\(took)")
+        }
     }
 
     @Test func aFlagThatIsNoneShows() {
@@ -95,4 +98,8 @@ struct VisibleTextTests {
         #expect("А що далі".visibleInLine == "А що далі" && "А що далі".visible == "⟨U+0410⟩ що далі")
         #expect("\u{430}".visibleInLine == "⟨U+0430⟩" && "\u{430} b".visibleInLine == "⟨U+0430⟩ b" && "\u{430}/що".visibleInLine == "⟨U+0430⟩/що" && "b, \u{430} що".visibleInLine == "b, ⟨U+0430⟩ що")
     }
+}
+
+private extension String {
+    var prose: String { Prose(self).visible }
 }

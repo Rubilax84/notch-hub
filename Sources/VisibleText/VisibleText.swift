@@ -11,7 +11,7 @@ extension String {
     private func spelled(keepsLines: Bool) -> String {
         // Most text is done with here.
         guard !utf8.allSatisfy({ (0x20..<0x7F).contains($0) || keepsLines && ($0 == 0x0A || $0 == 0x09) }) else { return self }
-        var marks = MarkCount(), text = String.UnicodeScalarView()
+        var marks = MarkCount(), text = ""
         text.reserveCapacity(utf8.count)
         let scalars = Array(unicodeScalars), doubles = LetterDoubles.places(in: scalars, isName: !keepsLines)
         for (place, scalar) in scalars.enumerated() {
@@ -20,9 +20,10 @@ extension String {
             let category = scalar.properties.generalCategory
             let isSpelled = isBreak ? !keepsLines : scalar.isHidden(category) || scalar.looksPlain || doubles.contains(place) || marks.isTooMuch(category)
             marks.follow(category, isSpelled: isSpelled)
-            if isSpelled { text.append(contentsOf: scalar.spelled.unicodeScalars) } else { text.append(scalar) }
+            // Not `append(contentsOf:)` of the scalars: that copies all there is each time.
+            if isSpelled { text += scalar.spelled } else { text.unicodeScalars.append(scalar) }
         }
-        return String(text)
+        return text
     }
 }
 

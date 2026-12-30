@@ -28,7 +28,7 @@ public struct Prose {
     }
 
     private func spelled(keepsLines: Bool) -> String {
-        var marks = MarkCount(), shown = String.UnicodeScalarView()
+        var marks = MarkCount(), shown = ""
         shown.reserveCapacity(text.utf8.count)
         for (place, scalar) in scalars.enumerated() {
             // An emoji is a sign with no room for marks, whatever it is made of.
@@ -36,9 +36,9 @@ public struct Prose {
             let isBreak = scalar == "\n" || scalar == "\t"
             let isSpelled = isBreak ? !keepsLines : isHidden(place) || marks.isTooMuch(category)
             marks.follow(category, isSpelled: isSpelled)
-            if isSpelled { shown.append(contentsOf: scalar.spelled.unicodeScalars) } else { shown.append(scalar) }
+            if isSpelled { shown += scalar.spelled } else { shown.unicodeScalars.append(scalar) }
         }
-        return String(shown)
+        return shown
     }
 
     private func isHidden(_ place: Int) -> Bool {
