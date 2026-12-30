@@ -91,6 +91,16 @@ struct QuestionAtTheEndTests {
         #expect(ClearResultsButton.results(in: [row("a"), done]).map(\.session.name) == ["d"])
     }
 
+    /// Its words end long before the cross. Whoever draws the cross has the whole tile fade before it, and not each line at its own end.
+    @Test func theCrossCutsNothingOfTheWords() throws {
+        func drawn(besideCross: Bool) throws -> Data {
+            let renderer = ImageRenderer(content: QuestionTile(row: row("Gallery"), step: step("Gallery")) {}.frame(width: 436).environment(\.yieldsTrailingEdge, besideCross))
+            let image = try #require(renderer.nsImage)
+            return try #require(image.tiffRepresentation)
+        }
+        #expect(try drawn(besideCross: true) == drawn(besideCross: false))
+    }
+
     @Test func theTileLeadsToTheSession() async throws {
         await play(asking: ["Gallery"])
         var opened: [String] = []
@@ -101,5 +111,24 @@ struct QuestionAtTheEndTests {
         #expect(await eventually { stage.button("Answer in \(AgentSource.test.called), Gallery", in: panel) != nil })
         stage.button("Answer in \(AgentSource.test.called), Gallery", in: panel)?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
         #expect(await eventually { opened == ["Gallery"] })
+        #expect(await eventually { store.rows.isEmpty } && store.hasClosed, "the user has gone to answer it")
+    }
+
+    @Test func whoeverGoesToTheSessionIsDoneWithItsQuestion() async throws {
+        await play(asking: ["Gallery"])
+        let missed = stage.desk.module { _ in false }, note = try #require(missed.glance()?.note?.id)
+        #expect(!missed.openNote(note) && store.rows.map(\.status) == [.asking], "nothing was opened")
+        #expect(stage.desk.module().openNote(note) == false && store.rows.first?.opens == false)
+        await play(asking: ["Server"])
+        let module = stage.desk.module()
+        #expect(module.openNote(try #require(module.glance()?.note?.id)) && store.rows.isEmpty && store.hasClosed)
+        store.showClosed()
+        #expect(store.rows.map(\.status) == [.asking])
+    }
+
+    @Test func goingToASessionThatIsDoneClearsNothing() async throws {
+        await store.follow(ListSource(lists: [[session("Landing", .working, ago: 1000)], [session("Landing", .idle)]]))
+        let module = stage.desk.module()
+        #expect(module.openNote(try #require(module.glance()?.note?.id)) && store.rows.map(\.status) == [.finished])
     }
 }

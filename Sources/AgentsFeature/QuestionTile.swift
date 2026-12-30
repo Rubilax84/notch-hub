@@ -17,7 +17,6 @@ struct QuestionTile: View {
                     Text(step.question).font(.system(size: 14, weight: .semibold)).lineLimit(2)
                     Text("\(row.session.name) · \(row.place)").font(.system(size: 11.5)).foregroundStyle(.quiet).lineLimit(1)
                 }
-                .fadesBeforeButton()
                 .accessibilityHidden(true) // the tile says it
                 if row.opens {
                     Button("Answer in \(row.session.id.source.called)", action: open)

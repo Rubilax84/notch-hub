@@ -12,7 +12,10 @@ extension HubModule {
     ) -> HubModule {
         let show = { (session: Session, dismiss: () -> Void) in
             let isOpen = open(session)
-            if isOpen { dismiss() } else { sessions.miss(session) }
+            if isOpen {
+                sessions.went(to: session)
+                dismiss()
+            } else { sessions.miss(session) }
             return isOpen
         }
         return HubModule(

@@ -115,6 +115,11 @@ public final class AgentsStore {
         onChange()
     }
 
+    /// The user has gone to the session. Its question is answered there, or not: it is not to be told of here any more.
+    func went(to session: Session) {
+        if tracker.asked[session.id] != nil { clear(rows.filter { $0.session.id == session.id }) }
+    }
+
     /// The user is done with what these rows tell, as they were drawn: one that has something newer to tell by now stays.
     func clear(_ rows: [SessionRow]) {
         withAnimation(Motion.change) {

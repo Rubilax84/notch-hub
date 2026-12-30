@@ -61,7 +61,7 @@ struct HubPictures {
         defer { sheet?.orderOut(nil) }
         let cast = Cast(kind), hub = ModuleHub(cast.modules)
         let shell = NotchShell(signal: hub.signal, surroundings: Surroundings(screens: { [screen] }, pointer: { middle }, announce: { _ in }), onClose: {}) {
-            AnyView(HubView(hub: hub, page: $0, dismiss: $1).environment(\.showsTileButtons, kind == .seen || kind == .away))
+            AnyView(HubView(hub: hub, page: $0, dismiss: $1).environment(\.showsTileButtons, [.seen, .away, .asking, .asked].contains(kind)))
         }
         if kind == .always { shell.capsule = .always }
         shell.arrange()

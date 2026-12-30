@@ -21,6 +21,7 @@ struct SessionPage: View {
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel(row.questionWords)
                         .accessibilityActions { Button("Clear") { store.clear([row]) } }
+                        .fadesBeforeButton()
                         .putAwayOnHover { store.clear([row]) }
                         .onTile(.waiting)
                         .transition(.opacity)
