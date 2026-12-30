@@ -73,7 +73,7 @@
     <div class="hero-action">
       <a class="button for-mac" data-download href="https://notch.layerflow3d.com/mac/notchHubMac_0.7.3.dmg">Download for macOS</a>
       <a class="button for-phone" data-share href="mailto:?subject=Notch%20Hub%20for%20my%20Mac&amp;body=https%3A%2F%2Fnotch.layerflow3d.com%2F">Send it to my Mac</a>
-      <p class="for-mac small">Version <span data-version>0.7.3</span>, 9.4 MB. Apple silicon, macOS 26. macOS stops it once: <a href="#first-start">how to open it</a></p>
+      <p class="for-mac small">Version <span data-version>0.7.3</span>, 9.4 MB. Apple silicon, macOS 26. <br>macOS stops it once: <a href="#first-start">how&nbsp;to&nbsp;open&nbsp;it</a></p>
       <p class="for-phone small" data-share-said role="status">It is a Mac app, so this phone cannot install it. The notch above works here all the same.</p>
     </div>
   </div>
@@ -214,18 +214,16 @@ Do you want to proceed?
 </section>
 
 <section class="servers" id="servers" data-section="servers" aria-labelledby="servers-title">
+  <div class="servers-words">
+    <h2 id="servers-title">Far away, in the same notch</h2>
+    <p>Claude Code and Codex on a server, or on another Mac, stand in the same list and ask in the same place. Choose a name from your ssh settings and the hub sets up the rest.</p>
+    <p class="servers-try"><button type="button" class="button button-ink scripted" data-wish="server">Let dev-vm ask</button></p>
+    <p>The connection is your own <strong>ssh</strong>, with your keys, and the hub never reads them. Nothing on your Mac listens for it. If the line breaks, the agent asks in its terminal, as it always did. Take the server off the list and what was put there goes too.</p>
+  </div>
   <figure>
     <img src="img/fog-warning-1600.webp" srcset="img/fog-warning-900.webp 900w, img/fog-warning-1600.webp 1600w" sizes="(max-width: 640px) 160vw, 100vw" width="1600" height="1001" loading="lazy" alt="Painting of a fisherman alone in a rowing boat on a dark sea who looks over to his ship, far away on the horizon">
     <figcaption>Winslow Homer, The Fog Warning</figcaption>
   </figure>
-  <div class="servers-words">
-    <h2 id="servers-title">Far away, in the same notch</h2>
-    <div>
-      <p>Claude Code and Codex on a server, or on another Mac, stand in the same list and ask in the same place. Choose a name from your ssh settings and the hub sets up the rest.</p>
-      <p><button type="button" class="button button-ink scripted" data-wish="server">Let dev-vm ask</button></p>
-    </div>
-    <p>The connection is your own <strong>ssh</strong>, with your keys, and the hub never reads them. Nothing on your Mac listens for it. If the line breaks, the agent asks in its terminal, as it always did. Take the server off the list and what was put there goes too.</p>
-  </div>
 </section>
 
 <section class="script" id="script" data-section="script" aria-labelledby="script-title">

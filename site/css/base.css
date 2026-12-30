@@ -13,7 +13,7 @@
   --yellow: #ffd426;
   --sky: #8cc4ff;
 
-  --display: clamp(2.125rem, 5.55vw, 6.25rem);
+  --display: clamp(2.125rem, 5.55vw, 5.78rem); /* on a wide display the headline is as long as the column */
   --heading: clamp(2.125rem, 3.9vw, 3.625rem);
   --heading-small: clamp(1.875rem, 2.8vw, 3rem);
   --lead: clamp(1.125rem, 1.5vw, 1.5rem);
@@ -24,7 +24,7 @@
   /* Below the first screen the page is no wider than this, or a large display would pull its two halves apart. */
   --side: max(var(--margin), (100vw - 80rem) / 2);
   --gutter: clamp(1rem, 1.6vw, 2rem);
-  --apart: clamp(4.5rem, 8vw, 8rem);
+  --apart: clamp(4rem, 6vw, 5.5rem);
   --round: 1.25rem; /* what is of the app is round, a painting never is */
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
