@@ -32,7 +32,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 html { overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 0; }
-body { background: var(--paper); color: var(--ink); font: 400 var(--body)/1.5 var(--face); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+main { background: var(--paper); }
+/* The black is seen beyond the page alone: when it is pulled down, or under the address of a browser inside an app. */
+body { background: #000; color: var(--ink); font: 400 var(--body)/1.5 var(--face); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.18em; }
 button, input { font: inherit; color: inherit; }

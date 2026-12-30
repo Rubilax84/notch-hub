@@ -8,7 +8,7 @@
   --quiet: rgb(255 255 255 / 0.75);
 }
 
-.screen-top { display: none; }
+.screen-top, .above-screen { display: none; }
 .notch { position: fixed; z-index: 50; top: 0; left: 50%; width: 0; height: 0; color: #fff; font: 400 12px/1.25 var(--face); --open: min(460px, calc(100vw - 16px)); }
 .notch .body { position: absolute; top: 0; left: calc(var(--open) / -2); width: var(--open); background: #000; clip-path: inset(0 calc((var(--open) - 185px) / 2) calc(100% - 32px) round 0 0 9px 9px); min-height: 32px; overflow: hidden; }
 .notch[data-state="open"] .body { background: linear-gradient(#000 32px, #0d0e14 60%); }
@@ -224,10 +224,18 @@ strong, b { font-weight: 600; }
 .pill-notch .icon { font-size: 15px; }
 .pill-notch span { color: #fff; margin-right: 2px; }
 
+@keyframes along { to { transform: translateY(40000px); } }
+
 /* On a phone the page has the top of a MacBook's display, and the notch hangs from it. */
 @media (max-width: 640px) {
-  /* It reaches far above the screen: a browser inside an app, Telegram's for one, shows the page behind its see-through address too. */
-  .screen-top { --above: 200px; display: block; position: fixed; z-index: 49; inset: calc(-1 * var(--above)) 0 auto; height: calc(var(--above) + 10px); background: #000; }
+  .screen-top { display: block; position: fixed; z-index: 49; inset: 0 0 auto; height: 10px; background: #000; }
+  /*
+    The same black above the screen. A browser inside an app, Telegram's for one, shows the page behind its see-through address, but cuts off
+    there whatever is fixed. So this is a part of the page that goes along with the scrolling, a pixel for a pixel.
+  */
+  @supports (animation-timeline: scroll()) {
+    .above-screen { display: block; position: absolute; z-index: 48; inset: -200px 0 auto; height: 208px; background: #000; animation: along linear both; animation-timeline: scroll(root); animation-range: 0px 40000px; }
+  }
   .screen-top::before, .screen-top::after { content: ""; position: absolute; top: 100%; width: 14px; height: 14px; }
   .screen-top::before { left: 0; background: radial-gradient(circle at 100% 100%, transparent 13.5px, #000 14px); }
   .screen-top::after { right: 0; background: radial-gradient(circle at 0 100%, transparent 13.5px, #000 14px); }
