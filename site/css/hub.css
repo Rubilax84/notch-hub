@@ -37,6 +37,9 @@
 
 /* The light round it. Only the opacity of still, blurred layers moves. */
 .notch .halo { position: absolute; top: 0; left: calc(var(--width, 185px) / -2 - 110px); width: calc(var(--width, 185px) + 220px); height: calc(var(--height, 32px) + 110px); overflow: hidden; pointer-events: none; }
+/* Only here, not in the app: on a page the notch lies over paper, and without a shade it looks printed on it. It lies under the light, and starts under the black, so no paper shines through between them. */
+.notch .halo::before { content: ""; position: absolute; inset: -110px 118px 112px; border-radius: 0 0 9px 9px; box-shadow: 0 1px 3px 2px rgb(0 0 0 / 0.3), 0 5px 14px rgb(0 0 0 / 0.3), 0 14px 38px rgb(0 0 0 / 0.28); transition: opacity 300ms ease-out 120ms; }
+.notch[data-state="open"] .halo::before { opacity: 0; transition: opacity 120ms ease-out; }
 .notch .band { position: absolute; opacity: 0; }
 .notch .band i { position: absolute; inset: 0; border-radius: inherit; will-change: opacity; }
 .notch .band i:not(:first-child) { opacity: 0; }

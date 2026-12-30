@@ -46,7 +46,7 @@ main.js  joins all of them
 ```
 
 - `hub/` and `story/` know no DOM and take their clock from outside. `view/` decides nothing. Only `main.js` knows everybody.
-- `css/hub.css` is the product: sizes, radii, colours and light of `Sources/NotchShell` and `Sources/HubStyle`, one point to one pixel. When the app changes its look, change it there and in `view/`. `css/base.css` and `css/sections.css` are the page.
+- `css/hub.css` is the product: sizes, radii, colours and light of `Sources/NotchShell` and `Sources/HubStyle`, one point to one pixel. When the app changes its look, change it there and in `view/`. One thing is only here: the shade under the closed notch (`.halo::before`), because a page is paper and not a display. `css/base.css` and `css/sections.css` are the page.
 - The curves come from `Motion.swift` and `Breath.swift`. The browser gets each move as a whole; nothing runs between two events, and there is no timer that goes on for ever. The time of a card counts only while the card is open.
 - No heading stands in the middle 260 px of the page on a desktop, because the notch hangs there.
 - Everything visible is text put in as text. There is no markup in strings and no style attribute, so the policy in the page forbids both.
