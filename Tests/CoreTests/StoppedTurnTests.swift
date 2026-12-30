@@ -150,6 +150,7 @@ struct StoppedTurnTests {
             (kept.last, kept.count) = ([], 0)
             var tracker = ended(kept, after: isWordFirst ? stop(at: 10) : nil)
             if !isWordFirst { tracker.stop(stop(at: 10)) }
+            #expect(kept.last.first?.cause == .tooManyRequests, "kept at once: no list may come after it")
             tracker.update([session(.idle, since: 10)])
             #expect(kept.count == (isWordFirst ? 1 : 2), "written only when it is other")
             let read = try JSONDecoder().decode([TurnMarks.Mark].self, from: JSONEncoder().encode(kept.last))

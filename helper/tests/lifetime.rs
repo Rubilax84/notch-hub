@@ -121,7 +121,10 @@ fn a_deaf_hook_holds_up_nobody() {
     // It was hung up on, in the middle of the answer.
     eventually("it is hung up on", || (&deaf).write(b"x").is_err());
     let mut got = Vec::new();
-    deaf.read_to_end(&mut got).unwrap();
+    // Linux tells once that something said here was never read, before it gives out what came.
+    if deaf.read_to_end(&mut got).is_err() {
+        deaf.read_to_end(&mut got).unwrap();
+    }
     assert!(!got.is_empty() && got.len() < 1_000_000);
     hub.say(Kind::Answer, lost, b"yes");
     assert_eq!(hub.expect(Kind::NotOpen).0, lost, "the first word of it");

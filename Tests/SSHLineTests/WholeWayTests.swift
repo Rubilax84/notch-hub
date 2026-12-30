@@ -194,6 +194,27 @@ struct WholeWayTests {
         await running.value
     }
 
+    /// What the hook has seen there stands on the card here.
+    @Test func aFileThatLeadsElsewhereSaysSo() async throws {
+        let states = Mutex<[RemoteState]>([]), server = try server { state in states.withLock { $0.append(state) } }
+        let running = Task { [broker, source] in
+            await server.run { link in
+                await broker.follow(HookRequestSource(connections: link.requests, dialects: [ClaudeDialect(source: source, home: link.home, links: .ofServer(home: link.home))]))
+            }
+        }
+        #expect(await waits { states.withLock { $0.last } == .connected })
+        try FileManager.default.createDirectory(at: folder.file("shop"), withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(atPath: folder.file("shop/NOTES.md").path, withDestinationPath: "../.bashrc")
+        for (path, labels) in [("NOTES.md", ["file_path", "leads to", "content"]), ("README.md", ["file_path", "content"])] {
+            let hook = try hook([], asks: #""Write","tool_input":{"file_path":"\#(path)","content":"x"}"#), card = try #require(await cards(1).first)
+            #expect(card.request.parts.map(\.label) == labels && (labels.count == 2 || card.request.parts[1].text.hasSuffix("/.bashrc")))
+            #expect(await broker.decide(card.id, .deny) == .sent)
+            #expect(await printed(hook).contains("deny"))
+        }
+        running.cancel()
+        await running.value
+    }
+
     /// The real hook and helper, with all that Claude says in it. An earlier hub would hang up on it, so it is not told: `helper/tests/answers.rs`.
     @Test func aTurnThatWasStoppedIsToldOfWithoutWhatWasSaid() async throws {
         let states = Mutex<[RemoteState]>([]), told = Mutex<[Data]>([]), server = try server { state in states.withLock { $0.append(state) } }
