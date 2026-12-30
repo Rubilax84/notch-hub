@@ -20,16 +20,16 @@ struct ActivityLook {
         switch activity.state {
         case .waiting:
             (own, words, word, urgency) = ("exclamationmark", "waits for you", "Waiting", .waiting)
-            (color, plate, tint) = (Palette.orange, [Palette.orange, Palette.coral], .waiting)
+            (color, plate, tint) = (Palette.orange, Plate.waiting, .waiting)
         case .failed:
             (own, words, word, urgency) = ("xmark", "failed", "Failed", .news)
-            (color, plate, tint) = (Palette.rose, [Palette.red, Palette.pink], .failure)
+            (color, plate, tint) = (Palette.rose, Plate.failure, .failure)
         case .working:
             (own, words, word, urgency) = ("circle.dotted", "at work", "Working", .ongoing)
-            (color, plate, tint) = (Palette.sky, [Palette.sky, Palette.blue], Tint(Palette.blue, Palette.cyan))
+            (color, plate, tint) = (Palette.sky, Plate.working, Tint(Palette.blue, Palette.cyan))
         case .finished:
             (own, words, word, urgency) = ("checkmark", "finished", "Done", .news)
-            (color, plate, tint) = (Palette.green, [Palette.mint, Palette.green], Tint(Palette.green, Palette.mint))
+            (color, plate, tint) = (Palette.green, Plate.done, Tint(Palette.green, Palette.mint))
         }
         symbol = activity.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0 } ?? own
     }

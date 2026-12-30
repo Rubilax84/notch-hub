@@ -77,6 +77,21 @@ private struct Scrolling<Content: View>: View {
     }
 }
 
+/// The hub with nothing in it. Whoever opens it for the first time learns what it is for.
+private struct Quiet: View {
+    var body: some View {
+        VStack(spacing: 3) {
+            Image(systemName: "moon.stars.fill").font(.system(size: 20)).symbolRenderingMode(.monochrome).foregroundStyle(Palette.grey).padding(.bottom, 5).accessibilityHidden(true)
+            Text("Nothing is going on").font(.system(size: 13.5, weight: .semibold))
+            Text("What your agents, builds and programs do shows here.").font(.system(size: 11.5)).foregroundStyle(.quiet)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 14)
+        .padding(.bottom, 22)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct Overview: View {
     let tiles: [HubTile]
     let open: (HubModule) -> Void
@@ -87,10 +102,7 @@ private struct Overview: View {
 
     var body: some View {
         if tiles.isEmpty {
-            Text("Nothing is going on")
-                .foregroundStyle(.quiet)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
+            Quiet()
         } else {
             Scrolling {
                 TileGrid {

@@ -92,7 +92,7 @@ private struct NewcomerTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 10) {
-                Badge("plus.app", [Palette.grey, Palette.grey.opacity(0.7)], size: 26)
+                Badge("plus.app", Plate.quiet, size: 26)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: "Show \(client.name) in the notch?").font(.system(size: 13, weight: .semibold))
                     Text(client.isVerified ? "It can show what it does, and cannot open the notch." : "Not verified: any program can use this name.")

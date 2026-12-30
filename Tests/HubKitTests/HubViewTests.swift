@@ -191,7 +191,7 @@ struct HubViewTests {
         #expect(await eventually { words(shell).contains("Module") })
         log.isGone = true
         changes.tell()
-        #expect(await eventually { words(shell).contains("Nothing is going on") && words(shell).contains("Notch Hub") && !words(shell).contains("Module") })
+        #expect(await eventually { words(shell).contains { $0.contains("Nothing is going on") && $0.contains("shows here") } && words(shell).contains("Notch Hub") && !words(shell).contains("Module") })
     }
 
     /// Also when a tile comes while the hub is still opening.

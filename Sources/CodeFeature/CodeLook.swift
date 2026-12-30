@@ -18,11 +18,11 @@ extension CodeGroup.Kind {
     /// Of the plate under the symbol.
     var plate: [Color] {
         switch self {
-        case .broken: [Color(red: 1, green: 0.44, blue: 0.44), Color(red: 0.886, green: 0.184, blue: 0.247)]
+        case .broken: Plate.failure
         case .asked: [Palette.purple, Color(red: 0.48, green: 0.28, blue: 0.9)]
-        case .ready: [Color(red: 0.36, green: 0.9, blue: 0.58), Color(red: 0.12, green: 0.7, blue: 0.34)]
-        case .running: [Color(red: 0.345, green: 0.66, blue: 1), Color(red: 0.14, green: 0.4, blue: 0.96)]
-        case .rest: [Color(red: 0.6, green: 0.64, blue: 0.7), Color(red: 0.42, green: 0.455, blue: 0.52)]
+        case .ready: Plate.done
+        case .running: Plate.working
+        case .rest: Plate.quiet
         }
     }
 

@@ -59,7 +59,7 @@ extension Job.Kind {
         switch self {
         case .command: [Palette.orange, Palette.coral]
         case .app: [Palette.sky, Palette.blue]
-        case .rest: [Palette.grey, Color(red: 0.42, green: 0.455, blue: 0.52)]
+        case .rest: Plate.quiet
         }
     }
 }

@@ -95,7 +95,9 @@ struct ReasonView: View {
                 .padding(.horizontal, 9)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.07), in: .rect(cornerRadius: 6))
+                // The line it is all about: it is found before anything is read.
+                .background(Palette.yellow.opacity(0.13), in: .rect(cornerRadius: 6))
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.yellow.opacity(0.35), lineWidth: 0.75) }
             }
         }
     }
@@ -105,7 +107,12 @@ struct ReasonView: View {
 struct Advice: View {
     private let words: String
     init(_ words: String) { self.words = words }
-    var body: some View { Text(verbatim: words).font(.system(size: 12)).foregroundStyle(.quiet) }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "questionmark.circle.fill").font(.system(size: 12)).foregroundStyle(Palette.sky).accessibilityHidden(true)
+            Text(verbatim: words).font(.system(size: 12)).foregroundStyle(.quiet)
+        }
+    }
 }
 
 extension QuarantinedThing.Finding {

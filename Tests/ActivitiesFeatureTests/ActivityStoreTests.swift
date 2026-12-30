@@ -236,6 +236,11 @@ private struct ClosedDoor: ClientDoor {
         #expect(await next.value == .ended)
     }
 
+    @Test func eachStateHasThePlateThatItHasEverywhere() {
+        let plates = Activity.State.allCases.map { ActivityLook(Activity(id: "a", title: "b", state: $0)!).plate }
+        #expect(plates == [Plate.waiting, Plate.failure, Plate.working, Plate.done], "waiting, failed, working, finished")
+    }
+
     @Test func aSymbolThatIsNotThereIsNotDrawn() {
         #expect(ActivityLook(Activity(id: "a", title: "b", symbol: "hammer")!).symbol == "hammer")
         #expect(ActivityLook(Activity(id: "a", title: "b", symbol: "no.such.symbol")!).symbol == "circle.dotted")

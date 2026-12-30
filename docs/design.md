@@ -36,6 +36,9 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 - Figures are rounded, with digits of one width, and change at once, without any movement (`figure`): the hub is no clock, and a figure that moves draws the eye each second. Rings, bars and the wave stand still between two figures too. The wave of a tile ends below its figure, however high it goes.
 - SF Symbols only, no drawn icons or emoji.
 - **On a card the question is the largest text,** and what it is about stands above it in one row, the session and the whole way to its folder, or in two where one has no room. The time says what it is: "9 min left". A button with words of its own catches the light at its upper edge, as a tile does.
+- **The plate under a symbol has one set of colours for all modules** (`Plate`): what failed is as red for a script as for a build or a session.
+- **The empty hub says what it is for:** "Nothing is going on", and that agents, builds and programs show there.
+- **The line for which envai moved something stands on yellow,** so that it is found before anything is read.
 - **A connection in the settings has a small light** before its words (`ConnectionLight`): green works, yellow wants something from the user, red is broken, grey is off or under way. The words say all of it too.
 - Standard SwiftUI buttons. Titles are verbs and short: "Allow", "Deny", "Leave to Claude", "Keep Planning". All of a card's buttons look alike: a prominent one would seem to be what Return presses. They are drawn as in an active window, since this one never becomes active and its buttons would look switched off. The button that lets a command run is not the default one: Return must not run it.
 - The title says what is asked, the command stands under it in full.

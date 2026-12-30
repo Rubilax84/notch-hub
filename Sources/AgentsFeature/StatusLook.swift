@@ -30,12 +30,12 @@ extension SessionRow.Status {
     /// Of the plate under the symbol.
     var plate: [Color] {
         switch self {
-        case .waiting, .asking: [Color(red: 1, green: 0.7, blue: 0.28), Color(red: 1, green: 0.48, blue: 0.1)]
-        case .working: [Color(red: 0.345, green: 0.66, blue: 1), Color(red: 0.14, green: 0.4, blue: 0.96)]
+        case .waiting, .asking: Plate.waiting
+        case .working: Plate.working
         case .background: [Color(red: 0.42, green: 0.62, blue: 0.78), Color(red: 0.24, green: 0.42, blue: 0.6)]
-        case .stopped: [Color(red: 1, green: 0.44, blue: 0.44), Color(red: 0.886, green: 0.184, blue: 0.247)]
-        case .finished: [Color(red: 0.36, green: 0.9, blue: 0.58), Color(red: 0.12, green: 0.7, blue: 0.34)]
-        case .idle, .unknown: [Color(red: 0.6, green: 0.64, blue: 0.7), Color(red: 0.42, green: 0.455, blue: 0.52)]
+        case .stopped: Plate.failure
+        case .finished: Plate.done
+        case .idle, .unknown: Plate.quiet
         }
     }
 
