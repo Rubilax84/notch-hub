@@ -239,6 +239,7 @@ struct SessionTrackerTests {
         #expect(kept.count == 1, "nothing is other")
         tracker.update([here] + there(.working, since: 20), at: at(2))
         #expect(kept.count == 2 && kept.last.count == 1)
+        tracker.update(there(.working, since: 25, count: 250), at: at(26))
         tracker.update(there(.idle, since: 30, count: 250), at: at(31))
         #expect(kept.count == 3 && kept.last.count == 201 && kept.last.count { $0.computer == nil } == 1, "also when nothing is told of it")
     }
