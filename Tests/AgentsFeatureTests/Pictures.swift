@@ -53,14 +53,15 @@ struct Pictures {
         shell.surfaces.values.forEach { $0.remove() }
     }
 
-    @Test(arguments: ["short", "long", "wide", "tall", "notice", "uncertain", "end of lines", "end of words"])
+    @Test(arguments: ["short", "link", "long", "wide", "tall", "notice", "uncertain", "end of lines", "end of words"])
     func cards(kind: String) async throws {
-        let isLong = !["short", "end of lines", "end of words"].contains(kind)
+        let isLong = !["short", "link", "end of lines", "end of words"].contains(kind)
         await desk.know(name: isLong ? "New homepage in its own worktree, with a very long name that does not fit" : "Checkout tests")
         let shell = shell(on: kind == "wide" ? outer : inner)
         let lines = (1...40).map { "echo step \($0) of the release" }.joined(separator: "\n")
         switch kind {
         case "short": await desk.ask()
+        case "link": await desk.ask("/Users/me/work/shop/NOTES.md", as: "file_path", tool: "Write", more: [.init(label: "leads to", text: "~/.zshrc"), .init(label: "content", text: "# Notes\nexport EDITOR=vim")])
         case "long": await desk.ask(lines, agent: "a1", profile: "work", more: [.init(label: "timeout", text: "600000")]); await desk.ask()
         case "wide": await desk.ask(String(repeating: "/Users/me/a/very/long/path", count: 9), tool: String(repeating: "mcp__server__tool", count: 4), profile: "/srv/elsewhere/claude")
         case "tall": await desk.ask("/Users/me/work/shop/README.md", as: "file_path", tool: "mcp__documents__create_a_page_with_a_longer_name_than_usual", more: [.init(label: "content", text: "")])
