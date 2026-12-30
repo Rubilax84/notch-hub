@@ -61,7 +61,8 @@ private struct Asked {
             self.init(main: "command", of: input, besides: isWhole ? ["sandbox_permissions"] : [], says: isWhole ? [.init(field: "sandbox", "Runs outside Codex’s sandbox")] : [])
             if !isWhole, obstacle == nil { self.init(parts: parts, obstacle: .notAllTold) }
         case "apply_patch":
-            let changes = input["command"]?.string.map(PatchedFiles.init)
+            // What is too long to be shown is a notice in any case, and may name any number of files.
+            let changes = input["command"]?.string.flatMap { $0.utf8.count <= HookRequest.textLimit ? PatchedFiles($0) : nil }
             let led = changes?.paths.compactMap { path in target(path).map { "\(path) → \($0)" } } ?? []
             self.init(main: "command", as: "changes", of: input, says: led.isEmpty ? [] : [Links.part(led.joined(separator: "\n"))])
         case _ where tool.hasPrefix("mcp__"):

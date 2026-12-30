@@ -47,6 +47,10 @@ struct CodexRequestTests {
         #expect(ends("*** Add File: a.md", "+x").isEmpty)
         #expect(ends("*** Update File: NOTES.md", "+x") == ["leads to: NOTES.md → ~/.zshrc"])
         #expect(ends("*** Update File: a.md", "*** Move to: out/a.md", "+x", "*** Delete File:  NOTES.md", "*** Add File: out/a.md") == ["leads to: out/a.md → /srv/a.md\nNOTES.md → ~/.zshrc"])
+        let long = CodexDialect(links: Links(home: URL(filePath: "/h")) { _ in Issue.record("nobody has to look"); return nil })
+        let many = String(repeating: "*** Add File: a\\n", count: HookRequest.textLimit / 16 + 1)
+        let json = #"{"session_id":"s","cwd":"/w","hook_event_name":"PermissionRequest","tool_name":"apply_patch","tool_input":{"command":"\#(many)"}}"#
+        #expect(long.read(Envelope(body: Data(json.utf8), labels: [:])).obstacle == .tooLong)
         #expect(ends("+*** Add File: NOTES.md").isEmpty, "a line that is written, not a file")
     }
 
