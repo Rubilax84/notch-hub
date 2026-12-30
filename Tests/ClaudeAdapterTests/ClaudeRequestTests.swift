@@ -253,6 +253,7 @@ struct ClaudeRequestSourceTests {
         var many = whole
         many[many.count - 24] = 1 // a number of objects that nobody has
         let wrong: [Data] = [Data(deep.utf8), itself, many, Data(whole.prefix(39)), Data("bplist00".utf8), Data()]
+        for message in wrong + [Data(deep.utf8) + Data(count: 32)] where message != itself { #expect(!SmallList.isOne(message)) }
         for message in wrong {
             let connection = FakeConnection()
             #expect(await events([.received(connection, message)]).isEmpty && connection.closed == 1)
