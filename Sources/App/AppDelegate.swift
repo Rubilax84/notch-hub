@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { page, dismiss in
             HubView(hub: hub, page: page, dismiss: dismiss)
         }
-        shell.lightsUp = preferences.lightsUp // before the first signal, which would light up
+        (shell.capsule, shell.lightsUp) = (preferences.capsule, preferences.lightsUp) // before the first signal, which would show a capsule and light up
         choosing = Task { [preferences] in
             for await chosen in Observations({ (capsule: preferences.capsule, lightsUp: preferences.lightsUp) }) { (shell.capsule, shell.lightsUp) = chosen }
         }

@@ -44,6 +44,7 @@ private struct GeneralPane: View {
                         Text("While Something Goes On").tag(CapsuleRule.whenBusy)
                         Text("Only When You Are Needed").tag(CapsuleRule.whenNeeded)
                         Text("Always").tag(CapsuleRule.always)
+                        Text("Never").tag(CapsuleRule.never)
                     }
                 }
                 Section {

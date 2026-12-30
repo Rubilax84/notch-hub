@@ -6,13 +6,13 @@
 
 | Tab | What is in it |
 | --- | --- |
-| General | Where the hub is, in one line: on the notch, or without one at the top of the display, by what is chosen for the capsule and the displays there are now; [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, only when the user is needed, or always; whether the hub lights up when something happens; [updates](updates.md), in the app that others get; the version; Quit |
+| General | Where the hub is, in one line: on the notch, or without one at the top of the display, by what is chosen for the capsule and the displays there are now; [Open at Login](open-at-login.md); on displays without a notch the capsule is there while something goes on, only when the user is needed, always, or never; whether the hub lights up when something happens; [updates](updates.md), in the app that others get; the version; Quit |
 | Plugins | Every module of the hub with a switch. One that is off does not run at all: it reads nothing, asks nobody and draws nothing. One that is on and lacks something says so under its name: "Needs gh or glab, signed in." for Code, "envai is not on this Mac." |
 | Sessions | [Which agents bring their requests](connect.md), or why there is none to connect; answer requests from the notch, or leave them to Claude; show idle sessions, in which nothing happens now (else the hub only says how many there are, and its page has them); show background sessions, which a program has started for itself; one line more where macOS does not let the hub [choose tabs in iTerm](open-session.md) |
 | Servers | [Other computers](remote-sessions.md) with Claude Code or Codex: add, how it stands with each, a switch, remove. Not there in an app that was built without the helpers |
 | Programs | [Other programs and scripts](clients.md) that have asked to show something, each with a switch |
 
-Everything is on at first, but for idle and background sessions. A session that has finished a turn stays in the list until its result is put away. A request, and a session that waits for the user, are shown whatever is chosen for the capsule and for background sessions.
+Everything is on at first, but for idle and background sessions. A session that has finished a turn stays in the list until its result is put away. A request, and a session that waits for the user, are shown whatever is chosen for the capsule and for background sessions, but for "Never": then displays without a notch show nothing at all, and with no notch among them (the lid is closed) agents ask in their own windows.
 
 ## How it is built
 

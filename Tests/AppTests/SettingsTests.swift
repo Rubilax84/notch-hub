@@ -127,9 +127,10 @@ struct SettingsTests {
 
     /// What somebody reads who has just started the hub and sees nothing of it.
     @Test func generalSaysWhereTheHubIs() async throws {
-        #expect(CapsuleRule.allCases.map { WayIn.words(hasNotch: true, $0) } == Array(repeating: "Rest the pointer on the notch to open the hub.", count: 3))
+        #expect(CapsuleRule.allCases.map { WayIn.words(hasNotch: true, $0) } == Array(repeating: "Rest the pointer on the notch to open the hub.", count: 4))
         #expect(CapsuleRule.allCases.map { WayIn.words(hasNotch: false, $0) } == [
             "The hub shows at the top of the display when something goes on.", "The hub shows at the top of the display when you are needed.", "Rest the pointer on the capsule to open the hub.",
+            "No display here has a notch, so the hub is not shown and agents ask in their own windows.",
         ])
         let scratch = try ScratchSettings(), preferences = Preferences(scratch.defaults)
         var hasNotch = false

@@ -93,7 +93,6 @@ struct ClosedSurfaceTests {
         let surface = SurfaceController(screen: screen, surface: .notch(hole), signal: signal(), delays: delays, onChange: { _, _ in }, showHand: { [log] in log.hands.append($0) }) { _, _ in Text("Content") }
         defer { surface.remove() }
         let panel = try #require(surface.panel), view = try #require(panel.contentView), form = surface.model.layout.closedForm
-        try await Task.sleep(for: .milliseconds(400))
         func event(_ x: CGFloat, enters: Bool) throws -> NSEvent {
             let place = CGPoint(x: form.minX + x - panel.frame.minX, y: form.maxY - 40 - panel.frame.minY), now = ProcessInfo.processInfo.systemUptime
             guard enters else {
@@ -102,11 +101,17 @@ struct ClosedSurfaceTests {
             let area = unsafeBitCast(try #require(view.trackingAreas.first), to: Int.self)
             return try #require(NSEvent.enterExitEvent(with: .mouseEntered, location: place, modifierFlags: [], timestamp: now, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, trackingNumber: area, userData: nil))
         }
-        view.mouseEntered(with: try event(40, enters: true))
-        for x in [40, form.width - 40] {
-            view.mouseMoved(with: try event(x, enters: false))
+        #expect(await eventually { !view.trackingAreas.isEmpty })
+        for (x, hands) in [(40, [true]), (form.width - 40, [true, false, true])] {
+            // Told again until it is heard: a busy Mac takes its time to lay the words out.
+            #expect(try await eventually(tries: 200) {
+                if log.hands.isEmpty { view.mouseEntered(with: try event(x, enters: true)) }
+                view.mouseMoved(with: try event(x, enters: false))
+                try await Task.sleep(for: .milliseconds(10))
+                return log.hands == hands
+            }, "\(x)")
             try await Task.sleep(for: .milliseconds(200))
-            #expect(surface.model.mode == .collapsed && log.hands.last == true, "\(x)")
+            #expect(surface.model.mode == .collapsed, "\(x)")
         }
         // Beside them it opens, which also tells that the pointer was heard at all.
         view.mouseMoved(with: try event(form.width / 2 + 10, enters: false))

@@ -113,7 +113,7 @@ public final class NotchShell<Content: View> {
         isArranging = true
         defer { isArranging = false }
         let screens = surroundings.screens()
-        tellRoom(PlacementPolicy.hasRoom(on: screens))
+        tellRoom(PlacementPolicy.hasRoom(on: screens, capsule: capsule))
         let current = surfaces.first { $0.value.model.mode.isAttending }?.key
         let placement = PlacementPolicy.place(on: screens, signal: signal, capsule: capsule, pointer: surroundings.pointer(), current: current)
         for (id, surface) in surfaces where placement.surfaces[id] == nil {

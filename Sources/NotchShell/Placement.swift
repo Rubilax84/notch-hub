@@ -16,7 +16,7 @@ struct Screen: Equatable, Identifiable {
     }
 
     /// Beside a notch there is room even then.
-    fileprivate var canShowTheHub: Bool { surface.housing != nil || !isCovered }
+    fileprivate func canShowTheHub(_ capsule: CapsuleRule) -> Bool { surface.housing != nil || !isCovered && capsule != .never }
 
     /// The pointer at the very top of a display has the height of its upper edge.
     fileprivate func holds(_ pointer: CGPoint) -> Bool {
@@ -50,6 +50,8 @@ public enum CapsuleRule: String, CaseIterable, Sendable {
     case whenNeeded
     /// As in a notch: also with nothing to tell, for whoever wants to open it at any time.
     case always
+    /// Not even for a request: without a notch the agents ask in their own windows.
+    case never
 
     fileprivate func shows(_ signal: HubSignal) -> Bool {
         guard signal.attention == nil else { return true }
@@ -57,6 +59,7 @@ public enum CapsuleRule: String, CaseIterable, Sendable {
         case .whenBusy: signal.glance != nil
         case .whenNeeded: signal.glance?.urgency == .waiting
         case .always: true
+        case .never: false
         }
     }
 }
@@ -64,18 +67,17 @@ public enum CapsuleRule: String, CaseIterable, Sendable {
 /// Decides which displays show the hub, and which of them opens by itself.
 enum PlacementPolicy {
     /// Whether there is a display that could show the hub, if it had something to show.
-    static func hasRoom(on screens: [Screen]) -> Bool { screens.contains(where: \.canShowTheHub) }
+    static func hasRoom(on screens: [Screen], capsule: CapsuleRule) -> Bool { screens.contains { $0.canShowTheHub(capsule) } }
 
     /// `current` is the display that is open for attention already: it stays that one while it can.
     static func place(on screens: [Screen], signal: HubSignal, capsule: CapsuleRule = .whenBusy, pointer: CGPoint, current: Screen.ID?) -> Placement {
-        let showsCapsules = capsule.shows(signal)
+        let able = screens.filter { $0.canShowTheHub(capsule) }, showsCapsules = capsule.shows(signal)
         var placement = Placement()
-        for screen in screens where screen.canShowTheHub {
+        for screen in able {
             let surface = screen.surface
             if showsCapsules || surface.housing != nil { placement.surfaces[screen.id] = surface }
         }
         if signal.attention != nil {
-            let able = screens.filter(\.canShowTheHub)
             let chosen = able.first { $0.id == current } ?? able.first { $0.holds(pointer) } ?? able.first { $0.camera != nil } ?? able.first
             placement.attention = chosen?.id
         }

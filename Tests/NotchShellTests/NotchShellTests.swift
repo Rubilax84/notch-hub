@@ -54,8 +54,21 @@ struct PlacementPolicyTests {
 
     @Test func thereIsRoomInANotchAndWhereNoAppHasTheWholeDisplay() {
         let coveredNotch = Screen(id: 1, frame: macBook.frame, camera: .notch(notch), isCovered: true)
-        #expect(PlacementPolicy.hasRoom(on: [covered, coveredNotch]) && PlacementPolicy.hasRoom(on: [external]))
-        #expect(!PlacementPolicy.hasRoom(on: [covered]) && !PlacementPolicy.hasRoom(on: []))
+        for capsule in CapsuleRule.allCases {
+            func hasRoom(_ screens: [Screen]) -> Bool { PlacementPolicy.hasRoom(on: screens, capsule: capsule) }
+            #expect(hasRoom([covered, coveredNotch]) && !hasRoom([covered]) && !hasRoom([]))
+            #expect(hasRoom([external]) == (capsule != .never), "agents must not wait for an answer where nobody is asked")
+        }
+    }
+
+    @Test(arguments: [quiet, .busy(.ongoing), .busy(.waiting), asking]) func theHubMayStayInTheNotch(signal: HubSignal) {
+        func shown(_ screens: [Screen], current: Screen.ID? = nil) -> Placement {
+            PlacementPolicy.place(on: screens, signal: signal, capsule: .never, pointer: CGPoint(x: external.frame.midX, y: external.frame.midY), current: current)
+        }
+        let isAsking = signal.attention != nil
+        #expect(shown([macBook, external]) == Placement(surfaces: [1: .notch(notch)], attention: isAsking ? 1 : nil), "a request opens there, wherever the pointer is")
+        #expect(shown([macBook, external], current: 2) == shown([macBook, external]), "it leaves the display where it was open")
+        #expect(shown([external]) == Placement())
     }
 
     @Test func attentionOpensTheDisplayWithThePointer() {
@@ -523,6 +536,21 @@ struct NotchShellTests {
         #expect(modes(shell).isEmpty)
         shell.capsule = .whenBusy
         #expect(modes(shell) == [2: .collapsed])
+    }
+
+    /// With the lid closed nobody could answer: the agents are to ask in their own windows from then on.
+    @Test func withoutCapsulesThereIsNoRoomOnOtherDisplays() {
+        let world = World([outer], pointer: onOuter), surroundings = Surroundings(screens: { world.screens }, pointer: { world.pointer }, announce: { _ in })
+        var told: [Bool] = []
+        let shell = NotchShell(signal: asking, surroundings: surroundings, onRoom: { told.append($0) }, onClose: {}) { _, _ in Text("page") }
+        defer { end(shell) }
+        shell.arrange()
+        #expect(told == [true] && modes(shell).count == 1)
+        shell.capsule = .never
+        #expect(told == [true, false] && modes(shell).isEmpty)
+        world.screens = [inner, outer]
+        shell.arrange()
+        #expect(told == [true, false, true] && Array(modes(shell).keys) == [1])
     }
 
     /// Nobody sees it then, and what moves in it would take a whole core. A request is another matter.

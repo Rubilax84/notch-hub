@@ -8,6 +8,7 @@ enum WayIn {
         case .always: "Rest the pointer on the capsule to open the hub."
         case .whenBusy: "The hub shows at the top of the display when something goes on."
         case .whenNeeded: "The hub shows at the top of the display when you are needed."
+        case .never: "No display here has a notch, so the hub is not shown and agents ask in their own windows."
         }
     }
 }
