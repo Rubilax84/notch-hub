@@ -64,7 +64,7 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 | | Codex | Antigravity |
 | --- | --- | --- |
 | A session is alive | A running `codex` holds its `~/.codex/sessions/<day>/rollout-*.jsonl` open | A running `agy` holds `~/.gemini/antigravity-cli/presence/<id>.lock` open |
-| Works, rests | The last `task_started`, `task_complete` or `turn_aborted` in that file | `status` in `conversation_summaries.db`; a turn that is over with something still running counts as work |
+| Works, rests | The last `task_started`, `task_complete` or `turn_aborted` in that file | `status` in `conversation_summaries.db`; a turn that is over with something still running counts as work. The CLI tidies the log of that database (`-wal`) away while it runs, and then SQLite opens it for a reader only as a file that does not change (`immutable`) |
 | Waits for the user | **Not told.** It is shown as working | `has_waiting_steps` |
 | Name | The title in `session_index.jsonl`, or the folder | The title in the list, or the folder |
 | Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent | `agy -p`, and a conversation with a parent |

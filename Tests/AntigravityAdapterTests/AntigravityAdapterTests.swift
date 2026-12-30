@@ -24,6 +24,14 @@ private final class FakeList {
 
     deinit { sqlite3_close(list) }
 
+    /// The last one to close it tidies its log away, as the CLI's own SQLite does. Apple's leaves the files there.
+    func close() throws {
+        run("PRAGMA wal_checkpoint(TRUNCATE)")
+        sqlite3_close(list)
+        list = nil
+        for end in ["-wal", "-shm"] where FileManager.default.fileExists(atPath: file.path + end) { try FileManager.default.removeItem(atPath: file.path + end) }
+    }
+
     func run(_ words: String) { #expect(sqlite3_exec(list, words, nil, nil, nil) == SQLITE_OK) }
 
     func put(_ id: String, title: String = "", places: String = #"["file:///work/my%20shop"]"#, status: String = "IDLE", waits: Int = 0, goesOn: Int = 0, nested: Int = 0, parent: String = "", changed: String = "2026-12-28 09:00:06.533411+00:00") {
@@ -144,6 +152,32 @@ struct AntigravityTests {
         #expect(look().report == .failing(.unreadable))
         try home.write(".gemini/antigravity-cli/conversation_summaries.db", "junk that is no database at all, and long enough to be looked at as one")
         #expect(look().report == .failing(.unreadable))
+    }
+
+    /// Seen with 1.6.6: the CLI runs, holds a conversation, and there is no log beside its list.
+    @Test func aListWhoseLogWasTidiedAwayIsReadAllTheSame() throws {
+        list.put("a", title: "Checkout", status: "RUNNING")
+        try list.close()
+        #expect(!FileManager.default.fileExists(atPath: list.file.log.path))
+        try open("a")
+        #expect(try only().name == "Checkout" && only().activity == .working && !look().isIncomplete)
+        #expect(!FileManager.default.fileExists(atPath: list.file.log.path), "nothing is left beside it")
+    }
+
+    @Test func whoeverBeginsToWriteMeanwhileIsWaitedFor() throws {
+        list.put("a")
+        try list.close()
+        var asked = 0
+        let answer = ConversationList(file: list.file) { asked += 1; return asked > 1 }.read(["a"])
+        #expect(answer == .busy && asked == 2)
+        #expect(ConversationList(file: list.file) { true }.read(["a"]) == .unreadable, "there is a log, and it cannot be opened all the same")
+    }
+
+    @Test func anotherFormatWithoutALogIsAFailureToo() throws {
+        list.run("ALTER TABLE conversation_summaries RENAME COLUMN status TO state")
+        try list.close()
+        try open("a")
+        #expect(look().report == .failing(.unreadable) && !look().isIncomplete)
     }
 
     @Test func aLinkInPlaceOfTheListIsNotFollowed() throws {

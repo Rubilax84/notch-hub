@@ -57,8 +57,3 @@ struct AntigravityLook: SessionLooking {
         )
     }
 }
-
-private extension URL {
-    /// Where SQLite writes first.
-    var log: URL { deletingLastPathComponent().appending(path: lastPathComponent + "-wal", directoryHint: .notDirectory) }
-}
