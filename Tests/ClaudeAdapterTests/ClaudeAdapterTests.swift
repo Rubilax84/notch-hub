@@ -280,7 +280,8 @@ struct ClaudeSessionSourceTests {
         #expect(names(await updates.next()) == ["a"])
 
         try home.write(".claude-work/sessions/\(mine).json", file("b", status: "idle"))
-        #expect(names(await updates.next()) == ["a", "b"])
+        let both = await updates.next()
+        #expect(names(both) == ["a", "b"] && both?.sessions.map(\.profile) == [nil, "work"], "each with the login of its folder")
 
         try home.write(".claude-work/sessions/\(mine).json", file("b", status: "waiting"))
         #expect(await updates.next()?.sessions.last?.activity == .waiting)
@@ -439,9 +440,19 @@ struct ClaudeConfigFoldersTests {
         }
         defer { try? FileManager.default.removeItem(at: home) }
         let found = ClaudeConfigFolders(home: home).sessionFolders()
-        #expect(Set(found.map { $0.deletingLastPathComponent().lastPathComponent }) == [".claude", ".claude-work", ".claude-new"])
-        #expect(found.allSatisfy { $0.lastPathComponent == "sessions" })
+        #expect(Dictionary(uniqueKeysWithValues: found.map { ($0.key.deletingLastPathComponent().lastPathComponent, $0.value) }) == [".claude": nil, ".claude-work": "work", ".claude-new": "new"])
+        #expect(found.keys.allSatisfy { $0.lastPathComponent == "sessions" })
         #expect(ClaudeConfigFolders(home: URL(filePath: "/nowhere")).sessionFolders().isEmpty)
+    }
+
+    @Test func aFolderThatLoginsShareBelongsToNone() throws {
+        let home = try TemporaryFolder().url, files = FileManager.default
+        defer { try? files.removeItem(at: home) }
+        try files.createDirectory(at: home.appending(path: ".claude/sessions"), withIntermediateDirectories: true)
+        try files.createDirectory(at: home.appending(path: ".claude-work"), withIntermediateDirectories: true)
+        try files.createSymbolicLink(at: home.appending(path: ".claude-work/sessions"), withDestinationURL: home.appending(path: ".claude/sessions"))
+        let found = ClaudeConfigFolders(home: home).sessionFolders()
+        #expect(found.count == 1 && found.values.first == ".claude · work")
     }
 
     @Test(arguments: [

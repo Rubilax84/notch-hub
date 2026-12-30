@@ -33,10 +33,30 @@ struct StoppedTests {
     // MARK: Words
 
     @Test func eachCauseHasOurOwnWordsOrNone() {
-        #expect(StopCause.allCases.map { row("a", $0).reason } == ["Too many requests", "Billing", "Sign in again", nil])
+        #expect(StopCause.allCases.map { row("a", $0).reason } == ["Limit reached", "Billing", "Sign in again", nil])
         #expect(SessionRow(session: session("a", .idle), isFinished: true).reason == nil && SessionRow(session: session("a", .working), stoppedBy: .billing).reason == nil)
         let stopped = row("a", .billing), locale = Locale(identifier: "en_US")
         #expect(stopped.status == .stopped && stopped.state(at: Self.began + 310, locale: locale) == "Stopped" && stopped.time(at: Self.began + 310, locale: locale) == "5 min. ago")
+    }
+
+    @Test func whenItCanGoOnStandsInPlaceOfWhenItStopped() {
+        let now = Self.began + 310, zone = TimeZone.gmt, locale = Locale(identifier: "en_GB"), ends = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 86400).rounded(.up) * 86400 + 6 * 86400 + 8 * 3600)
+        let known = SessionRow(session: session("a", .idle), finished: FinishedTurn(ended: Self.began, isNews: true, cause: .tooManyRequests), limitEnds: ends)
+        #expect(known.details(at: ends - 3600, locale: locale, timeZone: zone) == ["Limit resets 08:00"])
+        #expect(row("a", .tooManyRequests).details(at: now, locale: locale, timeZone: zone) == ["Limit reached", "5 min ago"])
+        #expect(SessionRow(session: session("a", .idle), isFinished: true).details(at: now, locale: locale, timeZone: zone) == ["5 min ago"])
+    }
+
+    @Test func onlyWhatALimitStoppedAsksForItsEnd() async {
+        var asked: [String] = []
+        let ends = Date.now + 3600, store = AgentsStore(limitEnds: { asked.append($0.name); return ends }) {}, stops = TurnStops(), stream = stops.stream()
+        let names = ["limit", "bill", "done"]
+        await store.follow(ListSource(lists: [names.map { session($0, .working, ago: 1000) }, names.map { session($0, .idle) }]))
+        for (name, cause) in [("limit", StopCause.tooManyRequests), ("bill", .billing)] { stops.tell(TurnStop(session: session(name, .idle).id, moment: Self.began, cause: cause)) }
+        _ = stops.stream() // ends the first
+        await store.follow(stream)
+        asked = []
+        #expect(Dictionary(uniqueKeysWithValues: store.rows.map { ($0.session.name, $0.limitEnds) }) == ["limit": ends, "bill": nil, "done": nil] && asked == ["limit"])
     }
 
     // MARK: The closed notch

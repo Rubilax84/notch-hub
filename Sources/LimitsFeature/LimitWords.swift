@@ -45,7 +45,6 @@ struct LimitWords {
 
     /// Older than this, a figure tells its age.
     private static let aged: TimeInterval = 5 * 60
-    private static let day: TimeInterval = 24 * 60 * 60
 
     /// Said once where the figures stand: a percentage alone may as well be what is left.
     static let unit = "used"
@@ -65,14 +64,7 @@ struct LimitWords {
 
     /// When the window in front starts anew.
     var reset: String? { reset(of: line.front) }
-    func reset(of window: LimitWindow) -> String? { window.resets.map { "Resets \($0.formatted(style(for: $0.timeIntervalSince(now))))" } }
-
-    /// The time for today and the night, the day of the week as well for the days after, and later only the date.
-    private func style(for ahead: TimeInterval) -> Date.FormatStyle {
-        let style = Date.FormatStyle(locale: locale, timeZone: timeZone)
-        if ahead >= 6 * Self.day { return style.month(.abbreviated).day() }
-        return ahead >= Self.day ? style.weekday(.abbreviated).hour().minute() : style.hour().minute()
-    }
+    func reset(of window: LimitWindow) -> String? { window.resets.map { "Resets \($0.ahead(of: now, locale: locale, timeZone: timeZone))" } }
 
     /// The rings, for VoiceOver.
     var spoken: String { joined([line.short, line.long].compactMap(\.self).map(said) + [reset].compactMap(\.self)) }

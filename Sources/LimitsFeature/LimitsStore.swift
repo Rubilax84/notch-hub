@@ -23,6 +23,11 @@ public final class LimitsStore {
     var warning: LimitWarning? { warnings.front }
     var unseen: [LimitWarning] { warnings.unseen }
 
+    /// When an owner can go on whose allowance for all models is used up, as far as it was told. One for a few models stops nobody who uses another.
+    public func end(ofUsedUp owner: LimitOwner) -> Date? {
+        (windows[owner] ?? []).filter { $0.models == nil && $0.percent == 100 }.compactMap(\.resets).max()
+    }
+
     @ObservationIgnored private let survey: LimitSurvey
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let wait: @Sendable (TimeInterval) async throws -> Void

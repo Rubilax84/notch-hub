@@ -157,6 +157,22 @@ struct LimitsStoreTests {
         await desk.stop()
     }
 
+    @Test func tellsWhenAUsedUpLimitEnds() async {
+        await start()
+        desk.agents.say([
+            Desk.reading("Claude", nil, Desk.window(100, in: 2), Desk.window(100, 10_080, in: 40)), // held up by the later one
+            Desk.reading("Claude", "work", Desk.window(100, in: 2), Desk.window(99, 10_080, in: 40)),
+            Desk.reading("Claude", "one", Desk.window(20), Desk.window(100, 10_080, in: 40, models: "Fable")), // another model goes on
+            Desk.reading("Claude", "mute", Desk.window(100, in: nil)),
+        ])
+        await look()
+        func end(_ profile: String?) -> Date? { desk.store.end(ofUsedUp: LimitOwner(agent: "Claude", profile: profile)) }
+        #expect(end(nil) == Desk.start + 40 * 3600 && end("work") == Desk.start + 2 * 3600)
+        #expect(end("one") == nil && end("mute") == nil && end("nobody") == nil)
+        #expect(desk.store.end(ofUsedUp: LimitOwner(agent: "Codex")) == nil)
+        await desk.stop()
+    }
+
     @Test func whatWasShownStaysWhileItAsksAndEachAnswerIsShownAsItComes() async {
         await start()
         desk.agents.say([Desk.reading("Claude", nil, Desk.window(20))])

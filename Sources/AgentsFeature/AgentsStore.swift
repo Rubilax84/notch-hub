@@ -14,9 +14,15 @@ public final class AgentsStore {
     public var showsIdle = false { didSet { if showsIdle != oldValue { onChange() } } }
     private var windows: SessionWindows
     @ObservationIgnored private let onChange: () -> Void
+    @ObservationIgnored private let limitEnds: (Session) -> Date?
 
     /// `hasWindow` tells whether a session can be brought to the front. It is asked once for each. `marks` has the results of the last run.
-    public init(marks: TurnMarks = TurnMarks(), hasWindow: @escaping (Session) -> Bool = { _ in true }, onChange: @escaping () -> Void) {
+    /// `limitEnds` tells when a session that a limit has stopped can go on, `nil` where nobody knows.
+    public init(
+        marks: TurnMarks = TurnMarks(), hasWindow: @escaping (Session) -> Bool = { _ in true }, limitEnds: @escaping (Session) -> Date? = { _ in nil },
+        onChange: @escaping () -> Void
+    ) {
+        self.limitEnds = limitEnds
         tracker = SessionTracker(marks: marks)
         windows = SessionWindows(hasWindow)
         self.onChange = onChange
@@ -34,7 +40,13 @@ public final class AgentsStore {
     private func rows(of sessions: [Session]) -> [SessionRow] {
         let isMixed = Set(wanted.map(\.id.source.name)).count > 1
         return sessions
-            .map { SessionRow(session: $0, finished: tracker.finished[$0.id], question: tracker.asked[$0.id], namesAgent: isMixed, hasWindow: windows.has($0)) }
+            .map { session in
+                let finished = tracker.finished[session.id]
+                return SessionRow(
+                    session: session, finished: finished, question: tracker.asked[session.id], namesAgent: isMixed, hasWindow: windows.has(session),
+                    limitEnds: finished?.cause == .tooManyRequests ? limitEnds(session) : nil
+                )
+            }
             .sorted { ($0.status.rank, $1.session.since, $0.session.id.value, $0.session.id.source.key) < ($1.status.rank, $0.session.since, $1.session.id.value, $1.session.id.source.key) }
     }
 
@@ -163,10 +175,13 @@ public struct SessionRow: Identifiable, Equatable {
     var isElsewhere: Bool { session.id.source.computer != nil }
     /// A click can bring it to the front.
     let opens: Bool
+    /// When the limit that has stopped it is over.
+    let limitEnds: Date?
     public var id: ID { ID(session: session.id, processID: session.processID) }
 
-    init(session: Session, finished: FinishedTurn?, question: OpenQuestion? = nil, namesAgent: Bool = false, hasWindow: Bool = true) {
+    init(session: Session, finished: FinishedTurn?, question: OpenQuestion? = nil, namesAgent: Bool = false, hasWindow: Bool = true, limitEnds: Date? = nil) {
         self.session = session
+        self.limitEnds = limitEnds
         self.finished = session.activity == .idle ? finished : nil
         let isStopped = session.activity == .idle && finished?.cause != nil
         self.question = isStopped ? nil : question

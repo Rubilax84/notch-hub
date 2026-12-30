@@ -16,6 +16,8 @@ struct FolderReading: Equatable, Sendable {
 /// Reads the live sessions of one `sessions` folder.
 struct SessionFolderReader: Sendable {
     let folder: URL
+    /// The login whose folder it is, `nil` for the usual one.
+    var profile: String?
     let processes: any ProcessInspecting
     /// This app. A Claude that it has started itself, or through another program, is asked something and is nobody's session.
     var hub = ProcessInfo.processInfo.processIdentifier
@@ -37,7 +39,7 @@ struct SessionFolderReader: Sendable {
                 if let start = processes.startTime(of: decoded.pid), decoded.belongs(toProcessStartedAt: start) {
                     reading.sessions[file] = decoded.session(
                         of: .claude, isPrinting: processes.wasStarted(decoded.pid, withAnyOf: Self.printing),
-                        temporaryFolders: [FileManager.default.temporaryDirectory.path(percentEncoded: false)]
+                        temporaryFolders: [FileManager.default.temporaryDirectory.path(percentEncoded: false)], profile: profile
                     )
                 }
             } else if let last = previous[file] {

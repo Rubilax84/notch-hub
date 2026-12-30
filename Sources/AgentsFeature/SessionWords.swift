@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import HubKit
 import VisibleText
 
 extension Session {
@@ -25,6 +26,12 @@ extension SessionRow {
     /// Why it was stopped, where there is something to say of it.
     var reason: String? { finished?.cause?.words }
 
+    /// Below its state on the page: the reason and the time. When it can go on is worth more than how long ago it stopped.
+    func details(at now: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> [String] {
+        if let limitEnds { return ["Limit resets \(limitEnds.ahead(of: now, locale: locale, timeZone: timeZone))"] }
+        return [reason, time(at: now, locale: locale)].compactMap(\.self)
+    }
+
     /// How long it has been going on, or how long ago it stopped.
     func time(at now: Date, locale: Locale = .current) -> String {
         let elapsed = now.timeIntervalSince(session.since)
@@ -44,7 +51,7 @@ private extension StopCause {
     /// Words of our own: nothing of what the agent said of the error is ever here.
     var words: String? {
         switch self {
-        case .tooManyRequests: "Too many requests"
+        case .tooManyRequests: "Limit reached"
         case .billing: "Billing"
         case .signIn: "Sign in again"
         case .other: nil

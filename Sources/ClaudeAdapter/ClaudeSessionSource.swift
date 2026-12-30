@@ -100,10 +100,10 @@ private final class LiveScan: @unchecked Sendable {
     /// `true` when there are other folders than before.
     @discardableResult
     private func findFolders() -> Bool {
-        let found = folders.sessionFolders()
+        let profiles = folders.sessionFolders(), found = Set(profiles.keys)
         guard found != Set(readers.keys) else { return false }
         readers = Dictionary(uniqueKeysWithValues: found.map { folder in
-            (folder, readers[folder] ?? PacedReader(SessionFolderReader(folder: folder, processes: processes, hub: hub)))
+            (folder, readers[folder] ?? PacedReader(SessionFolderReader(folder: folder, profile: profiles[folder] ?? nil, processes: processes, hub: hub)))
         })
         files = found.isEmpty ? nil : FolderWatcher(folders: Array(found), queue: queue) { [weak self] in self?.scan() }
         return true

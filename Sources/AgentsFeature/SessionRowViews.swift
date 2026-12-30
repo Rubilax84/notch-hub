@@ -38,7 +38,7 @@ struct SessionEntry: View {
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(row.status.title).foregroundStyle(row.status == .waiting ? .primary : row.status.color) // there the whole tile has it
-                Text([row.reason, row.time(at: now)].compactMap(\.self).joined(separator: " · ")).monospacedDigit().foregroundStyle(.quiet)
+                Text(row.details(at: now).joined(separator: " · ")).monospacedDigit().foregroundStyle(.quiet)
             }
             .fixedSize()
             .modifier(HidesBehindCross())
@@ -97,7 +97,7 @@ private struct SessionButton<Content: View>: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in // the time goes on
-            let words = [row.session.name, row.place, row.status.title, row.reason, row.time(at: context.date)].compactMap(\.self).joined(separator: ", ")
+            let words = ([row.session.name, row.place, row.status.title] + row.details(at: context.date)).joined(separator: ", ")
             if !row.opens {
                 line(at: context.date).accessibilityElement(children: .ignore).accessibilityLabel(words).accessibilityActions { clearAction }
             } else {

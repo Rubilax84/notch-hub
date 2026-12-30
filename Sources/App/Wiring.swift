@@ -12,16 +12,17 @@ extension [Plugin] {
     /// The order here is the order in the open hub. A new module is one more entry.
     @MainActor
     static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ clients: KnownClients, _ servers: Servers?, _ running: RunningSessions) -> [Plugin] {
-        [
+        let limits = KnownLimits()
+        return [
             Plugin(
                 id: "agents", name: "Sessions", symbol: "sparkles", color: Palette.blue, summary: "Claude, Codex and Antigravity at work.",
-                make: { .agents(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences, servers, running) },
+                make: { .agents(answeredBy: engine, isAnsweringOff: isAnsweringOff, preferences, servers, running, limits) },
                 willEnd: { engine.gate.set(.drawn, false) } // before the cards are gone from the screen
             ),
             Plugin(id: "load", name: "Mac", symbol: "cpu", color: Palette.cyan, summary: "Load, temperature and memory, and keeping it awake.") {
                 .load(from: MacLoadSource(), uses: MacUseSource(), strains: MacStrainSource(), awake: AwakeKeeper(preferences, running), glows: { preferences.glowsForLoad })
             },
-            Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much of their limits Claude, Codex and Antigravity have used.") { .limits() },
+            Plugin(id: "limits", name: "Limits", symbol: "gauge.with.needle", color: Palette.purple, summary: "How much of their limits Claude, Codex and Antigravity have used.") { .limits(limits) },
             Plugin(id: "envai", name: "envai", symbol: "shield.lefthalf.filled", color: Palette.yellow, summary: "What envai keeps away from your agents.") {
                 .envai(preferences.putAway(for: "envai")) { [gate = engine.gate] in gate.has(.shown) }
             },

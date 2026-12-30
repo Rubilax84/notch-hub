@@ -21,10 +21,12 @@ public struct ClaudeConfigFolders: Sendable {
         return entries.filter { $0 == Self.usual || $0.hasPrefix(Self.furtherPrefix) }.map { home.appending(path: $0, directoryHint: .isDirectory) }
     }
 
-    /// The folders of sessions in all of them, whether these exist yet or not.
-    func sessionFolders() -> Set<URL> {
+    /// The folders of sessions in all of them, whether these exist yet or not, and the login that each belongs to.
+    /// Whose session is in one that several share by a link cannot be told: it has the names of them all, and so that of none.
+    func sessionFolders() -> [URL: String?] {
         // File events tell of nothing under a path with a link in it that leads to a folder not made yet.
-        Set(all().map { $0.withoutLinks.appending(path: "sessions", directoryHint: .isDirectory).withoutLinks })
+        let pairs = all().map { ($0.withoutLinks.appending(path: "sessions", directoryHint: .isDirectory).withoutLinks, profile(of: $0.path)) }
+        return Dictionary(pairs) { first, second in [first, second].map { $0 ?? Self.usual }.sorted().joined(separator: " · ") }
     }
 
     /// What to call the login that uses this folder: `nil` for the usual one, the whole path for a folder elsewhere.

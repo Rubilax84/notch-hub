@@ -53,6 +53,6 @@ struct CommandWatch {
 
 private extension Session {
     var inBackground: Session {
-        Session(id: id, name: name, folder: folder, activity: .background, since: since, processID: processID, link: link, isBackground: isBackground)
+        Session(id: id, name: name, folder: folder, activity: .background, since: since, processID: processID, link: link, isBackground: isBackground, profile: profile)
     }
 }

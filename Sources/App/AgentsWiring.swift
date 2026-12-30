@@ -9,10 +9,10 @@ import SessionOpening
 
 extension HubModule {
     /// The agents' module: Claude Code, which it also answers, the sessions of Codex and Antigravity, and Claude on the user's servers. `isAnsweringOff` when the engine could not start.
-    static func agents(answeredBy engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ servers: Servers?, _ running: RunningSessions) -> HubModule {
+    static func agents(answeredBy engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ servers: Servers?, _ running: RunningSessions, _ limits: KnownLimits) -> HubModule {
         let changes = ModuleChanges()
         let opener = SessionOpener(.known)
-        let sessions = AgentsStore(marks: preferences.turnMarks, hasWindow: { opener.hasWindow($0) }) { changes.tell() }
+        let sessions = AgentsStore(marks: preferences.turnMarks, hasWindow: { opener.hasWindow($0) }, limitEnds: { limits.end(for: $0) }) { changes.tell() }
         running.sessions = sessions
         let requests = RequestStore(broker: engine.broker) { changes.tell() }
         return .agents(

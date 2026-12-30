@@ -20,7 +20,7 @@ struct CommandWatchTests {
     private let link = URL(string: "claude://x")
 
     private func reading(_ activity: Session.Activity, since: Date? = nil) -> [FolderReading] {
-        let session = Session(id: SessionID(source: .claude, value: "s"), name: "N", folder: URL(filePath: "/w"), activity: activity, since: since ?? turn, processID: 7, link: link, isBackground: true)
+        let session = Session(id: SessionID(source: .claude, value: "s"), name: "N", folder: URL(filePath: "/w"), activity: activity, since: since ?? turn, processID: 7, link: link, isBackground: true, profile: "work")
         return [FolderReading(sessions: [URL(filePath: "/7.json"): session], unreadable: [3], isClosed: true)]
     }
     private func activity(_ told: (readings: [FolderReading], next: DispatchTime?)) -> Session.Activity? { told.readings.first?.sessions.values.first?.activity }

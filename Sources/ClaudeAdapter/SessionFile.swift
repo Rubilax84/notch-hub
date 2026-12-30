@@ -21,7 +21,7 @@ struct SessionFile: Decodable {
 
     /// `isPrinting`: it was started to print one answer and end (`claude -p`). `temporaryFolders` are those of the computer of `source`,
     /// and `lag` by how many seconds this Mac is ahead of it.
-    func session(of source: AgentSource, isPrinting: Bool, temporaryFolders: [String], lag: Double = 0) -> Session {
+    func session(of source: AgentSource, isPrinting: Bool, temporaryFolders: [String], lag: Double = 0, profile: String? = nil) -> Session {
         let folder = URL(filePath: cwd, directoryHint: .isDirectory)
         let title = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return Session(
@@ -33,7 +33,8 @@ struct SessionFile: Decodable {
             since: Date(timeIntervalSince1970: min(max(changedAt / 1000 + lag, 0), 1e11)),
             processID: pid,
             link: link,
-            isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true || temporaryFolders.contains(where: isIn)
+            isBackground: isPrinting || entrypoint?.hasPrefix("sdk") == true || temporaryFolders.contains(where: isIn),
+            profile: profile
         )
     }
 

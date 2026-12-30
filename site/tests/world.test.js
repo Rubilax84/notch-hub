@@ -48,8 +48,8 @@ test('a session that is not there cannot finish', () => {
 });
 
 test('a stopped session has its cause and a red light, and loses the cause when it works again', () => {
-  const world = after({ type: 'stops', session: shop, cause: 'Too many requests' });
-  assert.equal(world.sessions[0].cause, 'Too many requests');
+  const world = after({ type: 'stops', session: shop, cause: 'Limit reached' });
+  assert.equal(world.sessions[0].cause, 'Limit reached');
   assert.deepEqual(world.happening, { number: 1, tone: 'red', lasts: true });
   assert.equal(reduceWorld(world, { type: 'works', session: shop }).sessions[0].cause, undefined);
 });

@@ -48,8 +48,10 @@ public struct Session: Identifiable, Equatable, Sendable {
     public let link: URL?
     /// Started by a program to have something done, and by nobody to talk to.
     public let isBackground: Bool
+    /// Which of the agent's logins it runs with: `nil` for the usual one, and where the source does not tell.
+    public let profile: String?
 
-    public init(id: SessionID, name: String, folder: URL, activity: Activity, since: Date, processID: Int32, link: URL? = nil, isBackground: Bool = false) {
+    public init(id: SessionID, name: String, folder: URL, activity: Activity, since: Date, processID: Int32, link: URL? = nil, isBackground: Bool = false, profile: String? = nil) {
         self.id = id
         self.name = name
         self.folder = folder
@@ -58,5 +60,6 @@ public struct Session: Identifiable, Equatable, Sendable {
         self.processID = processID
         self.link = link
         self.isBackground = isBackground
+        self.profile = profile
     }
 }

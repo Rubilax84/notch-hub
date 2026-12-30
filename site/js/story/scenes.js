@@ -17,7 +17,7 @@ const WISHES = {
   plan: [{ type: 'asks', request: REQUESTS.plan, isShown: 'asWished' }],
   server: [{ type: 'asks', request: REQUESTS.server, isShown: 'asWished' }],
   waits: [{ type: 'asks', request: REQUESTS.permission }],
-  stops: [{ type: 'stops', session: SESSIONS.query, cause: 'Too many requests' }],
+  stops: [{ type: 'stops', session: SESSIONS.query, cause: 'Limit reached' }],
   finishes: [{ type: 'works', session: SESSIONS.homepage }, { type: 'finishes', id: SESSIONS.homepage.id }],
   review: [{ type: 'reviewIsAsked' }],
   mac: [{ type: 'opens', page: 'mac' }],
