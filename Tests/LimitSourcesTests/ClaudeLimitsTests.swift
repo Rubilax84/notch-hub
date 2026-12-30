@@ -33,10 +33,22 @@ struct UsageTextTests {
         #expect(windows(printed.split(separator: "\n").filter { !$0.contains("Fable") }.joined(separator: "\n")) == [session, week])
     }
 
-    @Test func halfAnAnswerOrOneToldTwiceIsNone() {
-        for line in ["Current session", "Current week (all"] {
-            #expect(windows(printed.split(separator: "\n").filter { !$0.hasPrefix(line) }.joined(separator: "\n")).isEmpty)
-        }
+    private func without(_ lines: String...) -> [LimitWindow] {
+        windows(printed.split(separator: "\n").filter { line in !lines.contains { line.hasPrefix($0) } }.joined(separator: "\n"))
+    }
+
+    /// As it is five hours after the last word to Claude, and at the start of a week.
+    @Test func aWindowThatHasNotBegunHidesNoOther() {
+        #expect(without("Current session").map(\.percent) == [34, 56])
+        #expect(without("Current week (all").map(\.percent) == [12, 56])
+        #expect(without("Current session", "Current week (all").isEmpty, "the week of one model is not the account's")
+    }
+
+    @Test func whatIsNotUnderstoodOrToldTwiceIsNone() {
+        #expect(windows(printed.replacing("Current session:", with: "Current session (new):")).isEmpty)
+        #expect(windows(printed.replacing("34% used", with: "34% left")).isEmpty)
+        let lines = printed.split(separator: "\n")
+        for line in ["Current session", "Current week (all"] { #expect(windows(printed + "\n" + lines.first { $0.hasPrefix(line) }!).isEmpty) }
         #expect(windows(printed + "\n" + printed).isEmpty)
         #expect(windows(printed + "\nCurrent week (Fable): 1% used").map(\.models) == [nil, nil], "that week alone is in doubt")
         #expect(windows(printed + "\nCurrent week (Opus): 1% used").map(\.models) == [nil, nil, "Fable", "Opus"])
