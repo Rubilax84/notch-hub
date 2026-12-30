@@ -54,7 +54,7 @@ private struct GeneralPane: View {
                     }
                     Toggle(isOn: $preferences.glowsForLoad) {
                         Text("Glow While the Mac Works Hard")
-                        Text("Yellow after 20 seconds at 70% or with little memory left, red at its limit.")
+                        Text("Yellow after 20 busy seconds, red at its limit.")
                     }
                     .disabled(!preferences.lightsUp)
                 }
