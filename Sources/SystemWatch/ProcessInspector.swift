@@ -33,7 +33,7 @@ extension SystemProcessInspector: ChildFinding {
     }
 
     public func wasStarted(_ processID: Int32, withArgumentContaining text: String) -> Bool {
-        arguments(of: processID) { $0.contains(where: { $0.contains(text) }) }
+        arguments(of: processID) { $0.contains(where: { $0.contains(text) }) } ?? false
     }
 }
 
@@ -60,6 +60,15 @@ extension SystemProcessInspector: TerminalFinding {
     }
 }
 
+public protocol VariableFinding: Sendable {
+    /// What this variable was when the process was started. `nil` as well where macOS does not tell, as of its own programs.
+    func variable(_ name: String, of processID: Int32) -> String?
+}
+
+extension SystemProcessInspector: VariableFinding {
+    public func variable(_ name: String, of processID: Int32) -> String? { arguments(of: processID) { $0.variable(name) } ?? nil }
+}
+
 public struct SystemProcessInspector: ProcessInspecting {
     public init() {}
 
@@ -72,19 +81,19 @@ public struct SystemProcessInspector: ProcessInspecting {
     }
 
     public func wasStarted(_ processID: Int32, withAnyOf words: Set<String>) -> Bool {
-        arguments(of: processID) { $0.contains(anyOf: words) }
+        arguments(of: processID) { $0.contains(anyOf: words) } ?? false
     }
 
-    /// `false` without looking when there are none to be had.
-    private func arguments(of processID: Int32, satisfy: (ProcessArguments) -> Bool) -> Bool {
-        guard processID > 0 else { return false }
+    /// `nil` when there are none to be had.
+    private func arguments<Answer>(of processID: Int32, _ read: (ProcessArguments) -> Answer) -> Answer? {
+        guard processID > 0 else { return nil }
         var name = [CTL_KERN, KERN_PROCARGS2, processID]
         var size = Self.mostArguments
         // The system fills only what there is, so the rest of this costs nothing.
         let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: size, alignment: MemoryLayout<Int32>.alignment)
         defer { buffer.deallocate() }
-        guard sysctl(&name, UInt32(name.count), buffer.baseAddress, &size, nil, 0) == 0 else { return false }
-        return satisfy(ProcessArguments(UnsafeRawBufferPointer(rebasing: buffer[..<size])))
+        guard sysctl(&name, UInt32(name.count), buffer.baseAddress, &size, nil, 0) == 0 else { return nil }
+        return read(ProcessArguments(UnsafeRawBufferPointer(rebasing: buffer[..<size])))
     }
 
     private static let mostArguments: Int = {

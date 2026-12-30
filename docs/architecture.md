@@ -162,7 +162,7 @@ flowchart TD
 | `ClaudeAdapter` | Translate Claude's hook JSON and session files | Claude changes a format | windows, views |
 | `HookRequests` | Take in what `notch-hook` brings, and send the answer back | agents share more or less of the hook | which agents there are, views |
 | `CodexAdapter`, `AntigravityAdapter` | Translate the files in which each keeps its sessions, and Codex's requests ([integrations.md](integrations.md)) | that app changes a format | each other, views |
-| `SessionOpening` | Take the user to a session: its app, and in iTerm its tab ([open-session.md](open-session.md)) | a terminal, or what macOS asks for it, changes | any agent, views |
+| `SessionOpening` | Take the user to a session: its app, and in iTerm, Terminal, Ghostty and Warp its tab ([open-session.md](open-session.md)) | a terminal, or what macOS asks for it, changes | any agent, views |
 | `SystemWatch` | Tell when files change and processes end, which programs run, what they hold open and in which terminal | macOS changes | any agent, views |
 | `Transport` | Carry framed bytes over a Unix socket and check the peer. What runs in an `onCancel` or `onTermination` never waits for a queue or for a lock under which somebody is woken: the runtime holds the task meanwhile, and both would wait for ever. So `SocketServer.serve` stops from a cancellation without waiting, and is over when it returns | the channel changes | what the bytes mean |
 | `notch-hook`, `notch-hook-claude` | stdin to socket to stdout. The second is Claude's: the same source, with the time it waits. Codex keeps the first as the user has trusted it ([connect.md](connect.md)) | almost never | Claude's format, decisions |

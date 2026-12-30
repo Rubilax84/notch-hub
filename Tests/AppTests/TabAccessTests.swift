@@ -41,7 +41,7 @@ struct TabAccessTests {
         #expect(other.refused == [])
     }
 
-    @Test func aClickChoosesTheTabInITerm() {
-        #expect([any TerminalTabs].known.map(\.app) == ["com.googlecode.iterm2"])
+    @Test func aClickChoosesTheTabInTheseTerminals() {
+        #expect([any TerminalTabs].known.map(\.app) == ["com.googlecode.iterm2", "com.apple.Terminal", "com.mitchellh.ghostty"])
     }
 }

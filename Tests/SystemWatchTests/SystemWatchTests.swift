@@ -194,6 +194,23 @@ struct ProcessArgumentsTests {
         arguments(count, text).withUnsafeBytes { #expect(ProcessArguments($0).contains(anyOf: ["-p", "--print"]) == isThere) }
     }
 
+    @Test(arguments: [
+        (2, "/bin/a\0\0a\0-p\0HOME=/x\0URL=one\0URL=two\0\0", "one"), (1, "/bin/a\0a\0URL=\0\0", ""), (1, "/bin/a\0a\0URL=a=b\0", "a=b"),
+        (2, "/bin/a\0a\0URL=argument\0HOME=/\0\0", nil),                  // said on the command line
+        (1, "/bin/a\0a\0MY_URL=one\0URLS=two\0URL\0\0", nil), (1, "/bin/a\0a\0HOME=/\0\0URL=behind the end\0", nil),
+        (1, "/bin/a\0a\0URL=cut off", nil), (1, "/bin/a\0a\0\0", nil), (9, "/bin/a\0a\0URL=one\0", nil), (1, "", nil),
+    ] as [(Int32, String, String?)])
+    func aVariableIsFoundByItsWholeName(count: Int32, text: String, value: String?) {
+        arguments(count, text).withUnsafeBytes { #expect(ProcessArguments($0).variable("URL") == value) }
+    }
+
+    /// Of a program that is not of macOS itself: of those it tells no variables.
+    @Test func theSystemTellsAVariableOfAProcess() throws {
+        let own = ProcessInfo.processInfo, system = SystemProcessInspector()
+        #expect(try system.variable("PATH", of: own.processIdentifier) == #require(own.environment["PATH"]))
+        #expect(system.variable("NOTCH_NOT_THERE", of: own.processIdentifier) == nil && system.variable("PATH", of: 0) == nil && system.variable("PATH", of: Int32.max) == nil)
+    }
+
     @Test func fewerBytesThanANumberAreNoArguments() {
         [UInt8](arrayLiteral: 1, 0).withUnsafeBytes { #expect(!ProcessArguments($0).contains(anyOf: ["-p"])) }
     }

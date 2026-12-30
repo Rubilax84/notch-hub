@@ -3,9 +3,10 @@ import Foundation
 @testable import SessionOpening
 import Testing
 
-struct ITermTabsTests {
+/// What all terminals have in common, tried with iTerm.
+struct ScriptedTabsTests {
     private func search(_ terminal: String, _ iTerm: FakeITerm, seconds: Double = 60) -> TabSearch {
-        ITermTabs(iTerm).choose(terminal, in: 4711, until: .now + .seconds(seconds))
+        ScriptedTabs(ITermScript(), iTerm).choose(terminal, in: 4711, until: .now + .seconds(seconds))
     }
 
     private func usual(isMinimised: Bool = false) -> FakeITerm {
@@ -74,8 +75,56 @@ struct ITermTabsTests {
     }
 
     @Test func consentIsWhatMacOSSays() {
-        #expect(ITermTabs(FakeITerm([])).consent(of: 1, asks: false) == .undecided && ITermTabs(FakeITerm([])).consent(of: 1, asks: true) == .given)
+        #expect(ScriptedTabs(ITermScript(), FakeITerm([])).consent(of: 1, asks: false) == .undecided && ScriptedTabs(ITermScript(), FakeITerm([])).consent(of: 1, asks: true) == .given)
         let words: [(Int, Consent)] = [(0, .given), (errAEEventNotPermitted, .refused), (-1744, .undecided), (procNotFound, .unknown), (-1, .unknown)]
         for (number, consent) in words { #expect(Consent(OSStatus(number)) == consent) }
+    }
+}
+
+struct TerminalAppTests {
+    private func search(_ terminal: String, _ app: FakeTerminalApp) -> TabSearch { ScriptedTabs(TerminalAppScript(), app).choose(terminal, in: 4711, until: .now + .seconds(60)) }
+
+    @Test func bringsTheTabForwardAndThenItsWindow() {
+        let app = FakeTerminalApp([.init(id: 7, tabs: []), .init(id: 8, tabs: ["/dev/ttys001", "/dev/ttys002"]), .init(id: 9, tabs: ["/dev/ttys003"], isMinimised: true)])
+        #expect(search("/dev/ttys002", app) == .chosen && app.told == ["tab 2 of 8 tbsl true", "window 8 pisf true"])
+        app.told = []
+        #expect(search("/dev/ttys003", app) == .chosen && app.told == ["window 9 pmnd false", "tab 1 of 9 tbsl true", "window 9 pisf true"])
+        #expect(search("/dev/ttys009", app) == .notThere && app.told.count == 3)
+    }
+
+    @Test func aTabWithoutItsWindowIsNotChosen() {
+        let app = FakeTerminalApp([.init(id: 8, tabs: ["/dev/ttys001"])])
+        app.isBare = true
+        #expect(search("/dev/ttys001", app) == .notThere && app.told == [])
+    }
+}
+
+struct GhosttyTests {
+    private func search(_ terminal: String, _ app: FakeGhostty) -> TabSearch { ScriptedTabs(GhosttyScript(), app).choose(terminal, in: 4711, until: .now + .seconds(60)) }
+
+    @Test func tellsTheVerySplitToTakeTheFocus() {
+        let app = FakeGhostty([("A-1", "/dev/ttys001"), ("B-2", "/dev/ttys002")])
+        #expect(search("/dev/ttys002", app) == .chosen && app.told == ["focus B-2"])
+        #expect(search("/dev/ttys003", app) == .notThere && app.told == ["focus B-2"])
+    }
+
+    /// Before 1.4 it does not know `tty`; with scripting turned off in its settings it tells of nothing.
+    @Test func oneThatDoesNotTellItsTerminalsIsLeftAlone() {
+        let old = FakeGhostty([("A-1", "/dev/ttys001")]), silent = FakeGhostty([])
+        old.refused = { _ in Int32(errAENoSuchObject) }
+        #expect(search("/dev/ttys001", old) == .notThere && search("/dev/ttys001", silent) == .notThere && old.told == [] && silent.told == [])
+    }
+
+    @Test func whatIsNoTerminalIsNotTold() {
+        let app = FakeGhostty([("A-1", "/dev/ttys001")])
+        app.kind = "Gtab"
+        #expect(search("/dev/ttys001", app) == .notThere && app.told == [])
+    }
+}
+
+struct KnownTerminalsTests {
+    @Test func eachIsFoundByItsOwnApp() {
+        let known = [ScriptedTabs.iTerm, .terminal, .ghostty]
+        #expect(known.map(\.app) == ["com.googlecode.iterm2", "com.apple.Terminal", "com.mitchellh.ghostty"] && known.map(\.name) == ["iTerm", "Terminal", "Ghostty"])
     }
 }

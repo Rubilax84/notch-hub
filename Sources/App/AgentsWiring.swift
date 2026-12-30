@@ -38,7 +38,7 @@ extension HubModule {
 
 extension [any TerminalTabs] {
     /// Those in which a click chooses the tab of the session. Another one is one more entry.
-    static var known: Self { [ITermTabs()] }
+    static var known: Self { [ScriptedTabs.iTerm, ScriptedTabs.terminal, ScriptedTabs.ghostty] }
 }
 
 private extension AgentsStore {
