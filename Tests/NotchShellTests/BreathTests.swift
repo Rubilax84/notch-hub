@@ -13,6 +13,13 @@ struct BreathTests {
         for step in 0..<Int(Breath.length * 100) { #expect(abs(breath.power(at: Double(step + 1) / 100) - breath.power(at: Double(step) / 100)) < 0.02, "no leap") }
     }
 
+    @Test func whatStaysBreathesBetweenTwoLevels() {
+        let whole = stride(from: 0.0, through: Breath.calmLength, by: 0.01).map(Breath.calmPower)
+        #expect(abs(whole[0] - Breath.calmPower) < 0.0001 && abs(Breath.calmPower(at: Breath.calmLength) - Breath.calmPower) < 0.0001, "where the light has settled")
+        #expect(abs(Breath.calmPower(at: Breath.calmLength / 2) - 0.28) < 0.0001 && whole.allSatisfy { (0.2799...0.6001).contains($0) }, "never out, and never brighter than it was")
+        #expect(zip(whole, whole.dropFirst()).allSatisfy { abs($0 - $1) < 0.003 }, "no leap")
+    }
+
     @Test func theCalmGlowHasOneColour() {
         let calm = Breath(hue: 0.1, staysLit: true), places = stride(from: 0.0, through: 1, by: 0.1).map { calm.shade(at: $0, time: Breath.length) }
         #expect(places.allSatisfy { abs($0.hue - 0.1) < 0.0001 && abs($0.light - 0.8) < 0.0001 })

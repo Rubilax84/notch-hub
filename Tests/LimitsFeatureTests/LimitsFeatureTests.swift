@@ -432,6 +432,23 @@ struct LimitWordsTests {
         #expect(LimitsTile.note([words(fresh), words(undated)], of: 2) == "age unknown")
     }
 
+    /// Of a tile of half the hub, without its margins. One that was wider pushed the tile beyond the others.
+    @Test(arguments: [["work", "Claude", "Codex", "Antigravity"], ["Antigravity", "Claude", "Codex", "work"], ["a", "b", "c"]])
+    func fourAgentsFitIntoHalfATile(names: [String]) throws {
+        let room = (SurfaceLayout.openWidth - 2 * 12 - TileSurface.spacing) / 2 - 2 * 12
+        let grid = AgentGrid(shown: names.map { words(Desk.reading("Claude", $0, Desk.window(100, in: 2), Desk.window(100, 10_080, in: 40))) })
+        #expect(try #require(ImageRenderer(content: grid).nsImage).size.width <= room, "with every name in its full size")
+    }
+
+    @Test(arguments: [
+        (70, 70, 191, 89.5, 89.5), (74, 97, 191, 82, 97), (97, 74, 191, 97, 82),   // in the middle, or as far from it as a long one needs
+        (74, 74, 400, 194, 194), (120, 60, 191, 119, 60),                          // a wide tile; one that fits only just not
+        (120, 130, 191, 89.5, 89.5), (60, 300, 191, 60, 119), (300, 60, 191, 119, 60), (10, 10, 0, 0, 0),
+    ] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)])
+    func theSecondColumnBeginsWhereThereIsRoomForIt(first: CGFloat, second: CGFloat, width: CGFloat, one: CGFloat, two: CGFloat) {
+        #expect(TwoColumns.widths(first, second, gap: 12, in: width) == (one, two))
+    }
+
     @Test func aLoginIsCalledByItsOwnName() {
         #expect(LimitOwner(agent: "Claude").shortName == "Claude" && LimitOwner(agent: "Claude", profile: "work").shortName == "work")
     }

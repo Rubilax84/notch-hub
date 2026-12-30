@@ -27,18 +27,25 @@ struct CodeEntry: View {
     }
 
     private func line(at now: Date) -> some View {
-        HStack(spacing: 10) {
+        let time = row.status.time(at: now)
+        return HStack(spacing: 10) {
             row.status.badge(in: row.kind)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.item.title).font(.system(size: 13.5, weight: .semibold))
-                Text(row.place(withHost: hasHost)).foregroundStyle(.quiet).truncationMode(.middle)
+                HStack(spacing: 0) {
+                    Text(row.place(withHost: hasHost)).truncationMode(.middle)
+                    if row.kind.saysItAll { Text(" · \(time)").monospacedDigit().fixedSize() } // the title has the whole width then
+                }
+                .foregroundStyle(.quiet)
             }
             Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 1) {
-                if !row.kind.saysItAll { Text(row.status.state.title).foregroundStyle(row.kind.color) }
-                Text(row.status.time(at: now)).monospacedDigit().foregroundStyle(.quiet)
+            if !row.kind.saysItAll {
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(row.status.state.title).foregroundStyle(row.kind.color)
+                    Text(time).monospacedDigit().foregroundStyle(.quiet)
+                }
+                .fixedSize()
             }
-            .fixedSize()
         }
         .font(.system(size: 12, weight: .medium))
         .lineLimit(1)

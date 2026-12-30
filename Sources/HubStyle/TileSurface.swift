@@ -4,6 +4,8 @@ import SwiftUI
 public struct TileSurface: View {
     /// As the tiles of Reminders have it. What lies on a tile has the same.
     public nonisolated static let cornerRadius: CGFloat = 8
+    /// The least of half a tile. Two that stand beside each other are equally tall in any case.
+    public nonisolated static let halfHeight: CGFloat = 156
     /// Between two tiles.
     public nonisolated static let spacing: CGFloat = 6
     public static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous) }

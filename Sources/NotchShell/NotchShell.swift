@@ -85,7 +85,7 @@ public final class NotchShell<Content: View> {
 
     /// What lasts, on every display that is not the one where the user has the hub open: there is nothing to call them for.
     private func glow() {
-        if !surfaces.values.contains(where: { $0.model.mode.isOpen }) { surfaces.values.forEach { $0.glow() } }
+        if !surfaces.values.contains(where: { $0.model.mode.isOpen }) { surfaces.values.forEach { $0.glow(isStill: surroundings.reducesMotion()) } }
     }
 
     private func arrangeAll() {

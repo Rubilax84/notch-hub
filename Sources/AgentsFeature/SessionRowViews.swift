@@ -28,7 +28,7 @@ struct SessionEntry: View {
     var body: some View {
         SessionButton(row: row, height: Self.height, clear: clear, action: action) { now in
             VStack(alignment: .leading, spacing: 1) {
-                Text(row.session.name).font(.system(size: 13.5, weight: .semibold))
+                Text(row.session.name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(row.status == .idle ? AnyShapeStyle(.quiet) : AnyShapeStyle(.primary))
                 HStack(spacing: 0) {
                     Text(row.isElsewhere ? row.project : row.place)
                     if row.isElsewhere, let whose = row.whose { Text(" · \(whose)").fixedSize() } // the project makes room for it
@@ -37,7 +37,7 @@ struct SessionEntry: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(row.status.title).foregroundStyle(row.status == .stopped ? row.status.color : .primary)
+                Text(row.status.title).foregroundStyle(row.status == .waiting ? .primary : row.status.color) // there the whole tile has it
                 Text([row.reason, row.time(at: now)].compactMap(\.self).joined(separator: " · ")).monospacedDigit().foregroundStyle(.quiet)
             }
             .fixedSize()

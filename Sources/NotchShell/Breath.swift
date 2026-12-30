@@ -13,8 +13,10 @@ struct Breath: Equatable {
     /// The strip has grown by the first moment. Between two moments the power goes over without a corner.
     private static let start = 0.3, firstTop = 1.25, between = 2.2, secondTop = 3.15
     static let length = 4.75
-    /// Of the calm glow. It lies over what is beside the notch for as long as somebody waits.
+    /// Of the calm glow at its brightest. It lies over what is beside the notch for as long as somebody waits.
     static let calmPower = 0.6
+    /// How far it draws back with each of its own breaths, and how long one of them takes: that of a person at rest.
+    static let calmDepth = 0.32, calmLength = 5.0
     /// From here on the light goes over into what stays.
     static let fade = secondTop
 
@@ -27,6 +29,9 @@ struct Breath: Equatable {
         default: 1 - (staysLit ? 1 - Self.calmPower : 1) * Self.ease(Self.secondTop, Self.length, time)
         }
     }
+
+    /// How bright what stays is. It begins and ends each breath at its brightest and without a corner, so it goes on from where the light has settled.
+    static func calmPower(at time: Double) -> Double { calmPower - calmDepth * (1 - cos(2 * .pi * time / calmLength)) / 2 }
 
     /// The colour at one place of the edge, 0 at its beginning and 1 at its end. In the calm glow it is the same everywhere.
     func shade(at place: Double, time: Double) -> (hue: Double, light: Double) {

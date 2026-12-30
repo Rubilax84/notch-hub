@@ -8,7 +8,7 @@ struct LightPlace: Equatable {
     let top: CGFloat
 }
 
-/// The light around one closed surface: it breathes once for what has just happened, and a calm glow stays for what lasts.
+/// The light around one closed surface: it breathes for what has just happened, and a calm glow stays for what lasts and breathes slowly.
 @MainActor
 final class SurfaceLight {
     /// What the edge of the surface does meanwhile.
@@ -24,6 +24,8 @@ final class SurfaceLight {
     private struct Glow: Equatable {
         let color: Color
         let place: LightPlace
+        /// With Reduce Motion it only stands there.
+        let isStill: Bool
     }
 
     /// As long as the edge stands in place of a breath.
@@ -36,6 +38,8 @@ final class SurfaceLight {
     var isBreathing: Bool { course != nil && panel != nil }
     /// What the panel shows once no breath runs.
     private var glow: Glow?
+    /// The panel goes on breathing by itself.
+    private var isCalm = false
     /// What is to glow, and behind which window. A breath may still be over it.
     private var wanted: (glow: Glow, surface: NSWindow)?
 
@@ -57,7 +61,7 @@ final class SurfaceLight {
         }
         let lasts = happening.weight.lasts
         show(Breath(hue: happening.color.hue, staysLit: lasts), isCalm: false, at: place, behind: surface)
-        if lasts { glow = Glow(color: happening.color, place: place) }
+        if lasts { glow = Glow(color: happening.color, place: place, isStill: false) }
         tell(.breathing)
         course = (happening.weight, Task { [weak self, sleep, tell] in
             try? await sleep(.seconds(Breath.fade))
@@ -69,8 +73,8 @@ final class SurfaceLight {
     }
 
     /// The glow of what lasts, `nil` for none. It comes after a breath for something else, and ends one that was for what is over.
-    func rest(_ color: Color?, at place: LightPlace, behind surface: NSWindow) {
-        let next = color.map { Glow(color: $0, place: place) }
+    func rest(_ color: Color?, at place: LightPlace, behind surface: NSWindow, isStill: Bool) {
+        let next = color.map { Glow(color: $0, place: place, isStill: isStill) }
         if course != nil, glow != nil, glow != next { end() }
         wanted = next.map { ($0, surface) }
         if course == nil { settle() }
@@ -92,17 +96,24 @@ final class SurfaceLight {
     }
 
     private func settle() {
-        if let glow, glow == wanted?.glow { return }
+        if let glow, glow == wanted?.glow { return breatheCalmly() } // the light of a breath has settled
         takeAway()
         guard let wanted else { return }
         show(Breath(hue: wanted.glow.color.hue, staysLit: true), isCalm: true, at: wanted.glow.place, behind: wanted.surface)
         panel?.fadeIn()
         glow = wanted.glow
+        breatheCalmly()
+    }
+
+    private func breatheCalmly() {
+        guard let glow, !glow.isStill, !isCalm else { return }
+        (panel?.contentView as? BreathView)?.breatheCalmly()
+        isCalm = true
     }
 
     private func takeAway() {
         panel?.fadeAway()
-        (panel, glow) = (nil, nil)
+        (panel, glow, isCalm) = (nil, nil, false)
     }
 
     /// A window of its own: the surface's own is no larger than what is drawn, so that every click beside it goes to what lies below.

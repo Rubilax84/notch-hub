@@ -35,8 +35,9 @@ struct CountTile: View {
     let words: String
 
     var body: some View {
-        HStack(spacing: 10) { // the words begin where those of the sessions do
-            Image(systemName: status.symbol).foregroundStyle(status.color).frame(width: 24)
+        let isUnderTiles = status == .waiting
+        HStack(spacing: isUnderTiles ? 11 : 10) { // the words begin where those above do: of the tiles that wait, or of the sessions
+            Image(systemName: status.symbol).foregroundStyle(status.color).frame(width: isUnderTiles ? 34 : 24)
             Text(words)
         }
         .font(.system(size: 12, weight: .semibold))

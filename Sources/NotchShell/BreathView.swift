@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Draws a breath around a shape, once, or only the calm glow at its end. All of it is handed to the window server at the beginning, and the app
-/// has nothing to do while it runs.
+/// Draws a breath around a shape, once, or only the calm glow at its end, which may go on breathing. Each is handed to the window server in one
+/// piece, and the app has nothing to do while it runs.
 final class BreathView: NSView {
     /// One of the three layers that lie over each other: a bright line, a near glow and a far one.
     private struct Band {
@@ -22,6 +22,9 @@ final class BreathView: NSView {
     static let reach: CGFloat = 100
     /// Values between which the window server goes over by itself.
     private static let shadesASecond = 15.0, powersASecond = 60.0
+    /// The calm glow goes on for as long as it has a reason, and changes so slowly that more pictures would look no different.
+    private static let calmPictures = CAFrameRateRange(minimum: 10, maximum: 24, preferred: 20)
+    static let calmKey = "calm"
 
     private let breath: Breath
     private let isCalm: Bool
@@ -42,6 +45,20 @@ final class BreathView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil, layer?.sublayers == nil { layer?.addSublayer(light()) }
+    }
+
+    /// From now on the glow breathes by itself, until the view is gone. Its colours stand still, so each layer is blurred once and kept as a picture.
+    func breatheCalmly() {
+        for (layer, band) in zip(layer?.sublayers?.first?.sublayers ?? [], Band.all) {
+            layer.rasterizationScale = window?.backingScaleFactor ?? 2
+            layer.shouldRasterize = true
+            let course = CAKeyframeAnimation(keyPath: "opacity"), steps = 40
+            course.values = (0...steps).map { pow(Breath.calmPower(at: Double($0) / Double(steps) * Breath.calmLength), band.fading) }
+            course.duration = Breath.calmLength
+            course.repeatCount = .infinity
+            course.preferredFrameRateRange = Self.calmPictures
+            layer.add(course, forKey: Self.calmKey)
+        }
     }
 
     private func light() -> CALayer {

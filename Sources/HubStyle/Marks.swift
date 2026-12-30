@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A white symbol on a small coloured plate: what a row is about.
+/// A white symbol on a small coloured plate: what a row is about. Its upper edge catches the light, as that of the tile it lies on does.
 public struct Badge: View {
     private let symbol: String
     private let colors: [Color]
@@ -18,9 +18,12 @@ public struct Badge: View {
             .foregroundStyle(.white)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
-            .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: size * 0.3, style: .continuous))
+            .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom), in: plate)
+            .overlay { plate.strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .clear], startPoint: .top, endPoint: .center), lineWidth: 0.75) }
             .accessibilityHidden(true) // the words beside it say the same
     }
+
+    private var plate: RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.3, style: .continuous) }
 }
 
 /// How a tile names itself.

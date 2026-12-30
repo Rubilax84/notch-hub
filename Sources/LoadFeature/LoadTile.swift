@@ -8,7 +8,7 @@ struct LoadTile: View {
     let store: LoadStore
     let strain: StrainStore
     let awake: AwakeKeeper
-    private static let wave: CGFloat = 50, foot: CGFloat = 31, height: CGFloat = 150
+    private static let wave: CGFloat = 50, foot: CGFloat = 31, height = TileSurface.halfHeight
 
     /// Its squares are as large as those on the page, also where the tile has a row to itself.
     private var grid: some View {
@@ -59,8 +59,7 @@ private struct PercentText: View {
                 .figure()
             if share != nil { Text("%").font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(.quiet) }
         }
-        .frame(height: 40)
-        .shadow(color: .black.opacity(0.5), radius: 3) // the wave may pass behind it
+        .frame(height: 40) // the wave ends below it, however much the Mac works
     }
 }
 

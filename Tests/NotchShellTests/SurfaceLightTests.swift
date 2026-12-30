@@ -81,41 +81,85 @@ struct SurfaceLightTests {
         let light = make()
         breathe(light, waits)
         let panel = try #require(light.panel)
-        light.rest(.orange, at: place, behind: surface)
+        light.rest(.orange, at: place, behind: surface, isStill: false)
         for count in 1...2 {
             #expect(await eventually { time.asked.count == count })
             time.pass()
         }
         #expect(await eventually { log.phases == [.breathing, .none] })
         try await Task.sleep(for: .milliseconds(50))
-        light.rest(.orange, at: place, behind: surface)
+        light.rest(.orange, at: place, behind: surface, isStill: false)
         #expect(light.panel === panel && panel.isVisible, "the breath has become the glow")
-        light.rest(nil, at: place, behind: surface)
+        light.rest(nil, at: place, behind: surface, isStill: false)
         #expect(light.panel == nil && time.asked.count == 2)
         #expect(await eventually { !panel.isVisible })
     }
 
     @Test func whatLastedBeforeTheStartGlowsWithoutABreath() throws {
         let light = make()
-        light.rest(.red, at: place, behind: surface)
+        light.rest(.red, at: place, behind: surface, isStill: false)
         let first = try #require(light.panel)
         #expect(log.phases.isEmpty && time.asked.isEmpty && first.ignoresMouseEvents)
-        light.rest(.red, at: place, behind: surface)
+        light.rest(.red, at: place, behind: surface, isStill: false)
         #expect(light.panel === first)
-        light.rest(.orange, at: place, behind: surface)
+        light.rest(.orange, at: place, behind: surface, isStill: false)
         let second = try #require(light.panel)
-        light.rest(.orange, at: LightPlace(shape: shape, form: form.insetBy(dx: 0, dy: 8), top: -19018), behind: surface)
+        light.rest(.orange, at: LightPlace(shape: shape, form: form.insetBy(dx: 0, dy: 8), top: -19018), behind: surface, isStill: false)
         #expect(second !== first && light.panel !== second && light.panel != nil, "another colour, then another form")
         light.end()
         #expect(light.panel == nil)
     }
 
+    /// What the glow is told to do for as long as it is there, by layer.
+    private func calm(_ light: SurfaceLight) -> [CAKeyframeAnimation] {
+        ((light.panel?.contentView as? BreathView)?.layer?.sublayers?.first?.sublayers ?? []).compactMap { $0.animation(forKey: BreathView.calmKey) as? CAKeyframeAnimation }
+    }
+
+    @Test func whatLastsBreathesSlowlyForAsLongAsItDoes() throws {
+        let light = make()
+        light.rest(.yellow, at: place, behind: surface, isStill: false)
+        let breaths = calm(light)
+        #expect(breaths.count == 3 && breaths.allSatisfy { $0.repeatCount == .infinity && $0.duration == Breath.calmLength })
+        let layers = try #require((light.panel?.contentView as? BreathView)?.layer?.sublayers?.first?.sublayers)
+        #expect(layers.allSatisfy { $0.shouldRasterize }, "blurred once, and not again for each picture")
+        for breath in breaths {
+            let values = try #require(breath.values as? [Double])
+            let brightest = try #require(values.max())
+            #expect(values.first == brightest && abs(values[values.count - 1] - brightest) < 0.0001 && values[20] < brightest - 0.1, "from its brightest and back, without a leap")
+        }
+        light.end()
+    }
+
+    @Test func aBreathThatLastsGoesOverIntoTheSlowOnes() async throws {
+        let light = make()
+        breathe(light, waits)
+        light.rest(.orange, at: place, behind: surface, isStill: false)
+        for count in 1...2 {
+            #expect(await eventually { time.asked.count == count } && calm(light).isEmpty, "not while the first is under way")
+            time.pass()
+        }
+        #expect(await eventually { calm(light).count == 3 })
+        light.end()
+    }
+
+    @Test func withReduceMotionTheGlowStandsStill() throws {
+        let light = make()
+        light.rest(.red, at: place, behind: surface, isStill: true)
+        let still = try #require(light.panel)
+        #expect(calm(light).isEmpty)
+        light.rest(.red, at: place, behind: surface, isStill: false)
+        #expect(light.panel !== still && calm(light).count == 3, "turned off meanwhile")
+        light.rest(.red, at: place, behind: surface, isStill: true)
+        #expect(calm(light).isEmpty && light.panel != nil)
+        light.end()
+    }
+
     @Test func theGlowComesBackAfterABreathForSomethingElse() async throws {
         let light = make()
-        light.rest(.red, at: place, behind: surface)
+        light.rest(.red, at: place, behind: surface, isStill: false)
         breathe(light, done)
         let breath = try #require(light.panel)
-        light.rest(.red, at: place, behind: surface)
+        light.rest(.red, at: place, behind: surface, isStill: false)
         #expect(light.panel === breath, "it is not disturbed")
         for count in 1...2 {
             #expect(await eventually { time.asked.count == count })
@@ -128,7 +172,7 @@ struct SurfaceLightTests {
     @Test func aBreathForWhatIsOverEnds() {
         let light = make()
         breathe(light, waits)
-        light.rest(nil, at: place, behind: surface)
+        light.rest(nil, at: place, behind: surface, isStill: false)
         #expect(light.panel == nil && log.phases == [.breathing, .none])
     }
 

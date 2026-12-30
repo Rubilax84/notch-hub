@@ -87,9 +87,9 @@ final class SurfaceController {
     }
 
     /// What lasts glows for as long as it does, around the closed surface.
-    func glow() {
+    func glow(isStill: Bool) {
         guard !model.mode.isOpen, let panel else { return }
-        light.rest(model.signal.edge, at: lightPlace, behind: panel)
+        light.rest(model.signal.edge, at: lightPlace, behind: panel, isStill: isStill)
     }
 
     private var lightPlace: LightPlace { LightPlace(shape: model.layout.shape(isOpen: false), form: model.layout.closedForm, top: model.place.frame.maxY) }
