@@ -28,7 +28,6 @@
   --round: 1.25rem; /* what is of the app is round, a painting never is */
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --face: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -87,12 +86,11 @@ p { text-wrap: pretty; }
 figure { position: relative; overflow: clip; }
 figcaption, .label { font-size: var(--small); line-height: 1.4; }
 
-/* Parts of a section come one after the other. Without a script, or with less motion, they are simply there. */
+/*
+  The words of a section come in as one. Only opacity and place move, which the browser does without the page: a cut that opens (`clip-path`)
+  is drawn anew for every picture in Safari. Without a script, or with less motion, they are simply there.
+*/
 @media screen and (prefers-reduced-motion: no-preference) {
-  .enters { opacity: 0; transform: translateY(24px); }
-  .enters.is-in { opacity: 1; transform: none; transition: opacity 700ms var(--ease-expo), transform 900ms var(--ease-expo); transition-delay: calc(var(--turn, 0) * 80ms); }
-  .opens { clip-path: inset(12% 0 0 0); }
-  .opens img { transform: scale(1.06); }
-  .opens.is-in { clip-path: inset(0); transition: clip-path 1200ms var(--ease-expo); }
-  .opens.is-in img { transform: none; transition: transform 1600ms var(--ease-expo); }
+  .enters { opacity: 0; transform: translateY(16px); }
+  .enters.is-in { opacity: 1; transform: none; transition: opacity 450ms var(--ease-out), transform 600ms var(--ease-out); }
 }

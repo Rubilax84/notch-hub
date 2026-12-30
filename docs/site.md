@@ -32,6 +32,8 @@ The notch at the top of the visitor's own window is the product. The page under 
 
 **What happens by itself is calm.** The first request opens its card only before a visitor who has stood still at the top of the page for 0.9 s (`page/rest.js`). Whoever reads on is asked by the closed notch alone: nothing opens over what is being read, and no figure is put into a text that is on the screen. A change of the height alone, as the address bar of a phone makes at every scroll, redraws nothing.
 
+**The words of a section come in as one,** as soon as their first line is on the screen, and pictures simply stand there (`page/arrival.js`). They came line by line and the pictures behind a cut before: whoever scrolled fast in Safari saw holes and an empty card. Only opacity and place move, which costs the page nothing.
+
 All sessions, folders and figures are invented. The two large pictures in "What your Mac is busy with" are taken from the app itself with such figures.
 
 ## How it is built
