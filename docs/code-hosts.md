@@ -48,7 +48,7 @@ It comes back when it stands otherwise:
 
 The newest comes first in each group, by the time that its row shows. A row: a badge for the state, the title, the project with the number, the state in words, the time. The name of the host only when there is more than one. A build without a request (a push to the main branch) is a row as well: the branch in place of the title. Every row is there; the page scrolls. A click opens it in the browser; a row without a usable link only shows.
 
-**The time beside a state is the time of that state**, "2 hr. ago", or it is called what it is, "Updated 2 hr. ago": the last change of any kind, a comment for instance.
+**The time beside a state is the time of that state**, "2 hr. ago", or it is called what it is, "Updated 2 hr. ago": the last change of any kind, a comment for instance. In a group whose heading is the state already, the time follows the place, and the title has the whole width.
 
 | State | Since when |
 | --- | --- |
