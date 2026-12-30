@@ -11,7 +11,7 @@ let package = Package(
         .executable(name: "notch-envai", targets: ["notch-envai"]),
         .executable(name: "notch-hub", targets: ["notch-hub"]),
     ],
-    dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")],
+    dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.2")],
     targets: [
         .target(name: "VisibleText"),
         .target(name: "Core"),

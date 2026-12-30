@@ -12,7 +12,7 @@ Versions lie at `notch.layerflow3d.com`. How one is given out: [release.md](rele
 
 ## How it is built
 
-- [Sparkle](https://sparkle-project.org) 2.11.1 does the work. `SparkleUpdates` is the only place that knows it.
+- [Sparkle](https://sparkle-project.org) 2.11.2 does the work. `SparkleUpdates` is the only place that knows it.
 - `UpdateFeature` has the port `Updater`, the store and the line in the hub. `App` makes both only where Info.plist names a place and a key.
 - **One app holds everything.** To give away, the plugins and the helper for envai lie inside of the app (`Shelf`), so an update brings all of it. Beside a build for one's own Mac they lie in `dist`: without a certificate the helpers name the very app they belong to, and it could not hold them.
 - **The helpers know the app by its certificate**, so they trust the next version as well. The plugins keep their version while the hook stays the same. When it changes, Claude reads the new one in place; Codex has a copy, so "Update Codex Connection" is offered again, and Codex asks anew whether to trust it.
@@ -24,6 +24,7 @@ Versions lie at `notch.layerflow3d.com`. How one is given out: [release.md](rele
 - An update is believed for its signature alone. The list and the image both need the one of our key; whoever holds the place can keep an update back, not put in one of their own. An older or equal version is never offered.
 - The place learns the version of the app and of Sparkle and, as with any request, the address on the network. No languages, nothing of the Mac.
 - Signed with a certificate of our own instead of a team of Apple's, the app needs the entitlement `disable-library-validation` to load Sparkle. A library of somebody else could then be loaded, but only by whoever can already change the app on the disk. The build for one's own Mac with an Apple certificate goes without. The other entitlement, to ask for control of a terminal, both have: [open-session.md](open-session.md).
+- The helpers of Sparkle have no team of Apple's either, so while one runs as root any program on the Mac may speak to it. It runs so only where the user cannot change the app themselves and an administrator lets the update in. Up to Sparkle 2.11.1 that gave such a program root (GHSA-x8vx-9cjg-vr2f); from 2.11.2 on the helper is told by whoever starts it which app it replaces. The app still has to lie in a folder that only administrators can change, as Applications is.
 - Not notarized: macOS stops the app once, until it is let through under "Privacy & Security".
 
 ## Tests
