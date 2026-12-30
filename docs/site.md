@@ -22,7 +22,7 @@ The notch at the top of the visitor's own window is the product. The page under 
 | What it can do for whom, Questions, Download, macOS stops it once | Facts, answers, the file, the steps of `how-to-open.txt` | Goes on with what was left open. |
 
 - Whoever does not touch the notch can read the whole page. Escape, a click elsewhere or reading on folds it up.
-- On a phone the page has the top of a MacBook's display with the notch in it, and offers the link instead of the file.
+- On a phone the page has the top of a MacBook's display with the notch in it, and offers the link instead of the file. The black goes on 200 px above the screen, because a browser inside an app (Telegram's, for one) shows the page behind its see-through address as well.
 - With less motion the light is a still edge. Without a script the notch is a plain black one, and pictures of the app stand where the live parts would be.
 - The app is not notarized. The page says so beside the download and gives the steps.
 

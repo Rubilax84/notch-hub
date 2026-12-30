@@ -226,7 +226,8 @@ strong, b { font-weight: 600; }
 
 /* On a phone the page has the top of a MacBook's display, and the notch hangs from it. */
 @media (max-width: 640px) {
-  .screen-top { display: block; position: fixed; z-index: 49; inset: 0 0 auto; height: 10px; background: #000; }
+  /* It reaches far above the screen: a browser inside an app, Telegram's for one, shows the page behind its see-through address too. */
+  .screen-top { --above: 200px; display: block; position: fixed; z-index: 49; inset: calc(-1 * var(--above)) 0 auto; height: calc(var(--above) + 10px); background: #000; }
   .screen-top::before, .screen-top::after { content: ""; position: absolute; top: 100%; width: 14px; height: 14px; }
   .screen-top::before { left: 0; background: radial-gradient(circle at 100% 100%, transparent 13.5px, #000 14px); }
   .screen-top::after { right: 0; background: radial-gradient(circle at 0 100%, transparent 13.5px, #000 14px); }
