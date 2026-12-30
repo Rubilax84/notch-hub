@@ -68,7 +68,8 @@ struct SessionFolderReader: Sendable {
     }
 
     private func decode(_ file: URL) -> SessionFile? {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+        // A pipe of that name would hold the list for ever.
+        guard file.isOwnFile, let handle = try? FileHandle(forReadingFrom: file) else { return nil }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: Self.sizeLimit) else { return nil }
         return try? JSONDecoder().decode(SessionFile.self, from: data)

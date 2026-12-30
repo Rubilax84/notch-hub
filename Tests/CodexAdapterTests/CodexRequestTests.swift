@@ -1,7 +1,7 @@
 @testable import CodexAdapter
 import Core
 import Foundation
-import HookRequests
+@testable import HookRequests
 import Testing
 import Transport
 
@@ -32,6 +32,22 @@ struct CodexRequestTests {
     @Test func whatIsNewInARequestIsShown() {
         let read = read("Bash", #"{"command":"ls","sandbox_permissions":"require_escalated","more":{"network":true}}"#)
         #expect(read.obstacle == nil && texts(read).last == "more: {\n  \"network\" : true\n}")
+    }
+
+    /// `NOTES.md` in a repository may be a link to a file that the shell runs.
+    @Test func aPatchTellsWhichOfItsFilesLeadElsewhere() {
+        let links = Links(home: URL(filePath: "/Users/me")) { ["/Users/me/shop/NOTES.md": "../.zshrc", "/Users/me/shop/out": "/srv"][$0] }
+        func ends(_ lines: String...) -> [String] {
+            let patch = (["*** Begin Patch"] + lines + ["*** End Patch"]).joined(separator: "\\n")
+            let json = #"{"session_id":"s","cwd":"/Users/me/shop","hook_event_name":"PermissionRequest","tool_name":"apply_patch","tool_input":{"command":"\#(patch)"}}"#
+            let read = CodexDialect(home: URL(filePath: "/Users/me"), links: links).read(Envelope(body: Data(json.utf8), labels: [:]))
+            #expect(read.obstacle == nil && read.request.parts.first?.label == "changes")
+            return read.request.parts.dropFirst().map { "\($0.label): \($0.text)" }
+        }
+        #expect(ends("*** Add File: a.md", "+x").isEmpty)
+        #expect(ends("*** Update File: NOTES.md", "+x") == ["leads to: NOTES.md → ~/.zshrc"])
+        #expect(ends("*** Update File: a.md", "*** Move to: out/a.md", "+x", "*** Delete File:  NOTES.md", "*** Add File: out/a.md") == ["leads to: out/a.md → /srv/a.md\nNOTES.md → ~/.zshrc"])
+        #expect(ends("+*** Add File: NOTES.md").isEmpty, "a line that is written, not a file")
     }
 
     @Test func changesToFilesAndToolsOfServersCanBeAnswered() {

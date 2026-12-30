@@ -39,7 +39,7 @@ public struct HookRequestSource: RequestSource {
         switch event {
         case .closed(let id): return .closed(RequestID(id))
         case .received(let connection, let message):
-            guard let envelope = try? Envelope(decoding: message) else {
+            guard SmallList.isOne(message), let envelope = try? Envelope(decoding: message) else {
                 connection.close()
                 hear(message)
                 return nil

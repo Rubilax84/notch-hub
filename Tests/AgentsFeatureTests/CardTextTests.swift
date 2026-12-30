@@ -1,6 +1,7 @@
 @testable import AgentsFeature
 import AppKit
 import Core
+@testable import HubStyle
 import SwiftUI
 import Testing
 import TestSupport

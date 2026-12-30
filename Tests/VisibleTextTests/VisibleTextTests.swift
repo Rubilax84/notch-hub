@@ -2,7 +2,7 @@ import Testing
 import VisibleText
 
 struct VisibleTextTests {
-    @Test(arguments: ["", "ls -la", "a\nb\tc", "Привіт, 世界 é e\u{301} 🙂 — «»", "it’s “so” ‘far’", "٠١ ०१ ノ 、。： ’ʼ"])
+    @Test(arguments: ["", "ls -la", "a\nb\tc", "Привіт, 世界 é e\u{301} 🙂 — «»", "it’s “so” ‘far’", "├── a\n│   └── b", "٠١ ०१ ノ 、。： ’ʼ"])
     func leavesPlainTextAlone(text: String) {
         #expect(text.visible == text)
     }
@@ -25,10 +25,19 @@ struct VisibleTextTests {
     @Test(arguments: [
         "\u{2010}", "\u{2011}", "\u{2012}", "\u{2013}", "\u{2212}", "\u{FE58}", "\u{201A}", "\u{037E}", "\u{05C3}", "\u{205A}", "\u{2236}", "\u{A789}", "\u{2024}", "\u{01C3}",
         "\u{2D51}", "\u{FF01}", "\u{2215}", "\u{2CC6}", "\u{FF3C}", "\u{02C8}", "\u{2032}", "\u{A78C}", "\u{1400}", "\u{A4FF}", "\u{02C4}", "\u{1029B}", "\u{1E8CB}",
+        "\u{2033}", "\u{A78B}", "\u{02CB}", "\u{1FEF}", "\u{223C}", "\u{01C0}", "\u{2223}", "\u{23AE}", "\u{23D0}", "\u{2758}", "\u{FFE8}", "\u{2736}", "\u{FFA4}",
         "\u{1D400}", "\u{1D68A}", "\u{1D7F6}", "\u{1D7FF}",
     ] as [Unicode.Scalar])
     func whatPassesForAPlainSignIsSpelledOut(scalar: Unicode.Scalar) {
         #expect("rm \(scalar)x".visible == "rm \(scalar.spelled)x" && "\(scalar)".visibleInLine == scalar.spelled)
+    }
+
+    /// Each word looks back at the one before it, not at all of the text: a long one held up every other request.
+    @Test(.timeLimit(.minutes(1))) func aLongTextIsReadInItsLength() {
+        let text = String(repeating: "\u{430} ", count: 300_000), clock = ContinuousClock()
+        var shown = ""
+        let took = clock.measure { shown = text.visible }
+        #expect(took < .seconds(15) && shown.hasPrefix("⟨U+0430⟩ ⟨U+0430⟩ "))
     }
 
     @Test func aFlagThatIsNoneShows() {

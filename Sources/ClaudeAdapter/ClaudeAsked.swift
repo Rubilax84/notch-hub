@@ -15,7 +15,7 @@ struct ClaudeAsked {
     var wording: any AnswerWording = YesOrNo()
 
     /// `fields` are all that the hook was told, `input` what of them the tool is given: `nil` when they are not understood.
-    init(_ tool: String?, _ input: [String: JSONValue]?, of fields: [String: JSONValue], client: String?) {
+    init(_ tool: String?, _ input: [String: JSONValue]?, of fields: [String: JSONValue], client: String?, links: Links) {
         let isQuestion = tool.map(Self.questions.contains) == true
         // Neither a helper nor a server has been seen to ask one.
         if isQuestion, let tool, let input, client == Self.provenForQuestions, fields["agent_id"] == nil, fields["mcp_server"] == nil {
@@ -30,7 +30,7 @@ struct ClaudeAsked {
         }
         var parts: [PermissionRequest.Part]?
         if let tool, let input {
-            parts = ToolInput(tool: tool, fields: input).parts
+            parts = ToolInput(tool: tool, fields: input, links: links, folder: fields["cwd"]?.string).parts
             // A server's name can be made up; where it comes from cannot.
             if let server = fields["mcp_server"]?.written { parts?.append(.init(field: "mcp_server", server)) }
         }

@@ -48,7 +48,7 @@ extension RequestEngine {
         // Codex's past the broker, as on this Mac.
         let showing = [Task { await sessions.follow(watching(claude)) }, Task { await sessions.follow(codex) }]
         await RemoteServer(host, over: lines, nudge: nudge, tell: tell).run { [broker, stops] link in
-            let dialects: [any HookDialect] = [ClaudeDialect(source: claude.source, home: link.home), CodexDialect(source: codex.source, home: link.home)]
+            let dialects: [any HookDialect] = [ClaudeDialect(source: claude.source, home: link.home, links: .unknown), CodexDialect(source: codex.source, home: link.home, links: .unknown)]
             async let asking: Void = broker.follow(HookRequestSource(connections: link.requests, dialects: dialects))
             async let listing: Void = claude.follow(link.sessions)
             async let holding: Void = codex.follow(link.heldSessions)

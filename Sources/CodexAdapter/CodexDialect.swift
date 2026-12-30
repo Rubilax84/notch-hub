@@ -11,28 +11,30 @@ public struct CodexDialect: HookDialect {
     public let patience: Duration? = .seconds(20)
     private let source: AgentSource
     private let home: URL
+    private let links: Links
 
-    /// `home` is the home folder on the computer of `source`.
-    public init(source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    /// `home` is the home folder on the computer of `source`, and `links` are those there.
+    public init(source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser, links: Links = .ofThisMac()) {
         self.source = source
         self.home = home
+        self.links = links
     }
 
-    public func read(_ envelope: Envelope) -> HookRequest { CodexHookInput(envelope.body, source: source, home: home).read }
+    public func read(_ envelope: Envelope) -> HookRequest { CodexHookInput(envelope.body, source: source, home: home, links: links).read }
 }
 
 /// What Codex hands to a PermissionRequest hook, turned into a request to show. Only what it is known to tell in full can be answered.
 struct CodexHookInput {
     let read: HookRequest
 
-    init(_ json: Data, source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    init(_ json: Data, source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser, links: Links = .ofThisMac()) {
         let fields = JSONValue(parsing: json)?.object ?? [:]
         let tool = fields["tool_name"]?.string, session = fields["session_id"]?.string
         let folder = fields["cwd"]?.string?.folder(from: home)?.visibleInLine // where the command runs, also when that is not the session's
 
         var asked = Asked.unreadable
         if fields["hook_event_name"]?.string == "PermissionRequest", session != nil, folder != nil, let tool, let input = fields["tool_input"]?.object {
-            asked = Asked(tool, input)
+            asked = Asked(tool, input) { links.target(of: $0, from: fields["cwd"]?.string) }
         }
         read = HookRequest(PermissionRequest(
             source: source, sessionID: session, agentID: fields["agent_id"]?.string?.visibleInLine, folder: folder, tool: tool?.visibleInLine, parts: asked.parts
@@ -49,7 +51,8 @@ private struct Asked {
 
     private init(parts: [PermissionRequest.Part], obstacle: NoticeReason?) { (self.parts, self.obstacle) = (parts, obstacle) }
 
-    init(_ tool: String, _ input: [String: JSONValue]) {
+    /// `target` tells where a path leads, if elsewhere.
+    init(_ tool: String, _ input: [String: JSONValue], target: (String) -> String?) {
         switch tool {
         case "Bash":
             // Codex can also be asked to run a command with more rights, such as the network or a folder to write to. Its own dialog names
@@ -58,7 +61,9 @@ private struct Asked {
             self.init(main: "command", of: input, besides: isWhole ? ["sandbox_permissions"] : [], says: isWhole ? [.init(field: "sandbox", "Runs outside Codex’s sandbox")] : [])
             if !isWhole, obstacle == nil { self.init(parts: parts, obstacle: .notAllTold) }
         case "apply_patch":
-            self.init(main: "command", as: "changes", of: input)
+            let changes = input["command"]?.string.map(PatchedFiles.init)
+            let led = changes?.paths.compactMap { path in target(path).map { "\(path) → \($0)" } } ?? []
+            self.init(main: "command", as: "changes", of: input, says: led.isEmpty ? [] : [Links.part(led.joined(separator: "\n"))])
         case _ where tool.hasPrefix("mcp__"):
             guard let text = JSONValue.object(input).written else { self = .unreadable; return }
             self.init(parts: [.init(field: "input", text)], obstacle: nil)

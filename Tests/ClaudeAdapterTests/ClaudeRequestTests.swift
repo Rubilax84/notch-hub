@@ -63,6 +63,12 @@ struct ClaudeHookInputTests {
         ("NotebookEdit", #"{"notebook_path":"/a","new_source":"1","cell_id":"c"}"#, ["notebook_path=/a", "new_source=1", #"cell_id="c""#]),
         ("WebFetch", #"{"url":"https://a/b","n":[1,2.5,null,true,0,0.1]}"#, ["input={\n  \"n\" : [\n    1,\n    2.5,\n    null,\n    true,\n    0,\n    0.1\n  ],\n  \"url\" : \"https://a/b\"\n}"]),
         ("mcp__a__b", "{}", ["input={\n\n}"]),
+        // One more or less is another account.
+        ("mcp__a__b", #"{"a":9007199254740993}"#, ["input={\n  \"a\" : 9007199254740993\n}"]),
+        ("mcp__a__b", #"{"a":-9007199254740993}"#, ["input={\n  \"a\" : -9007199254740993\n}"]),
+        ("mcp__a__b", #"{"a":9223372036854775807}"#, ["input={\n  \"a\" : 9223372036854775807\n}"]),
+        ("mcp__a__b", #"{"a":18446744073709551615}"#, ["input={\n  \"a\" : 18446744073709551615\n}"]),
+        ("mcp__a__b", #"{"a":9007199254740992}"#, ["input={\n  \"a\" : 9007199254740992\n}"]),
     ])
     func showsTheWholeInputOfATool(tool: String, json: String, expected: [String]) {
         let request = input(tool: tool, input: json)
@@ -230,6 +236,27 @@ struct ClaudeRequestSourceTests {
     private func message(_ labels: [String: String] = ["CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CONFIG_DIR": "/c"]) throws -> Data {
         let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"Bash","tool_input":{"command":"ls"}}"#
         return try Envelope(body: Data(json.utf8), labels: labels).encoded()
+    }
+
+    /// Lists in lists ended the whole app, from any program of the user: some 250 levels as text, and as a binary list also one that holds itself.
+    @Test func onlyWhatAHookOfOursSendsIsOpened() async throws {
+        let whole = try message()
+        #expect(SmallList.isOne(whole))
+        var labels = Dictionary(uniqueKeysWithValues: (0..<30).map { ("name \($0)", "value \($0)") })
+        #expect(SmallList.isOne(try message(labels)) == false)
+        labels = labels.filter { $0.key.hasSuffix("1") }
+        #expect(SmallList.isOne(try message(labels)))
+        let deep = "<plist version=\"1.0\">" + String(repeating: "<array>", count: 5000) + String(repeating: "</array>", count: 5000) + "</plist>"
+        // An array whose one member is itself.
+        let trailer: [UInt8] = [0, 0, 0, 0, 0, 0, 1, 1] + [0, 0, 0, 0, 0, 0, 0, 1] + [UInt8](repeating: 0, count: 8) + [0, 0, 0, 0, 0, 0, 0, 10]
+        let itself = Data(Array("bplist00".utf8) + [0xA1, 0x00, 0x08] + trailer)
+        var many = whole
+        many[many.count - 24] = 1 // a number of objects that nobody has
+        let wrong: [Data] = [Data(deep.utf8), itself, many, Data(whole.prefix(39)), Data("bplist00".utf8), Data()]
+        for message in wrong {
+            let connection = FakeConnection()
+            #expect(await events([.received(connection, message)]).isEmpty && connection.closed == 1)
+        }
     }
 
     @Test func givesARequestTheIdOfItsConnection() async throws {

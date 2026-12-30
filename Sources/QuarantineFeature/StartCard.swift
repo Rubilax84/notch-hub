@@ -43,10 +43,10 @@ private struct StartCardBody: View {
         HStack(spacing: 11) {
             Badge(QuarantineWords.symbol, QuarantinePage.plate, size: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "\(start.agent) waits to start").font(.system(size: 13.5, weight: .semibold))
-                Text(verbatim: start.folder).font(.system(size: 11.5)).foregroundStyle(.quiet).truncationMode(.middle)
+                Text(verbatim: "\(start.agent) waits to start").font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                // The whole way to it: its files are what is trusted.
+                FoundText(start.folder, design: .default, isQuiet: true).fixedSize(horizontal: false, vertical: true)
             }
-            .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }

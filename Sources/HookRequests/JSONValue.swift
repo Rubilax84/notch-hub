@@ -5,6 +5,8 @@ public enum JSONValue: Encodable, Equatable, Sendable {
     case null
     case bool(Bool)
     case number(Double)
+    /// A whole number that a `Double` would round: another account, another message.
+    case long(Decimal)
     case string(String)
     case array([JSONValue])
     case object([String: JSONValue])
@@ -23,7 +25,7 @@ public enum JSONValue: Encodable, Equatable, Sendable {
     /// In all objects together.
     private var nameCount: Int {
         switch self {
-        case .null, .bool, .number, .string: 0
+        case .null, .bool, .number, .long, .string: 0
         case .array(let values): values.reduce(0) { $0 + $1.nameCount }
         case .object(let values): values.values.reduce(values.count) { $0 + $1.nameCount }
         }
@@ -34,7 +36,7 @@ public enum JSONValue: Encodable, Equatable, Sendable {
     private init?(_ parsed: Any) {
         switch parsed {
         case is NSNull: self = .null
-        case let value as NSNumber: self = CFGetTypeID(value) == CFBooleanGetTypeID() ? .bool(value.boolValue) : .number(value.doubleValue)
+        case let value as NSNumber: self = CFGetTypeID(value) == CFBooleanGetTypeID() ? .bool(value.boolValue) : Self.number(value)
         case let value as String: self = .string(value)
         case let values as NSArray:
             var all: [JSONValue] = []
@@ -54,12 +56,23 @@ public enum JSONValue: Encodable, Equatable, Sendable {
         }
     }
 
+    /// The system keeps whole numbers of up to 64 bits as they are. What is larger, or has a fraction, is a `Double` to agents as well.
+    private static func number(_ value: NSNumber) -> JSONValue {
+        let isExact = switch value.objCType.pointee {
+        case Int8(UInt8(ascii: "q")): Int64(exactly: value.doubleValue) == value.int64Value
+        case Int8(UInt8(ascii: "Q")): UInt64(exactly: value.doubleValue) == value.uint64Value
+        default: true
+        }
+        return isExact ? .number(value.doubleValue) : .long(value.decimalValue)
+    }
+
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
         case .null: try container.encodeNil()
         case .bool(let value): try container.encode(value)
         case .number(let value): try container.encode(value)
+        case .long(let value): try container.encode(value)
         case .string(let value): try container.encode(value)
         case .array(let value): try container.encode(value)
         case .object(let value): try container.encode(value)

@@ -14,11 +14,14 @@ struct ToolInput {
 
     let tool: String
     let fields: [String: JSONValue]
+    let links: Links
+    /// Where it runs.
+    let folder: String?
 
     /// `nil` when the input is not what the tool is known to take.
     var parts: [PermissionRequest.Part]? {
         guard let plain = Self.plainFields[tool] else {
-            return JSONValue.object(fields).written.map { [.init(field: "input", $0)] }
+            return JSONValue.object(fields).written.map { [.init(field: "input", $0)] + links.parts(of: fields, from: folder) }
         }
         var parts: [PermissionRequest.Part] = []
         for name in plain {
@@ -27,6 +30,7 @@ struct ToolInput {
         }
         // Without a command or a path there is nothing to say yes to.
         guard parts.first?.text.isEmpty == false else { return nil }
+        parts.insert(contentsOf: links.parts(of: fields, from: folder), at: 1)
         for name in fields.keys.sorted() where !plain.contains(name) {
             guard let text = fields[name]?.written else { return nil }
             parts.append(.init(field: name, text))

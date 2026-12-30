@@ -9,16 +9,18 @@ public struct ClaudeDialect: HookDialect {
     public let patience: Duration? = nil
     private let source: AgentSource
     private let home: URL
+    private let links: Links
 
-    /// `home` is the home folder on the computer of `source`.
-    public init(source: AgentSource = .claude, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    /// `home` is the home folder on the computer of `source`, and `links` are those there.
+    public init(source: AgentSource = .claude, home: URL = FileManager.default.homeDirectoryForCurrentUser, links: Links = .ofThisMac()) {
         self.source = source
         self.home = home
+        self.links = links
     }
 
     public func read(_ envelope: Envelope) -> HookRequest {
         ClaudeHookInput(
-            envelope.body, client: envelope.labels["CLAUDE_CODE_ENTRYPOINT"], configFolder: envelope.labels["CLAUDE_CONFIG_DIR"], source: source, home: home
+            envelope.body, client: envelope.labels["CLAUDE_CODE_ENTRYPOINT"], configFolder: envelope.labels["CLAUDE_CONFIG_DIR"], source: source, home: home, links: links
         ).read
     }
 }

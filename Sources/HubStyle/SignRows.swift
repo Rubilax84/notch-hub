@@ -2,7 +2,7 @@ import AppKit
 import Synchronization
 
 /// A text laid out in rows, with nothing left out: where a line of it begins and where one only goes on is known of each row.
-final class SignRows: Sendable {
+public final class SignRows: Sendable {
     struct Row: Equatable, Sendable {
         /// Of all signs.
         let signs: Range<Int>
@@ -38,7 +38,7 @@ final class SignRows: Sendable {
     private let pages = Mutex<[(width: CGFloat, page: Page)]>([])
     private let shown = Mutex(Page())
 
-    init(_ text: String, size: CGFloat) {
+    public init(_ text: String, size: CGFloat) {
         let set = SignSet(size: size)
         var signs: [Sign] = [], lines: [Range<Int>] = []
         numbers = .monospacedDigitSystemFont(ofSize: size - 2, weight: .regular)
@@ -54,7 +54,7 @@ final class SignRows: Sendable {
     }
 
     /// The width of all of it in plain signs.
-    let places: CGFloat
+    public let places: CGFloat
 
     var hasSeveralLines: Bool { lines.count > 1 }
 

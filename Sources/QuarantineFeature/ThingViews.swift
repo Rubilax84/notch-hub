@@ -42,14 +42,14 @@ struct ThingDetails: View {
                     .font(.system(size: 12))
             }
             Advice("Not sure? Leave it there. It can do nothing in quarantine, and you can put it back later. Put it back only if you installed it yourself and trust whoever made it.")
-            Part("Where it was") { Text(verbatim: thing.place).font(.system(size: 11.5, design: .monospaced)) }
+            Part("Where it was") { FoundText(thing.place) }
             if !thing.files.isEmpty {
                 Part("Trusted if you put it back, \(QuarantineWords.files(thing.files.count))") {
-                    Text(verbatim: thing.files.joined(separator: "\n")).font(.system(size: 11.5, design: .monospaced))
+                    FoundText(thing.files.joined(separator: "\n"))
                 }
             }
             if !thing.links.isEmpty {
-                Part("Links to other places, not checked") { Text(verbatim: thing.links.joined(separator: "\n")).font(.system(size: 11.5, design: .monospaced)) }
+                Part("Links to other places, not checked") { FoundText(thing.links.joined(separator: "\n")) }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -89,8 +89,8 @@ struct ReasonView: View {
             if let means = reason.means { Text(verbatim: means).font(.system(size: 12.5)) }
             ForEach(Array(reason.places.enumerated()), id: \.offset) { _, finding in
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: finding.place).font(.system(size: 11)).foregroundStyle(.quiet)
-                    Text(verbatim: finding.text).font(.system(size: 11.5, design: .monospaced))
+                    FoundText(finding.place, size: 11, design: .default, isQuiet: true)
+                    FoundText(finding.text)
                 }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 6)

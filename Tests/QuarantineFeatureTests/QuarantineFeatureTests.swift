@@ -415,6 +415,12 @@ struct QuarantineWordsTests {
         #expect(reasons[0].places.map(\.place) == ["f, line 1", "f, line 9"] && reasons[1].places.map(\.place) == ["f"])
     }
 
+    /// `cp א > ב` is drawn with its two files changed over by plain `Text`.
+    @Test func whatMayBeTurnedAroundIsDrawnSignBySign() {
+        #expect(FoundText.isPlain("cp a > b\n/Users/me/.zshrc") && FoundText.isPlain(""))
+        #expect(!FoundText.isPlain("cp \u{5D0} > \u{5D1}") && !FoundText.isPlain("caf\u{E9}"))
+    }
+
     @Test func whereThereIsNoButtonAHintSaysWhatToDo() {
         let a = thing("a"), byHand = "envai watch restore a"
         #expect(ActionHint(a, .possible, nil) == nil && ActionHint(a, .possible, .sending) == nil)

@@ -35,12 +35,12 @@ struct LetterDoubles {
     /// "видалити усі файли": between words nobody takes for Latin ones, neither is this one.
     private func isInAForeignSentence(_ word: Range<Int>) -> Bool {
         let before = scalars[..<word.lowerBound], after = scalars[word.upperBound...]
-        if before.last == " ", isForeign(before.dropLast().reversed()) { return true }
-        return isName && before.isEmpty && after.first == " " && isForeign(Array(after.dropFirst()))
+        if before.last == " ", isForeign(before.dropLast().reversed() as ReversedCollection) { return true }
+        return isName && before.isEmpty && after.first == " " && isForeign(after.dropFirst())
     }
 
     /// Whether what comes first, up to the next space, is a word of another alphabet and nothing else. A comma may stand at its end.
-    private func isForeign(_ text: [Unicode.Scalar]) -> Bool {
+    private func isForeign(_ text: some Collection<Unicode.Scalar>) -> Bool {
         let piece = text.prefix { $0 != " " && $0 != "\n" && $0 != "\t" }
         return piece.contains(where: \.isUnlikeLatin) && piece.allSatisfy { ($0.isOfWord || $0 == ",") && !$0.isLatin }
     }

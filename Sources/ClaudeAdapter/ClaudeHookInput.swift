@@ -11,7 +11,8 @@ struct ClaudeHookInput {
     var obstacle: NoticeReason? { read.obstacle }
 
     init(
-        _ json: Data, client: String?, configFolder: String?, source: AgentSource = .claude, home: URL = FileManager.default.homeDirectoryForCurrentUser
+        _ json: Data, client: String?, configFolder: String?, source: AgentSource = .claude, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        links: Links = .ofThisMac()
     ) {
         let fields = JSONValue(parsing: json)?.object ?? [:]
         let tool = fields["tool_name"]?.string
@@ -20,7 +21,7 @@ struct ClaudeHookInput {
         let isRequest = fields["hook_event_name"]?.string == "PermissionRequest"
 
         let input = isRequest && session != nil && folder != nil ? fields["tool_input"]?.object : nil
-        let asked = ClaudeAsked(isRequest ? tool : nil, input, of: fields, client: client)
+        let asked = ClaudeAsked(isRequest ? tool : nil, input, of: fields, client: client, links: links)
         read = HookRequest(PermissionRequest(
             source: source,
             sessionID: session,

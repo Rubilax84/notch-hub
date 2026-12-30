@@ -75,6 +75,17 @@ struct SessionFolderReaderTests {
         #expect(try #require(try read("7.json", json()).first).link == nil)
     }
 
+    /// Opening a pipe waits for whoever writes to it, and the list with it.
+    @Test(.timeLimit(.minutes(1))) func aPipeOrALinkByThatNameIsPassedOver() throws {
+        let folder = try TemporaryFolder()
+        let pipe = folder.sessions.appending(path: "7.json").path(percentEncoded: false)
+        #expect(mkfifo(pipe, 0o600) == 0)
+        try folder.write("other.txt", json(pid: 8))
+        try FileManager.default.createSymbolicLink(atPath: folder.sessions.appending(path: "8.json").path(percentEncoded: false), withDestinationPath: "other.txt")
+        let reader = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: [7: start, 8: start]))
+        #expect(reader.read(previous: [:]).sessions.isEmpty)
+    }
+
     @Test func leavesOutADeadProcess() throws {
         #expect(try read("7.json", json(), starts: [:]).isEmpty)
     }

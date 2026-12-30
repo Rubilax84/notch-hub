@@ -3,7 +3,8 @@ extension Unicode.Scalar {
     ///
     /// From Unicode's own list of what is mistaken for what (UTS 39), drawn in the font of the card at 12 pt beside the plain sign: those of
     /// which less than 0.37 of the ink lies elsewhere. Curly quotes stand just above that, are told apart, and are common in
-    /// plain writing, as is the long dash, which that list does not take for a short one. Letters of other alphabets are in `LetterDoubles`.
+    /// plain writing, as is the long dash, which that list does not take for a short one. Nor are the lines of tables and trees here, "│": they stand in many a text, and
+    /// taken for a pipe one makes nothing look harmless. Letters of other alphabets are in `LetterDoubles`.
     var looksPlain: Bool { Self.lookAlikes[self] != nil || Self.mathematical.contains(self) }
 
     /// The plain sign it is taken for, but for those of formulas.
@@ -19,6 +20,12 @@ extension Unicode.Scalar {
         ("/", "\u{2215}\u{2CC6}"),
         ("\\", "\u{FF3C}"),
         ("'", "\u{02C8}\u{2032}\u{A78C}"),
+        ("\"", "\u{2033}\u{A78B}"),
+        ("`", "\u{02CB}\u{1FEF}"),
+        ("~", "\u{223C}"),
+        ("|", "\u{01C0}\u{2223}\u{23AE}\u{23D0}\u{2758}\u{FFE8}"),
+        ("*", "\u{2736}"),
+        ("L", "\u{FFA4}"),
         ("=", "\u{1400}\u{A4FF}"),
         ("^", "\u{02C4}"),
         ("+", "\u{1029B}"),

@@ -1,5 +1,4 @@
 import AppKit
-import HubStyle
 import SwiftUI
 
 /// Text of which every character is seen, each in its stored order from left to right, with the breaks told apart:
@@ -8,18 +7,18 @@ import SwiftUI
 ///
 /// Plain `Text` turns letters that are written from the right around, together with what is between them, breaks lines without
 /// telling, puts hyphens into long words, and draws nothing at all when it is some hundred thousand points tall.
-struct ExactText: View {
+public struct ExactText: View {
     private let text: String
     private let isQuiet: Bool
     private let rows: SignRows
 
-    init(_ text: String, size: CGFloat, isQuiet: Bool = false) {
+    public init(_ text: String, size: CGFloat, isQuiet: Bool = false) {
         self.text = text
         self.isQuiet = isQuiet
         rows = SignRows(text, size: size)
     }
 
-    var body: some View {
+    public var body: some View {
         PieceStack(rows: rows) {
             ForEach(0..<rows.pieces, id: \.self) { Piece(rows: rows, index: $0, isQuiet: isQuiet) }
         }
