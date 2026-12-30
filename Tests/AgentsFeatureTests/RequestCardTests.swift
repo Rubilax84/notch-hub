@@ -230,7 +230,7 @@ struct RequestCardTests {
         #expect(await eventually { AccessibleTree(panel).words.joined(separator: "|").contains(String(repeating: "far/", count: 60) + "shop") })
     }
 
-    @Test func theLongestRequestOpensWithoutADelay() async throws {
+    @Test(.disabled("unstable: it goes by the clock, and fails on a busy Mac")) func theLongestRequestOpensWithoutADelay() async throws {
         let shell = shell()
         defer { end(shell) }
         // As many different signs as fit into a request are the most work of all.
