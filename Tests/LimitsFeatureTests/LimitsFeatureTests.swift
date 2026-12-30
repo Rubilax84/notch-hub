@@ -490,6 +490,7 @@ struct LimitWordsTests {
         let older = Desk.reading("Gemini", nil, Desk.window(1), ago: 90), undated = Desk.reading("Other", nil, Desk.window(1), ago: nil)
         #expect(LimitsTile.note([], of: 0, shown: 0) == nil && LimitsTile.note([words(fresh)], of: 1, shown: 1) == nil)
         #expect(LimitsTile.note([words(fresh)], of: 3, shown: 1) == "2 more")
+        #expect(LimitsTile.note([words(fresh)], of: 2, shown: 2) == nil, "the other one is there, without a figure")
         #expect(LimitsTile.note([words(fresh)], of: 5, shown: 4) == "1 more", "those without figures are shown too")
         #expect(LimitsTile.note([words(fresh), words(old), words(older), words(undated)], of: 6, shown: 4) == words(older).age)
         #expect(LimitsTile.note([words(fresh), words(undated)], of: 2, shown: 2) == "age unknown")
