@@ -38,7 +38,7 @@ struct ClosedWordsTests {
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct ClosedSurfaceTests {
     private let screen = Report.notches[0].screen, hole = Report.notches[0].hole
-    private final class Log { var words: [String] = [], visits: [HubVisit] = [] }
+    private final class Log { var words: [String] = [], visits: [HubVisit] = [], hands: [Bool] = [] }
     private let log = Log()
 
     private func make(_ signal: HubSignal = signal(), _ surface: Surface? = nil, opensElsewhere: Bool = true) -> SurfaceController {
@@ -90,7 +90,7 @@ struct ClosedSurfaceTests {
     /// The pointer is told to the window as macOS tells it, and nobody's cursor moves.
     @Test func overTheWordsTheHubGivesTimeForAClick() async throws {
         let delays = SurfaceController.Delays(pointer: .init(rest: .milliseconds(20), restOnWords: .seconds(30), leave: .milliseconds(20)))
-        let surface = SurfaceController(screen: screen, surface: .notch(hole), signal: signal(), delays: delays, onChange: { _, _ in }) { _, _ in Text("Content") }
+        let surface = SurfaceController(screen: screen, surface: .notch(hole), signal: signal(), delays: delays, onChange: { _, _ in }, showHand: { [log] in log.hands.append($0) }) { _, _ in Text("Content") }
         defer { surface.remove() }
         let panel = try #require(surface.panel), view = try #require(panel.contentView), form = surface.model.layout.closedForm
         try await Task.sleep(for: .milliseconds(400))
@@ -106,11 +106,12 @@ struct ClosedSurfaceTests {
         for x in [40, form.width - 40] {
             view.mouseMoved(with: try event(x, enters: false))
             try await Task.sleep(for: .milliseconds(200))
-            #expect(surface.model.mode == .collapsed, "\(x)")
+            #expect(surface.model.mode == .collapsed && log.hands.last == true, "\(x)")
         }
         // Beside them it opens, which also tells that the pointer was heard at all.
         view.mouseMoved(with: try event(form.width / 2 + 10, enters: false))
         #expect(await eventually { surface.model.mode == .peeking })
+        #expect(log.hands == [true, false, true, false])
     }
 
     @Test func voiceOverHasBothWays() async throws {

@@ -16,15 +16,19 @@ final class SurfaceController {
     private var window: SurfaceWindow?
     let light: SurfaceLight
     private var pointer: PointerRest!
+    private let overWords: PointerOverWords
 
     /// `onWords` follows a click on the words, and tells whether what they are about is seen outside of the hub. Else the hub opens, for that visit.
+    /// `showHand` makes the pointer a hand over them, and an arrow again.
     init(
         screen: Screen, surface: Surface, signal: HubSignal, commands: [MenuCommand] = [], delays: Delays = Delays(),
         onChange: @escaping (_ old: NotchMode, _ new: NotchMode) -> Void, onWords: @escaping (_ note: String, _ visit: HubVisit) -> Bool = { _, _ in false },
+        showHand: @escaping (Bool) -> Void = { PointingHand.shared?.show($0) },
         content: @escaping (_ page: HubPage, _ dismiss: @escaping () -> Void) -> some View
     ) {
         self.onChange = onChange
         self.onWords = onWords
+        overWords = PointerOverWords(show: showHand)
         let model = SurfaceModel(signal: signal, surface: surface, place: DisplayPlace(screen))
         self.model = model
         light = SurfaceLight { phase in withAnimation(Motion.edge) { model.light = phase } }
@@ -38,8 +42,8 @@ final class SurfaceController {
         let view = SurfaceView(
             model: model, commands: self.commands,
             touch: SurfaceTouch(
-                hover: { [weak self] in self?.pointer.moved(isInside: $0) }, click: { [weak self] in self?.handle(.clicked) },
-                words: WordsTouch(hover: { [weak self] in self?.pointer.moved(isOnWords: $0) }, click: { [weak self] in self?.followWords() })
+                hover: { [weak self] in self?.pointer(isInside: $0) }, click: { [weak self] in self?.handle(.clicked) },
+                words: WordsTouch(hover: { [weak self] in self?.pointer(isOnWords: $0) }, click: { [weak self] in self?.followWords() })
             ),
             content: { [weak self] page in content(page) { self?.handle(.dismissed) } }
         )
@@ -50,6 +54,7 @@ final class SurfaceController {
 
     func remove() {
         pointer.stop()
+        overWords.moved(isThere: false)
         light.end()
         window?.remove()
     }
@@ -62,9 +67,18 @@ final class SurfaceController {
         if model.place != place { model.place = place }
         if model.surface != surface { model.surface = surface }
         if model.signal != signal { model.signal = signal }
+        if signal.telling == nil { overWords.moved(isThere: false) } // they are gone from under the pointer
     }
 
-    func pointer(isInside: Bool) { pointer.moved(isInside: isInside) }
+    func pointer(isInside: Bool) {
+        pointer.moved(isInside: isInside)
+        if !isInside { overWords.moved(isThere: false) }
+    }
+
+    func pointer(isOnWords: Bool) {
+        pointer.moved(isOnWords: isOnWords)
+        overWords.moved(isThere: isOnWords && !model.mode.isOpen)
+    }
 
     /// The user is to notice that something has happened. Not where nobody can see it, and not over what is open.
     func shine(for happening: Happening, isStill: Bool) {
@@ -97,7 +111,10 @@ final class SurfaceController {
         if event == .clicked || event == .pointerRested, !model.isAwake { model.isAwake = true }
         let old = model.mode, new = NotchModeReducer.reduce(old, event)
         guard new != old else { return }
-        if new.isOpen { light.end() }
+        if new.isOpen {
+            light.end()
+            overWords.moved(isThere: false)
+        }
         if new.isOpen != old.isOpen { window?.fit(to: model.layout.windowFrame(isOpen: new.isOpen)) }
         if old.overview == .closed, new.overview != .closed { model.visit = model.visit.next }
         model.mode = new

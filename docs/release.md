@@ -4,7 +4,8 @@
 2. Write what is new for the people who use the app in `docs/news/<version>.md`: in English only, a line or two, each beginning with `- `. Anything else is refused.
 3. Commit. `scripts/release.sh --rehearse` does everything but the site and leaves the files in `.build/release-files`.
 4. `scripts/release.sh`
-5. `git tag -a v<version> -m "Notch Hub <version>" && git push origin v<version>`
+5. In `site/index.html` put the new version, its size and its link, then `python3 -B scripts/publish_site.py` ([site.md](site.md)).
+6. `git tag -a v<version> -m "Notch Hub <version>" && git push origin v<version>`
 
 It runs all tests, builds and signs the app, makes the disk image `notchHubMac_<version>.dmg`, tries updates with it on this Mac, signs the image and the list of versions, and hands both to `scripts/publish.py`. That one uploads the image, fetches it from the site and compares it, and only then puts up the list the apps look at. In the end it deletes all but the newest three versions. When a step fails, the later ones do not happen, and people keep the version they have. A version that is on the site already is refused.
 

@@ -11,13 +11,12 @@ final class ScreenLayer {
     /// Above the Spaces of apps, which are at 0, and below the login window and the lock screen, from 200:
     /// the names of sessions must not be seen on a locked Mac.
     static let level: Int32 = 1
-    private static let library = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
 
     private let functions: Functions
     private let connection: Int32
     private let space: UInt64
 
-    init?(library: String = ScreenLayer.library) {
+    init?(library: String = SkyLight.path) {
         guard let functions = Functions(library: library) else { return nil }
         let connection = functions.connection()
         // Any other kind makes Finder draw the desktop's icons in it.
@@ -54,15 +53,14 @@ private struct Functions {
 
     /// All of them or none.
     init?(library: String) {
-        guard let handle = dlopen(library, RTLD_LAZY) else { return nil }
-        func find<F>(_ name: String, as type: F.Type) -> F? { dlsym(handle, name).map { unsafeBitCast($0, to: type) } }
-        guard let connection = find("SLSMainConnectionID", as: (@convention(c) () -> Int32).self),
-              let create = find("SLSSpaceCreate", as: (@convention(c) (Int32, Int32, CFDictionary?) -> UInt64).self),
-              let setLevel = find("SLSSpaceSetAbsoluteLevel", as: (@convention(c) (Int32, UInt64, Int32) -> Int32).self),
-              let move = find("SLSSpaceAddWindowsAndRemoveFromSpaces", as: (@convention(c) (Int32, UInt64, CFArray, Int32) -> Int32).self),
-              let show = find("SLSShowSpaces", as: (@convention(c) (Int32, CFArray) -> Void).self),
-              let hide = find("SLSHideSpaces", as: (@convention(c) (Int32, CFArray) -> Void).self),
-              let destroy = find("SLSSpaceDestroy", as: (@convention(c) (Int32, UInt64) -> Void).self)
+        guard let library = SkyLight(path: library),
+              let connection = library.find("SLSMainConnectionID", as: (@convention(c) () -> Int32).self),
+              let create = library.find("SLSSpaceCreate", as: (@convention(c) (Int32, Int32, CFDictionary?) -> UInt64).self),
+              let setLevel = library.find("SLSSpaceSetAbsoluteLevel", as: (@convention(c) (Int32, UInt64, Int32) -> Int32).self),
+              let move = library.find("SLSSpaceAddWindowsAndRemoveFromSpaces", as: (@convention(c) (Int32, UInt64, CFArray, Int32) -> Int32).self),
+              let show = library.find("SLSShowSpaces", as: (@convention(c) (Int32, CFArray) -> Void).self),
+              let hide = library.find("SLSHideSpaces", as: (@convention(c) (Int32, CFArray) -> Void).self),
+              let destroy = library.find("SLSSpaceDestroy", as: (@convention(c) (Int32, UInt64) -> Void).self)
         else { return nil }
         self.connection = connection
         self.create = create

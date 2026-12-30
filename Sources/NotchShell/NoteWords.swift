@@ -11,11 +11,10 @@ struct NoteWords: View {
     let note: Glance.Note
     let touch: WordsTouch
     var alignment = Alignment.top
-    @State private var isPointedAt = false
 
     var body: some View {
         HStack(spacing: 0) {
-            leads(Text(verbatim: note.title).underline(isPointedAt).foregroundStyle(.white).truncationMode(.tail))
+            leads(Text(verbatim: note.title).foregroundStyle(.white).truncationMode(.tail))
             Spacer(minLength: SurfaceLayout.gapToState)
             leads(Text(verbatim: note.state).foregroundStyle(note.color).contentTransition(.identity).fixedSize())
         }
@@ -27,10 +26,7 @@ struct NoteWords: View {
         words
             .frame(maxHeight: .infinity, alignment: alignment)
             .contentShape(.rect)
-            .onHover {
-                isPointedAt = $0
-                touch.hover($0)
-            }
+            .onHover(perform: touch.hover)
             .onTapGesture(perform: touch.click)
     }
 }
