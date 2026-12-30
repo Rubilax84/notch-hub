@@ -102,9 +102,10 @@ struct CommandWatchTests {
         try claude.run()
         defer { claude.terminate() }
         let id = claude.processIdentifier
-        #expect(await eventually { system.children(of: id).count == 2 })
-        let command = try #require(system.children(of: id).first { system.wasStarted($0, withArgumentContaining: "/shell-snapshots/") })
-        #expect(system.children(of: id).filter { system.wasStarted($0, withArgumentContaining: "/shell-snapshots/") } == [command])
+        // A child that has just been started still has the arguments of its parent.
+        func commands() -> [Int32] { system.children(of: id).filter { system.wasStarted($0, withArgumentContaining: "/shell-snapshots/") } }
+        #expect(await eventually { system.children(of: id).count == 2 && commands().count == 1 })
+        let command = try #require(commands().first)
         try Data(#"{"pid":\#(id),"sessionId":"s","cwd":"/w","status":"idle","statusUpdatedAt":1000}"#.utf8).write(to: sessions.appending(path: "\(id).json"))
         var updates = ClaudeSessionSource(home: home, hub: 0).reports().makeAsyncIterator()
         #expect(await updates.next()?.sessions.map(\.activity) == [.background])
