@@ -192,7 +192,7 @@ flowchart TD
 | `CodeHosts` | What a request or a build says, what is new, when to ask, and the ports ([code-hosts.md](code-hosts.md)) | the rules of requests and builds change | any host, programs, views |
 | `HostPrograms` | Ask an API through a program that signs in by itself | such programs print answers in another way | any host, what the answer means |
 | `GitHubCode`, `GitLabCode` | Ask one host and translate its answer | that host changes | each other, views |
-| `MacNews` | Tell when asking is of use: display and network | the Mac tells it in another way | hosts, views |
+| `MacNews` | Tell when asking is of use: display and network; and when another try to reach a server may go better (`NetworkNews`) | the Mac tells it in another way | hosts, views |
 | `CodeFeature` | Asking in time, the tile, the page and the glance | the code screen changes | programs, formats |
 | `Quarantine` | What a thing in quarantine is, and the port to whoever keeps it ([envai.md](envai.md)) | what is told of it changes | envai, views |
 | `EnvaiAdapter` | Ask envai, translate its answer, and answer what it asks | envai changes a format | views, requests of agents |

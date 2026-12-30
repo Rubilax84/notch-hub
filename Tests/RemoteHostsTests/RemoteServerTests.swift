@@ -126,6 +126,20 @@ struct RemoteServerTests {
         await running.value
     }
 
+    /// The shortest wait cannot be cut, but the one after it is as short.
+    @Test func aNudgeDuringTheFirstTryCountsToo() async {
+        let slow = FakeLine(), lines = FakeLines([slow]), running = run(lines)
+        #expect(await eventually { clock.sleeping == 1 })
+        nudge.tell()
+        slow.stop()
+        #expect(await eventually { told.all.count == 2 })
+        await waitsFor(2, lines, opened: 1)
+        await waitsFor(2, lines, opened: 2)
+        await waitsFor(5, lines, opened: 3)
+        running.cancel()
+        await running.value
+    }
+
     @Test func anOldNudgeIsNoReason() async {
         nudge.tell()
         let lines = FakeLines([]), running = run(lines)

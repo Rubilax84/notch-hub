@@ -6,7 +6,7 @@ Status: built. Setting up, answering and taking back are tested with a shell in 
 
 Claude Code and Codex that run on a server, with Linux or macOS, stand in the same list as those on this Mac, with the name of the server. Their permission requests come to the notch and are answered there. Where the connection is lost, the agent asks in its terminal, as it does without the hub.
 
-The user names a server in the settings, under Servers, or chooses one of those that have a name in `~/.ssh/config`; nothing is connected without that. Of that file, and those it includes, only the names are taken, without patterns and without places for code (`User git`); it is read when the pane is opened, and never written. "Add Server…" opens one sheet, as "Connect to Server" of the Finder: the name above, those from `ssh` below it, and what is put there: `~/.notch-hub` with the helper and the files of its plugins, and the plugin `notch-hub-remote` in Claude Code and in Codex, whichever is there. Each server has a line that says how it stands, a switch, and a menu to set it up again or to remove it. Three states have a button that goes on: "Set Up Again", where the helper is missing or speaks another version, "Update Helper", where it works but was put there by an earlier Notch Hub, and "Connect Here", where another Notch Hub has connected. A server that is not reached says why, as far as `ssh` tells: no such name, no answer, not known to `ssh` yet, not the one that was known, or no way in for this user.
+The user names a server in the settings, under Servers, or chooses one of those that have a name in `~/.ssh/config`; nothing is connected without that. Of that file, and those it includes, only the names are taken, without patterns and without places for code (`User git`); it is read when the pane is opened, and never written. "Add Server…" opens one sheet, as "Connect to Server" of the Finder: the name above, those from `ssh` below it, and what is put there: `~/.notch-hub` with the helper and the files of its plugins, and the plugin `notch-hub-remote` in Claude Code and in Codex, whichever is there. Each server has a line that says how it stands, a switch, and a menu to set it up again or to remove it. Three states have a button that goes on: "Set Up Again", where the helper is missing or speaks another version, "Update Helper", where it works but was put there by an earlier Notch Hub, and "Connect Here", where another Notch Hub has connected. A server that is not reached says why, as far as `ssh` tells: no such name, no answer, not known to `ssh` yet, not the one that was known, or no way in for this user. One that was reached and whose `~/.notch-hub` cannot be used says that.
 
 **Codex has to be told to trust the hook.** At its next start on the server it asks, as on this Mac; until the user has said yes there, its sessions are listed and its requests stay in the terminal. The sheet says so, and nobody says yes for them.
 
@@ -32,7 +32,7 @@ Claude or Codex on the server -> hook -> socket in a closed folder -> helper == 
 ```
 
 - **The hub starts `ssh` itself** and speaks with the helper over its input and output. So nothing listens on the Mac, the server needs no way to reach it, and no forwarding has to be allowed on the server. Jump hosts, keys and the agent are those of the user's own `~/.ssh/config`; the hub reads no key and never answers a question for a password (`BatchMode`).
-- **The helper lives as long as the connection.** It keeps a socket for the hooks in `~/.notch-hub`, which only the user can enter. When the connection ends, or the hub says nothing for 20 s, it ends, and every hook that waits is told nothing.
+- **The helper lives as long as the connection.** It keeps a socket for the hooks in `~/.notch-hub`, which only the user can enter. When the connection ends, or the hub says nothing for 20 s, it ends, and every hook that waits is told nothing. The hub leaves a line that is silent for as long. Every byte counts as a sign there, not only a whole message: a long request takes its time on a slow connection.
 - **A later helper takes the place of an earlier one**, whether that was left over from a dead connection or belongs to another Mac. It puts its socket where the other's was; the other notices within a second, says so and ends. The hub that hears this stays away until it is turned on again.
 - **A hook that is told nothing prints nothing.** Then the agent asks by itself.
 - **Codex is never asked anything.** A client of its service would give the user's sessions its own name ([integrations.md](integrations.md)). Only its files are read, and only its own commands change its settings.
@@ -66,7 +66,7 @@ Two connections, each with one command that is made of constants of the program.
 1. **Look:** `uname -sm`, and whether there is a `claude` or a `codex`. Often only the shell somebody types in knows where, so the script asks that one for its `PATH` (10 s, by `timeout`, or by Perl where that is missing, as on a Mac before macOS 27), and adds the places that installers use. Nothing is changed. Without either agent it ends here.
 2. **Set up:** the size of the helper and the helper itself come over the input, to a file beside the old one. It has to be whole. It lays out its plugins (`notch-remote catalogue`), in `claude` and `codex`. Claude takes its own in by `plugin marketplace add`, `plugin install` and `plugin update`, Codex by `plugin marketplace add` and `plugin add`, and each one's `plugin list` has to name it. Only then does the new helper take the old one's place.
 
-An agent that fails is left as it was before, and the other goes on. When none is left, all is taken back where nothing of ours was there before; where there was, it stays and goes on working. One that cannot even say what plugins it has, such as a Codex from before there were any, is not tried. The script does not stop when the connection breaks: half of it would be worse. An agent gets 40 s for each command, a connection 240 s and 1 MiB.
+An agent that fails is left as it was before, and the other goes on. When none is left, all is taken back where nothing of ours was there before; where there was, it stays and goes on working. One that cannot even say what plugins it has, such as a Codex from before there were any, is not tried. The script does not stop when the connection breaks: half of it would be worse. An agent gets 40 s for each command, a connection 240 s and 1 MiB. The first look gets 60 s, and a second try where nothing came back.
 
 `codex plugin list` is always given the name of our catalogue: for all of them it asks its server, and may wait for minutes.
 
@@ -105,15 +105,27 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 
 In `X` stand, after the time, the number of processes (2 bytes), each with its id (4), whether it has a terminal (1) and serves on its own (2) in one byte, and its start (8, as the time, 0 when it is not known); then each session with the id of its process (4), whether it works (1), and a length (4) with a few fields as JSON, each as Codex wrote it: `id`, `cwd`, `source`, `since`, `title`. Nothing stands there for a file that could not be made out. A request of Codex has the label `NOTCH_AGENT=codex`, which the command line of the hook says and no variable can; no other name is taken.
 
+An answer is written at once or not at all; only where a pipe (64 KiB) has no room for the end of a long one, `ssh` gets 250 ms to take the rest.
+
 What became of an answer: `D` is "sent", `G` is "gone", and 5 s without either, or the end of the line, is "uncertain".
 
 The helper ends with 3 when it is of another version, with 4 when its folder is open to others.
 
 **The clocks of two computers** differ. The broker compares when a session changed with when a request came, and a row says "3 min": so each time in a list is moved by the difference between the time here, when the list came, and the time there, when it was told. A session that has not changed keeps the time it had.
 
+### Connections the user has open
+
+With `ControlPath` in the user's settings our `ssh` goes through a connection they have opened. If that one is dead, as after the Mac has slept, `ssh` waits for it without end: neither `ConnectTimeout` nor `ServerAliveInterval` counts there. So after a line that was silent too long the next one to that server is one of its own (`ControlPath=none`), and it stays so until the app ends, or until that is refused: whoever has to type a password gets in only by the connection they have opened. `SSHProgram` remembers it, for setting up as well.
+
+Settings the user has for a tunnel (`SessionType`, `StdinNull`, `ForkAfterAuthentication`) are overruled for ours: with them nothing would run there, or it would hear nothing from the hub. An `ssh` that does not end when told to is killed after two seconds, or a server could not even be turned off.
+
+### What ended unheard
+
+While a connection is lost the sessions of that server are not in the list. Those that worked are remembered (`SessionTracker`): one that is back and rests, in the same process, has ended its turn meanwhile, and is told as finished.
+
 ### The states
 
-Connecting, connected, connected to an earlier helper, unreachable, needs setting up, taken over, off. An unreachable server is tried again after 2, 5, 15, 30 and then every 60 s, after 2 s again when the last connection had held for a minute. In the other states nothing is tried until somebody does something.
+Connecting, connected, connected to an earlier helper, unreachable, needs setting up, taken over, off. An unreachable server is tried again after 2, 5, 15, 30 and then every 60 s, after 2 s again when the last connection had held for a minute. When this Mac wakes, or is in another network (`NetworkNews`, `Nudge`), the wait is cut short and begins anew, but no try comes sooner than after 2 s. In the other states nothing is tried until somebody does something.
 
 ## Security
 
@@ -184,6 +196,16 @@ A Mac with a processor of Apple's has only run the tests of the helper, not been
 Codex, on 2026-12-29 with 0.180.0 on this Mac, in a home folder of its own and with a shell in the place of `ssh`: its own commands took the plugin in, twice, and gave it up again, and nothing of ours was left in its settings. With stand-ins for the processes and for Codex, a session was listed, and an answer from the notch reached the hook.
 
 On Debian 12 (arm64) in a container, with the published Codex 0.180.0 and a small program in the place of the model, through the real `ssh`: both agents took their plugins in within 2 s; Codex asked whether to trust the hook; its session was listed with its title, as working and at rest; "Allow" ran the command, "Deny" did not, and after "Leave to Codex" as well as with the hub gone Codex asked by itself. Claude Code 2.1.358 beside it asked and was answered in its own name. Taking away left nothing but Codex's note that the hook had been trusted, so it does not ask again when the same one comes back. On an Intel Mac with macOS 15.8 the same was tried with Claude Code and a stand-in for Codex.
+
+2026-12-30, through the real `ssh` to a container with Debian, with the code of the app and the helper of 0.8.2:
+
+| Case | What happened |
+| --- | --- |
+| The user's own shared connection stands still | Left after 20 s of silence, connected by one of its own 2 s later. Before, each try hung at the same dead connection |
+| `StdinNull yes`, `SessionType none`, `LogLevel QUIET` for that server | Connected and stayed. Before, `StdinNull` ended it at once, again and again |
+| A request of 800 KB at 25 KB a second | Arrived after 34 s, the connection held |
+| A plan of 64 KB, approved | The whole answer reached the hook, also on the slow connection |
+| The server stands still for 45 s | Told after 20 s, connected again within 3 s after it was back; no helper was left there |
 
 **Not tried with Codex:** its background service on a server (it ran with `--no-daemon`, which one that was only unpacked asks for), a real Codex on a Mac server, and a server with x86_64.
 
