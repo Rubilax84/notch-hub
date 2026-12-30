@@ -755,6 +755,15 @@ struct NotchShellTests {
         #expect(lit(shell) == [] && shell.surfaces[1]?.model.edge == .green)
     }
 
+    @Test(arguments: [false, true]) func withReduceMotionWhatLastsStandsStillToo(isReduced: Bool) {
+        let world = World([inner], pointer: onInner), shell = shell(world)
+        defer { end(shell) }
+        world.reducesMotion = isReduced
+        shell.show(HubSignal(title: "Hub", glance: HubSignal.busy(.ongoing).glance, glow: .yellow))
+        let layers = shell.surfaces[1]?.light.panel?.contentView?.layer?.sublayers?.first?.sublayers ?? []
+        #expect(layers.count == 3 && layers.allSatisfy { ($0.animation(forKey: BreathView.calmKey) == nil) == isReduced })
+    }
+
     @Test func saysOnceThatSomethingIsAsked() {
         let world = World([inner], pointer: onInner), shell = shell(world)
         defer { end(shell) }
