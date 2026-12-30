@@ -2,6 +2,8 @@
 
 A macOS app that turns the MacBook notch into an interactive hub for what is running on your Mac. It starts with coding agents: live sessions of Claude Code, Codex and Antigravity, and permission requests of Claude and Codex you can answer without looking for the window.
 
+**[notch.layerflow3d.com](https://notch.layerflow3d.com)** shows what it does, with a notch you can try in the browser, and has the download.
+
 **Status:** early. Live sessions are shown, and requests can be answered from the notch once the plugin for Claude Code or Codex is installed. Limits of the agents, the load of the Mac and code hosts have pages of their own.
 
 ## Run it
