@@ -9,6 +9,7 @@ A click on a session leads to where it runs: a click on its row or tile, on its 
 | The Claude app | That very session, by the link of the app |
 | iTerm | Its window, with its tab and its split chosen. A minimised window comes back, and macOS changes to the Space or the full screen it is on |
 | Another terminal or an editor | The app, in the window it had last |
+| The background of another session, as when Claude has started Antigravity | That other session, in its own way: this one has no window |
 | `tmux` or `screen` | Nothing: no app owns it, so it is no button |
 | A server | Nothing: it is no button |
 
@@ -25,6 +26,7 @@ The target `SessionOpening`. It knows no agent.
 | Part | Its job |
 | --- | --- |
 | `SessionOpener` | Finds the app that owns the session, up the line of the processes that started one another, and takes the link, the tab or the app |
+| `SessionHost` | The session in whose window another is seen: up the line of the processes, the last one that is itself a session on this Mac. One with a link of its own is its own |
 | `TabChooser` | What a click does and when: one at a time, away from the main thread, two seconds, the question of macOS, and the app in front in any case |
 | `TerminalTabs` | The port: the bundle id of a terminal, the consent for it, and "show the tab that has this terminal" |
 | `ITermTabs` | The same for iTerm. Another terminal is one more such type and one entry in `known` (`AgentsWiring.swift`) |

@@ -11,8 +11,9 @@ public struct SessionOpener {
 
     public init(_ terminals: [any TerminalTabs] = []) { tabs = TabChooser(terminals, processes) }
 
-    /// `false` when no app owns the session, as inside `tmux`.
-    public func open(_ session: Session) -> Bool {
+    /// `false` when no app owns the session, as inside `tmux`. One that another of `sessions` has started is seen in that one.
+    public func open(_ session: Session, among sessions: [Session] = []) -> Bool {
+        let session = SessionHost { Array(processes.lineage(of: $0)) }.host(of: session, among: sessions)
         guard let app = owner(of: session) else { return false }
         if let link = session.link {
             show(app) { NSWorkspace.shared.open([link], withApplicationAt: $0, configuration: $1) } // to the owner by name: another app could have claimed the scheme

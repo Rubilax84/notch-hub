@@ -26,6 +26,8 @@ public final class AgentsStore {
     /// Those in which nothing happens and that the list leaves out. The page has them, or the hub would say nothing of them at all.
     var resting: [SessionRow] { showsIdle ? [] : rows(of: wanted.filter(isResting)) }
 
+    /// Those too that the list leaves out.
+    public var all: [Session] { tracker.sessions }
     private var wanted: [Session] { tracker.sessions.filter { showsBackground || !$0.isBackground || $0.activity == .waiting } } // whoever waits for the user is never hidden
     private func isResting(_ session: Session) -> Bool { session.activity == .idle && tracker.finished[session.id] == nil && tracker.asked[session.id] == nil }
 

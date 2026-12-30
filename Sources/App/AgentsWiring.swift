@@ -17,7 +17,7 @@ extension HubModule {
         let requests = RequestStore(broker: engine.broker) { changes.tell() }
         return .agents(
             sessions: sessions, requests: requests, changes: changes, isAnsweringOff: isAnsweringOff,
-            open: { opener.open($0) },
+            open: { opener.open($0, among: sessions.all) },
             run: {
                 engine.gate.set(.drawn, true)
                 defer { engine.gate.set(.drawn, false) }
