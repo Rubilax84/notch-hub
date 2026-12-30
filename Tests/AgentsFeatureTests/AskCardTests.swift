@@ -102,7 +102,7 @@ extension RequestCardTests {
         func whateverIsClickedIsTallEnough(isPlan: Bool) async throws {
             let (shell, panel) = try await show(isPlan ? .plan(Plan(text: "1. a", file: "/p")) : .questions([.test(several: true)]), FakeReply())
             defer { stage.end(shell) }
-            for title in isPlan ? ["Leave to Claude", "Keep Planning", "Approve Plan"] : ["Red", "Leave to Claude", "Send"] {
+            for title in isPlan ? ["Leave to Claude", "Keep Planning", "Approve in Manual"] : ["Red", "Leave to Claude", "Send"] {
                 _ = await eventually { stage.button(title, in: panel) != nil }
                 let frame = try #require(stage.button(title, in: panel)?.value(forKey: "accessibilityFrame") as? NSValue).rectValue
                 #expect(frame.height >= 28, "\(title): \(frame.height)")
@@ -163,17 +163,30 @@ extension RequestCardTests {
             let (shell, panel) = try await show(.plan(Plan(text: text, file: "/plans/a.md")), reply)
             defer { stage.end(shell) }
             desk.pass()
-            #expect(await eventually { AccessibleTree(panel).words.joined(separator: "|").contains("After you approve, Claude asks before each edit.") })
+            #expect(await eventually { AccessibleTree(panel).words.joined(separator: "|").contains("In Manual Claude asks before each edit, in Auto it goes on by itself.") })
             let words = Set(AccessibleTree(panel).words)
             for line in lines + ["Kept in /plans/a.md"] { #expect(words.contains(line), "\(line)") }
-            #expect(!desk.store.isRead && stage.isOn("Approve Plan", in: panel) == false && stage.isOn("Keep Planning", in: panel) == true)
-            try await stage.click("Approve Plan", in: panel)
+            #expect(!desk.store.isRead && stage.isOn("Approve in Manual", in: panel) == false && stage.isOn("Keep Planning", in: panel) == true)
+            try await stage.click("Approve in Manual", in: panel)
             #expect(reply.sent.isEmpty)
             panel.scrollToEnd()
-            #expect(await eventually { desk.store.isRead && stage.isOn("Approve Plan", in: panel) == true })
+            #expect(await eventually { desk.store.isRead && stage.isOn("Approve in Manual", in: panel) == true })
+            desk.pass()
+            try await stage.click("Approve in Manual", in: panel)
+            #expect(await eventually { reply.sent == [.approvePlan(.manual)] })
+        }
+
+        /// With a mode chosen in the settings there is one button, and the line above says which.
+        @Test func aChosenModeLeavesOneButton() async throws {
+            let reply = FakeReply(), (shell, panel) = try await show(.plan(Plan(text: "a", file: "/p.md", before: .manual)), reply)
+            defer { stage.end(shell) }
+            #expect(await eventually { stage.button("Approve in Auto", in: panel) != nil && stage.button("Approve in Manual", in: panel) != nil && stage.button("Approve Plan", in: panel) == nil })
+            desk.store.modeAfterPlan = .auto
+            #expect(await eventually { stage.isOn("Approve Plan", in: panel) == true && stage.button("Approve in Manual", in: panel) == nil })
+            #expect(AccessibleTree(panel).words.contains("After you approve, Claude goes on by itself."))
             desk.pass()
             try await stage.click("Approve Plan", in: panel)
-            #expect(await eventually { reply.sent == [.approvePlan] })
+            #expect(await eventually { reply.sent == [.approvePlan(.auto)] })
         }
 
         /// The most text that can be shown, as a plan and as options.

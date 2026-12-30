@@ -37,15 +37,30 @@ struct LeaveButtons: View {
 
 struct PlanButtons: View {
     let face: CardFace
+    let plan: Plan
     let store: RequestStore
 
     var body: some View {
-        AnswerRow(face: face, store: store) {
-            CardButton("Keep Planning", .keepPlanning, on: face.id, store)
-            CardButton("Approve Plan", .approvePlan, on: face.id, store)
-                .disabled(!store.isRead)
-                .accessibilityHint(store.isRead ? "" : "Read the plan to its end first")
+        if let mode = store.modeAfterPlan {
+            AnswerRow(face: face, store: store) {
+                keepPlanning
+                approve("Approve Plan", mode) // how it goes on stands above: there is no room for it here
+            }
+        } else {
+            // All in one row there is no room for.
+            VStack(alignment: .trailing, spacing: 10) {
+                AnswerRow(face: face, store: store) { keepPlanning }
+                HStack(spacing: 8) { ForEach(WorkMode.allCases, id: \.self) { approve("Approve in \($0.name)", $0, isProminent: $0 == plan.before) } }.disabled(!face.isAnswerable)
+            }
         }
+    }
+
+    private var keepPlanning: some View { CardButton("Keep Planning", .keepPlanning, on: face.id, store) }
+
+    private func approve(_ title: String, _ mode: WorkMode, isProminent: Bool = false) -> some View {
+        CardButton(title, .approvePlan(mode), on: face.id, store, isProminent: isProminent)
+            .disabled(!store.isRead)
+            .accessibilityHint(store.isRead ? "" : "Read the plan to its end first")
     }
 }
 
@@ -72,15 +87,18 @@ struct CardButton: View {
     let action: CardAction
     let id: RequestID
     let store: RequestStore
+    let isProminent: Bool
 
-    init(_ title: String, _ action: CardAction, on id: RequestID, _ store: RequestStore) {
+    /// `isProminent` for the one that is likely meant.
+    init(_ title: String, _ action: CardAction, on id: RequestID, _ store: RequestStore, isProminent: Bool = false) {
         self.title = title
         self.action = action
         self.id = id
         self.store = store
+        self.isProminent = isProminent
     }
 
     var body: some View {
-        GuardedButton(title) { store.pressed(on: id) } pressEnded: { store.pressEnded() } click: { store.click(action, on: id) }
+        GuardedButton(title, isProminent: isProminent) { store.pressed(on: id) } pressEnded: { store.pressEnded() } click: { store.click(action, on: id) }
     }
 }

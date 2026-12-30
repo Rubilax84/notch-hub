@@ -22,7 +22,7 @@ private func ask(_ questions: String..., client: String? = "cli", extra: String 
 }
 
 private func isNotice(_ request: HookRequest) -> Bool {
-    request.obstacle == .needsMoreThanYesOrNo && request.wording.bytes(for: .approvePlan) == nil && request.wording is YesOrNo
+    request.obstacle == .needsMoreThanYesOrNo && request.wording.bytes(for: .approvePlan(.manual)) == nil && request.wording is YesOrNo
 }
 
 struct ClaudeQuestionTests {
@@ -141,7 +141,7 @@ struct ClaudeQuestionTests {
 
     @Test func answersNothingElse() throws {
         let request = ask(question()), other = try #require(Choices([[0]], of: try questions(ask(question("Which size?")))))
-        for answer in [Answer.allow, .deny, .approvePlan, .keepPlanning, .chosen(other)] { #expect(request.wording.bytes(for: answer) == nil) }
+        for answer in [Answer.allow, .deny, .approvePlan(.manual), .keepPlanning, .chosen(other)] { #expect(request.wording.bytes(for: answer) == nil) }
     }
 
     @Test(arguments: [
@@ -206,11 +206,11 @@ struct ClaudePlanTests {
         #expect(request.obstacle == nil && request.request.ask == .plan(Plan(text: "# План — 1\n\n1. a⟨U+200B⟩b ⚠️\n", file: "/p/a⟨U+000A⟩b⟨U+2013⟩.md")))
     }
 
-    /// Word for word. The mode is always named: without one Claude goes back to that from before planning, which may let edits through.
-    @Test func approvesItAsItCameAndHasClaudeAskBeforeEdits() throws {
+    /// Word for word. The mode is always named, and is the one on the button: without one Claude goes back to that from before planning.
+    @Test(arguments: [(WorkMode.manual, "default"), (.auto, "auto")]) func approvesItAsItCameInTheModeThatWasChosen(mode: WorkMode, word: String) throws {
         let request = read("ExitPlanMode", ##"{"plan":"# Plan\n1. a\u200bb","planFilePath":"/p.md"}"##)
-        #expect(request.wording.bytes(for: .approvePlan).map { String(decoding: $0, as: UTF8.self) }
-            == ##"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow","updatedInput":{"plan":"# Plan\n1. a\##u{200B}b","planFilePath":"/p.md"},"updatedPermissions":[{"type":"setMode","mode":"default","destination":"session"}]}}}"##)
+        #expect(request.wording.bytes(for: .approvePlan(mode)).map { String(decoding: $0, as: UTF8.self) }
+            == ##"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow","updatedInput":{"plan":"# Plan\n1. a\##u{200B}b","planFilePath":"/p.md"},"updatedPermissions":[{"type":"setMode","mode":"\##(word)","destination":"session"}]}}}"##)
         #expect(request.wording.bytes(for: .keepPlanning).map { String(decoding: $0, as: UTF8.self) }
             == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user wants to keep planning. Ask what to change."}}}"#)
         let choices = try #require(Choices([[0]], of: [Question(topic: "", text: "", options: [.init(label: "", detail: "")], takesSeveral: false)]))

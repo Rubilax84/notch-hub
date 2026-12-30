@@ -13,6 +13,8 @@ public struct Links: Sendable {
     /// The other places that a path leads to, seen from a folder. `nil` where nobody has looked.
     private let ends: @Sendable (_ path: String, _ folder: String?) -> [String]?
     private let isElsewhere: Bool
+    /// Whether the files that a request names can be looked at from here.
+    public var isOfThisMac: Bool { !isElsewhere }
 
     public static func ofThisMac(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Links {
         Links(home: home, away: mountsAway, end: destination)

@@ -77,13 +77,19 @@ struct PreferencesTests {
     @Test func beginsWithTheUsual() {
         let preferences = Preferences(shelf.defaults)
         #expect(preferences.answers && !preferences.showsBackground && !preferences.showsIdle && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
-        #expect(preferences.keepAwake == .off && preferences.lightsUp && preferences.glowsForLoad)
+        #expect(preferences.keepAwake == .off && preferences.lightsUp && preferences.glowsForLoad && preferences.afterPlan == .asked)
     }
 
     @Test(arguments: AwakeChoice.allCases)
     func whetherTheMacIsKeptAwakeHoldsAfterANewStart(choice: AwakeChoice) {
         Preferences(shelf.defaults).keepAwake = choice
         #expect(Preferences(shelf.defaults).keepAwake == choice)
+    }
+
+    @Test(arguments: [(AfterPlan.asked, nil), (.manual, .manual), (.auto, .auto)] as [(AfterPlan, WorkMode?)])
+    func howAPlanGoesOnHoldsAfterANewStart(choice: AfterPlan, mode: WorkMode?) {
+        Preferences(shelf.defaults).afterPlan = choice
+        #expect(Preferences(shelf.defaults).afterPlan == choice && choice.mode == mode)
     }
 
     @Test func remembersWhatWasChosen() {
@@ -152,7 +158,7 @@ struct PreferencesTests {
         let preferences = Preferences(shelf.defaults)
         preferences.showsIdle = true
         #expect(preferences.isUntouched && !Preferences(shelf.defaults).isUntouched && !FirstStart(Preferences(shelf.defaults), new).isNow)
-        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff", "servers", "putAway", "keepAwake", "lightsUp", "glowsForLoad"] {
+        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff", "servers", "putAway", "keepAwake", "lightsUp", "glowsForLoad", "afterPlan"] {
             let other = try ScratchSettings()
             other.defaults.set("x", forKey: key)
             #expect(!Preferences(other.defaults).isUntouched, "\(key)")
@@ -164,12 +170,12 @@ struct PreferencesTests {
     }
 
     @Test func whatMakesNoSenseIsTheUsual() {
-        for key in ["answersFromNotch", "showsBackgroundSessions", "showsIdleSessions", "capsule", "pluginsOff", "offersOff", "putAway", "keepAwake", "lightsUp", "glowsForLoad"] { shelf.defaults.set(["a": 1], forKey: key) }
+        for key in ["answersFromNotch", "showsBackgroundSessions", "showsIdleSessions", "capsule", "pluginsOff", "offersOff", "putAway", "keepAwake", "lightsUp", "glowsForLoad", "afterPlan"] { shelf.defaults.set(["a": 1], forKey: key) }
         let preferences = Preferences(shelf.defaults)
         #expect(preferences.answers && !preferences.showsBackground && !preferences.showsIdle && preferences.capsule == .whenBusy && preferences.pluginsOff.isEmpty && preferences.offersOff.isEmpty)
         #expect(preferences.putAway(for: "code").marks.isEmpty && preferences.lightsUp && preferences.glowsForLoad)
-        for key in ["capsule", "keepAwake"] { shelf.defaults.set("sideways", forKey: key) }
-        #expect(preferences.keepAwake == .off && Preferences(shelf.defaults).capsule == .whenBusy && Preferences(shelf.defaults).keepAwake == .off)
+        for key in ["capsule", "keepAwake", "afterPlan"] { shelf.defaults.set("sideways", forKey: key) }
+        #expect(preferences.keepAwake == .off && Preferences(shelf.defaults).capsule == .whenBusy && Preferences(shelf.defaults).keepAwake == .off && Preferences(shelf.defaults).afterPlan == .asked)
     }
 
     private func plugin(_ id: String, _ log: @escaping (String) -> Void) -> Plugin {

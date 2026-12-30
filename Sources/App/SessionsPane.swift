@@ -30,6 +30,13 @@ private struct SessionsPane: View {
                     answering.hasFailed ? "This could not start. Quit Notch Hub and open it again." : "When this is off, each agent asks by itself.",
                     isOn: Binding { answering.isOn } set: { answering.turn(on: $0) }
                 )
+                Picker(selection: $preferences.afterPlan) {
+                    ForEach(AfterPlan.allCases, id: \.self) { Text($0.name) }
+                } label: {
+                    Text("After You Approve a Plan")
+                    Text(preferences.afterPlan.detail)
+                }
+                .disabled(!answering.isOn)
                 SwitchRow("Show Idle Sessions", "Those in which nothing happens now, with the time since.", isOn: $preferences.showsIdle)
                 SwitchRow("Show Background Sessions", "Those a program has started. One that waits for you is always shown.", isOn: $preferences.showsBackground)
             } footer: {

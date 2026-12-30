@@ -302,7 +302,7 @@ struct ClaudeRequestSourceTests {
     /// Nothing is written, and Claude asks by itself.
     @Test func anAnswerWithoutWordsLetsTheHookGo() async {
         let connection = FakeConnection()
-        #expect(await HookReplyChannel(connection: connection, wording: YesOrNo()).send(.approvePlan) == .gone)
+        #expect(await HookReplyChannel(connection: connection, wording: YesOrNo()).send(.approvePlan(.manual)) == .gone)
         #expect(connection.written.isEmpty && connection.closed == 1)
     }
 

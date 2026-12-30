@@ -2,7 +2,9 @@
 public enum Answer: Equatable, Sendable {
     case allow, deny
     case chosen(Choices)
-    case approvePlan, keepPlanning
+    /// Never without how it goes on: a yes to a plan must not let edits through that nobody has said yes to.
+    case approvePlan(WorkMode)
+    case keepPlanning
 
     /// Whether it is one to what was asked. An answer to anything else is never passed on.
     func fits(_ ask: Ask) -> Bool {

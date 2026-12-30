@@ -106,7 +106,7 @@ struct SettingsTests {
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)
         try await Task.sleep(for: .milliseconds(400))
-        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500)
+        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500, "\(window.contentLayoutRect.height)")
         try picture(of: view, "servers-\(kind)")
     }
 
@@ -176,7 +176,7 @@ struct SettingsTests {
         settings.prepare()
         let window = try #require(settings.window), view = try #require(window.contentView?.superview)
         try await Task.sleep(for: .milliseconds(400))
-        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500)
+        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500, "\(window.contentLayoutRect.height)")
         #expect(AccessibleTree(window).words.contains { $0.contains("cannot choose the tab in iTerm") } == (kind == .untabbed))
         try picture(of: view, "agents-\(kind)")
     }
@@ -210,7 +210,7 @@ struct SettingsTests {
         (window.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = index
         try await Task.sleep(for: .milliseconds(400))
         #expect(window.title == ["General", "Plugins", "Sessions", "Programs"][index])
-        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500)
+        #expect(window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 500, "\(window.contentLayoutRect.height)")
         try picture(of: view, "settings-\(window.title)-\(isOn)")
     }
 }

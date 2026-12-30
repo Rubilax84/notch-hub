@@ -7,7 +7,8 @@ import SwiftUI
 /// What a button of a card does.
 enum CardAction {
     case allow, deny
-    case approvePlan, keepPlanning
+    case approvePlan(WorkMode)
+    case keepPlanning
     /// An option of the question on that page. Where nothing else is asked it is the answer.
     case mark(Int, page: Int)
     case next, back, send
@@ -25,6 +26,8 @@ public final class RequestStore {
     /// What the user has read of the front card and marked on it. `nil` without one.
     private(set) var progress: CardProgress?
     var isRead: Bool { progress?.isRead == true }
+    /// How agents are to go on after every plan. `nil` where the user says it each time. Other buttons stand under the pointer then.
+    public var modeAfterPlan: WorkMode? { didSet { if modeAfterPlan != oldValue { gate.changed(at: now()) } } }
 
     @ObservationIgnored private var queue = CardQueue()
     @ObservationIgnored private var gate = ClickGate<RequestID>()

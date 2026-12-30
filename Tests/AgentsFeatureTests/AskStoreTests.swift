@@ -164,14 +164,36 @@ struct AskStoreTests {
         #expect(await nothingWentOut(reply))
     }
 
-    @Test func aPlanIsApprovedOnceItWasRead() async {
+    @Test(arguments: WorkMode.allCases) func aPlanIsApprovedOnceItWasRead(mode: WorkMode) async {
         let reply = FakeReply(), id = await front(plan, reply, isRead: false)
-        desk.press(.approvePlan, id)
+        desk.press(.approvePlan(mode), id)
         #expect(await nothingWentOut(reply))
         store.reachedEnd(of: id)
-        desk.press(.approvePlan, id)
+        desk.press(.approvePlan(mode), id)
         #expect(await desk.isFront(nil))
-        #expect(reply.sent == [.approvePlan])
+        #expect(reply.sent == [.approvePlan(mode)])
+    }
+
+    /// Another button stands under the pointer then.
+    @Test func aModeChosenInTheSettingsShutsTheGateForAMoment() async {
+        let reply = FakeReply(), id = await front(plan, reply)
+        store.modeAfterPlan = nil
+        store.modeAfterPlan = .auto
+        store.pressed(on: id)
+        store.click(.approvePlan(.auto), on: id)
+        store.pressEnded()
+        #expect(await nothingWentOut(reply))
+        desk.pass()
+        desk.press(.approvePlan(.auto), id)
+        #expect(await desk.isFront(nil))
+        #expect(reply.sent == [.approvePlan(.auto)])
+    }
+
+    @Test func aPlanSaysHowItGoesOn() {
+        func words(_ before: WorkMode?, _ always: WorkMode? = nil) -> String { Plan(text: "p", file: "f", before: before).outlook(for: "Claude", always: always) }
+        #expect(words(nil) == "In Manual Claude asks before each edit, in Auto it goes on by itself.")
+        #expect(words(.auto) == "Before the plan it worked in Auto. " + words(nil) && words(.manual).hasPrefix("Before the plan it worked in Manual. "))
+        #expect(words(.auto, .manual) == "After you approve, Claude asks before each edit." && words(.manual, .auto) == "After you approve, Claude goes on by itself.")
     }
 
     @Test func planningCanGoOnAtAGlance() async {
@@ -183,7 +205,7 @@ struct AskStoreTests {
 
     /// A button that this kind of card does not have.
     @Test func aClickMeantForAnotherKindDoesNothing() async {
-        let all: [CardAction] = [.allow, .deny, .approvePlan, .keepPlanning, .mark(0, page: 0), .next, .back, .send]
+        let all: [CardAction] = [.allow, .deny, .approvePlan(.manual), .keepPlanning, .mark(0, page: 0), .next, .back, .send]
         func isOwn(_ action: CardAction, _ ask: Ask) -> Bool {
             switch (ask, action) {
             case (.leave, .allow), (.leave, .deny), (.plan, .approvePlan), (.plan, .keepPlanning), (.questions, .mark), (.questions, .next), (.questions, .back), (.questions, .send): true
@@ -234,7 +256,7 @@ struct AskStoreTests {
         await desk.broker.update([session(.working)], of: .test)
         #expect(await eventually { store.front?.kind == .notice(.checkInAgent) })
         desk.pass()
-        for action in [CardAction.mark(0, page: 0), .send, .approvePlan, .keepPlanning] { desk.press(action, id) }
+        for action in [CardAction.mark(0, page: 0), .send, .approvePlan(.manual), .keepPlanning] { desk.press(action, id) }
         #expect(reply.sent.isEmpty && reply.isReleased)
         #expect(store.front?.title == (isPlan ? "Claude had a plan for you to approve" : "Claude had a question for you"))
     }

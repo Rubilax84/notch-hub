@@ -24,10 +24,10 @@ struct AnswerTests {
     }
 
     @Test func anAnswerFitsOnlyWhatWasAsked() throws {
-        let chosen = Answer.chosen(try #require(Choices([[0]], of: [one]))), answers = [Answer.allow, .deny, chosen, .approvePlan, .keepPlanning]
+        let chosen = Answer.chosen(try #require(Choices([[0]], of: [one]))), answers = [Answer.allow, .deny, chosen, .approvePlan(.manual), .keepPlanning]
         let fitting: [(Ask, [Answer])] = [
             (.leave([]), [.allow, .deny]), (.questions([one]), [chosen]), (.questions([several]), []), (.questions([one, one]), []),
-            (.plan(Plan(text: "p", file: "f")), [.approvePlan, .keepPlanning]),
+            (.plan(Plan(text: "p", file: "f")), [.approvePlan(.manual), .keepPlanning]),
         ]
         for (ask, expected) in fitting { #expect(answers.filter { $0.fits(ask) } == expected) }
     }
@@ -51,7 +51,7 @@ struct AskedBrokerTests {
 
     @Test func passesOnAnAnswerToWhatWasAsked() async throws {
         let chosen = Answer.chosen(try #require(Choices([[1]], of: [question])))
-        for (ask, answer) in [(Ask.questions([question]), chosen), (.plan(Plan(text: "p", file: "f")), .approvePlan), (.plan(Plan(text: "p", file: "f")), .keepPlanning)] {
+        for (ask, answer) in [(Ask.questions([question]), chosen), (.plan(Plan(text: "p", file: "f")), .approvePlan(.manual)), (.plan(Plan(text: "p", file: "f")), .keepPlanning)] {
             let reply = FakeReply(), id = await admitted(ask, reply)
             #expect(await broker.decide(id, answer) == .sent)
             #expect(await broker.decide(id, answer) == .gone)
@@ -62,7 +62,7 @@ struct AskedBrokerTests {
     /// Nothing is sent, and the agent asks by itself.
     @Test func anAnswerToSomethingElseLetsTheAskerGo() async throws {
         let other = Question(topic: "t", text: "other", options: question.options, takesSeveral: false)
-        for answer in [Answer.allow, .approvePlan, .chosen(try #require(Choices([[1]], of: [other])))] {
+        for answer in [Answer.allow, .approvePlan(.manual), .chosen(try #require(Choices([[1]], of: [other])))] {
             let reply = FakeReply(), id = await admitted(.questions([question]), reply)
             #expect(await broker.decide(id, answer) == .gone)
             #expect(reply.sent.isEmpty && reply.isReleased)

@@ -30,7 +30,8 @@ extension HubModule {
                 async let asking: Void = sessions.follow(engine.questions.stream())
                 async let answering: Void = requests.follow()
                 async let choosing: Void = sessions.follow(preferences)
-                _ = await (reading, codex, antigravity, elsewhere, stopping, asking, answering, choosing)
+                async let planning: Void = requests.follow(preferences)
+                _ = await (reading, codex, antigravity, elsewhere, stopping, asking, answering, choosing, planning)
             }
         )
     }
@@ -44,5 +45,11 @@ extension [any TerminalTabs] {
 private extension AgentsStore {
     func follow(_ preferences: Preferences) async {
         for await (background, idle) in Observations({ (preferences.showsBackground, preferences.showsIdle) }) { (showsBackground, showsIdle) = (background, idle) }
+    }
+}
+
+private extension RequestStore {
+    func follow(_ preferences: Preferences) async {
+        for await choice in Observations({ preferences.afterPlan }) { modeAfterPlan = choice.mode }
     }
 }

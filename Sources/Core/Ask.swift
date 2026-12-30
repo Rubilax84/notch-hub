@@ -46,9 +46,20 @@ public struct Plan: Equatable, Sendable {
     public let text: String
     /// Where the agent keeps it.
     public let file: String
+    /// How the agent worked before it planned. `nil` where nobody can tell, or in a way that is not offered here.
+    public let before: WorkMode?
 
-    public init(text: String, file: String) {
+    public init(text: String, file: String, before: WorkMode? = nil) {
         self.text = text
         self.file = file
+        self.before = before
     }
+}
+
+/// How an agent goes on once its plan is approved. The names are Claude's own.
+public enum WorkMode: CaseIterable, Sendable {
+    /// It asks before each edit.
+    case manual
+    /// It goes on by itself, and asks where its own check stops it.
+    case auto
 }

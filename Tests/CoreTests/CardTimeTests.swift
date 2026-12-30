@@ -91,7 +91,7 @@ struct CardsInLineTests {
         #expect(await end(of: second) == 660, "it waits its turn")
         await go(to: 599, timers: 2)
         #expect(!plan.isReleased && !leave.isReleased)
-        #expect(await broker.decide(first, .approvePlan) == .sent)
+        #expect(await broker.decide(first, .approvePlan(.manual)) == .sent)
         #expect(await end(of: second) == 659)
         await go(to: 658, timers: 1)
         #expect(!leave.isReleased)
@@ -119,8 +119,8 @@ struct CardsInLineTests {
             let request = PermissionRequest(source: .test, sessionID: nil, folder: nil, tool: nil, ask: Self.plan)
             await broker.admit(IncomingRequest(id: id, request: request, patience: Self.told, reply: reply))
             clock.advance(by: .seconds(seconds), wakes: false)
-            #expect(await broker.decide(id, .approvePlan) == delivery)
-            #expect(reply.sent == (delivery == .sent ? [.approvePlan] : []))
+            #expect(await broker.decide(id, .approvePlan(.manual)) == delivery)
+            #expect(reply.sent == (delivery == .sent ? [.approvePlan(.manual)] : []))
         }
     }
 
@@ -160,7 +160,7 @@ struct CardsInLineTests {
         await go(to: 600, timers: 1)
         #expect(reply.isReleased && reply.sent.isEmpty)
         #expect(await cards().map(\.kind) == [.notice(.timeIsUp)])
-        #expect(await broker.decide(id, .approvePlan) == .gone)
+        #expect(await broker.decide(id, .approvePlan(.manual)) == .gone)
         #expect(reply.sent.isEmpty)
         await go(to: 607, timers: 1)
         #expect(await cards().count == 1)

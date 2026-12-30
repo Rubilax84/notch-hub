@@ -23,7 +23,7 @@ struct CardProgress: Equatable {
         switch (ask, action) {
         case (.leave, .allow): return isRead ? .allow : nil
         case (.leave, .deny): return .deny
-        case (.plan, .approvePlan): return isRead ? .approvePlan : nil
+        case (.plan, .approvePlan(let mode)): return isRead ? .approvePlan(mode) : nil
         case (.plan, .keepPlanning): return .keepPlanning
         case (.questions, .mark(let option, let page)):
             guard page == self.page, isRead else { return nil }

@@ -104,7 +104,7 @@ struct CodexRequestTests {
         #expect(dialect.agent == "codex" && dialect.patience == .seconds(20))
         #expect(dialect.read(Envelope(body: Data("{}".utf8), labels: [:])).obstacle == .unreadable)
         let wording = dialect.read(Envelope(body: Data("{}".utf8), labels: [:])).wording
-        #expect(wording.bytes(for: .approvePlan) == nil && wording.bytes(for: .keepPlanning) == nil, "it knows a yes and a no")
+        #expect(wording.bytes(for: .approvePlan(.manual)) == nil && wording.bytes(for: .keepPlanning) == nil, "it knows a yes and a no")
         #expect(wording.bytes(for: .allow).map { String(decoding: $0, as: UTF8.self) } == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#)
     }
 

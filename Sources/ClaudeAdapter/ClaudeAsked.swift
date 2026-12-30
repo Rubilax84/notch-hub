@@ -23,7 +23,7 @@ struct ClaudeAsked {
                 (ask, obstacle, wording) = (.questions(asked.questions), nil, asked)
                 return
             }
-            if tool == "ExitPlanMode", let asked = ClaudePlan(input) {
+            if tool == "ExitPlanMode", let asked = ClaudePlan(input, before: { links.isOfThisMac ? ModeBeforePlan(record: fields["transcript_path"]?.string).mode : nil }) {
                 (ask, obstacle, wording) = (.plan(asked.plan), nil, asked)
                 return
             }
