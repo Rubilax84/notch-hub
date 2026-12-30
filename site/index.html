@@ -73,7 +73,7 @@
     <div class="hero-action">
       <a class="button for-mac" data-download href="https://notch.layerflow3d.com/mac/notchHubMac_0.7.3.dmg">Download for macOS</a>
       <a class="button for-phone" data-share href="mailto:?subject=Notch%20Hub%20for%20my%20Mac&amp;body=https%3A%2F%2Fnotch.layerflow3d.com%2F">Send it to my Mac</a>
-      <p class="for-mac small">Version <span data-version>0.7.3</span>, 9.3 MB. Apple silicon, macOS 26. macOS stops it once: <a href="#first-start">how to open it</a></p>
+      <p class="for-mac small">Version <span data-version>0.7.3</span>, 9.4 MB. Apple silicon, macOS 26. macOS stops it once: <a href="#first-start">how to open it</a></p>
       <p class="for-phone small" data-share-said role="status">It is a Mac app, so this phone cannot install it. The notch above works here all the same.</p>
     </div>
   </div>
@@ -142,22 +142,27 @@ Do you want to proceed?
 </section>
 
 <section class="light" id="light" aria-labelledby="light-title">
+  <h2 id="light-title">The light says what happened</h2>
+  <p><span class="scripted">Press a colour and look up. </span>If the light bothers you, one switch turns all of it off.</p>
   <div class="shade-field orange" data-section="waits">
-    <h2 id="light-title">The light says what happened</h2>
-    <div class="pill-notch tone-orange edge-orange" data-ui aria-hidden="true"><svg class="icon"><use href="#i-hand"/></svg><span>Checkout tests</span><b>Waiting</b></div>
-    <div><h3>Orange</h3><p>waits for you. The glow stays until you have answered.</p><button type="button" class="button button-paper scripted" data-wish="waits">Light it up</button></div>
+    <div class="lit" data-ui aria-hidden="true"><svg class="icon"><use href="#i-hand"/></svg><b>Waiting</b></div>
+    <h3><button type="button" data-wish="waits">Orange</button></h3>
+    <p>waits for you. The glow stays until you have answered.</p>
   </div>
   <div class="shade-field red" data-section="stops">
-    <div class="pill-notch tone-rose edge-red" data-ui aria-hidden="true"><svg class="icon"><use href="#i-exclamation"/></svg><span>Slow query</span><b>Stopped</b></div>
-    <div><h3>Red</h3><p>has stopped. An error or a limit ended it, so it never says Done, and the list has the reason.</p><button type="button" class="button button-paper scripted" data-wish="stops">Light it up</button></div>
+    <div class="lit" data-ui aria-hidden="true"><svg class="icon"><use href="#i-exclamation"/></svg><b>Stopped</b></div>
+    <h3><button type="button" data-wish="stops">Red</button></h3>
+    <p>has stopped. An error or a limit ended it, and the list has the reason.</p>
   </div>
   <div class="shade-field green" data-section="finishes">
-    <div class="pill-notch tone-green edge-green" data-ui aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg><span>New homepage</span><b>Done</b></div>
-    <div><h3>Green</h3><p>is done. One breath of light, then quiet. It stays in the list until you clear it.</p><button type="button" class="button button-paper scripted" data-wish="finishes">Light it up</button></div>
+    <div class="lit" data-ui aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg><b>Done</b></div>
+    <h3><button type="button" data-wish="finishes">Green</button></h3>
+    <p>is done. One breath of light, then quiet.</p>
   </div>
   <div class="shade-field lilac" data-section="review">
-    <div class="pill-notch tone-lilac edge-lilac" data-ui aria-hidden="true"><svg class="icon"><use href="#i-eye"/></svg><span>Larger pictures</span><b>Review</b></div>
-    <div><h3>Purple</h3><p>asks for your review. And if the light bothers you, one switch turns all of it off.</p><button type="button" class="button button-paper scripted" data-wish="review">Light it up</button></div>
+    <div class="lit" data-ui aria-hidden="true"><svg class="icon"><use href="#i-eye"/></svg><b>Review</b></div>
+    <h3><button type="button" data-wish="review">Purple</button></h3>
+    <p>asks for your review of a pull request.</p>
   </div>
 </section>
 
@@ -196,11 +201,14 @@ Do you want to proceed?
   <div class="awake-words">
     <h2 id="awake-title">Your Mac <span data-awake-word>may sleep</span></h2>
     <p>An agent works on while nobody touches the keyboard, and after some minutes macOS puts the Mac to sleep in the middle of it. Keep it awake always, or only while an agent works.</p>
-    <div class="awake-switch" data-ui data-awake-switch><img src="img/keep-awake.webp" width="436" height="94" loading="lazy" alt="Keep Mac Awake, a choice of Off, While Agents Work and Always"></div>
     <p>On battery below 20% it lets go by itself, and goes on once the Mac is plugged in.</p>
   </div>
-  <figure>
-    <img src="img/alls-well-1000.webp" srcset="img/alls-well-600.webp 600w, img/alls-well-1000.webp 1000w" sizes="(max-width: 900px) 100vw, 42vw" width="1000" height="1321" loading="lazy" alt="Painting of an old sailor on watch at night who calls out beside the ship’s bell">
+  <figure class="awake-scene">
+    <img src="img/alls-well-1000.webp" srcset="img/alls-well-600.webp 600w, img/alls-well-1000.webp 1000w" sizes="(max-width: 900px) 100vw, 46rem" width="1000" height="1321" loading="lazy" alt="Painting of an old sailor on watch at night who calls out beside the ship’s bell">
+    <div class="awake-hub" data-ui>
+      <img src="img/hub-mac.webp" width="460" height="642" loading="lazy" alt="">
+      <div class="awake-switch" data-ui data-awake-switch><img src="img/keep-awake.webp" width="436" height="94" loading="lazy" alt="Keep Mac Awake, a choice of Off, While Agents Work and Always"></div>
+    </div>
     <figcaption>Winslow Homer, The Lookout, “All’s Well”</figcaption>
   </figure>
 </section>
@@ -225,13 +233,21 @@ Do you want to proceed?
     <h2 id="script-title">Your own script, too</h2>
     <p>A backup, an export, a long test run: one command shows it in the notch, with how far it is. It cannot open the notch, and it asks you once whether it may show anything at all.</p>
   </div>
-  <div class="try">
-    <pre class="command"><code>notch-hub show --from backup --id 1 \
-  --title "Backup" --progress <span data-progress-text>0.40</span></code></pre>
-    <div class="progress scripted">
-      <input type="range" id="progress" min="0" max="100" value="40" aria-label="Progress of the backup" aria-describedby="progress-hint">
-      <p id="progress-hint">Drag it, and watch the line in the notch.</p>
+  <div class="wall">
+    <img src="img/northeaster-1400.webp" srcset="img/northeaster-800.webp 800w, img/northeaster-1400.webp 1400w" sizes="(max-width: 900px) 100vw, 46rem" width="1400" height="960" loading="lazy" alt="Painting of a storm: a high green wave breaks on dark rocks and throws up spray">
+    <div class="terminal" data-ui>
+      <div class="terminal-bar" aria-hidden="true"><i></i><i></i><i></i><span>backup, zsh</span></div>
+      <div class="terminal-text">
+<pre class="command"><code><b class="prompt">~ %</b> notch-hub show --from backup --id 1 \
+    --title "Backup" --progress <span data-progress-text>0.40</span></code></pre>
+        <div class="progress scripted">
+          <input type="range" id="progress" min="0" max="100" value="40" aria-label="Progress of the backup" aria-describedby="progress-hint">
+          <p class="remark" id="progress-hint"># drag it, and watch the notch</p>
+        </div>
+        <p aria-hidden="true"><b class="prompt">~ %</b> <i class="cursor"></i></p>
+      </div>
     </div>
+    <p class="label">Winslow Homer, Northeaster</p>
   </div>
 </section>
 
@@ -266,13 +282,14 @@ Do you want to proceed?
 </section>
 
 <section class="questions" id="questions" data-section="questions" aria-labelledby="questions-title">
-  <figure>
-    <img src="img/new-novel-1100.webp" srcset="img/new-novel-1100.webp 1100w, img/new-novel-1880.webp 1880w" sizes="(max-width: 900px) 200vw, 130vw" width="1880" height="840" loading="lazy" alt="The same painting from near: the young woman holds the open book close to her face">
-    <figcaption>Winslow Homer, The New Novel, from near</figcaption>
-  </figure>
-  <div class="questions-words">
+  <div class="questions-head">
     <h2 id="questions-title">Questions</h2>
     <p>How each part works, and what it cannot do yet, is written down <a href="https://github.com/Rubilax84/notch-hub/tree/main/docs">beside the source</a>.</p>
+    <figure>
+      <img src="img/new-novel-1100.webp" srcset="img/new-novel-1100.webp 1100w, img/new-novel-1880.webp 1880w" sizes="(max-width: 900px) 100vw, 72rem" width="1880" height="840" loading="lazy" alt="The same painting from near: the young woman holds the open book close to her face">
+      <figcaption>Winslow Homer, The New Novel, from near</figcaption>
+    </figure>
+  </div>
     <div class="cards">
     <details name="q" open><summary><span class="ask">What does it read, and what does it send?</span></summary>
       <p>Of a session it reads the name, the folder, the state and the time, not what was said. Requests go from the agent to the app on your Mac. There is no account and no tracking. Once a day the app asks this site for a newer version, and you can turn that off. GitHub, GitLab and the limits are asked through <strong>gh</strong>, <strong>glab</strong> and the agents you are already signed in to.</p></details>
@@ -285,19 +302,14 @@ Do you want to proceed?
     <details name="q"><summary><span class="ask">How do I get rid of it?</span></summary>
       <p>Remove your servers under Servers, turn Claude and Codex off under Sessions, quit, and move the app to the Trash. If you let it put things back for envai, also run <strong>envai asker off</strong>.</p></details>
     </div>
-  </div>
 </section>
 
 <section class="download" id="download" data-section="download" aria-labelledby="download-title">
-  <div class="download-top">
-    <p class="for-mac">Version <span data-version>0.7.3</span>, 9.3 MB, for Macs with Apple silicon and macOS 26. It is free, its source is under the GPL&#8209;3.0, and it keeps itself up to date.</p>
-    <p class="for-mac">macOS stops it once, at the first start. The three steps are right below.</p>
-    <p class="for-phone">Free, for Macs with Apple silicon and macOS 26. This phone cannot install it: send yourself the link.</p>
-  </div>
-  <h2 id="download-title">
-    <a class="word for-mac" data-download href="https://notch.layerflow3d.com/mac/notchHubMac_0.7.3.dmg">Download</a>
-    <a class="word for-phone" data-share href="mailto:?subject=Notch%20Hub%20for%20my%20Mac&amp;body=https%3A%2F%2Fnotch.layerflow3d.com%2F">Send it</a>
-  </h2>
+  <h2 id="download-title">Put it in your notch</h2>
+  <p class="for-mac">Version <span data-version>0.7.3</span>, 9.4 MB, for Macs with Apple silicon and macOS 26. It is free, its source is under the GPL&#8209;3.0, and it keeps itself up to date.</p>
+  <p class="for-phone">Free, for Macs with Apple silicon and macOS 26. This phone cannot install it: send yourself the link.</p>
+  <a class="button button-ink for-mac" data-download href="https://notch.layerflow3d.com/mac/notchHubMac_0.7.3.dmg">Download for macOS</a>
+  <a class="button button-ink for-phone" data-share href="mailto:?subject=Notch%20Hub%20for%20my%20Mac&amp;body=https%3A%2F%2Fnotch.layerflow3d.com%2F">Send it to my Mac</a>
 </section>
 
 <section class="first" id="first-start" data-section="first" aria-labelledby="first-title">
@@ -331,6 +343,7 @@ Do you want to proceed?
       <a href="https://commons.wikimedia.org/wiki/File:WinslowHomer-Eight_Bells_1886.jpg">Eight Bells</a>,
       <a href="https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_The_Lookout_%E2%80%93_%E2%80%9EAll%27s_Well%E2%80%9C.jpg">The Lookout, “All’s Well”</a>,
       <a href="https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_The_Fog_Warning_-_Google_Art_Project.jpg">The Fog Warning</a>,
+      <a href="https://www.metmuseum.org/art/collection/search/11130">Northeaster</a> (The Metropolitan Museum of Art),
       <a href="https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_Breezing_Up_(A_Fair_Wind)_-_Google_Art_Project.jpg">Breezing Up</a>.</p>
   </div>
   <p class="foot-name" aria-hidden="true">Notch Hub</p>

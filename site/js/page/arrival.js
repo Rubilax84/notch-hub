@@ -14,8 +14,8 @@ export function watchSections(page, arrives, clock) {
   sections.forEach((section) => watcher.observe(section));
 }
 
-const GROUPS = '.field-words, .answers-words, .code-card, .mac-words, .awake-words, .servers-words, .script-words, .paper, .cards, .first, .foot-top';
-const PICTURES = '.answers figure, .awake figure, .servers figure, .mac-words figure, .plate';
+const GROUPS = '.field-words, .answers-words, .code-card, .mac-words, .awake-words, .servers-words, .script-words, .paper, .questions-head, .cards, .first, .foot-top';
+const PICTURES = '.answers figure, .questions figure, .servers figure, .mac-words figure, .plate, .wall';
 
 /** Parts of a section that come in one after the other, once. Everything stands there; only what is about to come up is put off for a moment. */
 export function letEnter(page) {

@@ -14,15 +14,18 @@
   --sky: #8cc4ff;
 
   --display: clamp(2.125rem, 5.55vw, 6.25rem);
-  --heading: clamp(2.125rem, 3.9vw, 4.25rem);
+  --heading: clamp(2.125rem, 3.9vw, 3.625rem);
   --heading-small: clamp(1.875rem, 2.8vw, 3rem);
   --lead: clamp(1.125rem, 1.5vw, 1.5rem);
   --body: clamp(1.0625rem, 1.2vw, 1.25rem);
   --small: 0.9375rem;
 
   --margin: clamp(1.25rem, 2.3vw, 2.75rem);
+  /* Below the first screen the page is no wider than this, or a large display would pull its two halves apart. */
+  --side: max(var(--margin), (100vw - 80rem) / 2);
   --gutter: clamp(1rem, 1.6vw, 2rem);
-  --apart: clamp(5rem, 10vw, 10rem);
+  --apart: clamp(4.5rem, 8vw, 8rem);
+  --round: 1.25rem; /* what is of the app is round, a painting never is */
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);

@@ -6,25 +6,26 @@
 
 It is for people who run Claude Code, Codex or Antigravity on a MacBook. They should first download the app, then look at the source.
 
-The notch at the top of the visitor's own window is the product. The page under it is a picture book, seven paintings by Winslow Homer of people who are busy with something else, and the notch calls. What a visitor meets:
+The notch at the top of the visitor's own window is the product. The page under it is a picture book, eight paintings by Winslow Homer of people who are busy with something else, and the notch calls. What a visitor meets:
 
 | Section | What it says | What the notch does |
 | --- | --- | --- |
 | First screen | Keep reading. The notch calls you. | An agent works; after 7 seconds it asks for one permission. This is the only thing that opens by itself, once. |
 | Asked twice, seen once | The same request in the notch and in a buried terminal | Nothing. Both times are those of this very visit. |
 | It calls, you answer | Permission, question, plan | A question waits; three buttons open the three cards. |
-| The light says what happened | Orange, red, green, purple | Four buttons light it up. |
+| The light says what happened | Orange, red, green, purple | Four small displays, each with a notch in its colour; pressing one lights the real notch. |
 | The build broke after you left | Builds and reviews on GitHub and GitLab | A failed build. |
 | What your Mac is busy with | Load and limits, two pictures of the app | A limit at 93%. |
-| Your Mac may sleep | Keep Mac Awake | The switch on the page and the one in the hub are the same. |
+| Your Mac may sleep | Keep Mac Awake, in its place: the page Mac of the hub hangs open, dimmed, and only the switch is lit | The switch on the page and the one in the hub are the same. |
 | Far away, in the same notch | Servers over ssh | A request from a server. |
-| Your own script, too | `notch-hub show --progress` | A slider under the command moves the line in the notch. |
+| Your own script, too | `notch-hub show --progress` | A slider in a terminal window moves the line in the notch. |
 | What it can do for whom, Questions, Download, macOS stops it once | Facts, answers, the file, the steps of `how-to-open.txt` | Goes on with what was left open. |
 
 - Whoever does not touch the notch can read the whole page. Escape, a click elsewhere or reading on folds it up.
 - "Asked twice" stands on two displays of a MacBook: the lit notch over what is being read, and the same request behind a window. On a phone only the second is drawn, since the living notch is right above.
 - On a phone the page has the top of a MacBook's display with the notch in it, and offers the link instead of the file. The black goes on 200 px above the screen, because a browser inside an app (Telegram's, for one) shows the page behind its see-through address as well. What is fixed is cut off there, so that black is a part of the page and travels with the scrolling (`.above-screen`).
 - With less motion the light is a still edge. Without a script the notch is a plain black one, and pictures of the app stand where the live parts would be.
+- The first screen runs from edge to edge; everything under it keeps to a column of 80rem (`--side`), and only the light and the download are bands of colour across the page. A painting has square corners, what belongs to the app has round ones (`--round`): art and tool side by side, each in its own form.
 - The app is not notarized. The page says so beside the download and gives the steps.
 
 **The notch speaks of what lies right under it,** a line at 18% of the screen, once that has stayed there for 0.28 s (`page/arrival.js`). In "The light says what happened" each word lights its own colour, every time.
@@ -71,7 +72,7 @@ To publish, run `python3 scripts/publish_site.py`. It puts everything in `site/`
 
 ## Pictures
 
-Winslow Homer, public domain, from Wikimedia Commons: The New Novel, The Dinner Horn, Snap the Whip, Eight Bells, The Lookout "All's Well", The Fog Warning, Breezing Up. The footer links to each source. `img/og.jpg` is a picture of the page itself.
+Winslow Homer, public domain, from Wikimedia Commons: The New Novel, The Dinner Horn, Snap the Whip, Eight Bells, The Lookout "All's Well", The Fog Warning, Breezing Up; and Northeaster from the open collection of the Metropolitan Museum. The footer links to each source. `img/og.jpg` is a picture of the page itself.
 
 ## Known gaps
 
