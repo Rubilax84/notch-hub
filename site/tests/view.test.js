@@ -52,6 +52,7 @@ test('the size that is seen is read back from the cut, in the middle of a move t
   const body = { width: 460, height: 60 };
   assert.deepEqual(formOf('inset(0px 137.5px 28px round 0px 0px 9px 9px)', body), { width: 185, height: 32, radius: 9 });
   assert.deepEqual(formOf('inset(0px 109.5px 8px 109.5px round 0px 0px 12.5px 12.5px)', body), { width: 241, height: 52, radius: 12.5 });
+  assert.deepEqual(formOf('inset(-40px 109.5px 8px round 0px 0px 9px 9px)', body), { width: 241, height: 52, radius: 9 }, 'what is above the edge does not count');
   assert.deepEqual(formOf('inset(0px round 16px)', body), { width: 460, height: 60, radius: 16 });
   assert.equal(formOf('inset(0px 10px -4px round 0px 0px -1px -1px)', body).height, 64);
 });

@@ -1,5 +1,8 @@
 import { animate, CHANGE, CLOSING, OPENING } from './spring.js';
 
+/** How far the black goes on above the edge of the screen: Safari leaves the notch a point too low after the page was pulled down. */
+const ABOVE = 40;
+
 /** Sizes of the closed notch in points, those of a MacBook Pro as the app has them (`SurfaceLayout.swift`). */
 const CAMERA = { width: 185, height: 32 }, SIDE = 28, WORDS = 20, LINE = 7, EDGE = 4;
 
@@ -24,7 +27,7 @@ export function formOf(clip, body) {
 export function createShape({ body, left, right }, isStill) {
   let stood = null, running = [];
 
-  const cut = ({ width, height, radius }) => `inset(0px ${(body.offsetWidth - width) / 2}px ${Math.max(body.offsetHeight - height, 0)}px ${(body.offsetWidth - width) / 2}px round 0px 0px ${radius}px ${radius}px)`;
+  const cut = ({ width, height, radius }) => `inset(-${ABOVE}px ${(body.offsetWidth - width) / 2}px ${Math.max(body.offsetHeight - height, 0)}px ${(body.offsetWidth - width) / 2}px round 0px 0px ${radius}px ${radius}px)`;
   const at = (side, { width, flare }) => `translateX(${side * (width / 2)}px) scale(${flare / 10})`;
 
   return {
