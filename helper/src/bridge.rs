@@ -30,6 +30,8 @@ pub enum Version {
     Second,
     /// With how long a hook waits, and the turns that were stopped.
     Third,
+    /// With where the files lead that a request names.
+    Fourth,
 }
 
 impl Version {
@@ -38,6 +40,7 @@ impl Version {
             "1" => Some(Version::First),
             "2" => Some(Version::Second),
             "3" => Some(Version::Third),
+            "4" => Some(Version::Fourth),
             _ => None,
         }
     }
@@ -143,7 +146,11 @@ impl Bridge {
             Event::Say(frame) => self.outlet.say(frame),
             Event::Hook(News::Asked(id, way_back, request)) => {
                 self.open.insert(id, way_back);
-                let request = if self.version < Version::Third { hook::without_patience(request) } else { request };
+                let request = match self.version {
+                    Version::First | Version::Second => hook::without_patience(request),
+                    Version::Third => hook::without_links(request),
+                    Version::Fourth => request,
+                };
                 Frame::new(Kind::Request, id, request).is_some_and(|frame| self.outlet.say(frame))
             }
             Event::Hook(News::Left(id)) => match self.open.remove(&id) {

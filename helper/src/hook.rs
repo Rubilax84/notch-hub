@@ -3,6 +3,7 @@
 
 use crate::folder::Folder;
 use crate::frame::{Frame, Kind, NOBODY};
+use crate::links;
 use crate::process::Processes;
 use std::ffi::OsString;
 use std::io::Read;
@@ -44,14 +45,31 @@ pub fn claude_waiting(seconds: u64) -> Agent {
 
 const PATIENCE: &[u8] = b"NOTCH_PATIENCE=";
 
-/// For a hub that does not know this label, and refuses whatever it does not know.
-pub fn without_patience(mut request: Vec<u8>) -> Vec<u8> {
-    if request.starts_with(PATIENCE)
+/// For a hub that does not know this label, and refuses whatever it does not know. It has to be the first of those that are left.
+fn without(label: &[u8], mut request: Vec<u8>) -> Vec<u8> {
+    if request.starts_with(label)
         && let Some(end) = request.iter().position(|&byte| byte == 0)
     {
         request.drain(..=end);
     }
     request
+}
+
+pub fn without_links(request: Vec<u8>) -> Vec<u8> {
+    without(links::LABEL, request)
+}
+
+/// Neither did the hubs before that know of links.
+pub fn without_patience(request: Vec<u8>) -> Vec<u8> {
+    without(PATIENCE, without_links(request))
+}
+
+/// With where the files lead that it names, before all other labels: `without_links`.
+fn with_links(request: Vec<u8>, home: &Path) -> Vec<u8> {
+    // The labels end with an empty one.
+    let said = request.windows(2).position(|pair| pair == b"\0\0").map_or(1, |end| end + 2);
+    let told = links::told(&request[said..], home);
+    if told.is_empty() { request } else { [links::LABEL, told.as_bytes(), b"\0", &request].concat() }
 }
 
 pub fn ask(
@@ -61,12 +79,13 @@ pub fn ask(
     agent: &Agent,
     variable: impl Fn(&str) -> Option<OsString>,
 ) -> Option<Vec<u8>> {
-    let request = Frame::new(Kind::Request, NOBODY, request(input, agent, variable)?)?;
-    let folder = Folder::open(home, processes).ok()?;
+    let (request, home) = (request(input, agent, variable)?, home.to_owned());
+    let folder = Folder::open(&home, processes).ok()?;
     let (tell, told) = channel();
-    // On a thread of its own: neither connecting nor writing to one that does not listen ends by itself.
+    // On a thread of its own: neither connecting nor writing to one that does not listen ends by itself, nor a look at a disk that is gone.
     thread::spawn(move || {
         let answer = || {
+            let request = Frame::new(Kind::Request, NOBODY, with_links(request, &home))?;
             let mut stream = folder.connect().ok()?;
             request.write(&mut stream).ok()?;
             Frame::read(&mut stream).ok()?.filter(|frame| frame.kind == Kind::Answer).map(|frame| frame.payload)
@@ -129,6 +148,21 @@ mod tests {
         assert_eq!(without_patience(untold.clone()), untold, "nothing else is taken away");
         assert_eq!(without_patience(b"NOTCH_PATIENCE=670".to_vec()), b"NOTCH_PATIENCE=670", "that is no request of ours");
         assert_eq!(claude_waiting(670).patience, Duration::from_secs(670));
+    }
+
+    /// The first of all, so that it can be taken away again for a hub that does not know it.
+    #[test]
+    fn says_of_each_file_where_it_leads() {
+        let said = &br#"{"cwd":"/nowhere","tool_name":"Write","tool_input":{"file_path":"a"}}"#[..];
+        for agent in [&CLAUDE, &CODEX, &claude_waiting(670)] {
+            let untold = request(said, agent, |_| None).unwrap();
+            let told = with_links(untold.clone(), Path::new("/home/dev"));
+            assert_eq!(told, [&b"NOTCH_LINKS=a\x1e\0"[..], &untold].concat());
+            assert_eq!(without_links(told.clone()), untold);
+            assert_eq!(without_patience(told), without_patience(untold));
+        }
+        let command = request(&b"{}"[..], &CLAUDE, labels).unwrap();
+        assert_eq!(with_links(command.clone(), Path::new("/")), command, "it names none");
     }
 
     #[test]

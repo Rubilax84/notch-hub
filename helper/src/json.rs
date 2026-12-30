@@ -30,6 +30,35 @@ pub fn text<'a>(fields: &[(&[u8], &'a [u8])], name: &str) -> Option<&'a str> {
     (text.starts_with('"') && !text.contains(|sign: char| sign < ' ')).then_some(text)
 }
 
+/// What a text says, without its quotation marks. `None` for half of a character.
+pub fn plain(text: &str) -> Option<String> {
+    let mut signs = text.strip_prefix('"')?.strip_suffix('"')?.chars();
+    let mut units: Vec<u16> = Vec::new();
+    while let Some(sign) = signs.next() {
+        let sign = if sign == '\\' {
+            signs.next()?
+        } else {
+            units.extend_from_slice(sign.encode_utf16(&mut [0; 2]));
+            continue;
+        };
+        units.push(match sign {
+            '"' | '\\' | '/' => sign as u16,
+            'b' => 8,
+            'f' => 12,
+            'n' => 10,
+            'r' => 13,
+            't' => 9,
+            'u' => {
+                let number: String = signs.by_ref().take(4).collect();
+                (number.len() == 4 && number.bytes().all(|digit| digit.is_ascii_hexdigit()))
+                    .then(|| u16::from_str_radix(&number, 16).ok())??
+            }
+            _ => return None,
+        });
+    }
+    String::from_utf16(&units).ok()
+}
+
 struct Rest<'a>(&'a [u8]);
 
 impl<'a> Rest<'a> {
@@ -144,6 +173,16 @@ mod tests {
         let deep = format!(r#"{{"a":{}{}}}"#, "[".repeat(1_000_000), "]".repeat(1_000_000));
         assert_eq!(read(&deep).unwrap()[0].1.len(), 2_000_000);
         assert_eq!(read(&deep[..1_000_000]), None);
+    }
+
+    #[test]
+    fn says_what_a_text_says() {
+        let written = r#""a\"\\\/\b\f\n\r\t\u00e9\ud83d\ude42é""#;
+        assert_eq!(plain(written).unwrap(), "a\"\\/\u{8}\u{c}\n\r\té🙂é");
+        assert_eq!(plain("\"\"").unwrap(), "");
+        for text in ["", "a", "\"", r#""\x""#, r#""\u12""#, r#""\u+123""#, r#""\ud800""#, r#""\""#] {
+            assert_eq!(plain(text), None, "{text}");
+        }
     }
 
     #[test]

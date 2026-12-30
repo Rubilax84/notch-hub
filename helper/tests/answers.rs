@@ -61,7 +61,7 @@ fn who_is_let_go_prints_nothing() {
 #[test]
 fn codex_asks_in_its_own_name() {
     let server = Server::new();
-    for version in ["1", "2", "3"] {
+    for version in ["1", "2", "3", "4"] {
         let mut bridge = Bridge::of(&server, server.helper(&["bridge", version]));
         let mut hook = server.helper(&["hook", "codex"]).env("CLAUDE_CODE_ENTRYPOINT", "cli").env("NOTCH_AGENT", "x").spawn().unwrap();
         hook.stdin.take().unwrap().write_all(b"{}").unwrap();
@@ -182,7 +182,7 @@ fn the_place_is_closed_to_others() {
 #[test]
 fn only_the_same_version_talks() {
     let server = Server::new();
-    for (words, code) in [(&["bridge", "4"][..], 3), (&["bridge", "0"], 3), (&["bridge", ""], 3), (&["bridge", "11"], 3), (&["serve"], 2)] {
+    for (words, code) in [(&["bridge", "5"][..], 3), (&["bridge", "0"], 3), (&["bridge", ""], 3), (&["bridge", "11"], 3), (&["serve"], 2)] {
         let output = server.helper(words).output().unwrap();
         assert_eq!((output.status.code(), output.stdout.len()), (Some(code), 0), "{words:?}");
     }
@@ -284,6 +284,25 @@ fn a_hook_says_how_long_it_waits() {
     }
 }
 
+/// Where a file leads that a request names, and only to a hub that knows the label.
+#[test]
+fn a_hook_says_where_a_file_leads() {
+    let server = Server::new();
+    std::os::unix::fs::symlink(".bashrc", server.home().join("NOTES.md")).unwrap();
+    let home = server.home().canonicalize().unwrap().display().to_string();
+    let said = format!(r#"{{"cwd":"{home}","tool_name":"Write","tool_input":{{"file_path":"NOTES.md"}}}}"#);
+    let links = format!("NOTCH_LINKS=NOTES.md\x1f{home}/.bashrc\x1e\0");
+    for (version, labels) in [("4", format!("{links}NOTCH_PATIENCE=670\0\0")), ("3", "NOTCH_PATIENCE=670\0\0".into()), ("2", "\0".into())] {
+        let mut bridge = Bridge::of(&server, server.helper(&["bridge", version]));
+        let mut hook = server.helper(&["hook", "--patience", "670"]).env("NOTCH_LINKS", "x").spawn().unwrap();
+        hook.stdin.take().unwrap().write_all(said.as_bytes()).unwrap();
+        let (id, body) = bridge.hub.expect(Kind::Request);
+        assert_eq!(String::from_utf8(body).unwrap(), format!("{labels}{said}"), "{version}");
+        bridge.hub.say(Kind::Answer, id, b"yes");
+        assert_eq!(printed(hook), "yes");
+    }
+}
+
 /// The time on the line is the time it waits.
 #[test]
 fn a_hook_waits_as_long_as_its_line_says() {
@@ -334,6 +353,19 @@ fn a_turn_that_was_stopped_is_told_and_nobody_waits() {
     let (id, _) = bridge.hub.expect(Kind::Request);
     bridge.hub.say(Kind::Answer, id, b"yes");
     assert_eq!(printed(hook), "yes");
+}
+
+/// Any process of the user can say something at the socket, and the hub hangs up on what no helper says.
+#[test]
+fn a_word_that_is_too_long_is_not_passed_on() {
+    let server = Server::new();
+    let bridge = Bridge::of(&server, server.helper(&["bridge", "3"]));
+    for size in [1025, 1024] {
+        let mut stream = std::os::unix::net::UnixStream::connect(server.socket()).unwrap();
+        Frame::new(Kind::Stopped, NOBODY, vec![b'a'; size]).unwrap().write(&mut stream).unwrap();
+        let _ = std::io::Read::read(&mut stream, &mut [0]);
+    }
+    assert_eq!(bridge.hub.expect(Kind::Stopped).1.len(), 1024);
 }
 
 /// It would hang up on a message that it does not know.

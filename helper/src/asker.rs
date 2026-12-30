@@ -10,6 +10,8 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// Room for an id and a word, many times over. The hub takes no longer one, and `stop.rs` makes none.
+pub const LONGEST_STOP: usize = 1024;
 /// More than this at once are turned away: then Claude asks by itself.
 pub const MOST: usize = 32;
 
@@ -46,7 +48,10 @@ fn attend(mut stream: UnixStream, pace: Pace, tell: impl Fn(News) -> bool) {
     let mut timed = Timed { stream: &stream, until: Instant::now() + pace.request };
     let Ok(Some(request)) = Frame::read(&mut timed) else { return };
     if request.kind == Kind::Stopped {
-        tell(News::Stopped(request.payload));
+        // Anybody of this user can say something here, and the hub is not to be told all of it.
+        if request.payload.len() <= LONGEST_STOP {
+            tell(News::Stopped(request.payload));
+        }
         return;
     }
     let (Ok(id), Ok(way_back)) = (ids::fresh(), stream.try_clone()) else { return };
