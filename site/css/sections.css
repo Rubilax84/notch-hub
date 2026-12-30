@@ -72,19 +72,16 @@
 .answers noscript img { border-radius: 1.25rem; }
 @media (scripting: none) { .asks { display: none; } }
 
-/* Light is seen in the dark. What waits for an answer takes half of it, what is only told the other half. */
-.light { background: var(--night); color: var(--white); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(17rem, 1fr)); }
-.shade-field { position: relative; padding: clamp(1.5rem, 2.2vw, 2.25rem) var(--margin) clamp(1.75rem, 2.6vw, 2.75rem); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 1.5rem; }
-.shade-field:first-child { grid-row: 1 / -1; padding-top: 5rem; }
-.shade-field h3 { font-size: var(--display); line-height: 0.95; letter-spacing: -0.05em; margin-left: -0.05em; }
-.shade-field > div:last-child { width: 100%; display: grid; grid-template-columns: 1fr auto; column-gap: 1.5rem; row-gap: 0.5rem; align-items: end; }
-.shade-field h3 { grid-column: 1 / -1; }
-.shade-field p { max-width: 30ch; }
-.shade-field:first-child h3 { font-size: clamp(5rem, 14vw, 16rem); line-height: 0.85; letter-spacing: -0.065em; }
-.shade-field:first-child > div:last-child { row-gap: 1.5rem; }
-.shade-field:first-child p { font-size: var(--lead); line-height: 1.35; }
-.shade-field:nth-child(n + 2) .pill-notch { align-self: flex-end; }
-.shade-field:first-child .pill-notch { margin-top: auto; }
+/* Light is seen in the dark. One colour after another, so that the one under the notch is the one it shows. */
+.light { background: var(--night); color: var(--white); padding-block: 4rem 2rem; }
+.shade-field { padding: clamp(2.5rem, 5vw, 5rem) var(--margin); display: grid; grid-template-columns: 7fr 5fr; grid-template-rows: 1fr auto auto; column-gap: 1.5rem; justify-items: start; align-items: end; min-height: min(46svh, 26rem); }
+.shade-field > div:last-child { display: contents; }
+.shade-field h2 { grid-column: 1 / -1; margin-bottom: clamp(3rem, 6vw, 6rem); }
+.shade-field:first-child { grid-template-rows: auto 1fr auto auto; }
+.shade-field h3 { grid-column: 1; grid-row: -4 / -1; font-size: clamp(5rem, 14vw, 16rem); line-height: 0.85; letter-spacing: -0.065em; margin-left: -0.05em; }
+.shade-field .pill-notch { grid-column: 2; margin-bottom: 1rem; }
+.shade-field p { grid-column: 2; max-width: 30ch; font-size: var(--lead); line-height: 1.35; }
+.shade-field .button { grid-column: 2; margin-top: 1.5rem; }
 .shade-field h3 { color: var(--tone); }
 .orange { --tone: var(--orange); } .red { --tone: var(--red); } .green { --tone: var(--green); } .lilac { --tone: var(--lilac); }
 
@@ -253,12 +250,15 @@ section.awake :focus-visible { outline-color: var(--white); }
   .field-unseen { min-height: 0; }
   .window-reader p { font-size: 15px; padding: 12px 14px 16px; }
   .window-terminal pre { font-size: 12.5px; padding: 12px; }
-  .light { grid-template: none; }
-  .shade-field, .shade-field:first-child { padding-block: 2.25rem; gap: 1.5rem; }
-  .shade-field:first-child { padding-top: 5rem; }
-  .shade-field:first-child h3 { font-size: 27vw; }
-  .shade-field h3 { font-size: 4rem; }
-  .shade-field:nth-child(n + 2) .pill-notch { align-self: flex-start; }
+  .light { padding-block: 5rem 1rem; }
+  .shade-field, .shade-field:first-child { grid-template-columns: 1fr auto; grid-template-rows: none; column-gap: 1.5rem; padding-block: 2.25rem; min-height: 0; }
+  .shade-field h2 { margin-bottom: 1.5rem; }
+  .shade-field .pill-notch { grid-column: 1 / -1; margin-bottom: 1.5rem; }
+  .shade-field h3 { grid-column: 1 / -1; grid-row: auto; font-size: 4rem; line-height: 0.95; letter-spacing: -0.05em; margin-bottom: 0.5rem; }
+  .shade-field:first-child h3 { font-size: 27vw; line-height: 0.85; margin-bottom: 1.5rem; }
+  .shade-field p { grid-column: 1; font-size: 1em; }
+  .shade-field:first-child p { font-size: var(--lead); }
+  .shade-field .button { grid-column: 2; margin-top: 0; }
   .asks button { flex-direction: column; gap: 0.125rem; }
   .code { flex-direction: column; align-items: stretch; min-height: 0; background: var(--ink); }
   .code > img { position: static; height: 21rem; object-position: 24% 60%; }
