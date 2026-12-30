@@ -35,14 +35,20 @@ struct RemoteServerTests {
         }
     }
 
+    private let nudge = Nudge()
+
     private func run(_ lines: FakeLines) -> Task<Void, Never> {
-        let server = RemoteServer(RemoteHost("dev-vm")!, over: lines, clock: clock) { [told] in told.tell($0) }
+        let server = RemoteServer(RemoteHost("dev-vm")!, over: lines, clock: clock, nudge: nudge) { [told] in told.tell($0) }
         return Task { [told] in await server.run { await told.serve($0) } }
     }
 
     private func waitsFor(_ seconds: Int, _ lines: FakeLines, opened: Int) async {
         #expect(await eventually { clock.sleeping == 1 })
-        clock.advance(by: .milliseconds(seconds * 1000 - 1))
+        if seconds > 2 {
+            clock.advance(by: .seconds(2)) // the first part, in which nothing can cut it short
+            #expect(await eventually { clock.sleeping == 1 })
+        }
+        clock.advance(by: .milliseconds((seconds > 2 ? seconds - 2 : seconds) * 1000 - 1))
         try? await Task.sleep(for: .milliseconds(10))
         #expect(lines.hosts.count == opened)
         clock.advance(by: .milliseconds(1))
@@ -74,6 +80,69 @@ struct RemoteServerTests {
         running.cancel()
         await running.value
         #expect(told.all.last == .off)
+    }
+
+    /// Three times nobody was there: the next try would come after 15 s.
+    private func failedThrice(_ lines: FakeLines) async {
+        await waitsFor(2, lines, opened: 1)
+        await waitsFor(5, lines, opened: 2)
+        #expect(await eventually { told.all.count == 6 && clock.sleeping == 1 })
+    }
+
+    @Test func aNudgeCutsTheWaitShortAndHasItBeginAnew() async {
+        let lines = FakeLines([]), running = run(lines)
+        await failedThrice(lines)
+        nudge.tell()
+        clock.advance(by: .milliseconds(1999))
+        try? await Task.sleep(for: .milliseconds(10))
+        #expect(lines.hosts.count == 3, "however often it comes, not at once")
+        clock.advance(by: .milliseconds(1))
+        #expect(await eventually { lines.hosts.count == 4 })
+        await waitsFor(2, lines, opened: 4)
+        await waitsFor(5, lines, opened: 5)
+
+        #expect(await eventually { told.all.count == 12 && clock.sleeping == 1 })
+        clock.advance(by: .seconds(2))
+        #expect(await eventually { clock.sleeping == 1 })
+        nudge.tell() // in the middle of the wait
+        #expect(await eventually { lines.hosts.count == 7 })
+        await waitsFor(2, lines, opened: 7)
+        running.cancel()
+        await running.value
+    }
+
+    /// The network is back while a try that began without it is still under way.
+    @Test func aNudgeDuringATryIsNotLost() async {
+        let slow = FakeLine(), lines = FakeLines([nil, nil, slow]), running = run(lines)
+        await waitsFor(2, lines, opened: 1)
+        await waitsFor(5, lines, opened: 2)
+        #expect(await eventually { clock.sleeping == 1 })
+        nudge.tell()
+        slow.stop()
+        #expect(await eventually { told.all.count == 6 })
+        await waitsFor(2, lines, opened: 3)
+        await waitsFor(2, lines, opened: 4)
+        running.cancel()
+        await running.value
+    }
+
+    @Test func anOldNudgeIsNoReason() async {
+        nudge.tell()
+        let lines = FakeLines([]), running = run(lines)
+        await failedThrice(lines)
+        await waitsFor(15, lines, opened: 3)
+        running.cancel()
+        await running.value
+    }
+
+    @Test func turnedOffWhileItWaitsItEnds() async {
+        let lines = FakeLines([]), running = run(lines)
+        await failedThrice(lines)
+        clock.advance(by: .seconds(2))
+        #expect(await eventually { clock.sleeping == 1 })
+        running.cancel()
+        await running.value
+        #expect(told.all.last == .off && lines.hosts.count == 3)
     }
 
     @Test func turnedOffItHangsUp() async {
@@ -125,7 +194,7 @@ struct RemoteServerTests {
         #expect(told.all == [.connecting, .needsSettingUp] && lines.hosts.count == 1)
     }
 
-    @Test(arguments: [LineEnding.unreached(nil), .ended(code: 0), .ended(code: 1), .ended(code: 4)])
+    @Test(arguments: [LineEnding.unreached(nil), .ended(code: 0), .ended(code: 1)])
     func whatElseEndsItIsTriedAgain(ending: LineEnding) async {
         let line = FakeLine(), lines = FakeLines([line]), running = run(lines)
         line.stop(ending)
@@ -142,6 +211,15 @@ struct RemoteServerTests {
         #expect(await eventually { told.all == [.connecting, .unreachable(obstacle)] })
         running.cancel()
         await running.value
+    }
+
+    @Test func aFolderThatCannotBeUsedThereIsSaid() async {
+        let line = FakeLine(), running = run(FakeLines([line]))
+        line.stop(.ended(code: 4))
+        #expect(await eventually { told.all == [.connecting, .unreachable(.noPlace)] })
+        running.cancel()
+        await running.value
+        #expect(RemoteState.unreachable(.noPlace).wasReached && !RemoteState.unreachable(.noAnswer).wasReached && !RemoteState.unreachable(nil).wasReached)
     }
 
     /// Many shells greet whoever comes, also where nobody reads it.
@@ -182,9 +260,9 @@ struct RemoteServerTests {
         try? await Task.sleep(for: .milliseconds(10))
         #expect(!line.isOver)
         clock.advance(by: .milliseconds(1))
-        #expect(await eventually { line.isOver })
+        #expect(await eventually { line.isGivenUp })
         line.stop()
-        #expect(await eventually { told.all.last == .unreachable(nil) })
+        #expect(await eventually { told.all.last == .unreachable(.noAnswer) })
         running.cancel()
         await running.value
     }

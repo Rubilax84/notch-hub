@@ -4,6 +4,7 @@ import Foundation
 import RemoteHosts
 @testable import ServerSetup
 import SSHLine
+import Synchronization
 import Testing
 import TestSupport
 
@@ -408,6 +409,27 @@ struct ServerInstallerTests {
         #expect(try await installer(ending: "echo 'Host key verification failed.' >&2; exit 255").setUp(host) == .unreachable(.unknownKey))
         #expect(try await installer(ending: "exec sleep 30", limit: .seconds(2)).setUp(host) == .tooLong)
         #expect(!isThere(".notch-hub"))
+    }
+
+    /// Nothing comes back by a connection that is dead, and the next is another one.
+    @Test func looksOnceMoreWhereNothingCameBack() async throws {
+        let shell = Deaf(), made = ServerInstaller(folder: home.url.appending(path: "machines"), agents: [.claude], shell: shell), installer = try #require(made)
+        #expect(await installer.setUp(host) == .noAgent)
+        #expect(shell.limits.withLock { $0 } == [.seconds(60), .seconds(60)], "the look is short")
+        let never = Deaf(answers: false), deaf = try #require(ServerInstaller(folder: home.url.appending(path: "machines"), agents: [.claude], shell: never))
+        #expect(await deaf.setUp(host) == .tooLong)
+        #expect(await deaf.remove(host) == .tooLong)
+        #expect(never.limits.withLock { $0 } == [.seconds(60), .seconds(60), .seconds(240)], "twice, and what changes something only once")
+    }
+
+    private final class Deaf: RemoteShell {
+        let limits = Mutex<[Duration]>([])
+        private let answers: Bool
+        init(answers: Bool = true) { self.answers = answers }
+        func run(_ command: RemoteCommand, on host: RemoteHost, input: Data, within limit: Duration) async -> RemoteAnswer {
+            let count = limits.withLock { $0.append(limit); return $0.count }
+            return answers && count > 1 ? .said(Data("notch-hub:system=Linux x86_64\n".utf8), .ended(code: 0)) : .givenUp
+        }
     }
 
     /// By then something of ours may be there: that must not look like a server that was never reached.

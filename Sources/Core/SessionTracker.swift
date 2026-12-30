@@ -21,6 +21,9 @@ public struct SessionTracker {
     public private(set) var finished: [Session.ID: FinishedTurn] = [:]
     /// The questions that turns have ended with, while they are open.
     public private(set) var asked: [Session.ID: OpenQuestion] = [:]
+    /// Those that worked when they were last told of, and are not told of now: what became of their turns is seen when they are back.
+    /// The connection to a server may be lost for as long as this Mac sleeps.
+    private var unheard: [Session.ID: Session] = [:]
     private var marks: TurnMarks
     private var stops = StopNotes()
     private var questions = NextSteps() { didSet { findAsked() } }
@@ -31,7 +34,7 @@ public struct SessionTracker {
         let before = Self.speakers(of: sessions), speakers = Self.speakers(of: latest)
         for (id, session) in speakers {
             switch session.activity {
-            case .idle: settle(session, after: before[id], at: now)
+            case .idle: settle(session, after: before[id] ?? lastHeard(of: session), at: now)
             case .working, .waiting, .background:
                 finished[id] = nil
                 marks.reopen(session)
@@ -40,8 +43,20 @@ public struct SessionTracker {
             }
         }
         finished = finished.filter { speakers[$0.key] != nil }
+        remember(before, without: speakers)
         sessions = latest
         questions.follow(speakers, after: before, at: now)
+    }
+
+    /// The work of a session that is told of again. Whoever began it anew, or rests since before that work, did not end it.
+    private func lastHeard(of session: Session) -> Session? {
+        unheard[session.id].flatMap { $0.processID == session.processID && $0.since <= session.since ? $0 : nil }
+    }
+
+    private mutating func remember(_ before: [Session.ID: Session], without speakers: [Session.ID: Session]) {
+        unheard = unheard.filter { speakers[$0.key] == nil }
+        for (id, session) in before where speakers[id] == nil && session.activity.isWork { unheard[id] = session }
+        if unheard.count > TurnMarks.most { unheard = Dictionary(uniqueKeysWithValues: unheard.sorted { $0.value.since > $1.value.since }.prefix(TurnMarks.most).map { ($0, $1) }) }
     }
 
     /// A turn was stopped. Its end may be known already, or a list still has to tell of it.

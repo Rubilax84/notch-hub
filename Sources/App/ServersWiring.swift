@@ -6,6 +6,7 @@ import CodexLink
 import Core
 import Foundation
 import HookRequests
+import MacNews
 import RemoteHosts
 import ServerSetup
 import SSHLine
@@ -27,7 +28,9 @@ struct Servers {
     /// Brings the sessions into the list and the requests to the broker, for as long as it runs.
     func follow(answeredBy engine: RequestEngine, _ sessions: AgentsStore) async {
         await connections.follow({ store.wanted }) { [lines = SSHLines(ssh), store] host, tell in
-            await engine.serve(host, over: lines, sessions) { state in
+            let nudge = Nudge(), hearing = Task { for await _ in NetworkNews().chances() { nudge.tell() } }
+            defer { hearing.cancel() }
+            await engine.serve(host, over: lines, nudge: nudge, sessions) { state in
                 tell(state)
                 if state.wasReached { Task { @MainActor in store.reached(host) } }
             }
@@ -40,11 +43,11 @@ struct Servers {
 
 extension RequestEngine {
     /// The agents on one server: their sessions, and their requests, which wait behind the same gate as those from here.
-    func serve(_ host: RemoteHost, over lines: any RemoteLines, _ sessions: AgentsStore, tell: @escaping @Sendable (RemoteState) -> Void) async {
+    func serve(_ host: RemoteHost, over lines: any RemoteLines, nudge: Nudge = Nudge(), _ sessions: AgentsStore, tell: @escaping @Sendable (RemoteState) -> Void) async {
         let claude = RemoteClaudeSessions(of: .claude.on(host)), codex = RemoteCodexSessions(of: .codex.on(host))
         // Codex's past the broker, as on this Mac.
         let showing = [Task { await sessions.follow(watching(claude)) }, Task { await sessions.follow(codex) }]
-        await RemoteServer(host, over: lines, tell: tell).run { [broker, stops] link in
+        await RemoteServer(host, over: lines, nudge: nudge, tell: tell).run { [broker, stops] link in
             let dialects: [any HookDialect] = [ClaudeDialect(source: claude.source, home: link.home), CodexDialect(source: codex.source, home: link.home)]
             async let asking: Void = broker.follow(HookRequestSource(connections: link.requests, dialects: dialects))
             async let listing: Void = claude.follow(link.sessions)

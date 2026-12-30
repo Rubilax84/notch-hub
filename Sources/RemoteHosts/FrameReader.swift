@@ -30,8 +30,8 @@ struct FrameReader {
         return nil
     }
 
-    /// `nil` when nothing more will come that could be understood. Then the line is of no more use.
-    mutating func next() async -> RemoteFrame? {
+    /// `nil` when nothing more will come that could be understood. Then the line is of no more use. `heard` is called with each piece that comes.
+    mutating func next(_ heard: () -> Void = {}) async -> RemoteFrame? {
         while true {
             do {
                 if let frame = try parser.next() { return frames.take(at: clock.now()) ? frame : nil }
@@ -39,6 +39,7 @@ struct FrameReader {
                 return nil
             }
             guard let piece = await line.read(), bytes.take(piece.count, at: clock.now()) else { return nil }
+            heard()
             parser.append(piece)
         }
     }

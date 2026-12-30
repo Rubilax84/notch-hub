@@ -11,6 +11,7 @@ final class FakeLine: RemoteLine {
         var sent = Data()
         var takes = WriteOutcome.complete
         var isOver = false
+        var isGivenUp = false
         var ended: LineEnding?
         var watcher: CheckedContinuation<LineEnding, Never>?
     }
@@ -37,6 +38,13 @@ final class FakeLine: RemoteLine {
     }
 
     func end() { state.withLock { Self.hangUp(&$0) } }
+
+    func giveUp() {
+        state.withLock { state in
+            state.isGivenUp = true
+            Self.hangUp(&state)
+        }
+    }
 
     func ending() async -> LineEnding {
         await withCheckedContinuation { watcher in
@@ -84,6 +92,10 @@ final class FakeLine: RemoteLine {
     func jam(_ outcome: WriteOutcome) { state.withLock { $0.takes = outcome } }
 
     var isOver: Bool { state.withLock { $0.isOver } }
+    var isGivenUp: Bool { state.withLock { $0.isGivenUp } }
+
+    /// Something was brought and not read yet, or whoever reads is still busy with the last piece.
+    var hasNews: Bool { state.withLock { !$0.pieces.isEmpty || $0.reader == nil } }
 
     /// All it was sent but signs of life.
     var sent: [RemoteFrame] { everything.filter { $0.kind != .alive } }

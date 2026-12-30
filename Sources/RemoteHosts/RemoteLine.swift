@@ -16,6 +16,8 @@ public protocol RemoteLine: Sendable {
     func send(_ bytes: Data) -> WriteOutcome
     /// Hangs up. From then on `read` gives `nil`.
     func end()
+    /// The same for one that has said nothing for too long, although it is not over. The next one may be opened in another way.
+    func giveUp()
     /// How it ended, once it has.
     func ending() async -> LineEnding
 }

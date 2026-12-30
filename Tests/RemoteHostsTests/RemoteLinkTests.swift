@@ -303,8 +303,30 @@ struct PulseTests {
         try? await Task.sleep(for: .milliseconds(20))
         #expect(!line.isOver)
         clock.advance(by: .milliseconds(1))
-        #expect(await eventually { line.isOver })
+        #expect(await eventually { line.isGivenUp })
         await beating.value
+    }
+
+    /// A long request on a slow connection: no message is whole for longer than a helper may be silent.
+    @Test func aPartOfSomethingLongIsASignToo() async throws {
+        let link = try #require(RemoteLink(line, hello: RemoteFrame(kind: .hello, payload: Data("/home/dev".utf8)), clock: LinkClock(clock)))
+        let running = Task { [clock, line] in await link.run(FrameReader(line, clock: LinkClock(clock))) }
+        #expect(await eventually { line.signs == 1 && clock.sleeping == 1 })
+        let long = try #require(RemoteFrame(kind: .request, id: .id(1), payload: Data("\0".utf8) + Data(repeating: 97, count: 1000)).bytes)
+        var rest = long
+        for sign in 2...9 { // 40 s
+            line.bring(rest.prefix(100))
+            rest = Data(rest.dropFirst(100))
+            #expect(await eventually { !line.hasNews })
+            clock.advance(by: .seconds(5))
+            #expect(await eventually { line.signs == sign && clock.sleeping == 1 })
+        }
+        #expect(!line.isOver)
+        line.bring(rest)
+        for await event in link.requests { if case .received = event { break } }
+        line.stop()
+        _ = await running.value
+        #expect(!line.isGivenUp)
     }
 
     @Test func endsWhenItIsCancelled() async {

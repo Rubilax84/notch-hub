@@ -63,6 +63,7 @@ extension Obstacle {
         case .unknownKey: "ssh does not know it yet. Sign in once in a terminal."
         case .changedKey: "It is not the server ssh knows by this name. Look in a terminal what ssh says."
         case .refused: "It did not let you in by a key. One with a passphrase needs ssh-add first."
+        case .noPlace: "It let you in, but the folder ~/.notch-hub cannot be used there."
         }
     }
 }

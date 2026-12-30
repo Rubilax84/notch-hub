@@ -163,6 +163,37 @@ struct SessionTrackerTests {
         }
     }
 
+    /// The Mac slept, or the line to a server was lost, and the turn ended meanwhile.
+    @Test(arguments: [Session.Activity.working, .background])
+    func aTurnThatEndedWhileNothingWasHeardIsNews(activity: Session.Activity) {
+        func after(_ last: Session, from first: Session.Activity? = nil, silences: Int = 1) -> FinishedTurn? {
+            var tracker = SessionTracker()
+            tracker.update([session("a", first ?? activity, since: 5, on: "dev-vm"), session("b", .working, since: 5)])
+            for _ in 0..<silences { tracker.update([session("b", .working, since: 5)]) }
+            #expect(tracker.finished.isEmpty && tracker.sessions.count == 1, "nobody knows yet")
+            tracker.update([last, session("b", .working, since: 5)])
+            return tracker.finished.first?.value
+        }
+        #expect(after(session("a", .idle, since: 900, on: "dev-vm"))?.isNews == true)
+        #expect(after(session("a", .idle, since: 900, on: "dev-vm"), silences: 3)?.ended == at(900))
+        #expect(after(session("a", .idle, since: 900, process: 2, on: "dev-vm")) == nil, "it was begun again")
+        #expect(after(session("a", .idle, since: 4, on: "dev-vm")) == nil, "it rests since before that")
+        #expect(after(session("a", .working, since: 5, on: "dev-vm")) == nil, "it goes on")
+        #expect(after(session("a", .idle, since: 900, on: "dev-vm"), from: .idle) == nil, "it did nothing before")
+        #expect(after(session("a", .idle, since: 900, on: "dev-vm"), from: .waiting) == nil, "as when it is seen")
+    }
+
+    @Test func whatWasHeardOfAgainIsNotRemembered() {
+        var tracker = SessionTracker()
+        tracker.update([session("a", .working, since: 5)])
+        tracker.update([])
+        tracker.update([session("a", .idle, since: 10)])
+        tracker.clear(id("a"), ended: at(10))
+        tracker.update([])
+        tracker.update([session("a", .idle, since: 40)])
+        #expect(tracker.finished.isEmpty)
+    }
+
     @Test func whatWasPutAwayStaysAwayOverANewStart() {
         let kept = Kept()
         var tracker = done(kept)

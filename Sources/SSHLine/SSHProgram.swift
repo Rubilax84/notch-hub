@@ -13,6 +13,9 @@ public final class SSHProgram: Sendable {
     private let program: URL
     private let environment: [String: String]
     private let lines = Mutex<[Line]>([])
+    /// Those to which the last connection said nothing. If it went through one that the user has open, that one may be dead, and so would be the next:
+    /// `ssh` waits for it without end. To these it goes by a connection of its own.
+    private let alone = Mutex<Set<RemoteHost>>([])
 
     public init(program: URL = URL(filePath: "/usr/bin/ssh"), environment: [String: String] = ProcessInfo.processInfo.environment) {
         self.program = program
@@ -21,12 +24,23 @@ public final class SSHProgram: Sendable {
 
     /// `nil` when it cannot be started.
     func start(_ command: RemoteCommand, on host: RemoteHost, said: FileHandle? = nil) -> ProgramLine? {
-        guard let line = ProgramLine(program, SSHCommand(host, command).arguments, environment: environment, said: said) else { return nil }
+        let isAlone = alone.withLock { $0.contains(host) }
+        let arguments = SSHCommand(host, command, isAlone: isAlone).arguments
+        guard let line = ProgramLine(program, arguments, environment: environment, said: said, tell: { [weak self] in self?.learn(from: $0, host, isAlone) })
+        else { return nil }
         lines.withLock { lines in
             lines.removeAll { $0.line == nil }
             lines.append(Line(line: line))
         }
         return line
+    }
+
+    private func learn(from failure: ProgramLine.Failure, _ host: RemoteHost, _ wasAlone: Bool) {
+        switch failure {
+        case .silent: _ = alone.withLock { wasAlone ? $0.remove(host) : $0.insert(host).memberAfterInsert }
+        // Whoever has to type a password gets in only by the connection they have opened.
+        case .refused: if wasAlone { _ = alone.withLock { $0.remove(host) } }
+        }
     }
 
     /// Ends all that is under way, for when the app ends.

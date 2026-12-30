@@ -6,8 +6,13 @@ import Transport
 /// A line through a program that passes on what it is given and prints what comes back, as `ssh` does.
 /// The program ends with it. Of what it complains of only an `Obstacle` is made: the words could be private.
 final class ProgramLine: RemoteLine, @unchecked Sendable {
-    /// To end by itself, once nothing more is said to it.
+    /// What the next line to the same place may be opened in another way for.
+    enum Failure { case silent, refused }
+
+    /// To end by itself, once nothing more is said to it, and then once more when it is told to end.
     private static let grace = DispatchTimeInterval.seconds(1)
+    /// For the rest of something that has more bytes than a pipe has room for.
+    private static let mostForTheRest = Duration.milliseconds(250)
     private static let mostAtOnce = 65_536
     /// `ssh` keeps it for failures of its own.
     private static let sshFailed: Int32 = 255
@@ -17,6 +22,7 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
     private let input: Mutex<FileHandle?>
     private let output: FileHandle
     private let complaints = Complaints()
+    private let tell: @Sendable (Failure) -> Void
 
     // From here on confined to `queue`.
     private let queue = DispatchQueue(label: "NotchHub.ProgramLine", qos: .userInitiated)
@@ -27,8 +33,9 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
     private var watchers: [CheckedContinuation<LineEnding, Never>] = []
 
     /// `nil` when it cannot be started. With `said`, an open file, the program reads that and nothing else.
-    init?(_ program: URL, _ arguments: [String], environment: [String: String], said: FileHandle? = nil) {
+    init?(_ program: URL, _ arguments: [String], environment: [String: String], said: FileHandle? = nil, tell: @escaping @Sendable (Failure) -> Void = { _ in }) {
         let into = said == nil ? Pipe() : nil, out = Pipe(), ours = into?.fileHandleForWriting
+        self.tell = tell
         input = Mutex(ours)
         output = out.fileHandleForReading
         process.executableURL = program
@@ -56,10 +63,31 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
     func send(_ bytes: Data) -> WriteOutcome {
         input.withLock { input in
             guard let input else { return .nothing }
-            var count = 0
-            repeat { count = bytes.withUnsafeBytes { write(input.fileDescriptor, $0.baseAddress, $0.count) } } while count < 0 && errno == EINTR
+            let count = Self.write(bytes, to: input.fileDescriptor)
             return count == bytes.count ? .complete : count > 0 ? .partial : .nothing
         }
+    }
+
+    /// How much was taken. When the first bytes were, the program listens, and it gets a moment to take the rest.
+    private static func write(_ bytes: Data, to file: Int32) -> Int {
+        let until = ContinuousClock.now + mostForTheRest
+        return bytes.withUnsafeBytes { bytes in
+            var written = 0
+            while written < bytes.count {
+                let count = Darwin.write(file, bytes.baseAddress! + written, bytes.count - written)
+                if count > 0 { written += count; continue }
+                if count < 0, errno == EINTR { continue }
+                guard count < 0, errno == EAGAIN, written > 0, ContinuousClock.now < until else { break }
+                var room = pollfd(fd: file, events: Int16(POLLOUT), revents: 0)
+                _ = poll(&room, 1, 10)
+            }
+            return written
+        }
+    }
+
+    func giveUp() {
+        tell(.silent)
+        end()
     }
 
     func end() {
@@ -73,8 +101,11 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
             news?.cancel()
             reader?.resume(returning: nil)
             reader = nil
-            queue.asyncAfter(deadline: .now() + Self.grace) { [process] in
-                if process.isRunning { process.terminate() }
+            queue.asyncAfter(deadline: .now() + Self.grace) { [process, queue] in
+                guard process.isRunning else { return }
+                process.terminate()
+                // Nobody who waits for its end may wait for ever.
+                queue.asyncAfter(deadline: .now() + Self.grace) { if process.isRunning { Darwin.kill(process.processIdentifier, SIGKILL) } }
             }
         }
     }
@@ -119,9 +150,9 @@ final class ProgramLine: RemoteLine, @unchecked Sendable {
 
     private func hasEnded(_ process: Process) {
         let code = process.terminationReason == .exit ? process.terminationStatus : Self.sshFailed
-        let complaint = complaints.end()
+        let ending = code == Self.sshFailed ? LineEnding.unreached(Obstacle(complaint: complaints.end())) : .ended(code: code)
+        if ending == .unreached(.refused) { tell(.refused) }
         queue.async { [self] in
-            let ending = code == Self.sshFailed ? LineEnding.unreached(Obstacle(complaint: complaint)) : .ended(code: code)
             ended = ending
             watchers.forEach { $0.resume(returning: ending) }
             watchers = []

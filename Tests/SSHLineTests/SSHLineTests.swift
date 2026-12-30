@@ -18,6 +18,7 @@ struct SSHCommandTests {
         #expect(SSHCommand(RemoteHost("dev@dev-vm")!, .bridge).arguments == [
             "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=2",
             "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none",
+            "-o", "SessionType=default", "-o", "StdinNull=no", "-o", "ForkAfterAuthentication=no", "-o", "LogLevel=INFO",
             "-o", "ControlMaster=no",
             "--", "dev@dev-vm", RemoteCommand.bridge.text,
         ])
@@ -43,6 +44,11 @@ struct SSHCommandTests {
         #expect(try await said() == ("\nnotch-hub:helper=7\nbridge 3 input\n", .ended(code: 0)))
     }
 
+    @Test func aConnectionOfItsOwnLeavesThatOfTheUserAlone() {
+        let host = RemoteHost("dev-vm")!, usual = SSHCommand(host, .bridge).arguments
+        #expect(SSHCommand(host, .bridge, isAlone: true).arguments == usual.dropLast(3) + ["-o", "ControlPath=none"] + usual.suffix(3))
+    }
+
     /// `ssh -G` reads what it is given, tells what it would do, and connects to nobody. No settings of a user are read.
     @Test func sshUnderstandsIt() async throws {
         let process = Process(), output = Pipe()
@@ -55,7 +61,7 @@ struct SSHCommandTests {
         process.waitForEnd()
         #expect(process.terminationStatus == 0)
         for line in ["host dev-vm", "user dev", "batchmode yes", "connecttimeout 15", "serveraliveinterval 15", "serveralivecountmax 2", "clearallforwardings yes",
-                     "forwardagent no", "forwardx11 no", "permitlocalcommand no", "requesttty false", "controlmaster false"] {
+                     "forwardagent no", "forwardx11 no", "permitlocalcommand no", "requesttty false", "controlmaster false", "sessiontype default", "stdinnull no", "forkafterauthentication no", "loglevel INFO"] {
             #expect(said.contains(line), "\(line)")
         }
     }
@@ -135,6 +141,24 @@ struct ProgramLineTests {
         #expect(line.send(piece) == .nothing, "there is no room at all now")
         line.end()
         #expect(await line.ending() == .unreached(nil))
+    }
+
+    /// A plan of many pages goes back as it came. A pipe has room for 64 KiB.
+    @Test func somethingLongIsTakenWholeByOneThatListens() async throws {
+        let line = try line("echo ready; head -c 1000000 | wc -c | tr -d ' '"), long = Data(count: 1_000_000)
+        #expect(await line.read() == Data("ready\n".utf8))
+        try #require(line.send(long) == .complete)
+        #expect(await readAll(line) == "1000000\n")
+    }
+
+    /// Nobody would hear of its end otherwise, and the server could not even be turned off.
+    @Test func oneThatDoesNotEndWhenToldIsEnded() async throws {
+        let line = try line("trap '' TERM; echo $$; while :; do sleep 1; done")
+        #expect(await line.read() != nil)
+        let start = ContinuousClock.now
+        line.end()
+        #expect(await line.ending() == .unreached(nil))
+        #expect(start.duration(to: .now) < .seconds(20))
     }
 
     @Test func whoeverReadsIsToldOfTheEndAtOnce() async throws {

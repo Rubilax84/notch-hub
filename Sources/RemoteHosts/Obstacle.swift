@@ -15,4 +15,6 @@ public enum Obstacle: Equatable, Sendable, CaseIterable {
     case changedKey
     /// It does not let this user in.
     case refused
+    /// It let us in, and the helper there cannot use the folder of ours.
+    case noPlace
 }

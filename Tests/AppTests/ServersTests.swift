@@ -322,6 +322,7 @@ struct ServerFaceTests {
     @Test func anObstacleSaysWhatToDo() {
         #expect(Obstacle.unknownName.words == "This name is not found. Is it spelled right, and are you online?" && Obstacle.noNetwork.words == "This Mac has no network.")
         #expect(Obstacle.closed.words == "It is there, but takes no ssh. On a Mac turn on Remote Login." && Obstacle.refused.words.contains("ssh-add"))
+        #expect(Obstacle.noPlace.words == "It let you in, but the folder ~/.notch-hub cannot be used there.")
     }
 
     @Test func eachStateHasItsWordsAndOnlySomeAButton() {

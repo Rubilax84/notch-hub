@@ -39,8 +39,7 @@ public final class RemoteLink: Sendable {
         let pulse = Pulse(line, clock: clock)
         let beating = Task { await pulse.beat() }
         var frames = frames, end = End.over
-        while let frame = await frames.next() {
-            pulse.heard()
+        while let frame = await frames.next(pulse.heard) {
             if frame.kind == .takenOver { end = .takenOver }
             guard take(frame) else { break }
         }

@@ -13,7 +13,7 @@ public struct SSHShell: RemoteShell {
         guard let said = Self.file(with: input), let line = ssh.start(command, on: host, said: said) else { return .said(Data(), .unreached(nil)) }
         let late = Task {
             guard (try? await Task.sleep(for: limit)) != nil else { return false }
-            line.end()
+            line.giveUp()
             return true
         }
         return await withTaskCancellationHandler {

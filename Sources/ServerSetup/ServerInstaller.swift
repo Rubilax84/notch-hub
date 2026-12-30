@@ -8,6 +8,9 @@ public struct ServerInstaller: RemoteInstaller {
         "Darwin x86_64": "mac", "Darwin arm64": "mac", // one program for both
     ]
 
+    /// The first look changes nothing and is done in seconds, also where the user's shell takes all the time it is given.
+    private static let longestLook = Duration.seconds(60)
+
     private let agents: [ServerAgent]
     private let shell: any RemoteShell
     /// By what `uname -sm` says there.
@@ -25,7 +28,7 @@ public struct ServerInstaller: RemoteInstaller {
 
     public func setUp(_ host: RemoteHost) async -> SetUpFailure? {
         let look: ServerWords
-        switch await ask(ServerScripts(agents: agents).look, host) {
+        switch await self.look(at: host) {
         case .success(let words): look = words
         case .failure(let failure): return failure.reason
         }
@@ -67,10 +70,17 @@ public struct ServerInstaller: RemoteInstaller {
         }
     }
 
+    /// Twice where nothing comes back: the second goes by a connection of its own.
+    private func look(at host: RemoteHost) async -> Result<ServerWords, Unsaid> {
+        let command = ServerScripts(agents: agents).look, limit = min(limit, Self.longestLook), first = await ask(command, host, within: limit)
+        guard case .failure(let failure) = first, failure.reason == .tooLong, !Task.isCancelled else { return first }
+        return await ask(command, host, within: limit)
+    }
+
     private struct Unsaid: Error { let reason: SetUpFailure }
 
-    private func ask(_ command: RemoteCommand, _ host: RemoteHost, input: Data = Data()) async -> Result<ServerWords, Unsaid> {
-        switch await shell.run(command, on: host, input: input, within: limit) {
+    private func ask(_ command: RemoteCommand, _ host: RemoteHost, input: Data = Data(), within limit: Duration? = nil) async -> Result<ServerWords, Unsaid> {
+        switch await shell.run(command, on: host, input: input, within: limit ?? self.limit) {
         case .said(_, .unreached(let obstacle)): .failure(Unsaid(reason: .unreachable(obstacle)))
         case .said(let printed, .ended): .success(ServerWords(printed))
         case .givenUp: .failure(Unsaid(reason: .tooLong))
