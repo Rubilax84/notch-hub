@@ -4,6 +4,14 @@ A macOS app that turns the MacBook notch into an interactive hub for what is run
 
 **[notch.layerflow3d.com](https://notch.layerflow3d.com)** shows what it does, with a notch you can try in the browser, and has the download.
 
+[![The closed notch glows orange: Checkout tests, Waiting](site/img/og.jpg)](https://notch.layerflow3d.com)
+
+| Everything at once | Limits of the agents | What the Mac is busy with |
+| :---: | :---: | :---: |
+| <img src="site/img/hub-overview.webp" width="270" alt="The open hub: a session waits, a build failed, the load of the Mac, limits, sessions"> | <img src="site/img/hub-limits.webp" width="270" alt="Limits of two Claude logins, Codex and Antigravity"> | <img src="site/img/hub-mac.webp" width="270" alt="Processor, heat, memory, power, the busiest programs, Keep Mac Awake"> |
+
+Sessions and figures in the pictures are invented.
+
 **Status:** early. Live sessions are shown, and requests can be answered from the notch once the plugin for Claude Code or Codex is installed. Limits of the agents, the load of the Mac and code hosts have pages of their own.
 
 ## Run it
