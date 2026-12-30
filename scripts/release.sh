@@ -23,6 +23,7 @@ signer=(--account notch-hub)
 [[ -z "${NOTCHHUB_KEY_FILE:-}" ]] || signer=(--ed-key-file "$NOTCHHUB_KEY_FILE")
 
 python3 scripts/test_publish.py
+(cd helper && cargo test --quiet --locked) # first: `swift test` tries the hub with the helper that this builds
 swift test
 place="$PWD/.build/release-files"
 rm -rf "$place"; mkdir -p "$place"
