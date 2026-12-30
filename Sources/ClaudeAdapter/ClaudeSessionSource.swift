@@ -7,14 +7,17 @@ import SystemWatch
 public struct ClaudeSessionSource: SessionSource {
     private let folders: ClaudeConfigFolders
     private let processes: any ProcessInspecting
+    private let commands: any ChildFinding
     private let hub: Int32
 
     public init(
         home: URL = FileManager.default.homeDirectoryForCurrentUser, processes: any ProcessInspecting = SystemProcessInspector(),
+        commands: any ChildFinding = SystemProcessInspector(),
         hub: Int32 = ProcessInfo.processInfo.processIdentifier
     ) {
         folders = ClaudeConfigFolders(home: home)
         self.processes = processes
+        self.commands = commands
         self.hub = hub
     }
 
@@ -22,7 +25,7 @@ public struct ClaudeSessionSource: SessionSource {
 
     public func reports() -> AsyncStream<SourceReport> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            let scan = LiveScan(folders: folders, processes: processes, hub: hub) { continuation.yield($0) }
+            let scan = LiveScan(folders: folders, processes: processes, commands: CommandWatch(commands), hub: hub) { continuation.yield($0) }
             continuation.onTermination = { _ in scan.stop() }
             scan.start()
         }
@@ -62,12 +65,14 @@ private final class LiveScan: @unchecked Sendable {
     private var files: FolderWatcher?
     private var exits: ExitWatcher?
     private var readers: [URL: PacedReader] = [:]
-    private var isRetryDue = false
+    private var commands: CommandWatch
+    private var retryAt: DispatchTime?
     private var delivered: SourceReport?
 
-    init(folders: ClaudeConfigFolders, processes: any ProcessInspecting, hub: Int32, deliver: @escaping @Sendable (SourceReport) -> Void) {
+    init(folders: ClaudeConfigFolders, processes: any ProcessInspecting, commands: CommandWatch, hub: Int32, deliver: @escaping @Sendable (SourceReport) -> Void) {
         self.folders = folders
         self.processes = processes
+        self.commands = commands
         self.hub = hub
         self.deliver = deliver
     }
@@ -110,22 +115,24 @@ private final class LiveScan: @unchecked Sendable {
         for folder in readers.keys {
             if let later = readers[folder]?.read(at: now) { next = min(next ?? later, later) }
         }
+        let (readings, end) = commands.follow(readers.values.map(\.reading), at: now)
+        if let end { next = min(next ?? end, end) }
         if let next { retry(at: next) }
-        let readings = readers.values.map(\.reading)
-        exits?.watch(readings.reduce(into: []) { $0.formUnion($1.sessions.values.map(\.processID) + $1.unreadable) })
+        exits?.watch(readings.reduce(into: commands.running) { $0.formUnion($1.sessions.values.map(\.processID) + $1.unreadable) })
         let report = SourceReport(readings)
         guard report != delivered else { return }
         delivered = report
         deliver(report)
     }
 
-    /// Something changed while a folder was resting: one more look when its pause is over.
+    /// Something changed while a folder was resting, or a command has just ended: one more look when that pause is over.
     private func retry(at time: DispatchTime) {
-        guard !isRetryDue else { return }
-        isRetryDue = true
+        if let retryAt, retryAt <= time { return } // that look will ask for the next one
+        retryAt = time
         queue.asyncAfter(deadline: time) { [weak self] in
-            self?.isRetryDue = false
-            self?.scan()
+            guard let self, retryAt == time else { return } // an earlier one has taken its place
+            retryAt = nil
+            scan()
         }
     }
 }

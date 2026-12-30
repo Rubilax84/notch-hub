@@ -17,6 +17,26 @@ extension ProcessInspecting {
     }
 }
 
+/// What a process has started that still runs.
+public protocol ChildFinding: Sendable {
+    func children(of processID: Int32) -> [Int32]
+    /// Whether this text stands in one of its arguments. They go no further: what somebody works on may be in them.
+    func wasStarted(_ processID: Int32, withArgumentContaining text: String) -> Bool
+}
+
+extension SystemProcessInspector: ChildFinding {
+    public func children(of processID: Int32) -> [Int32] {
+        guard processID > 0 else { return [] }
+        var found = [Int32](repeating: 0, count: 256) // a session has about ten; those beyond would only not be looked at
+        let count = proc_listchildpids(processID, &found, Int32(found.count * MemoryLayout<Int32>.stride))
+        return Array(found.prefix(max(Int(count), 0)))
+    }
+
+    public func wasStarted(_ processID: Int32, withArgumentContaining text: String) -> Bool {
+        arguments(of: processID) { $0.contains(where: { $0.contains(text) }) }
+    }
+}
+
 /// The terminal a process is controlled by, as `/dev/ttys003`, and which process it was: its number may be another's by the next look.
 public struct ProcessTerminal: Equatable, Sendable {
     public let path: String
@@ -52,6 +72,11 @@ public struct SystemProcessInspector: ProcessInspecting {
     }
 
     public func wasStarted(_ processID: Int32, withAnyOf words: Set<String>) -> Bool {
+        arguments(of: processID) { $0.contains(anyOf: words) }
+    }
+
+    /// `false` without looking when there are none to be had.
+    private func arguments(of processID: Int32, satisfy: (ProcessArguments) -> Bool) -> Bool {
         guard processID > 0 else { return false }
         var name = [CTL_KERN, KERN_PROCARGS2, processID]
         var size = Self.mostArguments
@@ -59,7 +84,7 @@ public struct SystemProcessInspector: ProcessInspecting {
         let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: size, alignment: MemoryLayout<Int32>.alignment)
         defer { buffer.deallocate() }
         guard sysctl(&name, UInt32(name.count), buffer.baseAddress, &size, nil, 0) == 0 else { return false }
-        return ProcessArguments(UnsafeRawBufferPointer(rebasing: buffer[..<size])).contains(anyOf: words)
+        return satisfy(ProcessArguments(UnsafeRawBufferPointer(rebasing: buffer[..<size])))
     }
 
     private static let mostArguments: Int = {

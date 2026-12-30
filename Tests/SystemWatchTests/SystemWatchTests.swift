@@ -208,6 +208,9 @@ struct ProcessArgumentsTests {
         let system = SystemProcessInspector(), id = process.processIdentifier
         #expect(system.wasStarted(id, withAnyOf: ["-p"]) && !system.wasStarted(id, withAnyOf: ["--print"]))
         #expect(!system.wasStarted(0, withAnyOf: ["-p"]) && !system.wasStarted(Int32.max, withAnyOf: ["-p"]))
+        #expect(system.children(of: ProcessInfo.processInfo.processIdentifier).contains(id))
+        #expect(system.children(of: 0).isEmpty && system.children(of: Int32.max).isEmpty)
+        #expect(!system.wasStarted(id, withArgumentContaining: "nowhere to be found") && !system.wasStarted(0, withArgumentContaining: ""))
     }
 
     /// `/usr/bin/script` starts a program in a terminal of its own, as a tab does.
