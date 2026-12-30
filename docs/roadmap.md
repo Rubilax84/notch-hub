@@ -33,7 +33,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 ## Version 1.2: tools for developers
 
 20. [Code](code-hosts.md) (built): pull requests, merge requests and builds from GitHub and GitLab.
-21. [Sessions on other computers over SSH](remote-sessions.md) (built): what Claude Code and Codex do on a Linux server or another Mac in the same list, and its requests answered from the notch. Servers are added in the settings, which put a helper there and take it away again. Later: further logins, opening the terminal tab. Each request names the computer it comes from, and no other computer can pass for this Mac.
+21. [Sessions on other computers over SSH](remote-sessions.md) (built): what Claude Code and Codex do on a Linux server or another Mac in the same list, and its requests answered from the notch. Servers are added in the settings, which put a helper there and take it away again. Later: further logins, opening the terminal tab. Also later, as an option that is off at first: [the limits](limits.md) of Claude on a server, for whoever has Claude only there. Each request names the computer it comes from, and no other computer can pass for this Mac.
 22. Long commands: a build or a test run in the terminal is over, or has failed. A client of the layer for outside programs.
 23. Local servers: what listens on which port, for which project, and stopping it.
 24. Containers: what runs, what fell over.
