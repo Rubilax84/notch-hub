@@ -6,29 +6,31 @@ struct ServerFace: Equatable {
 
     let detail: String
     let action: Action?
+    let light: ConnectionLight
 
     /// While Sessions is off nothing is connected or set up. What is under way can be ended all the same.
     init(_ server: Server, _ step: ServerStore.Step?, _ state: RemoteState?, isSessionsOn: Bool = true) {
-        let (detail, action): (String, Action?) = switch step {
+        let (detail, action, light): (String, Action?, ConnectionLight) = switch step {
         case .notSetUp(let failure) where failure.isPartial:
-            { ("\($0.detail) \(failure.words)", $0.action ?? .setUp) }(ServerFace(server, nil, state, isSessionsOn: isSessionsOn))
-        case .settingUp: ("Setting up…", .cancel)
-        case .removing: ("Removing…", .cancel)
-        case .notSetUp(let failure): (failure.words, .setUp)
-        case .notRemoved(let failure): (failure.words, nil)
-        case nil where !server.isOn: ("Off.", nil)
-        case nil where !isSessionsOn: ("Off, as Sessions is.", nil)
+            { ("\($0.detail) \(failure.words)", $0.action ?? .setUp, $0.light == .good ? .attention : $0.light) }(ServerFace(server, nil, state, isSessionsOn: isSessionsOn))
+        case .settingUp: ("Setting up…", .cancel, .underWay)
+        case .removing: ("Removing…", .cancel, .underWay)
+        case .notSetUp(let failure): (failure.words, .setUp, .broken)
+        case .notRemoved(let failure): (failure.words, nil, .broken)
+        case nil where !server.isOn: ("Off.", nil, .off)
+        case nil where !isSessionsOn: ("Off, as Sessions is.", nil, .off)
         case nil:
             switch state {
-            case .connected: ("Connected.", nil)
-            case .outdated: ("Connected. The helper there is from an earlier Notch Hub.", .update)
-            case .unreachable(let obstacle): ("\(obstacle?.words ?? "Not reached with ssh.") Notch Hub goes on trying.", nil)
-            case .needsSettingUp: ("The helper is missing there, or is of another version.", .setUp)
-            case .takenOver: ("Another Notch Hub has connected to it.", .connect)
-            case .connecting, .off, nil: ("Connecting…", nil)
+            case .connected: ("Connected.", nil, .good)
+            case .outdated: ("Connected. The helper there is from an earlier Notch Hub.", .update, .attention)
+            case .unreachable(let obstacle): ("\(obstacle?.words ?? "Not reached with ssh.") Notch Hub goes on trying.", nil, .broken)
+            case .needsSettingUp: ("The helper is missing there, or is of another version.", .setUp, .attention)
+            case .takenOver: ("Another Notch Hub has connected to it.", .connect, .attention)
+            case .connecting, .off, nil: ("Connecting…", nil, .underWay)
             }
         }
         self.detail = detail
+        self.light = light
         self.action = isSessionsOn || action == .cancel ? action : nil
     }
 }

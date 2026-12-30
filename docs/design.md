@@ -35,6 +35,8 @@ The look is that of `prototype/colour.png` (drawn by `colour.swift`): coloured t
 - **One language:** the words are English, and so are those that macOS writes (days, "5 hours", "2 hr. ago"), on a Mac in any language. Digits, separators, 12 or 24 hours and units are those of the user's region and settings. `CFBundleDevelopmentRegion` in `build-app.sh` tells macOS so, and `Locale.current` is right everywhere; no view chooses a locale.
 - Figures are rounded, with digits of one width, and change at once, without any movement (`figure`): the hub is no clock, and a figure that moves draws the eye each second. Rings, bars and the wave stand still between two figures too. The wave of a tile ends below its figure, however high it goes.
 - SF Symbols only, no drawn icons or emoji.
+- **On a card the question is the largest text,** and what it is about stands above it in one row, the session and the whole way to its folder, or in two where one has no room. The time says what it is: "9 min left". A button with words of its own catches the light at its upper edge, as a tile does.
+- **A connection in the settings has a small light** before its words (`ConnectionLight`): green works, yellow wants something from the user, red is broken, grey is off or under way. The words say all of it too.
 - Standard SwiftUI buttons. Titles are verbs and short: "Allow", "Deny", "Leave to Claude", "Keep Planning". All of a card's buttons look alike: a prominent one would seem to be what Return presses. They are drawn as in an active window, since this one never becomes active and its buttons would look switched off. The button that lets a command run is not the default one: Return must not run it.
 - The title says what is asked, the command stands under it in full.
 

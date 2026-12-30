@@ -43,7 +43,7 @@ private struct Card: View {
         VStack(alignment: .leading, spacing: 12) {
             CardTitle(face: face, session: session)
             if let explanation = face.explanation {
-                CardNote(explanation).padding(.horizontal, 6)
+                CardNote(explanation).padding(.horizontal, 12)
                 NoticeButtons(face: face, session: session, sessions: sessions, store: store, open: open)
             } else if let progress = store.progress {
                 asked(progress)
@@ -99,9 +99,26 @@ private struct CardTitle: View {
         VStack(alignment: .leading, spacing: 3) {
             WholeText(face.title)
                 .font(.system(size: 14, weight: .semibold))
-            if let folder = face.folder { ExactText(folder, size: CardFace.folderSize, isQuiet: true) }
-            asker
+            place
         }
+    }
+
+    /// In one row where both have room as they are, for the card is the lower the sooner it is read. The way to the folder is never cut.
+    private var place: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                asker.fixedSize()
+                folder.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                folder
+                asker
+            }
+        }
+    }
+
+    @ViewBuilder private var folder: some View {
+        if let folder = face.folder { ExactText(folder, size: CardFace.folderSize, isQuiet: true) }
     }
 
     /// Whose request it is: the session, its login and its helper, as far as they are worth a word.

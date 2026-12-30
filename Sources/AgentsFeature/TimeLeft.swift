@@ -32,8 +32,8 @@ enum Remaining: Equatable {
 
     var written: String {
         switch self {
-        case .minutes(let count): "\(count) min"
-        case .seconds(let count): "\(count) s"
+        case .minutes(let count): "\(count) min left"
+        case .seconds(let count): "\(count) s left"
         }
     }
 

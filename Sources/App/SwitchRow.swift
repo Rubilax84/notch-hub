@@ -4,12 +4,14 @@ import SwiftUI
 struct SwitchRow<Picture: View>: View {
     private let title: String
     private let detail: String
+    private let light: ConnectionLight?
     @Binding private var isOn: Bool
     private let picture: Picture
 
-    init(_ title: String, _ detail: String, isOn: Binding<Bool>, @ViewBuilder picture: () -> Picture = { EmptyView() }) {
+    init(_ title: String, _ detail: String, light: ConnectionLight? = nil, isOn: Binding<Bool>, @ViewBuilder picture: () -> Picture = { EmptyView() }) {
         self.title = title
         self.detail = detail
+        self.light = light
         _isOn = isOn
         self.picture = picture()
     }
@@ -19,7 +21,11 @@ struct SwitchRow<Picture: View>: View {
             picture.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).lineLimit(1).truncationMode(.middle)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if let light { Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(light.color).baselineOffset(1.5) }
+                    Text(detail).foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
             }
             .accessibilityHidden(true) // the switch says both
             Spacer(minLength: 12)

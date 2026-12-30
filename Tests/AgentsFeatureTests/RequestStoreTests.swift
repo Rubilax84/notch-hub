@@ -338,9 +338,9 @@ struct CardWordsTests {
 
     /// Never more than there is, and no seconds before the last minute.
     @Test(arguments: [
-        (-3.0, "0 s", "0 seconds left"), (0, "0 s", "0 seconds left"), (0.2, "1 s", "1 second left"), (1, "1 s", "1 second left"), (59.4, "60 s", "60 seconds left"),
-        (60, "60 s", "60 seconds left"), (60.1, "1 min", "1 minute left"), (119.9, "1 min", "1 minute left"), (120, "2 min", "2 minutes left"),
-        (599.9, "9 min", "9 minutes left"), (600, "10 min", "10 minutes left"),
+        (-3.0, "0 s left", "0 seconds left"), (0, "0 s left", "0 seconds left"), (0.2, "1 s left", "1 second left"), (1, "1 s left", "1 second left"), (59.4, "60 s left", "60 seconds left"),
+        (60, "60 s left", "60 seconds left"), (60.1, "1 min left", "1 minute left"), (119.9, "1 min left", "1 minute left"), (120, "2 min left", "2 minutes left"),
+        (599.9, "9 min left", "9 minutes left"), (600, "10 min left", "10 minutes left"),
     ])
     func tellsTheTimeLeft(left: Double, written: String, spoken: String) {
         let now = ContinuousClock.now, remaining = Remaining(until: now + .seconds(left), from: now)

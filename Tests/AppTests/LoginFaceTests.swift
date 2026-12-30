@@ -63,6 +63,16 @@ struct LoginFaceTests {
         #expect(face(none, .failed(on: true)) == ["Codex did not take the change. Try again.", "off"] && face(old, .failed(on: false))[1] == "on")
     }
 
+    @Test func theLightTellsAtAGlanceWhetherSomethingIsToBeDone() {
+        let linked = AgentLogin(id: "u", name: nil, isLinked: true), old = AgentLogin(id: "u", name: nil, isLinked: false, isOutdated: true), none = AgentLogin(id: "u", name: nil, isLinked: false)
+        func light(_ login: AgentLogin, _ step: LinkStore.Step? = nil, _ hindrance: LoginFace.Hindrance? = nil) -> ConnectionLight { LoginFace(login, step, .claude, isLately: false, hindrance).light }
+        func lately(_ words: ConnectionWords) -> ConnectionLight { LoginFace(linked, nil, words, isLately: true, nil).light }
+        #expect(lately(.claude) == .good && lately(.codex) == .attention, "one of them has to be trusted first")
+        #expect(light(linked) == .good && light(old) == .attention && light(none) == .off)
+        #expect(LoginFace.Hindrance.allCases.allSatisfy { light(linked, nil, $0) == .attention && light(none, nil, $0) == .off })
+        #expect(light(linked, .working(on: false)) == .underWay && light(linked, .failed(on: false)) == .broken && light(none, .failed(on: true)) == .broken)
+    }
+
     private func lines(_ claude: Agent?, _ codex: Agent?, isLooked: Bool = true) async -> [String] {
         let all = [AgentConnection(id: "claude", words: .claude, store: LinkStore(claude)), AgentConnection(id: "codex", words: .codex, store: LinkStore(codex))]
         if isLooked { for one in all { await one.store.look() } }

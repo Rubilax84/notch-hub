@@ -115,10 +115,15 @@ struct ButtonSurface<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(light, in: shape)
-            .overlay { if contrast == .increased { shape.strokeBorder(.white.opacity(0.7)) } }
+            .overlay { shape.strokeBorder(edge, lineWidth: contrast == .increased ? 1 : 0.75) }
             .contentShape(shape)
             .animation(.easeOut(duration: 0.12), value: isHovered)
             .onHover { isHovered = $0 }
+    }
+
+    /// It catches the light from above, as the tiles do.
+    private var edge: LinearGradient {
+        LinearGradient(colors: contrast == .increased ? [.white.opacity(0.7)] : [.white.opacity(0.26), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)
     }
 
     private var light: Color {

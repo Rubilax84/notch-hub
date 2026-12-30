@@ -197,11 +197,24 @@ struct RequestCardTests {
         #expect(await eventually { desk.store.isRead })
     }
 
+    /// Where the folder leaves room for it, the name of the session takes no line of its own.
+    @Test func aNameBesideTheFolderMovesNothing() async throws {
+        let shell = shell()
+        defer { end(shell) }
+        #expect(await desk.isFront(await desk.ask()))
+        try await settle()
+        let panel = try panel(shell), before = try middle(of: "Deny", in: panel)
+        await desk.know()
+        #expect(await eventually { AccessibleTree(panel).words.contains { $0.contains("Checkout tests") } })
+        try await settle()
+        #expect(try abs(middle(of: "Deny", in: panel).y - before.y) < 3)
+    }
+
     /// The session becomes known, its name takes a line, and the buttons move down under the pointer.
     @Test func aCardThatGrowsHasDeadButtons() async throws {
         let shell = shell(), reply = FakeReply()
         defer { end(shell) }
-        #expect(await desk.isFront(await desk.ask(reply: reply)))
+        #expect(await desk.isFront(await desk.ask(folder: "~/work/a-company/a-product/a-part-of-it/shop-frontend", reply: reply)))
         try await settle()
         desk.pass()
         let panel = try panel(shell), before = try middle(of: "Deny", in: panel)

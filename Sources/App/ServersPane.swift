@@ -81,7 +81,7 @@ private struct ServerRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
-                SwitchRow(server.host.name, face.detail, isOn: Binding { server.isOn } set: { turn($0) }).disabled(!canSetUp)
+                SwitchRow(server.host.name, face.detail, light: face.light, isOn: Binding { server.isOn } set: { turn($0) }).disabled(!canSetUp)
                 Menu {
                     Button("Set Up Again", systemImage: "arrow.clockwise") { act(.setUp) }.disabled(!canSetUp) // also for an agent that has been installed there since
                     Button(server.mayHoldOurs ? "Remove…" : "Remove", systemImage: "trash", role: .destructive, action: remove)

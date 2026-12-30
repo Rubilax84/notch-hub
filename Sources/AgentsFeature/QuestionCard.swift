@@ -68,7 +68,7 @@ private struct QuestionHead: View {
                     Text("\(sheet.place + 1) of \(sheet.questions.count)").font(.system(size: 11.5)).foregroundStyle(.quiet).monospacedDigit().fixedSize()
                 }
             }
-            ProseText(sheet.question.text, size: 14, weight: .semibold)
+            ProseText(sheet.question.text, size: 16, weight: .semibold) // the largest on the card: all else is about it
             Text(howTo).font(.system(size: 11.5)).foregroundStyle(.quiet)
         }
         .accessibilityElement(children: .combine)

@@ -8,6 +8,7 @@ struct LoginFace: Equatable {
 
     let detail: String
     let isOn: Bool
+    let light: ConnectionLight
 
     /// `isLately`: connected since the app was started, so that what is to be done once may still have to be done.
     /// `isRunning`: whether the agent has a session now, `nil` where nobody can tell.
@@ -16,6 +17,7 @@ struct LoginFace: Equatable {
         case .working(let on):
             detail = !on ? "Disconnecting…" : login.isOutdated ? "Updating…" : "Connecting…"
             isOn = on // where the user has put it
+            light = .underWay
             return
         case .failed: detail = "\(words.offer.agent) did not take the change. Try again."
         case nil where login.isOutdated: detail = "Its connection is from an earlier Notch Hub."
@@ -28,6 +30,7 @@ struct LoginFace: Equatable {
                 else { "Connected." }
         }
         isOn = login.isLinked || login.isOutdated
+        light = if step != nil { .broken } else if login.isOutdated { .attention } else if !login.isLinked { .off } else if hindrance != nil || isLately && words.ifNothingComes != nil { .attention } else { .good } // it may have to be trusted first
     }
 }
 

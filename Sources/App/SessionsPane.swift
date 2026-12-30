@@ -85,7 +85,7 @@ private struct LoginRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SwitchRow(name, face.detail, isOn: Binding { face.isOn } set: { isOn in
+            SwitchRow(name, face.detail, light: face.light, isOn: Binding { face.isOn } set: { isOn in
                 if isOn { preferences.offersOff.remove(connection.id) } else { preferences.offersOff.insert(connection.id) } // who takes it out does not want it offered again
                 connection.store.turn(login, on: isOn)
             })

@@ -331,6 +331,15 @@ struct ServerFaceTests {
         #expect(ServerFace(Server(host: devVM, isOn: false), nil, .connected).detail == "Off.")
     }
 
+    @Test func theLightTellsAtAGlanceWhetherSomethingIsToBeDone() {
+        let states: [RemoteState?] = [.connected, .outdated, .needsSettingUp, .takenOver, .unreachable(nil), .connecting, .off, nil]
+        #expect(states.map { face(nil, $0).light } == [.good, .attention, .attention, .attention, .broken, .underWay, .underWay, .underWay])
+        #expect([ServerStore.Step.settingUp, .removing, .notSetUp(.broken), .notRemoved(.broken)].map { face($0, .connected).light } == [.underWay, .underWay, .broken, .broken])
+        #expect(ServerFace(Server(host: devVM, isOn: false), nil, .connected).light == .off && ServerFace(server, nil, .connected, isSessionsOn: false).light == .off)
+        let partial = ServerStore.Step.notSetUp(.without(["Codex"]))
+        #expect(face(partial, .connected).light == .attention && face(partial, .unreachable(nil)).light == .broken, "a part is missing, but never better than the rest")
+    }
+
     @Test func aStepSpeaksBeforeTheState() {
         #expect(face(.settingUp, .connected) == face(.settingUp) && face(.settingUp).action == .cancel && face(.removing).action == .cancel)
         let failures: [SetUpFailure] = [.unreachable(nil), .broken, .unknownSystem, .unknownMachine, .noAgent, .folder, .helper, .plugin(["Codex"]), .plugin(["Claude Code", "Codex"]), .tooLong, .unclear] + Obstacle.allCases.map { .unreachable($0) }
