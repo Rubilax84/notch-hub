@@ -8,7 +8,7 @@ Status: built, for Claude Code in a terminal, on this Mac and on a server. Tried
 | --- | --- | --- |
 | Asks one question that takes one option | The question, and each option as a button with its description. "Click an option to send it." | The option |
 | Asks one that takes several, or up to four questions | Radio buttons or checkboxes, one question after the other ("2 of 3"), "Back" and "Next". "Next" works once the question has an answer | "Send", on the last question, once each has an answer |
-| Has a plan (`ExitPlanMode`) | The whole text with headings and lists to be told by the eye, and the file it is kept in. "After you approve, Claude asks before each edit." | "Approve Plan", once the text was read to its end, or "Keep Planning", at any time |
+| Has a plan (`ExitPlanMode`) | The whole text with headings and lists to be told by the eye, and the file it is kept in. "In Manual Claude asks before each edit, in Auto it goes on by itself.", and in which of the two it worked before the plan, where that is known | "Approve in Manual" or "Approve in Auto", once the text was read to its end, the one from before in colour; or "Keep Planning", at any time. With a mode chosen in the settings (Sessions, "After You Approve a Plan") there is one button, "Approve Plan", and the line above says how Claude goes on |
 
 "Leave to Claude" is on each of them. The card stands ten minutes, enough to read a plan, and Claude's own dialog can be used meanwhile: whoever is first counts. What is left is told quietly: "9 min", and in seconds only in the last minute. When it is up the card says for 8 s "The time to answer here is up. Answer in Claude.", with "Open Session" where there is a window. Marks that were made are not sent, and Claude's dialog goes on by itself.
 
@@ -26,7 +26,7 @@ The card says "Claude has a question for you. It takes more than a yes or a no. 
 - **A plan without a text,** as when plan mode is left before anything was written, or with a field nobody knows: it could allow something the card does not say.
 - **More than 64 KB** of text, or one from a helper of the session or a server of tools, which has not been seen.
 
-Not offered: an answer in one's own words and notes, since the keyboard belongs to the terminal, and any other mode after a plan.
+Not offered: an answer in one's own words and notes, since the keyboard belongs to the terminal, and another mode after a plan than Manual and Auto.
 
 Codex does not bring its questions to a hook.
 
@@ -75,7 +75,8 @@ In `AgentsFeature`, `AnswerSheet` has the marks, `CardProgress` what was read an
 All by the `PermissionRequest` hook that the plugin has. A connection of before answers them as well, within its 60 s.
 
 - **Question:** "allow" with `updatedInput`: `questions` as received, and `answers` with a label for each text of a question. Several labels are joined by `, ` in the order of the options, and one with a comma or a quotation mark in it is quoted as JSON, as Claude's own dialog does it. Without the space, or unquoted, Claude takes it for the user's own words.
-- **Approve:** "allow" with the input as received and `setMode` `default` for the session. Without a mode Claude goes back to the one from before planning, which may be "accept edits" or "auto", and tells the hook only that it is planning. A yes to a plan must not let edits through unasked, so the mode is always named, and no other one ever is.
+- **Approve:** "allow" with the input as received and `setMode` for the session: `default` for Manual, `auto` for Auto. Without a mode Claude goes back to the one from before planning, which may be "accept edits" or "auto", and tells the hook only that it is planning. A yes to a plan must not let edits through unasked, so the mode is always named, and it is the one on the card.
+- **How it worked before** the hub reads from Claude's own record of the session (`ModeBeforePlan`), whose path the hook is told: the last `permissionMode` at the top of a line that is not `plan`, from the last 16 MB. The record is undocumented, so that is only a hint in colour and never decides. It is not known where a session began with a plan, where "accept edits" or another mode was on, and for a session on a server, whose record lies there. Where the mode was changed by Shift+Tab without a word after it, the hint is the one from before.
 - **Keep planning:** "deny" with "The user wants to keep planning. Ask what to change." Claude goes on in plan mode.
 
 **Claude checks only the shape of what a hook sends.** It took an answer to another question for the user's word, and a label that is none. That is why the hub is strict at both ends.
