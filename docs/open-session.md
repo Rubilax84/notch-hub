@@ -44,6 +44,7 @@ The target `SessionOpening`. It knows no agent.
 - **Events and no script.** They are addressed to the process of iTerm that runs, so an iTerm that does not run is never started. There is no source text into which anything could be put.
 - **iTerm names each session with its tab and window**, the session and the window by an id, so another order of the windows meanwhile leads to no wrong one.
 - **Terminal tells of each tab as a window of its own**, seen on macOS 27, and "selected" is always true there. So the tab is set `selected` and then its window `frontmost`. A window without a shell has an empty list.
+  Tried live on 2026-12-30 by the owner: with another tab in front, the click brought up the question of macOS, and after "Allow" the right tab came forward.
 - **Ghostty** tells of all its terminals in one list, each by an id, and `focus` does the rest. Its `tty` came with 1.4: before that every question for it is refused, which is as if no tab had it. The same where the user has turned its scripting off.
 - **Warp takes no events.** It puts a link to the pane, `warp://session/<32 hex digits>`, into the variable `WARP_FOCUS_URL` of whatever is started there. The hub reads that variable of the session's process at the moment of the click, only when the process belongs to Warp, takes it only in exactly this form, and hands it to Warp by name. Of a pane that is gone Warp shows nothing, and only comes to the front. Its documentation does not have the link: it is in its source (`focus_env.rs`, `uri/mod.rs`).
 - **Two ends of the two seconds:** each event may take only what is left of them, and a clock beside it brings the app to the front even if macOS itself does not come back.
@@ -63,7 +64,6 @@ The target `SessionOpening`. It knows no agent.
 
 ## Known gaps
 
-- Terminal: that it tells its tabs and terminals in this way, and that a window comes out of the Dock, was tried on macOS 27. That the tab comes forward has not been seen yet.
 - Ghostty and Warp are not on the Mac this was made on: both are built by their source and tried with stand-ins only.
 - Not yet tried with the real iTerm: that needs the consent of a person. Tried on 2026-12-29 with a small scriptable app that has iTerm's codes, handing it the events inside its own process: Cocoa understood all of them, and its answers are what the stand-in of the tests gives.
 - After iTerm was quit and has taken up its sessions again, they no longer descend from it but from a server of its own. Then no app is found and the session is no button, as before.
