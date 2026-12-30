@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Notch Hub: your coding agents in the notch of your MacBook</title>
-<meta name="description" content="A free Mac app for people who run Claude Code, Codex or Antigravity. The notch says when an agent needs you, and you answer right there. macOS 26, Apple silicon, open source.">
+<title>Notch Hub: Claude Code and Codex in your MacBook notch</title>
+<meta name="description" content="Free Mac app that puts Claude Code, Codex and Antigravity in the MacBook notch. See who needs you, answer Claude and Codex right there. Open source.">
 <link rel="canonical" href="https://notch.layerflow3d.com/">
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Notch Hub">
 <meta property="og:url" content="https://notch.layerflow3d.com/">
 <meta property="og:title" content="Notch Hub: keep reading, the notch calls you">
 <meta property="og:description" content="Your coding agents in the notch of your MacBook. It says when one needs you, and you answer right there. Free and open source.">
@@ -24,6 +25,24 @@
 <link rel="stylesheet" href="css/hub.css">
 <link rel="stylesheet" href="css/sections.css">
 <script type="module" src="js/main.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": "https://notch.layerflow3d.com/#site", "url": "https://notch.layerflow3d.com/", "name": "Notch Hub", "inLanguage": "en" },
+    {
+      "@type": "SoftwareApplication", "@id": "https://notch.layerflow3d.com/#app", "url": "https://notch.layerflow3d.com/", "name": "Notch Hub",
+      "description": "Free Mac app that puts Claude Code, Codex and Antigravity in the MacBook notch. See who needs you, answer Claude and Codex right there. Open source.",
+      "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS 26", "processorRequirements": "Apple silicon",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "image": "https://notch.layerflow3d.com/img/og.jpg",
+      "screenshot": ["https://notch.layerflow3d.com/img/hub-overview.webp", "https://notch.layerflow3d.com/img/hub-limits.webp", "https://notch.layerflow3d.com/img/hub-mac.webp"],
+      "sameAs": "https://github.com/Rubilax84/notch-hub"
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <a class="skip" href="#top">Skip the notch, go to the page</a>
@@ -50,7 +69,7 @@
   </picture>
   <div class="hero-words">
     <h1>Keep reading. <br>The notch calls you.</h1>
-    <p class="lead">Notch Hub is a free Mac app for people who run coding agents. The notch says when one needs you, and you answer right there. <span class="for-mac scripted">The one above works: try it.</span></p>
+    <p class="lead">Notch Hub is a free app for the MacBook notch. It says when Claude Code, Codex or Antigravity needs you, and you answer the first two right there. <span class="for-mac scripted">The one above works: try it.</span></p>
     <div class="hero-action">
       <a class="button for-mac" data-download href="https://notch.layerflow3d.com/mac/notchHubMac_0.7.2.dmg">Download for macOS</a>
       <a class="button for-phone" data-share href="mailto:?subject=Notch%20Hub%20for%20my%20Mac&amp;body=https%3A%2F%2Fnotch.layerflow3d.com%2F">Send it to my Mac</a>
@@ -261,8 +280,8 @@ Do you want to proceed?
       <p>Nothing by hand. Press Connect in the open hub, and the agent’s own command installs the plugin of the hub. It works in sessions you start afterwards. Codex asks you once whether you trust the hook. One switch in the settings takes it out again.</p></details>
     <details name="q"><summary><span class="ask">Can it allow something I have not seen?</span></summary>
       <p>No. The card shows everything that will run, and Allow works only once you have reached the end of it. There is no “Always allow” and no global shortcut that could hit a card nobody has read. When no answer comes, the agent asks in its own window.</p></details>
-    <details name="q"><summary><span class="ask">Does it work on an external display?</span></summary>
-      <p>Yes, as a small capsule at the top of the display. It is there while something goes on, only when you are needed, or always, as you choose. It opens into the same hub.</p></details>
+    <details name="q"><summary><span class="ask">Does it work without a notch, or on an external display?</span></summary>
+      <p>Yes, as a small capsule at the top of the display. It is there while something goes on, only when you are needed, always or never, as you choose. It opens into the same hub.</p></details>
     <details name="q"><summary><span class="ask">How do I get rid of it?</span></summary>
       <p>Remove your servers under Servers, turn Claude and Codex off under Sessions, quit, and move the app to the Trash. If you let it put things back for envai, also run <strong>envai asker off</strong>.</p></details>
     </div>

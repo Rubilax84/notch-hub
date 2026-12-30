@@ -64,6 +64,11 @@ node --test site/tests/*.test.js
 
 To publish, run `python3 scripts/publish_site.py`. It puts everything in `site/` except `tests/` at the root of the host, beside `mac/`, the page last, and compares each file with what the host gives back. It needs the same access as a release: [release.md](release.md). The storage knows no start page, so a rule at Cloudflare for this host alone turns `/` into `/index.html`. With a new version, change the number, the size and the link in `index.html`: they are what a visitor without a script gets.
 
+## For searches
+
+- Title, description, one address (`canonical`), `sitemap.xml` and the data in `index.html` (schema.org: the site and the app, free, for macOS). `site/tests/search.test.js` holds their lengths and that they agree. The version is not in the data, so a release has nothing to change there.
+- There is no `robots.txt` in `site/`: Cloudflare writes one for the whole domain, which lets searches in, and would put its own text into ours, so that publishing would find the file changed. The sitemap is given to Google Search Console by hand.
+
 ## Pictures
 
 Winslow Homer, public domain, from Wikimedia Commons: The New Novel, The Dinner Horn, Snap the Whip, Eight Bells, The Lookout "All's Well", The Fog Warning, Breezing Up. The footer links to each source. `img/og.jpg` is a picture of the page itself.
