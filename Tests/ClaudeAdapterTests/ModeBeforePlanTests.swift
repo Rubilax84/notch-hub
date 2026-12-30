@@ -33,6 +33,7 @@ struct ModeBeforePlanTests {
         #expect(try read([turn("plan"), said("plan")]) == nil && read([]) == nil)
         #expect(ModeBeforePlan(record: nil).mode == nil && ModeBeforePlan(record: folder.file("none.jsonl").path).mode == nil && ModeBeforePlan(record: "s.jsonl").mode == nil)
         #expect(try read([said("auto")], name: "s.txt") == nil)
+        #expect(try read([said("auto")]) == .auto)
         try FileManager.default.createSymbolicLink(at: folder.file("link.jsonl"), withDestinationURL: folder.file("s.jsonl"))
         #expect(ModeBeforePlan(record: folder.file("link.jsonl").path).mode == nil)
     }
