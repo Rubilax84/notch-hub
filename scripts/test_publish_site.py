@@ -53,7 +53,7 @@ class PublishSite(unittest.TestCase):
         host = Host()
         self.publish(host)
         told = {key: rest for key, *rest in host.told}
-        self.assertEqual(told["img/a.webp"], ["public, max-age=86400", "image/webp"])
+        self.assertEqual(told["img/a.webp"], ["no-cache, no-transform", "image/webp"])
         self.assertEqual(told["js/main.js"], ["no-cache, no-transform", "text/javascript; charset=utf-8"])
         self.assertEqual(told["css/hub.css"], ["no-cache, no-transform", "text/css; charset=utf-8"])
 

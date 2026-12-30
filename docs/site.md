@@ -41,7 +41,7 @@ core/    store, clock, one duration in words
 hub/     world (what goes on), glance (what the closed notch tells), surface (closed or open, with which page), hub (both)
 story/   cast, the first request, what follows an answer, what each section tells, the time of a card
 view/    draws hub/ into the notch: parts, tiles, pages, cards, light and edge, shape; touch.js turns pointer and keys into events
-page/    parts of the page that are not the hub: the two waits, the slider, the newest version, the link, how sections come in
+page/    parts of the page that are not the hub: the two waits, the slider, the newest version, the fresh page, the link, how sections come in
 main.js  joins all of them
 ```
 
@@ -50,6 +50,10 @@ main.js  joins all of them
 - The curves come from `Motion.swift` and `Breath.swift`. The browser gets each move as a whole; nothing runs between two events, and there is no timer that goes on for ever. The time of a card counts only while the card is open.
 - No heading stands in the middle 260 px of the page on a desktop, because the notch hangs there.
 - Everything visible is text put in as text. There is no markup in strings and no style attribute, so the policy in the page forbids both.
+
+### After a publishing
+
+Nobody has to empty a cache. Every file is given with `no-cache`: a browser asks each time and gets an empty answer while the file is the same. A tab that is open, or that the browser brings back, asks for nothing by itself, so `page/fresh.js` asks once for the time of the page (`HEAD`, no body) when it opens and whenever somebody comes back to it, and loads the page anew if the one on the site is newer. The place in the page stays. The page goes up last, so whoever met new parts under the old page is put right in the same way.
 
 ### Safety
 

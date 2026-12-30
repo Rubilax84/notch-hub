@@ -8,6 +8,7 @@ import { followRelease } from './page/release.js';
 import { glance } from './hub/glance.js';
 import { initialHub, reduceHub } from './hub/hub.js';
 import { isKeptAwake } from './hub/world.js';
+import { keepFresh } from './page/fresh.js';
 import { letEnter, watchSections } from './page/arrival.js';
 import { listen } from './view/touch.js';
 import { offerLink } from './page/share.js';
@@ -99,4 +100,5 @@ document.addEventListener('click', (event) => {
 offerLink(document);
 letEnter(document);
 followRelease(document);
+keepFresh(document);
 first.begin();

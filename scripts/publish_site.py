@@ -25,9 +25,10 @@ KINDS = {
     ".jpg": "image/jpeg",
     ".png": "image/png",
 }
-# The parts keep their names when they change, so a browser has to ask each time; pictures may be a day old.
+# The parts, pictures too, keep their names when they change, so a browser has to ask each time. It gets an empty answer
+# while they are the same.
 # Cloudflare would take a mailto: link for an address to hide and rewrite it: "no-transform" forbids that.
-FRESH, A_DAY = "no-cache, no-transform", "public, max-age=86400"
+FRESH = "no-cache, no-transform"
 
 
 def parts(root):
@@ -51,8 +52,7 @@ def publish_site(root, storage, site, wait=time.sleep):
 
     def bring(entry):
         key, file = entry
-        kind = KINDS[file.suffix]
-        storage.put(file, key, A_DAY if kind.startswith("image/") else FRESH, kind)
+        storage.put(file, key, FRESH, KINDS[file.suffix])
         return key, arrived(file, key, site, wait)
 
     with ThreadPoolExecutor(AT_ONCE) as side_by_side:
