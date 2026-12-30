@@ -12,9 +12,20 @@ struct SessionPage: View {
 
     var body: some View {
         let rows = store.rows + store.resting, notes = store.notes(isAnsweringOff: isAnsweringOff)
-        let waiting = rows.filter { $0.status == .waiting }, others = rows.filter { $0.status != .waiting }
+        let waiting = rows.filter { $0.status == .waiting }, asking = rows.filter { $0.question != nil }, others = rows.filter { $0.status != .waiting && $0.question == nil }
         VStack(spacing: TileSurface.spacing) {
             if !waiting.isEmpty { list(waiting).onTile(.waiting) }
+            ForEach(asking) { row in
+                if let step = row.question?.step {
+                    QuestionTile(row: row, step: step) { open(row.session) }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel(row.questionWords)
+                        .accessibilityActions { Button("Clear") { store.clear([row]) } }
+                        .putAwayOnHover { store.clear([row]) }
+                        .onTile(.waiting)
+                        .transition(.opacity)
+                }
+            }
             if !others.isEmpty || !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     list(others)

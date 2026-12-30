@@ -8,16 +8,15 @@ import Transport
 for stop in [SIGTERM, SIGINT, SIGHUP] { signal(stop) { _ in _exit(0) } }
 signal(SIGPIPE, SIG_IGN)
 
-// `--stopped`, or how long to wait, then a folder. All of it can only be said on the command line, which a project's settings cannot reach.
+// `--stopped` or `--asked`, or how long to wait, then a folder. All of it can only be said on the command line, which a project's settings cannot reach.
 var words = CommandLine.arguments.dropFirst()
-let tellsStop = words.first == "--stopped"
-if tellsStop { words = words.dropFirst() }
+let notice = Notice(from: &words)
 let patience = Patience(from: &words)
 let helper = URL(filePath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
 let folder = words.first.map { SocketFolder(URL(filePath: $0)) } ?? .standard
 let requirementFile = helper.deletingLastPathComponent().appending(path: "requirement.txt")
-if tellsStop {
-    (try? FileHandle.standardInput.read(upToCount: HookRun.inputLimit)).flatMap { StopWord($0) }?.send(to: folder, requirementFile: requirementFile)
+if let notice {
+    if let input = try? FileHandle.standardInput.read(upToCount: HookRun.inputLimit) { notice.send(input, to: folder, requirementFile: requirementFile) }
     exit(0)
 }
 let run = HookRun(

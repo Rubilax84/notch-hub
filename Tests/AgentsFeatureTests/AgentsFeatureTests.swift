@@ -238,7 +238,7 @@ struct SessionTilesTests {
         #expect(tiles.others.count == 4 && tiles.moreOthers == 0)
         let many = SessionTiles(rows(.waiting, .working, .working, .idle, .idle, .idle, .unknown))
         #expect(many.others.map(\.session.id.value) == ["1", "2", "3"] && many.moreOthers == 3)
-        #expect((0...6).map(SessionTiles.othersRoom) == [4, 3, 2, 1, 1, 1, 1], "the more wait, the less room")
+        #expect((0...6).map { SessionTiles.othersRoom(waiting: $0) } == [4, 3, 2, 1, 1, 1, 1], "the more wait, the less room")
         #expect(many.tiles(notes: [ListNote(words: "Answering could not start")], clear: { _ in }) { _, _ in }.last?.label() == "Sessions, 3 more, Answering could not start")
     }
 

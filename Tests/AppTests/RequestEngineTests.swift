@@ -104,6 +104,18 @@ struct RequestEngineTests {
         #expect(await cards { _ in true }.isEmpty)
     }
 
+    @Test func whatIsAskedAtTheEndOfATurnIsToldOf() async throws {
+        try engine.start(in: SocketFolder(scratch.url))
+        defer { engine.stop() }
+        var questions = engine.questions.stream().makeAsyncIterator()
+        let helper = try HelperRun(of: "notch-hook-claude", ["--asked"], in: scratch, requirement: ownRequirement())
+        helper.send(Data(#"{"hook_event_name":"PostToolUse","tool_name":"mcp__ccd_turn__wrap_up","session_id":"s","tool_input":{"ask":"Commit?","actions":[{"action":"commit"}]}}"#.utf8))
+        let step = await questions.next(), result = await helper.result()
+        #expect(step?.session == SessionID(source: .claude, value: "s") && step?.question == "Commit?")
+        #expect(result.printed.isEmpty && result.status == 0)
+        #expect(await cards { _ in true }.isEmpty)
+    }
+
     @Test func aNoticeLetsTheHookGo() async throws {
         try await start()
         defer { engine.stop() }

@@ -2,14 +2,17 @@ import Core
 import HubKit
 import HubStyle
 
-/// The sessions as the overview has them: each that waits on a tile of its own, the others together on one.
+/// The sessions as the overview has them: each that waits on a tile of its own, the last question of a turn on another,
+/// the others together on one.
 struct SessionTiles {
     static let waitingRoom = 2
     /// The more wait, the less room for the others, so that the tiles of other modules stay in sight.
-    static func othersRoom(waiting: Int) -> Int { max(4 - waiting, 1) }
+    static func othersRoom(waiting: Int, isAsked: Bool = false) -> Int { max(4 - waiting - (isAsked ? 1 : 0), 1) }
 
     let waiting: ArraySlice<SessionRow>
     let moreWaiting: Int
+    /// One alone, so that the living stay in sight.
+    let asking: SessionRow?
     /// The living first, as the rows come: those that rest are the ones there is no room for.
     let others: ArraySlice<SessionRow>
     let moreOthers: Int
@@ -17,9 +20,11 @@ struct SessionTiles {
     let resting: Int
 
     init(_ rows: [SessionRow], resting: Int = 0) {
-        let waiting = rows.filter { $0.status == .waiting }, others = rows.filter { $0.status != .waiting }
+        let waiting = rows.filter { $0.status == .waiting }, asking = waiting.count < Self.waitingRoom ? rows.first { $0.status == .asking } : nil
+        let others = rows.filter { $0.status != .waiting && $0.id != asking?.id }
         self.waiting = waiting.prefix(Self.waitingRoom)
-        self.others = others.prefix(Self.othersRoom(waiting: waiting.count))
+        self.asking = asking
+        self.others = others.prefix(Self.othersRoom(waiting: waiting.count, isAsked: asking != nil))
         moreWaiting = waiting.count - self.waiting.count
         moreOthers = others.count - self.others.count
         self.resting = resting
@@ -38,6 +43,14 @@ struct SessionTiles {
             let words = "+\(moreWaiting) waiting"
             tiles.append(ModuleTile(id: "more waiting", width: .full, tint: .waiting, opensPage: true, label: { words }) { _ in CountTile(status: .waiting, words: words) })
         }
+        if let asking, let question = asking.question {
+            tiles.append(ModuleTile(
+                id: "asking \(asking.id.session.source.key) \(asking.id.session.value) \(asking.id.processID)", width: .full, tint: .waiting, isCalledFor: question.isNews, opensPage: true,
+                label: { asking.questionWords }, putAway: { clear([asking]) }
+            ) { dismiss in
+                QuestionTile(row: asking, step: question.step) { open(asking.session, dismiss) }
+            })
+        }
         let more = (moreOthers > 0 ? ["\(moreOthers) more"] : []) + (resting > 0 ? ["\(resting) idle"] : [])
         if !others.isEmpty || !notes.isEmpty {
             let label = (["Sessions"] + more + notes.map(\.words)).joined(separator: ", ")
@@ -53,7 +66,7 @@ struct SessionTiles {
 }
 
 private extension SessionRow {
-    /// Stopped, and not seen yet: this is what the list has to tell.
-    var isAlarming: Bool { status == .stopped && finished?.isNews == true }
+    /// Stopped or asking, and not seen yet: this is what the list has to tell.
+    var isAlarming: Bool { (status == .stopped || status == .asking) && isNews }
     var waitingWords: String { "\(session.name), \(session.id.source.called) is waiting for you, \(project)" }
 }

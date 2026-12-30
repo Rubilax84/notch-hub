@@ -14,7 +14,7 @@ enum Repository {
 /// The first to be done with a request is the hub, then the hook, then the agent. In any other order a card would stand for something that nobody waits for.
 struct HookTimesTests {
     private struct Hooks: Decodable {
-        struct Group: Decodable { let hooks: [Hook] }
+        struct Group: Decodable { let matcher: String?; let hooks: [Hook] }
         struct Hook: Decodable { let command: String; let args: [String]?; let timeout: Int }
         let hooks: [String: [Group]]
     }
@@ -22,10 +22,12 @@ struct HookTimesTests {
     /// Of the plugin that is laid out beside the app, and of the one for servers.
     private static let ofClaude = ["scripts/build-app.sh", "helper/plugin/claude/hooks.json"]
 
-    private func hook(_ path: String, for event: String = "PermissionRequest") throws -> Hooks.Hook {
+    private func hook(_ path: String, for event: String = "PermissionRequest") throws -> Hooks.Hook { try #require(group(path, for: event).hooks.first) }
+
+    private func group(_ path: String, for event: String) throws -> Hooks.Group {
         var text = try Repository.text(path)
         if path.hasSuffix(".sh") { text = try #require(text.components(separatedBy: "\"$plugin/hooks/hooks.json\" <<'P'\n").last?.components(separatedBy: "\nP\n").first) }
-        return try #require(JSONDecoder().decode(Hooks.self, from: Data(text.utf8)).hooks[event]?.first?.hooks.first)
+        return try #require(JSONDecoder().decode(Hooks.self, from: Data(text.utf8)).hooks[event]?.first)
     }
 
     @Test(arguments: ofClaude)
@@ -57,6 +59,12 @@ struct HookTimesTests {
         let hooks = try Self.ofClaude.map { try hook($0, for: "StopFailure") }
         #expect(hooks[0].args == ["--stopped"] && hooks[0].command.hasSuffix("/helper/notch-hook") && hooks[1].command.hasSuffix(" hook --stopped"))
         #expect(hooks.map(\.timeout) == [10, 10])
+    }
+
+    /// The Claude app and its tools are on this Mac. A hook without its tool would run after everything Claude does.
+    @Test func onlyTheAppsOwnToolTellsOfAQuestion() throws {
+        let group = try group(Self.ofClaude[0], for: "PostToolUse")
+        #expect(group.matcher == "mcp__ccd_turn__wrap_up" && group.hooks.map(\.args) == [["--asked"]] && group.hooks.map(\.timeout) == [10])
     }
 
     /// Codex has its user trust the program and the texts of its plugin as they are. Whoever changes one of these has every user of Codex asked again, and

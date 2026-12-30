@@ -176,6 +176,14 @@ cat > "$plugin/hooks/hooks.json" <<'P'
           { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": ["--stopped"], "timeout": 10 }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__ccd_turn__wrap_up",
+        "hooks": [
+          { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": ["--asked"], "timeout": 10 }
+        ]
+      }
     ]
   }
 }

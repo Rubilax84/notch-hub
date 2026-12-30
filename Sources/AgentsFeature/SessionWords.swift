@@ -18,7 +18,7 @@ extension SessionRow {
         switch status {
         case .waiting, .working, .idle: time(at: now, locale: locale)
         case .background: "In background"
-        case .stopped, .finished, .unknown: status.title
+        case .asking, .stopped, .finished, .unknown: status.word
         }
     }
 
@@ -34,7 +34,7 @@ extension SessionRow {
             return Duration.seconds(elapsed).formatted(
                 .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 1, fractionalPart: .hide(rounded: .down)).locale(locale)
             )
-        case .stopped, .finished, .idle, .unknown:
+        case .asking, .stopped, .finished, .idle, .unknown:
             return Date.AnchoredRelativeFormatStyle(anchor: session.since, presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(now)
         }
     }

@@ -27,12 +27,12 @@ public final class AgentsStore {
     var resting: [SessionRow] { showsIdle ? [] : rows(of: wanted.filter(isResting)) }
 
     private var wanted: [Session] { tracker.sessions.filter { showsBackground || !$0.isBackground || $0.activity == .waiting } } // whoever waits for the user is never hidden
-    private func isResting(_ session: Session) -> Bool { session.activity == .idle && tracker.finished[session.id] == nil }
+    private func isResting(_ session: Session) -> Bool { session.activity == .idle && tracker.finished[session.id] == nil && tracker.asked[session.id] == nil }
 
     private func rows(of sessions: [Session]) -> [SessionRow] {
         let isMixed = Set(wanted.map(\.id.source.name)).count > 1
         return sessions
-            .map { SessionRow(session: $0, finished: tracker.finished[$0.id], namesAgent: isMixed, hasWindow: windows.has($0)) }
+            .map { SessionRow(session: $0, finished: tracker.finished[$0.id], question: tracker.asked[$0.id], namesAgent: isMixed, hasWindow: windows.has($0)) }
             .sorted { ($0.status.rank, $1.session.since, $0.session.id.value, $0.session.id.source.key) < ($1.status.rank, $0.session.since, $1.session.id.value, $1.session.id.source.key) }
     }
 
@@ -80,6 +80,14 @@ public final class AgentsStore {
         }
     }
 
+    /// Runs for as long as somebody tells of what agents ask at the end of a turn.
+    public func follow(_ questions: AsyncStream<NextStep>) async {
+        for await step in questions {
+            withAnimation(Motion.change) { tracker.ask(step) }
+            onChange()
+        }
+    }
+
     /// It is not asked any more: what it had to show goes.
     public func forget(_ source: AgentSource) { set(nil, of: source) }
 
@@ -99,10 +107,21 @@ public final class AgentsStore {
         onChange()
     }
 
+    /// Questions that were put away and could still be answered.
+    var hasClosed: Bool { tracker.hasPutAway }
+
+    func showClosed() {
+        withAnimation(Motion.change) { tracker.bringBack() }
+        onChange()
+    }
+
     /// The user is done with what these rows tell, as they were drawn: one that has something newer to tell by now stays.
     func clear(_ rows: [SessionRow]) {
         withAnimation(Motion.change) {
-            for row in rows { row.finished.map { tracker.clear(row.session.id, ended: $0.ended) } }
+            for row in rows {
+                row.finished.map { tracker.clear(row.session.id, ended: $0.ended) }
+                row.question.map { tracker.putAway($0.step) }
+            }
         }
         onChange()
     }
@@ -110,7 +129,7 @@ public final class AgentsStore {
 
 public struct SessionRow: Identifiable, Equatable {
     public enum Status: Equatable, CaseIterable, Sendable {
-        case waiting, working, background, stopped, finished, idle, unknown
+        case waiting, asking, working, background, stopped, finished, idle, unknown
 
         var rank: Int { Self.allCases.firstIndex(of: self)! }
     }
@@ -125,20 +144,30 @@ public struct SessionRow: Identifiable, Equatable {
     public let status: Status
     /// The turn whose result it still shows, while nothing else happens in it.
     let finished: FinishedTurn?
+    /// What it has asked at the end of its turn. One that was stopped has not come to that.
+    let question: OpenQuestion?
     /// Whose session it is and where, as far as that is a question.
     let whose: String?
+    /// It shows something that the user can be done with.
+    var hasResult: Bool { finished != nil || question != nil }
+    /// The user has not looked at the hub since it came.
+    var isNews: Bool { question?.isNews ?? finished?.isNews ?? false }
     /// It is on another computer.
     var isElsewhere: Bool { session.id.source.computer != nil }
     /// A click can bring it to the front.
     let opens: Bool
     public var id: ID { ID(session: session.id, processID: session.processID) }
 
-    init(session: Session, finished: FinishedTurn?, namesAgent: Bool = false, hasWindow: Bool = true) {
+    init(session: Session, finished: FinishedTurn?, question: OpenQuestion? = nil, namesAgent: Bool = false, hasWindow: Bool = true) {
         self.session = session
         self.finished = session.activity == .idle ? finished : nil
+        let isStopped = session.activity == .idle && finished?.cause != nil
+        self.question = isStopped ? nil : question
         opens = hasWindow && session.id.source.computer == nil
         whose = session.id.source.distinction(amongSeveral: namesAgent)
+        let asks = !isStopped && question != nil
         status = switch session.activity {
+        case .background where asks, .idle where asks: .asking
         case .waiting: .waiting
         case .working: .working
         case .background: .background

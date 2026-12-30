@@ -12,6 +12,8 @@ final class RequestEngine {
     let gate: AnsweringGate
     /// Turns that were stopped, here or on a server, as the hooks tell of them. They come through whether or not requests are answered here.
     let stops = TurnStops()
+    /// What sessions of the Claude app have asked at the end of a turn. Only shown.
+    let questions = TurnQuestions()
     private var server: SocketServer?
     private var following: Task<Void, Never>?
     private var absences: [Task<Void, Never>] = []
@@ -27,8 +29,10 @@ final class RequestEngine {
     func start(in folder: SocketFolder = .standard) throws {
         let server = try SocketServer(in: folder)
         self.server = server
-        following = Task { [broker, stops] in
-            await broker.follow(HookRequestSource(connections: server.events, dialects: [ClaudeDialect(), CodexDialect()]) { TurnStop(claude: $0).map(stops.tell) })
+        following = Task { [broker, stops, questions] in
+            await broker.follow(HookRequestSource(connections: server.events, dialects: [ClaudeDialect(), CodexDialect()]) { word in
+                if let step = NextStep(claude: word) { questions.tell(step) } else { TurnStop(claude: word).map(stops.tell) }
+            })
         }
         let workspace = NSWorkspace.shared.notificationCenter
         absences = [

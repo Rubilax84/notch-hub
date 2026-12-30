@@ -19,8 +19,11 @@ public struct FinishedTurn: Equatable, Sendable {
 public struct SessionTracker {
     public private(set) var sessions: [Session] = []
     public private(set) var finished: [Session.ID: FinishedTurn] = [:]
+    /// The questions that turns have ended with, while they are open.
+    public private(set) var asked: [Session.ID: OpenQuestion] = [:]
     private var marks: TurnMarks
     private var stops = StopNotes()
+    private var questions = NextSteps() { didSet { findAsked() } }
 
     public init(marks: TurnMarks = TurnMarks()) { self.marks = marks }
 
@@ -38,6 +41,7 @@ public struct SessionTracker {
         }
         finished = finished.filter { speakers[$0.key] != nil }
         sessions = latest
+        questions.follow(speakers, after: before, at: now)
     }
 
     /// A turn was stopped. Its end may be known already, or a list still has to tell of it.
@@ -47,9 +51,18 @@ public struct SessionTracker {
         settle(session, after: nil, at: now)
     }
 
-    /// The results stay, and are no news any more.
+    /// An agent has asked what to do next. It is open once its turn is over.
+    public mutating func ask(_ step: NextStep) { questions.add(step) }
+
+    /// The user has answered elsewhere, or will not. It can be had back until the next turn.
+    public mutating func putAway(_ step: NextStep) { questions.putAway(step) }
+    public var hasPutAway: Bool { questions.hasPutAway }
+    public mutating func bringBack() { questions.bringBack() }
+
+    /// The results and questions stay, and are no news any more.
     public mutating func markSeen() {
         for id in finished.keys { finished[id]?.isNews = false }
+        questions.markSeen(asked.keys)
     }
 
     /// The user is done with the result of the turn that ended then. A later one is not what they have seen.
@@ -58,6 +71,10 @@ public struct SessionTracker {
         finished[id] = nil
         stops.forget(id)
         marks.note(session, ended: ended, isCleared: true, at: now)
+    }
+
+    private mutating func findAsked() {
+        asked = questions.isEmpty ? [:] : Self.speakers(of: sessions).compactMapValues(questions.open)
     }
 
     private mutating func settle(_ session: Session, after last: Session?, at now: Date) {

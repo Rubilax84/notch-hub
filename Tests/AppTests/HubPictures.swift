@@ -36,12 +36,12 @@ private let pictureFolder = demoFolder ?? environment["NOTCH_PICTURES"]
 @MainActor @Suite(.serialized, .enabled(if: pictureFolder != nil))
 struct HubPictures {
     enum Kind: String, CaseIterable, Sendable {
-        case programs, line, told, update, codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link", seen, away, idle, some = "idle-some", hidden = "idle-page", windowless, thing = "page-envai-thing", signedOut = "signed-out", always
+        case asking, asked = "page-asking", programs, line, told, update, codex, untold = "codex-untold", offers, codexLink = "page-codex", calm, busy, everything, alone, nothing, sessions = "page-sessions", mac = "page-mac", limits = "page-limits", code = "page-code", envai = "page-envai", card, moved, stopped, closed, capsule, offer, failed, linked, link = "page-link", seen, away, idle, some = "idle-some", hidden = "idle-page", windowless, thing = "page-envai-thing", signedOut = "signed-out", always
 
         /// The words its tile begins with.
         var page: String? {
             switch self {
-            case .sessions: "Sessions"
+            case .sessions, .asked: "Sessions"
             case .hidden: "3 idle sessions"
             case .mac: "Mac, "
             case .limits: "Limits."
@@ -246,6 +246,14 @@ private final class Cast {
             sessions.miss(usual[0])
         case .everything: await sessions.follow(ListSource([.sessions(usual + more), .failing(.noAccess, showing: ended + more)]))
         case .sessions: await sessions.follow(ListSource(lists: [usual + more, ended + more]))
+        case .asking, .asked:
+            let words = TurnQuestions(), stream = words.stream(), began = usual.map { session($0.name, "shop", .working, 1) }
+            await sessions.follow(ListSource(lists: [began]))
+            words.tell(NextStep(session: began[0].id, moment: .now, question: "Which part first?"))
+            words.tell(NextStep(session: began[1].id, moment: .now, question: "Send it to the branch?"))
+            _ = words.stream()
+            await sessions.follow(stream)
+            await sessions.follow(ListSource(lists: [Array(began.map { session($0.name, "shop", .idle, 0) }) + more.filter { $0.activity == .working }]))
         default: await sessions.follow(ListSource(lists: [usual, Array(ended)]))
         }
         if let link, kind == .failed || kind == .linked {

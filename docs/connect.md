@@ -41,10 +41,20 @@ Claude's plugin has a second hook, `StopFailure`: Claude runs it when a turn has
 - **An app of before** (0.6.0 or earlier) refuses it without a word: a request comes in an `Envelope`, and this does not. So it cannot become a card.
 - **A plugin of before** has no such hook: a stopped turn is "Done", as it was. In a session that began before the update too, since Claude reads the hooks once for a session. The version of the plugin is a digest of its files, this line among them, so the connection counts as outdated by itself.
 
+## A question at the end of a turn
+
+The Claude app has a tool of its own, `mcp__ccd_turn__wrap_up`, by which Claude ends a turn with a recap and often a question with buttons ("What next?"). For Claude the turn is over then, so its files say no more than "idle". A third hook in the plugin on this Mac, `PostToolUse` for this one tool, is the same program with `--asked`.
+
+- **What is sent:** the id of the session and the question, 300 characters at most. The recap, the answers it offers and what the tool said stay in the hook program. A turn that ends without a question sends nothing.
+- **It is not answered from here:** the app has no known way to be told an answer. So the hub shows the question and leads to the session, and does not show the answers: what cannot be chosen is only in the way.
+- **As with a turn that was stopped** it holds nothing up for longer than 0.3 s, prints nothing, and an app or a plugin of before knows nothing of it. A session that began before the update goes on without it.
+- **The tool is in no public documentation** (seen in Claude Code 2.1.358). If it changes, the session is "Done" as before.
+- **Not on servers:** the helper there has no such hook.
+
 ## Cost and safety
 
 - One look for each login at the start of the app and whenever the settings window is turned to: about 0.3 s of a program each, one after another, nothing over the network. Connecting takes about a second. No timer.
-- Nothing is changed without a click. The plugin only brings requests to the notch, and that a turn was stopped; what may be answered there is the matter of [architecture.md](architecture.md).
+- Nothing is changed without a click. The plugin only brings requests to the notch, that a turn was stopped, and what it has asked at its end; what may be answered there is the matter of [architecture.md](architecture.md).
 - The plugin is run by Claude from the app's folder. Whoever may write there could change it; that is anybody with the rights of the user, who may change Claude's settings as well. In the app that others get it lies inside, under the signature of the app.
 
 ## Known gaps

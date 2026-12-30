@@ -26,7 +26,8 @@ extension HubModule {
                     guard !rows.isEmpty || !resting.isEmpty || !sessions.failures.isEmpty else { return [] }
                     return SessionTiles(rows, resting: resting.count).tiles(notes: sessions.notes(isAnsweringOff: isAnsweringOff), clear: { sessions.clear($0) }) { _ = show($0, $1) }
                 },
-                seen: { sessions.markSeen() }
+                seen: { sessions.markSeen() },
+                closed: ClosedTiles(areThere: { sessions.hasClosed }, show: { sessions.showClosed() })
             ) { dismiss in
                 SessionPage(store: sessions, isAnsweringOff: isAnsweringOff) { _ = show($0, dismiss) }
             },

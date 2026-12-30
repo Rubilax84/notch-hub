@@ -6,6 +6,7 @@ extension SessionRow.Status {
     var symbol: String {
         switch self {
         case .waiting: "hand.raised.fill"
+        case .asking: "questionmark.bubble.fill"
         case .working: "sparkles"
         case .background: "terminal.fill"
         case .stopped: "exclamationmark"
@@ -18,7 +19,7 @@ extension SessionRow.Status {
     /// Of words and of the closed notch.
     var color: Color {
         switch self {
-        case .waiting: Palette.orange
+        case .waiting, .asking: Palette.orange
         case .working, .background: Palette.cyan
         case .stopped: Palette.rose
         case .finished: Palette.green
@@ -29,7 +30,7 @@ extension SessionRow.Status {
     /// Of the plate under the symbol.
     var plate: [Color] {
         switch self {
-        case .waiting: [Color(red: 1, green: 0.7, blue: 0.28), Color(red: 1, green: 0.48, blue: 0.1)]
+        case .waiting, .asking: [Color(red: 1, green: 0.7, blue: 0.28), Color(red: 1, green: 0.48, blue: 0.1)]
         case .working: [Color(red: 0.345, green: 0.66, blue: 1), Color(red: 0.14, green: 0.4, blue: 0.96)]
         case .background: [Color(red: 0.42, green: 0.62, blue: 0.78), Color(red: 0.24, green: 0.42, blue: 0.6)]
         case .stopped: [Color(red: 1, green: 0.44, blue: 0.44), Color(red: 0.886, green: 0.184, blue: 0.247)]
@@ -38,9 +39,19 @@ extension SessionRow.Status {
         }
     }
 
+    /// Where there is room for one.
+    var word: String {
+        switch self {
+        case .waiting: "Waiting"
+        case .asking: "Asks"
+        default: title
+        }
+    }
+
     var title: String {
         switch self {
         case .waiting: "Waiting for you"
+        case .asking: "Has a question"
         case .working: "Working"
         case .background: "Running in background"
         case .stopped: "Stopped"

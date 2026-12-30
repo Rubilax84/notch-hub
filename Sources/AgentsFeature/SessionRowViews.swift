@@ -58,8 +58,8 @@ struct ClearResultsButton: View {
         (self.title, self.action) = (title, action)
     }
 
-    /// Those that have one, of all that are drawn beside it.
-    static func results(in rows: some Sequence<SessionRow>) -> [SessionRow] { rows.filter { $0.finished != nil } }
+    /// Those that have one, of all that are drawn beside it. A question is put away by itself: it wants an answer.
+    static func results(in rows: some Sequence<SessionRow>) -> [SessionRow] { rows.filter { $0.finished != nil && $0.question == nil } }
 
     /// By the words that stand in the rows. For one alone its cross is enough.
     static func title(for rows: [SessionRow]) -> String? {
@@ -113,11 +113,11 @@ private struct SessionButton<Content: View>: View {
         }
         .padding(.horizontal, 4)
         .help(row.session.path)
-        .putAwayOnHover(row.finished == nil ? nil : clear, named: clearName)
+        .putAwayOnHover(row.hasResult ? clear : nil, named: clearName)
     }
 
     @ViewBuilder private var clearAction: some View {
-        if row.finished != nil { Button(clearName, action: clear) }
+        if row.hasResult { Button(clearName, action: clear) }
     }
 
     private func line(at now: Date) -> some View {
