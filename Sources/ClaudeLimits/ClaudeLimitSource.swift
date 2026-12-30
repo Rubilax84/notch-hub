@@ -24,7 +24,7 @@ public struct ClaudeLimitSource: LimitSource {
     public func questions() -> [LimitQuestion] {
         guard let claude = ClaudeProgram(programs) else { return [] }
         return profiles().filter { AccountFile(of: $0)?.isSignedIn == true && $0.isInUse }.map { profile in
-            LimitQuestion { await ask(claude, of: profile) }
+            LimitQuestion(of: Self.owner(profile)) { await ask(claude, of: profile) }
         }
     }
 
@@ -36,8 +36,10 @@ public struct ClaudeLimitSource: LimitSource {
         guard !windows.isEmpty else { return .silent }
         // Where the person has switched off what is not needed, Claude repeats what it was told before, which has its date.
         let asOf = AccountFile(of: profile)?.fetched ?? .now
-        return .told([LimitReading(owner: LimitOwner(agent: "Claude", profile: profile.name), windows: windows, asOf: asOf)])
+        return .told([LimitReading(owner: Self.owner(profile), windows: windows, asOf: asOf)])
     }
+
+    private static func owner(_ profile: ClaudeProfile) -> LimitOwner { LimitOwner(agent: "Claude", profile: profile.name) }
 
     private struct Answer: Decodable {
         let is_error: Bool

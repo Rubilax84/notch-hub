@@ -336,7 +336,7 @@ private struct Agents: LimitSource {
 
     func questions() -> [LimitQuestion] {
         let isNear = isNear
-        return [LimitQuestion {
+        return [LimitQuestion(of: LimitOwner(agent: "Claude")) {
             func reading(_ agent: String, _ profile: String?, _ short: Double, _ week: Double) -> LimitReading {
                 let windows = [
                     LimitWindow(minutes: 300, percent: short, resets: .now + 7000), LimitWindow(minutes: LimitWindow.week, percent: week, resets: .now + 200_000),

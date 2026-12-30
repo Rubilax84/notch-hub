@@ -173,6 +173,49 @@ struct LimitsStoreTests {
         await desk.stop()
     }
 
+    /// Whoever has two agents and sees the figure of one only takes it for that of the other.
+    @Test func whoGaveNoFigureIsNamedBesideTheOthers() async {
+        let claude = LimitOwner(agent: "Claude"), work = LimitOwner(agent: "Claude", profile: "work")
+        func entries() -> [String] { desk.store.entries(at: desk.now).map(\.spoken) }
+        await start()
+        desk.agents.say([Desk.reading("Codex", nil, Desk.window(2, in: nil))])
+        desk.agents.fail(work, claude)
+        #expect(desk.store.mute.isEmpty)
+        await look()
+        #expect(entries() == ["Codex, 5 hours: 2 percent used", "Claude, No figures", "Claude, work, No figures"])
+        #expect(desk.store.spoken.hasSuffix(". Claude, No figures. Claude, work, No figures"))
+
+        desk.agents.say([Desk.reading("Codex", nil, Desk.window(2, in: nil))], [Desk.reading("Claude", nil, Desk.window(20, in: nil))])
+        desk.agents.fail()
+        desk.now += LimitPace.fresh
+        await look()
+        #expect(desk.store.mute.isEmpty, "the one tells now, the other is not asked any more")
+
+        desk.agents.say([Desk.reading("Codex", nil, Desk.window(2, in: nil))])
+        desk.agents.fail(claude)
+        desk.now += LimitPace.fresh
+        await look()
+        #expect(desk.store.mute.isEmpty && desk.store.lines.count == 2, "its earlier figure still stands")
+        await desk.stop()
+    }
+
+    @Test func whoHasNoLimitIsNotNamed() async {
+        await start()
+        desk.agents.say([Desk.reading("Codex", nil, Desk.window(2))], [])
+        desk.agents.haveNone()
+        await look()
+        #expect(desk.store.mute.isEmpty && desk.store.lines.count == 1)
+        await desk.stop()
+    }
+
+    @Test func whereNobodyGaveAFigureOneLineSaysSo() async {
+        await start()
+        desk.agents.say([])
+        await look()
+        #expect(desk.store.lines.isEmpty && desk.store.silence == "The agents gave no figures" && desk.store.isShown)
+        await desk.stop()
+    }
+
     @Test func whatWasShownStaysWhileItAsksAndEachAnswerIsShownAsItComes() async {
         await start()
         desk.agents.say([Desk.reading("Claude", nil, Desk.window(20))])
@@ -442,17 +485,20 @@ struct LimitWordsTests {
     @Test func theTileNotesTheOldestFigureOrThatThereAreMore() {
         let fresh = Desk.reading("Claude", nil, Desk.window(1)), old = Desk.reading("Codex", nil, Desk.window(1), ago: 20)
         let older = Desk.reading("Gemini", nil, Desk.window(1), ago: 90), undated = Desk.reading("Other", nil, Desk.window(1), ago: nil)
-        #expect(LimitsTile.note([], of: 0) == nil && LimitsTile.note([words(fresh)], of: 1) == nil)
-        #expect(LimitsTile.note([words(fresh)], of: 3) == "2 more")
-        #expect(LimitsTile.note([words(fresh), words(old), words(older), words(undated)], of: 6) == words(older).age)
-        #expect(LimitsTile.note([words(fresh), words(undated)], of: 2) == "age unknown")
+        #expect(LimitsTile.note([], of: 0, shown: 0) == nil && LimitsTile.note([words(fresh)], of: 1, shown: 1) == nil)
+        #expect(LimitsTile.note([words(fresh)], of: 3, shown: 1) == "2 more")
+        #expect(LimitsTile.note([words(fresh), words(old), words(older), words(undated)], of: 6, shown: 4) == words(older).age)
+        #expect(LimitsTile.note([words(fresh), words(undated)], of: 2, shown: 2) == "age unknown")
     }
 
     /// Of a tile of half the hub, without its margins. One that was wider pushed the tile beyond the others.
-    @Test(arguments: [["work", "Claude", "Codex", "Antigravity"], ["Antigravity", "Claude", "Codex", "work"], ["a", "b", "c"]])
-    func fourAgentsFitIntoHalfATile(names: [String]) throws {
+    @Test(arguments: [["work", "Claude", "Codex", "Antigravity"], ["Antigravity", "Claude", "Codex", "work"], ["a", "b", "c"]], [false, true])
+    func fourAgentsFitIntoHalfATile(names: [String], isMute: Bool) throws {
         let room = (SurfaceLayout.openWidth - 2 * 12 - TileSurface.spacing) / 2 - 2 * 12
-        let grid = AgentGrid(shown: names.map { words(Desk.reading("Claude", $0, Desk.window(100, in: 2), Desk.window(100, 10_080, in: 40))) })
+        let grid = AgentGrid(shown: names.map { name in
+            let reading = Desk.reading("Claude", name, Desk.window(100, in: 2), Desk.window(100, 10_080, in: 40))
+            return LimitEntry(owner: reading.owner, words: isMute ? nil : words(reading))
+        })
         #expect(try #require(ImageRenderer(content: grid).nsImage).size.width <= room, "with every name in its full size")
     }
 

@@ -9,12 +9,14 @@ import Synchronization
 
 /// Agents that say what a test wants, when it wants it.
 final class FakeAgents: LimitSource {
-    private struct State { var isHere = true, asked = 0, answers: [[LimitReading]] = [[]], hasNone = false, heldFrom = Int.max }
+    private struct State { var isHere = true, asked = 0, answers: [[LimitReading]] = [[]], hasNone = false, failing: [LimitOwner] = [], heldFrom = Int.max }
     private let state = Mutex(State())
 
     var asked: Int { state.withLock { $0.asked } }
     /// Each of the answers belongs to a program of its own. An empty one could not find out.
     func say(_ answers: [LimitReading]...) { state.withLock { ($0.answers, $0.hasNone) = (answers, false) } }
+    /// These are asked as well, and cannot find out.
+    func fail(_ owners: LimitOwner...) { state.withLock { $0.failing = owners } }
     /// An empty answer is one of somebody without limits from here on.
     func haveNone() { state.withLock { $0.hasNone = true } }
     /// Has the programs from this one on wait with their answers.
@@ -24,12 +26,12 @@ final class FakeAgents: LimitSource {
     func questions() -> [LimitQuestion] {
         guard state.withLock({ $0.isHere }) else { return [] }
         return state.withLock { $0.answers }.enumerated().map { index, answer in
-            LimitQuestion { [self] in
+            LimitQuestion(of: answer.first?.owner ?? LimitOwner(agent: "Agent \(index)")) { [self] in
                 state.withLock { if index == 0 { $0.asked += 1 } }
                 while state.withLock({ $0.heldFrom <= index }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(1)) }
                 return answer.isEmpty && !state.withLock({ $0.hasNone }) ? .silent : .told(answer)
             }
-        }
+        } + state.withLock { $0.failing }.map { LimitQuestion(of: $0) { .silent } }
     }
 }
 

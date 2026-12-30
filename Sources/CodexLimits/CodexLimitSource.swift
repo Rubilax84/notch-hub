@@ -14,6 +14,8 @@ public struct CodexLimitSource: LimitSource {
 
         """
 
+    private static let owner = LimitOwner(agent: "Codex")
+
     private let programs: LocalPrograms
     private let limit: Duration
 
@@ -25,7 +27,7 @@ public struct CodexLimitSource: LimitSource {
     /// Nothing for someone who does not use it: starting it would leave its folder behind, and nobody wants to know.
     public func questions() -> [LimitQuestion] {
         guard let codex = programs.find("codex"), CodexFolder(home: programs.home).isInUse else { return [] }
-        return [LimitQuestion { await ask(codex) }]
+        return [LimitQuestion(of: Self.owner) { await ask(codex) }]
     }
 
     private func ask(_ codex: URL) async -> LimitAnswer {
@@ -34,6 +36,6 @@ public struct CodexLimitSource: LimitSource {
             until: { RateLimitsReply(in: $0) != nil }
         )
         guard let printed = await call.answer(), let windows = RateLimitsReply(in: printed)?.windows else { return .silent }
-        return .told(windows.isEmpty ? [] : [LimitReading(owner: LimitOwner(agent: "Codex"), windows: windows, asOf: .now)])
+        return .told(windows.isEmpty ? [] : [LimitReading(owner: Self.owner, windows: windows, asOf: .now)])
     }
 }

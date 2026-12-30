@@ -12,6 +12,8 @@ public final class LimitsStore {
     private(set) var lines: [LimitLine] = []
     /// All that each of the owners has told, where a line has only the fullest.
     private(set) var windows: [LimitOwner: [LimitWindow]] = [:]
+    /// Those that were asked last and could not tell, and of whom no earlier figure is left. Beside the others they would seem to be forgotten.
+    private(set) var mute: [LimitOwner] = []
     private(set) var phase = Phase.unasked
     /// There is an agent on this Mac that somebody works with and that can be asked.
     private(set) var hasSource = false
@@ -32,6 +34,7 @@ public final class LimitsStore {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let wait: @Sendable (TimeInterval) async throws -> Void
     @ObservationIgnored private let onChange: () -> Void
+    @ObservationIgnored private var silent: Set<LimitOwner> = []
     @ObservationIgnored private var ledger = LimitLedger()
     @ObservationIgnored private var pace = LimitPace()
     @ObservationIgnored private var warnings = LimitWarnings()
@@ -82,8 +85,10 @@ public final class LimitsStore {
         let questions = await survey.questions()
         hasSource = !questions.isEmpty
         var answers: [LimitAnswer] = []
-        await survey.ask(questions) { answer in
+        silent.formIntersection(questions.map(\.owner))
+        await survey.ask(questions) { owner, answer in
             answers.append(answer)
+            if answer != .silent { silent.remove(owner) } else if !Task.isCancelled { silent.insert(owner) }
             ledger.hear(answer.readings, at: now())
             show()
         }
@@ -110,6 +115,7 @@ public final class LimitsStore {
         let now = now(), latest = ledger.lines(at: now)
         withAnimation(Motion.change) {
             lines = latest
+            mute = silent.subtracting(latest.map(\.owner)).sorted { ($0.agent, $0.profile ?? "") < ($1.agent, $1.profile ?? "") }
             windows = Dictionary(uniqueKeysWithValues: latest.map { ($0.owner, ledger.windows(of: $0.owner, at: now)) })
         }
         warnings.settle(latest.flatMap { line in (windows[line.owner] ?? []).map { LimitWarning(owner: line.owner, window: $0) } })

@@ -19,6 +19,10 @@ struct LimitPictures {
             Desk.reading("Codex", nil, Desk.window(12, in: 4), Desk.window(2, 10_080, in: 160)),
             Desk.reading("Antigravity", nil, Desk.window(25, in: 3, models: "Gemini"), Desk.window(4, 10_080, in: 160, models: "Gemini")),
         ],
+        "mute": [Desk.reading("Codex", nil, Desk.window(2, 10_080, in: 160))],
+        "mutes": [
+            Desk.reading("Codex", nil, Desk.window(2, 10_080, in: 160)), Desk.reading("Antigravity", nil, Desk.window(25, in: 3)),
+        ],
         "two": [Desk.reading("Claude", nil, Desk.window(37, in: 1.5), Desk.window(59, 10_080, in: 40)), Desk.reading("Codex", nil, Desk.window(12, in: 4))],
         "many": (0..<6).map { Desk.reading("Agent \($0)", nil, Desk.window(Double(90 - $0 * 15), in: 1.5), Desk.window(20, 10_080, in: 40)) },
         "near": [
@@ -34,7 +38,7 @@ struct LimitPictures {
         ],
     ]
 
-    @Test(arguments: ["asking", "none", "one", "two", "three", "near", "old", "many"], [false, true])
+    @Test(arguments: ["asking", "none", "mute", "mutes", "one", "two", "three", "near", "old", "many"], [false, true])
     func limits(kind: String, isContrast: Bool) async throws {
         let desk = Desk()
         // The rows measure their age by the real clock, so the invented one is moved to it.
@@ -45,6 +49,7 @@ struct LimitPictures {
                 LimitWindow(minutes: $0.minutes, models: $0.models, percent: Double($0.percent), resets: $0.resets.map { $0 + shift })!
             }, asOf: reading.asOf.map { $0 + shift })
         })
+        if kind.hasPrefix("mute") { desk.agents.fail(LimitOwner(agent: "Claude")) }
         desk.agents.hold(kind == "asking")
         let shell = desk.shell(isContrast: isContrast)
         #expect(await eventually { desk.store.hasSource })

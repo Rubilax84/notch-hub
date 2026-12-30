@@ -21,6 +21,7 @@ struct LimitsPage: View {
                             OwnerTile(words: LimitWords(line: line, now: context.date), windows: store.windows[line.owner] ?? [], isFirst: line.id == store.lines.first?.id)
                                 .transition(.opacity)
                         }
+                        ForEach(store.mute, id: \.self) { MuteTile(owner: $0).transition(.opacity) }
                     }
                 }
             }
@@ -39,7 +40,7 @@ private struct OwnerTile: View {
     var body: some View {
         let owner = words.line.owner
         HStack(alignment: .top, spacing: 12) {
-            LimitRings(line: words.line, size: 48)
+            LimitRings(owner: owner, line: words.line, size: 48)
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(owner.agent).font(.system(size: 13.5, weight: .semibold)).fixedSize()
@@ -58,6 +59,26 @@ private struct OwnerTile: View {
         .help([owner.agent, owner.profile].compactMap(\.self).joined(separator: " ")) // a long name is cut
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words.spoken(windows))
+    }
+}
+
+/// One that was asked and gave no figure.
+private struct MuteTile: View {
+    let owner: LimitOwner
+
+    var body: some View {
+        HStack(spacing: 12) {
+            LimitRings(owner: owner, line: nil, size: 48)
+            Text(owner.agent).font(.system(size: 13.5, weight: .semibold)).fixedSize()
+            if let profile = owner.profile { Text(profile).font(.system(size: 12)).foregroundStyle(.quiet) }
+            Spacer(minLength: 0)
+            Text(LimitEntry.unknown).font(.system(size: 11)).foregroundStyle(.quiet).fixedSize()
+        }
+        .lineLimit(1)
+        .padding(12)
+        .onTile(LimitsPage.tint)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(LimitEntry(owner: owner, words: nil).spoken)
     }
 }
 

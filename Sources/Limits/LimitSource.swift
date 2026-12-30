@@ -6,8 +6,14 @@ public protocol LimitSource: Sendable {
 
 /// One program to start. It may take seconds, and ends soon after it is cancelled.
 public struct LimitQuestion: Sendable {
+    /// Whose limits it is about: also one that gives no figure has a name.
+    public let owner: LimitOwner
     public let ask: @Sendable () async -> LimitAnswer
-    public init(ask: @escaping @Sendable () async -> LimitAnswer) { self.ask = ask }
+
+    public init(of owner: LimitOwner, ask: @escaping @Sendable () async -> LimitAnswer) {
+        self.owner = owner
+        self.ask = ask
+    }
 }
 
 public enum LimitAnswer: Equatable, Sendable {
@@ -31,15 +37,15 @@ public struct LimitSurvey: Sendable {
 
     /// `hear` is called with each answer as it comes. After a cancellation nothing more is asked.
     public func ask(
-        _ questions: [LimitQuestion], isolation: isolated (any Actor)? = #isolation, hear: (LimitAnswer) -> Void
+        _ questions: [LimitQuestion], isolation: isolated (any Actor)? = #isolation, hear: (LimitOwner, LimitAnswer) -> Void
     ) async {
-        await withTaskGroup(of: LimitAnswer.self) { group in
+        await withTaskGroup(of: (LimitOwner, LimitAnswer).self) { group in
             var rest = questions[...]
-            for question in rest.prefix(Self.atOnce) { _ = group.addTaskUnlessCancelled { await question.ask() } }
+            for question in rest.prefix(Self.atOnce) { _ = group.addTaskUnlessCancelled { (question.owner, await question.ask()) } }
             rest = rest.dropFirst(Self.atOnce)
-            while let answer = await group.next(isolation: isolation) {
-                hear(answer)
-                if let question = rest.popFirst() { _ = group.addTaskUnlessCancelled { await question.ask() } }
+            while let (owner, answer) = await group.next(isolation: isolation) {
+                hear(owner, answer)
+                if let question = rest.popFirst() { _ = group.addTaskUnlessCancelled { (question.owner, await question.ask()) } }
             }
         }
     }

@@ -12,7 +12,8 @@ private struct Told: LimitSource {
     func questions() -> [LimitQuestion] {
         [(nil, 1.0), ("work", 2.0)].map { profile, hours in
             let window = LimitWindow(minutes: 300, percent: 100, resets: now + hours * 3600)!
-            return LimitQuestion { .told([LimitReading(owner: LimitOwner(agent: "Claude", profile: profile), windows: [window], asOf: now)]) }
+            let owner = LimitOwner(agent: "Claude", profile: profile)
+            return LimitQuestion(of: owner) { .told([LimitReading(owner: owner, windows: [window], asOf: now)]) }
         }
     }
 }

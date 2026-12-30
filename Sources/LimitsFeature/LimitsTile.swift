@@ -9,19 +9,19 @@ struct LimitsTile: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in // the age goes on
-            let shown = store.lines.prefix(Self.room).map { LimitWords(line: $0, now: context.date) }
+            let shown = Array(store.entries(at: context.date).prefix(Self.room))
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
                     TileHead("gauge.with.needle.fill", "Limits", Palette.lilac)
-                    if !shown.isEmpty { Text(LimitWords.unit).font(.system(size: 10.5)).foregroundStyle(.quiet) }
+                    if !store.lines.isEmpty { Text(LimitWords.unit).font(.system(size: 10.5)).foregroundStyle(.quiet) }
                     Spacer(minLength: 0)
-                    if let note = Self.note(shown, of: store.lines.count) { Text(note).font(.system(size: 10.5)).foregroundStyle(.quiet).lineLimit(1) }
+                    if let note = Self.note(shown.compactMap(\.words), of: store.lines.count + store.mute.count, shown: shown.count) { Text(note).font(.system(size: 10.5)).foregroundStyle(.quiet).lineLimit(1) }
                 }
                 .frame(height: 21)
-                switch shown.count {
+                switch store.lines.isEmpty ? 0 : shown.count {
                 case 0: Text(store.silence).font(.system(size: 11.5)).foregroundStyle(.quiet)
-                case 1: AgentRow(words: shown[0], size: 72)
-                case 2: ForEach(shown, id: \.line.id) { AgentRow(words: $0, size: 42) }
+                case 1: AgentRow(entry: shown[0], size: 72)
+                case 2: ForEach(shown) { AgentRow(entry: $0, size: 42) }
                 default: AgentGrid(shown: shown)
                 }
             }
@@ -33,27 +33,27 @@ struct LimitsTile: View {
     }
 
     /// What the rings do not tell: how old the oldest of them is, once that matters, or else that there are more.
-    static func note(_ shown: [LimitWords], of count: Int) -> String? {
-        let old = shown.filter { $0.age != nil }.min { ($0.line.asOf ?? .distantFuture) < ($1.line.asOf ?? .distantFuture) }
-        return old?.age ?? (count > shown.count ? "\(count - shown.count) more" : nil)
+    static func note(_ words: [LimitWords], of count: Int, shown: Int) -> String? {
+        let old = words.filter { $0.age != nil }.min { ($0.line.asOf ?? .distantFuture) < ($1.line.asOf ?? .distantFuture) }
+        return old?.age ?? (count > shown ? "\(count - shown) more" : nil)
     }
 }
 
 /// Room for all of it, while there are only one or two.
 private struct AgentRow: View {
-    let words: LimitWords
+    let entry: LimitEntry
     /// Of the rings; the figure grows with them.
     let size: CGFloat
 
     var body: some View {
         HStack(spacing: 10) {
-            LimitRings(line: words.line, size: size)
+            LimitRings(owner: entry.owner, line: entry.words?.line, size: size)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    PercentText(window: words.line.front, size: size / 3)
-                    Text(words.line.owner.shortName).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.quiet)
+                    if let words = entry.words { PercentText(window: words.line.front, size: size / 3) }
+                    Text(entry.owner.shortName).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.quiet)
                 }
-                if let reset = words.reset { Text(reset).font(.system(size: 10.5)).foregroundStyle(.quiet) }
+                if let reset = entry.words.map(\.reset) ?? LimitEntry.unknown { Text(reset).font(.system(size: 10.5)).foregroundStyle(.quiet) }
             }
             .lineLimit(1)
         }
@@ -62,7 +62,7 @@ private struct AgentRow: View {
 
 /// Two beside each other. The room between them is larger than that between a ring and its own words, or a name would seem to belong to the next ring.
 struct AgentGrid: View {
-    let shown: [LimitWords]
+    let shown: [LimitEntry]
 
     var body: some View {
         TwoColumns(gap: 12) {
@@ -74,7 +74,7 @@ struct AgentGrid: View {
 
     private func column(_ start: Int) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            ForEach(stride(from: start, to: shown.count, by: 2).map { shown[$0] }, id: \.line.id) { AgentCell(words: $0) }
+            ForEach(stride(from: start, to: shown.count, by: 2).map { shown[$0] }) { AgentCell(entry: $0) }
         }
     }
 }
@@ -108,14 +108,14 @@ struct TwoColumns: Layout {
 }
 
 private struct AgentCell: View {
-    let words: LimitWords
+    let entry: LimitEntry
 
     var body: some View {
         HStack(spacing: 6) {
-            LimitRings(line: words.line, size: 34)
+            LimitRings(owner: entry.owner, line: entry.words?.line, size: 34)
             VStack(alignment: .leading, spacing: 0) {
-                PercentText(window: words.line.front)
-                Text(words.line.owner.shortName).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.quiet).minimumScaleFactor(0.8)
+                if let words = entry.words { PercentText(window: words.line.front) } else { Text("–").font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.quiet) } // no room for words
+                Text(entry.owner.shortName).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.quiet).minimumScaleFactor(0.8)
             }
             .lineLimit(1)
         }

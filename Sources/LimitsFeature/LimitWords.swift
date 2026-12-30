@@ -26,13 +26,28 @@ extension LimitOwner {
     var shortName: String { profile ?? agent }
 }
 
+/// Somebody whose limits are asked for: with figures, or without where they gave none.
+struct LimitEntry: Identifiable {
+    static let unknown = "No figures"
+
+    let owner: LimitOwner
+    let words: LimitWords?
+    var id: LimitOwner { owner }
+    var spoken: String { words?.spoken ?? ([owner.agent, owner.profile].compactMap(\.self) + [Self.unknown]).joined(separator: ", ") }
+}
+
 extension LimitsStore {
+    /// Those with figures first.
+    func entries(at now: Date) -> [LimitEntry] {
+        lines.map { LimitEntry(owner: $0.owner, words: LimitWords(line: $0, now: now)) } + mute.map { LimitEntry(owner: $0, words: nil) }
+    }
+
     /// What stands in place of figures that are not there.
     var silence: String { phase == .answered ? "The agents gave no figures" : "Asking the agents…" }
 
     /// The tile in words, for VoiceOver.
     var spoken: String {
-        (["Limits"] + (lines.isEmpty ? [silence] : lines.prefix(LimitsTile.room).map { LimitWords(line: $0, now: .now).spoken })).joined(separator: ". ")
+        (["Limits"] + (lines.isEmpty ? [silence] : entries(at: .now).prefix(LimitsTile.room).map(\.spoken))).joined(separator: ". ")
     }
 }
 

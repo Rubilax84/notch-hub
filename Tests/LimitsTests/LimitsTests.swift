@@ -122,7 +122,7 @@ struct LimitSurveyTests {
         var most: Int { state.withLock { $0.most } }
         var begun: Int { state.withLock { $0.begun } }
         func question(_ percent: Double, takes time: Duration = .milliseconds(30)) -> LimitQuestion {
-            LimitQuestion { [self] in
+            LimitQuestion(of: LimitOwner(agent: "Agent \(percent)")) { [self] in
                 state.withLock { $0.running += 1; $0.begun += 1; $0.most = max($0.most, $0.running) }
                 try? await Task.sleep(for: time)
                 state.withLock { $0.running -= 1 }
@@ -136,15 +136,15 @@ struct LimitSurveyTests {
         let survey = LimitSurvey([Source(all: (0..<4).map { counter.question(Double($0)) }), Source(all: []), Source(all: (4..<7).map { counter.question(Double($0)) })])
         let questions = await survey.questions()
         var heard: [Int] = []
-        await survey.ask(questions) { heard += $0.readings.flatMap(\.windows).map(\.percent) }
+        await survey.ask(questions) { heard += $1.readings.flatMap(\.windows).map(\.percent) }
         #expect(heard.sorted() == Array(0..<7) && counter.most == 3)
-        await survey.ask([]) { _ in Issue.record("there was nothing to ask") }
+        await survey.ask([]) { _, _ in Issue.record("there was nothing to ask") }
         #expect(await LimitSurvey([]).questions().isEmpty)
     }
 
     @Test func afterACancellationNothingMoreIsAsked() async {
         let counter = Counter()
-        let asking = Task { await LimitSurvey([]).ask((0..<9).map { counter.question(Double($0), takes: .seconds(30)) }) { _ in } }
+        let asking = Task { await LimitSurvey([]).ask((0..<9).map { counter.question(Double($0), takes: .seconds(30)) }) { _, _ in } }
         while counter.begun < 3 { await Task.yield() }
         asking.cancel()
         await asking.value
