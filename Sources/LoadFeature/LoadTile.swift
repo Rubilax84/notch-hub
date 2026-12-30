@@ -39,7 +39,7 @@ struct LoadTile: View {
                     if awake.state.isHeld { Image(systemName: AwakeTile.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(.quiet) }
                 }
                 Spacer(minLength: 0)
-                if let job = sample.jobs.value?.first { Culprit(job: job) }
+                if let culprit = sample.culprit(of: strain.shown) { CulpritLine(culprit: culprit) }
             }
             .padding(12)
         }
@@ -64,14 +64,14 @@ private struct PercentText: View {
     }
 }
 
-private struct Culprit: View {
-    let job: Job
+private struct CulpritLine: View {
+    let culprit: Culprit
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(job.name).font(.system(size: 11.5, weight: .semibold)).truncationMode(.middle)
+            Text(culprit.name).font(.system(size: 11.5, weight: .semibold)).truncationMode(.middle)
             Spacer(minLength: 0)
-            Text(job.coresText()).font(.system(size: 11)).figure().foregroundStyle(.quiet).fixedSize()
+            Text(culprit.figure).font(.system(size: 11)).figure().foregroundStyle(.quiet).fixedSize()
         }
         .lineLimit(1)
         .shadow(color: .black.opacity(0.6), radius: 3)

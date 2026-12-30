@@ -13,7 +13,7 @@ struct LoadPage: View {
     var body: some View {
         let sample = store.sample ?? .expected, dials = sample.dials(), innerDials = sample.innerDials()
         VStack(spacing: TileSurface.spacing) {
-            if let strain = strain.shown { StrainNote(strain: strain).transition(.opacity) }
+            if let strain = strain.shown { StrainNote(strain: strain, holder: sample.memoryHolder.value).transition(.opacity) }
             if !dials.isEmpty { DialRow(dials: dials) }
             if sample.processor != .missing { MinuteGraph(lastMinute: store.lastMinute) }
             if !innerDials.isEmpty { DialRow(dials: innerDials) }
@@ -36,19 +36,37 @@ extension LoadSample {
     }()
 }
 
-/// Why the closed notch shows a symbol, in words.
+/// Why the closed notch shows a symbol, in words, and who is to blame where only memory tells it: the busiest are in the list below.
 private struct StrainNote: View {
     let strain: Strain
+    let holder: MemoryHolder?
 
     var body: some View {
+        let holder = strain == .memory ? holder : nil
         HStack(spacing: 11) {
             Badge(strain.symbol, strain.colors, size: 34)
-            Text(strain.title).font(.system(size: 14, weight: .semibold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(strain.title).font(.system(size: 14, weight: .semibold))
+                if let holder {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("Most is used by").font(.system(size: 12)).foregroundStyle(.quiet).fixedSize()
+                        NameLine(holder.name, in: holder.project, size: 12)
+                    }
+                } else {
+                    Text(strain.meaning).font(.system(size: 12)).foregroundStyle(.quiet)
+                }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let holder {
+                Text(holder.text()).font(.system(size: 18, weight: .bold, design: .rounded)).figure().foregroundStyle(strain.colors[0]).fixedSize()
+            }
         }
         .padding(.horizontal, 12)
-        .frame(height: 56)
+        .frame(height: 58)
         .onTile(strain.tint)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(strain.spoken(holder: holder))
     }
 }
 

@@ -95,6 +95,8 @@ struct MacLoadSourceTests {
         #expect(memory.used > 1 << 28 && memory.used < memory.total && memory.total == ProcessInfo.processInfo.physicalMemory)
         let jobs = try #require(last.jobs.value)
         #expect(jobs.count <= Job.limit && jobs.allSatisfy { !$0.name.isEmpty && !$0.name.contains("/") && $0.share > 0 })
+        let holder = try #require(last.memoryHolder.value)
+        #expect(holder.bytes > 1 << 20 && holder.bytes < 4 * memory.total && !holder.name.isEmpty && !holder.name.contains("/"))
         #expect(last.cores.allSatisfy { ($0.frequency.value ?? 1e9) > 1e8 && ($0.frequency.value ?? 1e9) < 1e10 })
         #expect((0...300).contains(last.power.value?.total ?? 0) && (0...1).contains(last.graphics.value ?? 0))
         #expect((5...130).contains(last.temperature.value?.celsius ?? 50))

@@ -32,6 +32,15 @@ struct Dial: Equatable, Identifiable {
     var spoken: String { line.text == Line.awaited ? "" : [line.text, detail].compactMap { $0 }.joined(separator: ", ") }
 }
 
+/// The first to blame, at the foot of the tile.
+struct Culprit: Equatable {
+    let name: String
+    let project: String?
+    let figure: String
+
+    var spoken: String { [name, project, figure].compactMap { $0 }.joined(separator: ", ") }
+}
+
 extension LoadSample {
     /// About what a chip draws for each of its cores when all of it works. There is no figure for the most it can: this one was
     /// measured on an M5 with ten cores, and beyond it the ring is full.
@@ -84,11 +93,30 @@ extension LoadSample {
     /// The tile in words, for VoiceOver.
     func spoken(strain: Strain?, isAwake: Bool = false, locale: Locale = .current) -> String {
         let figures = dials(locale: locale).filter { $0.line.text != Line.awaited }.map { "\($0.line.title) \($0.line.text)" }
-        return ([strain?.title ?? "Mac"] + figures + [jobs.value?.first?.spoken(locale: locale), silence, isAwake ? "Kept awake" : nil].compactMap { $0 }).joined(separator: ", ")
+        return ([strain?.title ?? "Mac"] + figures + [culprit(of: strain, locale: locale)?.spoken, silence, isAwake ? "Kept awake" : nil].compactMap { $0 }).joined(separator: ", ")
+    }
+
+    /// Who has the memory when that is short, else who keeps the processor busy. Nobody is blamed for the wrong thing.
+    func culprit(of strain: Strain?, locale: Locale = .current) -> Culprit? {
+        guard strain == .memory else { return jobs.value?.first.map { Culprit(name: $0.name, project: $0.project, figure: $0.coresText(locale: locale)) } }
+        return memoryHolder.value.map { Culprit(name: $0.name, project: $0.project, figure: $0.text(locale: locale)) }
     }
 
     private func line<Value>(_ title: String, _ figure: Figure<Value>, _ words: (Value) -> String?) -> Line? {
         figure.text(words).map { Line(title: title, text: $0) }
+    }
+}
+
+extension MemoryHolder {
+    /// Below 10 the first decimal still says something.
+    func text(locale: Locale = .current) -> String { Words(locale: locale).gigabytes(bytes, digits: bytes < UInt64(9.95 * 0x1p30) ? 1 : 0) }
+}
+
+extension Strain {
+    /// The card of the page in words, for VoiceOver.
+    func spoken(holder: MemoryHolder?, locale: Locale = .current) -> String {
+        guard self == .memory, let holder else { return "\(title), \(meaning)" }
+        return [title, "Most is used by \(holder.name)", holder.project, holder.text(locale: locale)].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

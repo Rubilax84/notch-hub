@@ -35,7 +35,7 @@ extension Strain {
     var name: String {
         switch self {
         case .heat: "Mac is too hot"
-        case .memory: "Mac lacks memory"
+        case .memory: "Mac memory low"
         case .work: "Mac is overloaded"
         }
     }
@@ -52,8 +52,17 @@ extension Strain {
     var title: String {
         switch self {
         case .heat: "The Mac is hot and slows down"
-        case .memory: "The Mac is short of memory"
+        case .memory: "The Mac is low on memory"
         case .work: "The Mac has too much to do"
+        }
+    }
+
+    /// Under the title on the page: what it means, or what helps.
+    var meaning: String {
+        switch self {
+        case .heat: "macOS holds it back until it cools down"
+        case .memory: "Close something you do not need"
+        case .work: "More is waiting than the processor can do"
         }
     }
 }

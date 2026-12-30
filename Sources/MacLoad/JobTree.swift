@@ -15,6 +15,16 @@ struct JobTree {
         children = facts.reduce(into: [:]) { $0[$1.parent, default: 0] += 1 }
     }
 
+    /// The job that has the most memory, with all that belongs to it.
+    func largest() -> (root: ProcessFacts, memory: UInt64)? {
+        var jobs: [Int32: (root: ProcessFacts, memory: UInt64)] = [:]
+        for process in processes.values where process.memory > 0 {
+            let root = root(of: process)
+            jobs[root.id, default: (root, 0)].memory += process.memory
+        }
+        return jobs.values.max { ($0.memory, $1.root.id) < ($1.memory, $0.root.id) }
+    }
+
     func root(of process: ProcessFacts) -> ProcessFacts {
         var line = [process]
         // Ids that were used again could close a circle.

@@ -3,9 +3,9 @@ import LoadCore
 import Testing
 
 private func process(
-    _ id: Int32, _ command: String = "tool", parent: Int32 = 1, session: Int32 = 1, time: Double = 1, children: Double = 0, start: UInt64 = 1, owner: Int32? = nil
+    _ id: Int32, _ command: String = "tool", parent: Int32 = 1, session: Int32 = 1, time: Double = 1, children: Double = 0, start: UInt64 = 1, owner: Int32? = nil, memory: UInt64 = 0
 ) -> ProcessFacts {
-    ProcessFacts(id: id, start: start, parent: parent, owner: owner, session: session, command: command, time: time, childTime: children)
+    ProcessFacts(id: id, start: start, parent: parent, owner: owner, session: session, command: command, time: time, childTime: children, memory: memory)
 }
 
 struct JobTreeTests {
@@ -42,6 +42,14 @@ struct JobTreeTests {
         #expect(root(of: 51, in: two) == 50)
     }
 
+    @Test func theLargestIsAJobWithAllItStarted() throws {
+        let facts = [process(10, "Chrome", memory: 3), process(11, "Helper", parent: 10, memory: 4), process(20, "node", memory: 6), process(30, "idle")]
+        let largest = try #require(JobTree(facts).largest())
+        #expect(largest.root.id == 10 && largest.memory == 7)
+        #expect(JobTree([process(20, memory: 5), process(10, memory: 5)]).largest()?.root.id == 10, "always the same one")
+        #expect(JobTree([process(10)]).largest() == nil && JobTree([]).largest() == nil)
+    }
+
     @Test func aCircleOfUsedIdsEnds() {
         let facts = [process(60, parent: 61), process(61, parent: 60)]
         #expect(root(of: 60, in: facts) == 61)
@@ -67,6 +75,13 @@ struct JobMeterTests {
         let samples = meter.samples(at: [0, 1])
         #expect(samples[0].jobs == .pending)
         #expect(samples[1].jobs == .known([Job(id: .init(process: 10, start: 1), name: "swift", project: "shop", share: 2)]))
+    }
+
+    @Test func whoHasTheMostMemoryIsKnownAtTheFirstLook() {
+        var meter = meter([[process(10, "node", memory: 5), process(11, "esbuild", parent: 10, memory: 2), process(20, "Mail", memory: 6)], [process(20, "Mail", memory: 6)], nil, [process(20, "Mail")]])
+        #expect(meter.samples(at: [0, 1, 2, 3]).map(\.memoryHolder) == [
+            .known(MemoryHolder(name: "node", project: "shop", bytes: 7)), .known(MemoryHolder(name: "Mail", bytes: 6)), .missing, .missing,
+        ])
     }
 
     @Test func aChildThatEndsIsNotCountedTwice() {

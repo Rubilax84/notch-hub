@@ -15,6 +15,8 @@ struct ProcessFacts: Equatable {
     /// Time on the processor in seconds: its own, and that of the children that have ended. They pass theirs on as they end.
     var time: Double
     var childTime: Double
+    /// In bytes, as Activity Monitor counts it.
+    var memory: UInt64 = 0
 
     var total: Double { time + childTime }
 }
@@ -46,7 +48,8 @@ final class ProcessList {
                 id: id, start: UInt64(began.tv_sec) * 1_000_000 + UInt64(began.tv_usec),
                 parent: info.kp_eproc.e_ppid, session: max(getsid(id), 1), command: Self.command(info.kp_proc.p_comm),
                 time: Double(usage.ri_user_time + usage.ri_system_time) * secondsPerTick,
-                childTime: Double(usage.ri_child_user_time + usage.ri_child_system_time) * secondsPerTick
+                childTime: Double(usage.ri_child_user_time + usage.ri_child_system_time) * secondsPerTick,
+                memory: usage.ri_phys_footprint
             ))
         }
         assignHelpers(in: &facts)

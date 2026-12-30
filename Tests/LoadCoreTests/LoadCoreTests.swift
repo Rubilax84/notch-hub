@@ -20,6 +20,7 @@ struct FigureTests {
             sample.memory = isKnown ? .known(Memory(used: 1, total: 2)) : .pending
             sample.fans = isKnown ? .known([Fan(turns: 1)]) : .pending
             sample.jobs = isKnown ? .known([]) : .pending
+            sample.memoryHolder = isKnown ? .known(MemoryHolder(name: "node", bytes: 1)) : .pending
             (kind.use, kind.frequency) = (use, use)
             sample.cores = [kind]
             return sample

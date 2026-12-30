@@ -296,9 +296,18 @@ struct LoadWordsTests {
     }
 
     @Test func theTileIsSaidInWords() {
+        let holder = MemoryHolder(name: "node", project: "shop", bytes: 7 << 30 + 100 << 20)
         #expect(LoadSample.working.spoken(strain: nil, locale: locale)
             == "Mac, Processor 38%, Heat 74°, Memory 21 GB, Power 16 W, swift-test, notch-hub, 2.4 cores")
+        for strain in [nil, Strain.heat, .work] { #expect(LoadSample.working.culprit(of: strain, locale: locale) == Culprit(name: "swift-test", project: "notch-hub", figure: "2.4 cores")) }
+        #expect(LoadSample.working.culprit(of: .memory, locale: locale) == Culprit(name: "node", project: "shop", figure: holder.text(locale: locale)))
+        #expect(LoadSample.publicOnly.culprit(of: .memory, locale: locale) == nil && LoadSample().culprit(of: nil, locale: locale) == nil, "nobody is blamed for the wrong thing")
+        #expect(LoadSample.working.spoken(strain: .memory, locale: locale).hasSuffix("node, shop, \(holder.text(locale: locale))"))
         #expect(LoadSample.expected.spoken(strain: .heat, locale: locale) == Strain.heat.title)
+        #expect(Strain.memory.spoken(holder: holder, locale: locale) == "The Mac is low on memory, Most is used by node, shop, \(holder.text(locale: locale))")
+        #expect(MemoryHolder(name: "a", bytes: 12 << 30).text(locale: locale) == "12 GB" && holder.text(locale: locale) == "7.1 GB")
+        #expect(Strain.memory.spoken(holder: nil, locale: locale) == "The Mac is low on memory, Close something you do not need")
+        for strain in [Strain.heat, .work] { #expect(strain.spoken(holder: holder, locale: locale) == "\(strain.title), \(strain.meaning)", "memory is not to blame") }
         #expect(LoadSample().spoken(strain: nil, locale: locale) == "Mac, It tells no figures")
         #expect(LoadSample().spoken(strain: nil, isAwake: true, locale: locale) == "Mac, It tells no figures, Kept awake")
     }
@@ -462,13 +471,15 @@ struct LoadViewTests {
         bench.wake()
         #expect(await eventually { AccessibleTree(panel).button(Strain.memory.title) != nil })
         AccessibleTree(panel).button(Strain.memory.title)?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
-        #expect(await eventually { AccessibleTree(panel).button("Back") != nil && AccessibleTree(panel).words.contains(Strain.memory.title) })
+        #expect(await eventually { AccessibleTree(panel).button("Back") != nil && AccessibleTree(panel).words.contains(Strain.memory.spoken(holder: nil)) })
 
         func height() -> CGFloat { surface.model.drawnSize.height }
         var sample = LoadSample.publicOnly
+        sample.memoryHolder = LoadSample.working.memoryHolder
         sample.cores = [] // or all of it would be taller than the hub may be
         bench.load.told.say(sample)
         #expect(await eventually { bench.loadStore.sample == sample })
+        #expect(await eventually { AccessibleTree(panel).words.contains(Strain.memory.spoken(holder: LoadSample.working.memoryHolder.value)) }, "who has it is told as soon as it is known")
         try await Task.sleep(for: .milliseconds(600))
         let full = height()
         sample.jobs = .known([])

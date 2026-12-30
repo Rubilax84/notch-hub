@@ -1,6 +1,6 @@
 import LoadCore
 
-/// What keeps the processor busy, by name.
+/// What keeps the processor busy and what has the most memory, by name.
 struct JobMeter: Instrument {
     struct Reader {
         var processes: () -> [ProcessFacts]?
@@ -28,6 +28,10 @@ struct JobMeter: Instrument {
 
     mutating func read(into sample: inout LoadSample, at time: Double) {
         guard let facts = reader.processes() else { return last = nil }
+        let tree = JobTree(facts)
+        if let (root, memory) = tree.largest() {
+            sample.memoryHolder = .known(MemoryHolder(name: reader.name(root), project: reader.project(root), bytes: memory))
+        }
         let allTime = reader.allTime()
         let before = last
         let now = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -37,7 +41,7 @@ struct JobMeter: Instrument {
             sample.jobs = .pending
             return
         }
-        let tree = JobTree(facts), seconds = time - before.time
+        let seconds = time - before.time
         var used: [Job.ID: Double] = [:], roots: [Job.ID: ProcessFacts] = [:]
         // A job that rests for a second stays in the list, and fades. Of all others that do nothing nobody has to know what they belong to.
         for id in shares.keys {

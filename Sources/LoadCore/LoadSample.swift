@@ -18,6 +18,8 @@ public struct LoadSample: Equatable, Sendable {
     public var fans = Figure<[Fan]>.missing
     /// What keeps the processor busy, the heaviest first, `Job.limit` at most.
     public var jobs = Figure<[Job]>.missing
+    /// The job with the most memory.
+    public var memoryHolder = Figure<MemoryHolder>.missing
 
     public init() {}
 
@@ -38,6 +40,7 @@ public struct LoadSample: Equatable, Sendable {
         next.memory = memory.filled(from: last.memory)
         next.fans = fans.filled(from: last.fans)
         next.jobs = jobs.filled(from: last.jobs)
+        next.memoryHolder = memoryHolder.filled(from: last.memoryHolder)
         return next
     }
 }
@@ -114,6 +117,21 @@ public struct Memory: Equatable, Sendable {
     public init(used: UInt64, total: UInt64) {
         self.used = used
         self.total = total
+    }
+}
+
+/// Who to ask for memory when it runs low.
+public struct MemoryHolder: Equatable, Sendable {
+    public let name: String
+    /// The folder of the project it works in.
+    public let project: String?
+    public let bytes: UInt64
+
+    /// A file or a folder can be called anything.
+    public init(name: String, project: String? = nil, bytes: UInt64) {
+        self.name = name.visibleInLine
+        self.project = project?.visibleInLine
+        self.bytes = bytes
     }
 }
 

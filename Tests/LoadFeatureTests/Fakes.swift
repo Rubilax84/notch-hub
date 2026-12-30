@@ -112,6 +112,7 @@ extension LoadSample {
             Job(id: .init(process: 11, start: 1), name: "Google Chrome", share: 0.61),
             Job(id: .init(process: 0, start: 0), name: "macOS and others", share: 0.42),
         ])
+        sample.memoryHolder = .known(MemoryHolder(name: "node", project: "shop", bytes: 7 << 30 + 100 << 20))
         return sample
     }()
 
