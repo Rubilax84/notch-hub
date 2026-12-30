@@ -10,14 +10,15 @@
 
 .screen-top, .above-screen { display: none; }
 .notch { position: fixed; z-index: 50; top: 0; left: 50%; width: 0; height: 0; color: #fff; font: 400 12px/1.25 var(--face); --open: min(460px, calc(100vw - 16px)); }
-.notch .body { position: absolute; top: 0; left: calc(var(--open) / -2); width: var(--open); background: #000; box-shadow: 0 -40px #000; clip-path: inset(-40px calc((var(--open) - 185px) / 2) calc(100% - 32px) round 0 0 9px 9px); min-height: 32px; overflow: hidden; }
+.notch .body { position: absolute; top: 0; left: calc(var(--open) / -2); width: var(--open); background: #000; box-shadow: 0 -40px #000; clip-path: inset(-40px calc((var(--open) - 241px) / 2) calc(100% - 32px) round 0 0 9px 9px); min-height: 32px; overflow: hidden; }
 .notch[data-state="open"] .body { background: linear-gradient(#000 32px, #0d0e14 60%); }
 .notch[data-state="open"] .body::after { content: ""; position: absolute; inset: 32px 0 auto; height: calc(var(--seen) - 32px); border-radius: 0 0 16px 16px; border: 1px solid rgb(255 255 255 / 0.22); border-top: 0; pointer-events: none; mask-image: linear-gradient(transparent, #000); }
+/* Until the script draws it, the notch stands in the form it will have: with room beside the camera, its curves and its shade. */
 .notch .flare { position: absolute; top: 0; width: 10px; height: 10px; }
 /* The black goes on above the edge: Safari leaves what is fixed a point too low after the page was pulled down. */
 .notch .flare::before { content: ""; position: absolute; inset: auto 0 100%; height: 40px; background: #000; }
-.notch .flare-left { left: -10px; transform-origin: 100% 0; background: radial-gradient(circle at 0 100%, transparent 9.6px, #000 10px); }
-.notch .flare-right { left: 0; transform-origin: 0 0; background: radial-gradient(circle at 100% 100%, transparent 9.6px, #000 10px); }
+.notch .flare-left { left: -10px; transform: translateX(-120.5px) scale(0.6); transform-origin: 100% 0; background: radial-gradient(circle at 0 100%, transparent 9.6px, #000 10px); }
+.notch .flare-right { left: 0; transform: translateX(120.5px) scale(0.6); transform-origin: 0 0; background: radial-gradient(circle at 100% 100%, transparent 9.6px, #000 10px); }
 .notch .shade { position: absolute; top: 0; left: calc(var(--open) / -2); width: var(--open); border-radius: 0 0 16px 16px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 10px 40px rgb(0 0 0 / 0.5); opacity: 0; transition: opacity 160ms ease-out; pointer-events: none; }
 .notch[data-state="open"] .shade { opacity: 1; transition: opacity 400ms ease-out 80ms; }
 
@@ -36,7 +37,7 @@
 .line-of-progress i { height: 3px; margin-top: -3px; border-radius: 2px; background: var(--sky); width: max(3px, calc(var(--share) * 100%)); }
 
 /* The light round it. Only the opacity of still, blurred layers moves. */
-.notch .halo { position: absolute; top: 0; left: calc(var(--width, 185px) / -2 - 110px); width: calc(var(--width, 185px) + 220px); height: calc(var(--height, 32px) + 110px); overflow: hidden; pointer-events: none; }
+.notch .halo { position: absolute; top: 0; left: calc(var(--width, 253px) / -2 - 110px); width: calc(var(--width, 253px) + 220px); height: calc(var(--height, 32px) + 110px); overflow: hidden; pointer-events: none; }
 /* Only here, not in the app: on a page the notch lies over paper, and without a shade it looks printed on it. It lies under the light, and starts under the black, so no paper shines through between them. */
 .notch .halo::before { content: ""; position: absolute; inset: -110px 118px 112px; border-radius: 0 0 9px 9px; box-shadow: 0 1px 3px 2px rgb(0 0 0 / 0.3), 0 5px 14px rgb(0 0 0 / 0.3), 0 14px 38px rgb(0 0 0 / 0.28); transition: opacity 300ms ease-out 120ms; }
 .notch[data-state="open"] .halo::before { opacity: 0; transition: opacity 120ms ease-out; }

@@ -24,7 +24,7 @@ The notch at the top of the visitor's own window is the product. The page under 
 - Whoever does not touch the notch can read the whole page. Escape, a click elsewhere or reading on folds it up.
 - "Asked twice" stands on two displays of a MacBook: the lit notch over what is being read, and the same request behind a window. On a phone only the second is drawn, since the living notch is right above.
 - On a phone the page has the top of a MacBook's display with the notch in it, and offers the link instead of the file. The black goes on 200 px above the screen, because a browser inside an app (Telegram's, for one) shows the page behind its see-through address as well. What is fixed is cut off there, so that black is a part of the page and travels with the scrolling (`.above-screen`).
-- With less motion the light is a still edge. Without a script the notch is a plain black one, and pictures of the app stand where the live parts would be.
+- With less motion the light is a still edge. Without a script the notch is a plain black one in its closed form, and pictures of the app stand where the live parts would be.
 - The painting of the first screen runs from edge to edge; the words on and under it, and everything below, keep to a column of 80rem (`--side`). The links stand to the right of the middle, where the notch hangs, and only the light and the download are bands of colour across the page. A painting has square corners, what belongs to the app has round ones (`--round`): art and tool side by side, each in its own form.
 - The app is not notarized. The page says so beside the download and gives the steps.
 
@@ -53,7 +53,13 @@ main.js  joins all of them
 
 ### After a publishing
 
-Nobody has to empty a cache. Every file is given with `no-cache`: a browser asks each time and gets an empty answer while the file is the same. A tab that is open, or that the browser brings back, asks for nothing by itself, so `page/fresh.js` asks once for the time of the page (`HEAD`, no body) when it opens and whenever somebody comes back to it, and loads the page anew if the one on the site is newer. The place in the page stays. The page goes up last, so whoever met new parts under the old page is put right in the same way.
+Nobody has to empty a cache.
+
+- Styles and scripts go up under an address of their own for each content, `v/<digest>/…` (`scripts/release_of_parts.py`), and may be kept for ever. A new page asks for new addresses, so no old style or script can get into it: Safari was seen to hold on to them although they were given with `no-cache`. What went up before stays there for whoever still has the old page.
+- The page and the pictures are given with `no-cache`: a browser asks each time and gets an empty answer while they are the same.
+- A tab that is open, or that the browser brings back, asks for nothing by itself. So `page/fresh.js` asks for the time of the page (`HEAD`, no body) when it opens and whenever somebody comes back to it, and loads the page anew if the one on the site is newer. The place in the page stays.
+- `site/index.html` keeps the plain addresses and works as it lies there. The page on the site differs from it in these addresses and in the list of scripts that are to come at once (`modulepreload`), without which they would come one after another.
+- Until the scripts are there, or where they never come, the notch stands in its closed form, black, with its curves and its shade.
 
 ### Safety
 
