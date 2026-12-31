@@ -48,7 +48,8 @@ private extension AgentsStore {
     }
 }
 
-private extension RequestStore {
+extension RequestStore {
+    /// As the user has it in the settings, for as long as it runs.
     func follow(_ preferences: Preferences) async {
         for await choice in Observations({ preferences.afterPlan }) { afterPlan = choice.rule }
     }

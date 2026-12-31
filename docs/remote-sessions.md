@@ -41,7 +41,7 @@ Claude or Codex on the server -> hook -> socket in a closed folder -> helper == 
 
 | Part | Its job |
 | --- | --- |
-| `helper/` | `notch-remote`, one small program in Rust without any library, for Linux and macOS on both kinds of processor. What each system tells of processes is asked in a file of its own under `src/process`. `notch-remote hook` is what Claude starts, `hook codex` what Codex does, and `bridge` with the version of the messages what `ssh` does |
+| `helper/` | `notch-remote`, one small program in Rust without any library, for Linux and macOS on both kinds of processor. What each system tells of processes is asked in a file of its own under `src/process`. `notch-remote hook` is what Claude starts, `hook --stopped` and `hook --mode` what it starts only to tell something, `hook codex` what Codex starts, and `bridge` with the version of the messages what `ssh` does |
 | `RemoteHosts` | Which names are taken for a server, the messages, one connection (`RemoteLink`) and keeping it up (`RemoteServer`). It does not know `ssh`, and of the agents only the labels their hooks may send |
 | `SSHLine` | Starts `/usr/bin/ssh` and ends it |
 | `RemoteClaudeSessions` in `ClaudeAdapter`, `RemoteCodexSessions` in `CodexAdapter` | The lists of sessions, by the rules for this Mac. Those for Codex are in `HeldRollouts`, for both places |
@@ -99,7 +99,7 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 | `G` | there is nobody with that id | | |
 | `S` | the time there (8 bytes, milliseconds since 1970) and all sessions, when something changed | | |
 | `X` | from version 2 on: the time there, and all sessions of Codex with its processes, when something changed | | |
-| `E` | from version 3 on: a turn of Claude was stopped, with its session and one word as JSON, 1 KiB at most; the id is all zeros | | |
+| `E` | from version 3 on: what a hook of Claude only tells, with its session and one word as JSON: a turn was stopped, or, from helper 6 on, how a session works, 1 KiB at most; the id is all zeros | | |
 | `T` | another helper has taken over | | |
 | `P` | sign of life, every 5 s | | |
 

@@ -40,6 +40,13 @@ struct ClaudeModesTests {
         #expect(modes.last(of: id("1")) == nil && modes.last(of: id("0"))?.mode == .manual && modes.last(of: id("2")) != nil && modes.last(of: id("new")) != nil)
     }
 
+    @Test func oneThatTellsOftenTakesNoRoomFromOthers() {
+        let modes = ClaudeModes()
+        modes.tell(ModeSeen(session: id("quiet"), mode: .manual))
+        for _ in 0...ClaudeModes.most { modes.tell(ModeSeen(session: id("busy"), mode: .auto)) }
+        #expect(modes.last(of: id("quiet"))?.mode == .manual)
+    }
+
     /// The hook's word counts before the record, which is only for a session that has told nothing yet.
     @Test func theCardOfAPlanHasWhatWasToldLast() throws {
         let folder = try ScratchFolder(), modes = ClaudeModes(), record = folder.file("s.jsonl")

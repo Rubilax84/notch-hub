@@ -51,10 +51,20 @@ The Claude app has a tool of its own, `mcp__ccd_turn__wrap_up`, by which Claude 
 - **The tool is in no public documentation** (seen in Claude Code 2.1.358). If it changes, the session is "Done" as before.
 - **Not on servers:** the helper there has no such hook.
 
+## How a session works
+
+Two more hooks, `UserPromptSubmit` and `Stop`, run at each word of the user and at the end of each turn: the same program with `--mode`, on a server `notch-remote hook --mode`. By them the card of a plan knows in which mode the session worked before ([questions.md](questions.md#what-claude-is-told)).
+
+- **What is sent:** the id of the session and Claude's one word for the mode, letters only, 40 at most. The prompt and the last answer, which Claude hands to these hooks as well, stay in the hook program. Of planning itself and of a helper of the session nothing is sent.
+- **It prints nothing:** what `UserPromptSubmit` prints would be told to Claude.
+- **Claude waits for `UserPromptSubmit`.** It takes some hundredths of a second, 0.3 s at most where the app hangs, and nothing where nobody listens.
+- **An app of before** refuses it without a word, as it does a turn that was stopped. A hub of before that is told of it by a newer helper takes it for nothing.
+- **On a server** it comes in the same message `E`; what is known of the sessions there is forgotten when the connection ends, for they may be changed meanwhile.
+
 ## Cost and safety
 
 - One look for each login at the start of the app and whenever the settings window is turned to: about 0.3 s of a program each, one after another, nothing over the network. Connecting takes about a second. No timer.
-- Nothing is changed without a click. The plugin only brings requests to the notch, that a turn was stopped, and what it has asked at its end; what may be answered there is the matter of [architecture.md](architecture.md).
+- Nothing is changed without a click. The plugin only brings requests to the notch, that a turn was stopped, how a session works, and what it has asked at its end; what may be answered there is the matter of [architecture.md](architecture.md).
 - The plugin is run by Claude from the app's folder. Whoever may write there could change it; that is anybody with the rights of the user, who may change Claude's settings as well. In the app that others get it lies inside, under the signature of the app.
 
 ## Known gaps

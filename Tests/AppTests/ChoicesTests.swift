@@ -86,6 +86,16 @@ struct PreferencesTests {
         #expect(Preferences(shelf.defaults).keepAwake == choice)
     }
 
+    @Test func theCardsFollowWhatIsChosen() async {
+        let preferences = Preferences(shelf.defaults), store = RequestStore(broker: RequestBroker()) {}
+        preferences.afterPlan = .before
+        let following = Task { await store.follow(preferences) }
+        #expect(await eventually { store.afterPlan == .asBefore })
+        preferences.afterPlan = .auto
+        #expect(await eventually { store.afterPlan == .always(.auto) })
+        following.cancel()
+    }
+
     @Test(arguments: [(AfterPlan.asked, .asked), (.before, .asBefore), (.manual, .always(.manual)), (.auto, .always(.auto))] as [(AfterPlan, PlanRule)])
     func howAPlanGoesOnHoldsAfterANewStart(choice: AfterPlan, rule: PlanRule) {
         Preferences(shelf.defaults).afterPlan = choice
