@@ -15,7 +15,7 @@ struct RemoteFrame: Equatable {
         /// Those of an agent that has them in files its processes hold open.
         case heldSessions = 0x58 // X
         /// A turn of Claude has ended by an error. It is about no request, and nobody waits.
-        case stopped = 0x45 // E
+        case notice = 0x45 // E
         /// Another helper has taken the place of this one.
         case takenOver = 0x54 // T
         case alive = 0x50 // P

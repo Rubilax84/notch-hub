@@ -3,7 +3,7 @@ import Foundation
 import HookRequests
 import SystemWatch
 
-/// How Claude worked before it planned, by its own record of the session. Its hook is told only that it plans.
+/// How Claude worked before it planned, by its own record of the session: for a session whose hook has told nothing yet (`ClaudeModes`).
 ///
 /// The record is undocumented (seen in 2.1.358): each word of the user, and a line of its own, has the mode at its top. So this is only a hint, and never
 /// decides anything: the user does. A session that began with a plan has no other mode in it.
@@ -18,7 +18,7 @@ struct ModeBeforePlan {
         guard let path, path.hasPrefix("/"), path.hasSuffix(".jsonl"), case let file = URL(filePath: path), file.isOwnFile,
               let handle = try? FileHandle(forReadingFrom: file) else { mode = nil; return }
         defer { try? handle.close() }
-        mode = Self.last(in: handle).flatMap(Self.known)
+        mode = Self.last(in: handle).flatMap(WorkMode.init(claude:))
     }
 
     /// The last mode that is no planning, from the end on.
@@ -43,13 +43,5 @@ struct ModeBeforePlan {
     private static func mode(of line: Data) -> String? {
         guard let fields = JSONValue(parsing: line)?.object, fields["isSidechain"]?.bool != true else { return nil }
         return fields["permissionMode"]?.string
-    }
-
-    private static func known(_ word: String) -> WorkMode? {
-        switch word {
-        case "default": .manual
-        case "auto": .auto
-        default: nil
-        }
     }
 }

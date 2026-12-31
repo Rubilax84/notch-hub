@@ -248,11 +248,11 @@ struct RemoteLinkTests {
     }
 
     @Test func passesOnThatATurnWasStopped() async {
-        var stops = link.stops.makeAsyncIterator()
-        line.bring(.stopped, RemoteFrame.nobody, #"{"session_id":"s"}"#)
+        var stops = link.notices.makeAsyncIterator()
+        line.bring(.notice, RemoteFrame.nobody, #"{"session_id":"s"}"#)
         #expect(await stops.next() == Data(#"{"session_id":"s"}"#.utf8))
-        line.bring(RemoteFrame(kind: .stopped, payload: Data(count: 1025)).bytes!) // of any process there, by a helper of before: no reason to hang up
-        line.bring(RemoteFrame(kind: .stopped, payload: Data(count: 1024)).bytes!)
+        line.bring(RemoteFrame(kind: .notice, payload: Data(count: 1025)).bytes!) // of any process there, by a helper of before: no reason to hang up
+        line.bring(RemoteFrame(kind: .notice, payload: Data(count: 1024)).bytes!)
         #expect(await stops.next()?.count == 1024 && line.sent.isEmpty, "whatever it says, nobody is answered")
         line.stop()
         #expect(await stops.next() == nil)

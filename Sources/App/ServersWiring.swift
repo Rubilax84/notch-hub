@@ -47,13 +47,19 @@ extension RequestEngine {
         let claude = RemoteClaudeSessions(of: .claude.on(host)), codex = RemoteCodexSessions(of: .codex.on(host))
         // Codex's past the broker, as on this Mac.
         let showing = [Task { await sessions.follow(watching(claude)) }, Task { await sessions.follow(codex) }]
-        await RemoteServer(host, over: lines, nudge: nudge, tell: tell).run { [broker, stops] link in
-            let dialects: [any HookDialect] = [ClaudeDialect(source: claude.source, home: link.home, links: .ofServer(home: link.home)), CodexDialect(source: codex.source, home: link.home, links: .ofServer(home: link.home))]
+        await RemoteServer(host, over: lines, nudge: nudge, tell: tell).run { [broker, stops, modes] link in
+            let dialects: [any HookDialect] = [ClaudeDialect(source: claude.source, home: link.home, links: .ofServer(home: link.home), modes: modes), CodexDialect(source: codex.source, home: link.home, links: .ofServer(home: link.home))]
             async let asking: Void = broker.follow(HookRequestSource(connections: link.requests, dialects: dialects))
             async let listing: Void = claude.follow(link.sessions)
             async let holding: Void = codex.follow(link.heldSessions)
-            async let stopping: Void = { for await word in link.stops { TurnStop(claude: word, of: claude.source).map(stops.tell) } }()
-            _ = await (asking, listing, holding, stopping)
+            async let hearing: Void = {
+                for await word in link.notices {
+                    ModeSeen(claude: word, of: claude.source).map(modes.tell)
+                    TurnStop(claude: word, of: claude.source).map(stops.tell)
+                }
+            }()
+            _ = await (asking, listing, holding, hearing)
+            modes.forget(claude.source) // they may be changed while nobody hears of it
         }
         for task in showing {
             task.cancel()

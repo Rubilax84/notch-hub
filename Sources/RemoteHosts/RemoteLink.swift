@@ -13,13 +13,13 @@ public final class RemoteLink: Sendable {
     public var sessions: AsyncStream<SessionList> { records.stream }
     /// The same for an agent that has its sessions in files its processes hold open. An earlier helper tells nothing of them.
     public var heldSessions: AsyncStream<HeldSessionList> { held.stream }
-    /// For one reader: that a turn of Claude was stopped, as its hook there has said it. An earlier helper tells nothing of that either.
-    public var stops: AsyncStream<Data> { stopped.stream }
+    /// For one reader: what a hook of Claude there only tells, as it has said it: that a turn was stopped, how a session works. An earlier helper tells nothing of that either.
+    public var notices: AsyncStream<Data> { noticed.stream }
     /// Room for an id and a word, many times over.
-    static let longestStop = 1024
+    static let longestNotice = 1024
     private let records = AsyncStream.makeStream(of: SessionList.self, bufferingPolicy: .bufferingNewest(1))
     private let held = AsyncStream.makeStream(of: HeldSessionList.self, bufferingPolicy: .bufferingNewest(1))
-    private let stopped = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingNewest(64))
+    private let noticed = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingNewest(64))
     private let open: OpenRequests
     private let line: any RemoteLine
     private let clock: LinkClock
@@ -48,7 +48,7 @@ public final class RemoteLink: Sendable {
         open.end()
         records.continuation.finish()
         held.continuation.finish()
-        stopped.continuation.finish()
+        noticed.continuation.finish()
         return end
     }
 
@@ -65,9 +65,9 @@ public final class RemoteLink: Sendable {
         case .heldSessions:
             guard let list = HeldSessionList(reading: frame.payload, at: clock.date()) else { return false }
             held.continuation.yield(list)
-        case .stopped:
+        case .notice:
             // One that is longer an earlier helper passes on from whatever process of the user there: no reason to hang up.
-            if frame.payload.count <= Self.longestStop { stopped.continuation.yield(frame.payload) }
+            if frame.payload.count <= Self.longestNotice { noticed.continuation.yield(frame.payload) }
         case .alive: break
         case .takenOver, .hello, .answer, .letGo: return false
         }

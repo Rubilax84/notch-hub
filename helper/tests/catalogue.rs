@@ -76,7 +76,13 @@ fn the_hook_is_silent_without_the_helper_and_starts_it_where_it_is() {
         printed(shell.spawn().unwrap())
     };
     let helper = server.home().join(".notch-hub/notch-remote");
-    for (agent, place, words) in [("claude", 0, "hook --patience 670"), ("claude", 1, "hook --stopped"), ("codex", 0, "hook codex")] {
+    for (agent, place, words) in [
+        ("claude", 0, "hook --patience 670"),
+        ("claude", 1, "hook --stopped"),
+        ("claude", 2, "hook --mode"),
+        ("claude", 3, "hook --mode"),
+        ("codex", 0, "hook codex"),
+    ] {
         let hooks = fs::read_to_string(server.home().join(format!(".notch-hub/{agent}/plugin/hooks/hooks.json"))).unwrap();
         let line = hooks.lines().filter_map(|line| line.trim().strip_prefix("\"command\": \"")).nth(place).unwrap();
         let command = line.strip_suffix("\",").unwrap().replace("\\\"", "\"");

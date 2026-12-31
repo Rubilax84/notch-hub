@@ -10,8 +10,8 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// Room for an id and a word, many times over. The hub takes no longer one, and `stop.rs` makes none.
-pub const LONGEST_STOP: usize = 1024;
+/// Room for an id and a word, many times over. The hub takes no longer one, and `notice.rs` makes none.
+pub const LONGEST_NOTICE: usize = 1024;
 /// More than this at once are turned away: then Claude asks by itself.
 pub const MOST: usize = 32;
 
@@ -19,8 +19,8 @@ pub enum News {
     /// Somebody asks and waits by this stream.
     Asked(Id, UnixStream, Vec<u8>),
     Left(Id),
-    /// Somebody has told that a turn was stopped, and is gone.
-    Stopped(Vec<u8>),
+    /// Somebody has told something and is gone.
+    Notice(Vec<u8>),
 }
 
 /// Takes in whoever comes, for as long as `tell` says that it is heard.
@@ -47,10 +47,10 @@ pub fn welcome(listener: &UnixListener, pace: Pace, tell: impl Fn(News) -> bool 
 fn attend(mut stream: UnixStream, pace: Pace, tell: impl Fn(News) -> bool) {
     let mut timed = Timed { stream: &stream, until: Instant::now() + pace.request };
     let Ok(Some(request)) = Frame::read(&mut timed) else { return };
-    if request.kind == Kind::Stopped {
+    if request.kind == Kind::Notice {
         // Anybody of this user can say something here, and the hub is not to be told all of it.
-        if request.payload.len() <= LONGEST_STOP {
-            tell(News::Stopped(request.payload));
+        if request.payload.len() <= LONGEST_NOTICE {
+            tell(News::Notice(request.payload));
         }
         return;
     }

@@ -23,17 +23,10 @@ struct ClaudePlan: AnswerWording {
         // Without a mode Claude goes back to the one it had before planning, which may let edits through unasked, and nobody would have said so.
         case .approvePlan(let mode):
             JSONValue.object(received).compact.map {
-                HookAnswer.bytes(decision: #"{"behavior":"allow","updatedInput":\#($0),"updatedPermissions":[{"type":"setMode","mode":"\#(Self.word(mode))","destination":"session"}]}"#)
+                HookAnswer.bytes(decision: #"{"behavior":"allow","updatedInput":\#($0),"updatedPermissions":[{"type":"setMode","mode":"\#(mode.claudeWord)","destination":"session"}]}"#)
             }
         case .keepPlanning: HookAnswer.bytes(decision: #"{"behavior":"deny","message":"The user wants to keep planning. Ask what to change."}"#)
         case .allow, .deny, .chosen: nil
-        }
-    }
-
-    private static func word(_ mode: WorkMode) -> String {
-        switch mode {
-        case .manual: "default"
-        case .auto: "auto"
         }
     }
 }

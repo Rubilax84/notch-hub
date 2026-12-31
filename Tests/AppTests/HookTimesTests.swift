@@ -61,6 +61,13 @@ struct HookTimesTests {
         #expect(hooks.map(\.timeout) == [10, 10])
     }
 
+    /// At each word of the user and at the end of each turn. What they print the first of them would be told to Claude: they print nothing.
+    @Test(arguments: ["UserPromptSubmit", "Stop"]) func bothPluginsOfClaudeTellHowASessionWorksInTheSameWay(event: String) throws {
+        let hooks = try Self.ofClaude.map { try hook($0, for: event) }
+        #expect(hooks[0].args == ["--mode"] && hooks[0].command.hasSuffix("/helper/notch-hook") && hooks[1].command.hasSuffix(" hook --mode"))
+        #expect(hooks.map(\.timeout) == [10, 10])
+    }
+
     /// The Claude app and its tools are on this Mac. A hook without its tool would run after everything Claude does.
     @Test func onlyTheAppsOwnToolTellsOfAQuestion() throws {
         let group = try group(Self.ofClaude[0], for: "PostToolUse")

@@ -181,12 +181,25 @@ extension RequestCardTests {
             let reply = FakeReply(), (shell, panel) = try await show(.plan(Plan(text: "a", file: "/p.md", before: .manual)), reply)
             defer { stage.end(shell) }
             #expect(await eventually { stage.button("Approve in Auto", in: panel) != nil && stage.button("Approve in Manual", in: panel) != nil && stage.button("Approve Plan", in: panel) == nil })
-            desk.store.modeAfterPlan = .auto
+            desk.store.afterPlan = .always(.auto)
             #expect(await eventually { stage.isOn("Approve Plan", in: panel) == true && stage.button("Approve in Manual", in: panel) == nil })
             #expect(AccessibleTree(panel).words.contains("After you approve, Claude goes on by itself."))
             desk.pass()
             try await stage.click("Approve Plan", in: panel)
             #expect(await eventually { reply.sent == [.approvePlan(.auto)] })
+        }
+
+        /// The mode from before is on the button itself, for it is not the same on each card.
+        @Test func theModeFromBeforeIsNamedOnTheOnlyButton() async throws {
+            let reply = FakeReply(), (shell, panel) = try await show(.plan(Plan(text: "a", file: "/p.md", before: .acceptEdits)), reply)
+            defer { stage.end(shell) }
+            #expect(await eventually { stage.button("Approve in Auto", in: panel) != nil && stage.button("Approve in Accept Edits", in: panel) == nil })
+            desk.store.afterPlan = .asBefore
+            #expect(await eventually { stage.isOn("Approve in Accept Edits", in: panel) == true && stage.button("Approve in Manual", in: panel) == nil && stage.button("Approve in Auto", in: panel) == nil })
+            #expect(AccessibleTree(panel).words.contains("After you approve, Claude edits files by itself and asks before most else, as before the plan."))
+            desk.pass()
+            try await stage.click("Approve in Accept Edits", in: panel)
+            #expect(await eventually { reply.sent == [.approvePlan(.acceptEdits)] })
         }
 
         /// The most text that can be shown, as a plan and as options.

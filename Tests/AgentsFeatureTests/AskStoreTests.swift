@@ -177,8 +177,8 @@ struct AskStoreTests {
     /// Another button stands under the pointer then.
     @Test func aModeChosenInTheSettingsShutsTheGateForAMoment() async {
         let reply = FakeReply(), id = await front(plan, reply)
-        store.modeAfterPlan = nil
-        store.modeAfterPlan = .auto
+        store.afterPlan = .asked
+        store.afterPlan = .always(.auto)
         store.pressed(on: id)
         store.click(.approvePlan(.auto), on: id)
         store.pressEnded()
@@ -190,10 +190,22 @@ struct AskStoreTests {
     }
 
     @Test func aPlanSaysHowItGoesOn() {
-        func words(_ before: WorkMode?, _ always: WorkMode? = nil) -> String { Plan(text: "p", file: "f", before: before).outlook(for: "Claude", always: always) }
+        func words(_ before: WorkMode?, _ rule: PlanRule = .asked) -> String { Plan(text: "p", file: "f", before: before).outlook(for: "Claude", by: rule) }
         #expect(words(nil) == "In Manual Claude asks before each edit, in Auto it goes on by itself.")
         #expect(words(.auto) == "Before the plan it worked in Auto. " + words(nil) && words(.manual).hasPrefix("Before the plan it worked in Manual. "))
-        #expect(words(.auto, .manual) == "After you approve, Claude asks before each edit." && words(.manual, .auto) == "After you approve, Claude goes on by itself.")
+        #expect(words(.acceptEdits) == "Before the plan it worked in Accept Edits. " + words(nil))
+        #expect(words(.auto, .always(.manual)) == "After you approve, Claude asks before each edit." && words(.manual, .always(.auto)) == "After you approve, Claude goes on by itself.")
+        #expect(words(.auto, .asBefore) == "After you approve, Claude goes on by itself, as before the plan.")
+        #expect(words(.acceptEdits, .asBefore) == "After you approve, Claude edits files by itself and asks before most else, as before the plan.")
+        #expect(words(nil, .asBefore) == words(nil), "then the user chooses")
+    }
+
+    @Test func eachRuleHasItsButtons() {
+        func choices(_ rule: PlanRule, _ before: WorkMode?) -> [WorkMode] { rule.choices(for: Plan(text: "p", file: "f", before: before)) }
+        for before in [nil, .manual, .auto, .acceptEdits] as [WorkMode?] {
+            #expect(choices(.asked, before) == [.manual, .auto] && choices(.always(.auto), before) == [])
+            #expect(choices(.asBefore, before) == before.map { [$0] } ?? [.manual, .auto])
+        }
     }
 
     @Test func planningCanGoOnAtAGlance() async {

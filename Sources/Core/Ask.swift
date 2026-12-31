@@ -62,4 +62,9 @@ public enum WorkMode: CaseIterable, Sendable {
     case manual
     /// It goes on by itself, and asks where its own check stops it.
     case auto
+    /// It edits files by itself, and asks before most else.
+    case acceptEdits
+
+    /// Between these the user chooses. The other is only gone back to.
+    public static let offered: [WorkMode] = [.manual, .auto]
 }

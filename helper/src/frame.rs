@@ -29,8 +29,8 @@ pub enum Kind {
     Sessions = b'S',
     /// Those of an agent that has them in files its processes hold open. Only for a hub that speaks version 2.
     HeldSessions = b'X',
-    /// A turn of Claude has ended by an error. It is about no request, and nobody waits. Only for a hub that speaks version 3.
-    Stopped = b'E',
+    /// A hook of Claude tells that a turn has ended by an error, or how a session works. It is about no request, and nobody waits. Only for a hub that speaks version 3.
+    Notice = b'E',
     /// Another helper has taken the place of this one.
     TakenOver = b'T',
     Alive = b'P',
@@ -41,7 +41,7 @@ pub enum Kind {
 impl Kind {
     fn of(byte: u8) -> Option<Kind> {
         use Kind::*;
-        [Hello, Request, Left, Delivered, NotOpen, Sessions, HeldSessions, Stopped, TakenOver, Alive, Answer, LetGo]
+        [Hello, Request, Left, Delivered, NotOpen, Sessions, HeldSessions, Notice, TakenOver, Alive, Answer, LetGo]
             .into_iter()
             .find(|kind| *kind as u8 == byte)
     }

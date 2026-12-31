@@ -86,10 +86,10 @@ struct PreferencesTests {
         #expect(Preferences(shelf.defaults).keepAwake == choice)
     }
 
-    @Test(arguments: [(AfterPlan.asked, nil), (.manual, .manual), (.auto, .auto)] as [(AfterPlan, WorkMode?)])
-    func howAPlanGoesOnHoldsAfterANewStart(choice: AfterPlan, mode: WorkMode?) {
+    @Test(arguments: [(AfterPlan.asked, .asked), (.before, .asBefore), (.manual, .always(.manual)), (.auto, .always(.auto))] as [(AfterPlan, PlanRule)])
+    func howAPlanGoesOnHoldsAfterANewStart(choice: AfterPlan, rule: PlanRule) {
         Preferences(shelf.defaults).afterPlan = choice
-        #expect(Preferences(shelf.defaults).afterPlan == choice && choice.mode == mode)
+        #expect(Preferences(shelf.defaults).afterPlan == choice && choice.rule == rule)
     }
 
     @Test func remembersWhatWasChosen() {

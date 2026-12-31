@@ -177,6 +177,20 @@ cat > "$plugin/hooks/hooks.json" <<'P'
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": ["--mode"], "timeout": 10 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": ["--mode"], "timeout": 10 }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "mcp__ccd_turn__wrap_up",

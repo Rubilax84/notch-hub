@@ -14,6 +14,8 @@ final class RequestEngine {
     let stops = TurnStops()
     /// What sessions of the Claude app have asked at the end of a turn. Only shown.
     let questions = TurnQuestions()
+    /// How sessions of Claude work, here and on servers, for the card of a plan.
+    let modes = ClaudeModes()
     private var server: SocketServer?
     private var following: Task<Void, Never>?
     private var absences: [Task<Void, Never>] = []
@@ -29,9 +31,11 @@ final class RequestEngine {
     func start(in folder: SocketFolder = .standard) throws {
         let server = try SocketServer(in: folder)
         self.server = server
-        following = Task { [broker, stops, questions] in
-            await broker.follow(HookRequestSource(connections: server.events, dialects: [ClaudeDialect(), CodexDialect()]) { word in
-                if let step = NextStep(claude: word) { questions.tell(step) } else { TurnStop(claude: word).map(stops.tell) }
+        following = Task { [broker, stops, questions, modes] in
+            await broker.follow(HookRequestSource(connections: server.events, dialects: [ClaudeDialect(modes: modes), CodexDialect()]) { word in
+                NextStep(claude: word).map(questions.tell)
+                ModeSeen(claude: word).map(modes.tell)
+                TurnStop(claude: word).map(stops.tell)
             })
         }
         let workspace = NSWorkspace.shared.notificationCenter

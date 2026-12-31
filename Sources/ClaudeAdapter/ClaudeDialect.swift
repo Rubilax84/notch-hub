@@ -10,17 +10,19 @@ public struct ClaudeDialect: HookDialect {
     private let source: AgentSource
     private let home: URL
     private let links: Links
+    private let modes: ClaudeModes
 
-    /// `home` is the home folder on the computer of `source`, and `links` are those there.
-    public init(source: AgentSource = .claude, home: URL = FileManager.default.homeDirectoryForCurrentUser, links: Links = .ofThisMac()) {
+    /// `home` is the home folder on the computer of `source`, `links` are those there, and `modes` what its hooks have told of the sessions.
+    public init(source: AgentSource = .claude, home: URL = FileManager.default.homeDirectoryForCurrentUser, links: Links = .ofThisMac(), modes: ClaudeModes = ClaudeModes()) {
         self.source = source
         self.home = home
         self.links = links
+        self.modes = modes
     }
 
     public func read(_ envelope: Envelope) -> HookRequest {
         ClaudeHookInput(
-            envelope.body, client: envelope.labels["CLAUDE_CODE_ENTRYPOINT"], configFolder: envelope.labels["CLAUDE_CONFIG_DIR"], source: source, home: home, links: links.told(by: envelope.labels)
+            envelope.body, client: envelope.labels["CLAUDE_CODE_ENTRYPOINT"], configFolder: envelope.labels["CLAUDE_CONFIG_DIR"], source: source, home: home, links: links.told(by: envelope.labels), modes: modes
         ).read
     }
 }

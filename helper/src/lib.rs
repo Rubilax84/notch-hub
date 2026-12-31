@@ -10,6 +10,8 @@ pub mod hook;
 mod ids;
 mod json;
 mod links;
+pub mod mode;
+pub mod notice;
 mod outlet;
 pub mod pace;
 pub mod process;

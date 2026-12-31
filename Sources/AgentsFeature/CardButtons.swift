@@ -41,7 +41,7 @@ struct PlanButtons: View {
     let store: RequestStore
 
     var body: some View {
-        if let mode = store.modeAfterPlan {
+        if case .always(let mode) = store.afterPlan {
             AnswerRow(face: face, store: store) {
                 keepPlanning
                 approve("Approve Plan", mode) // how it goes on stands above: there is no room for it here
@@ -50,7 +50,7 @@ struct PlanButtons: View {
             // All in one row there is no room for.
             VStack(alignment: .trailing, spacing: 10) {
                 AnswerRow(face: face, store: store) { keepPlanning }
-                HStack(spacing: 8) { ForEach(WorkMode.allCases, id: \.self) { approve("Approve in \($0.name)", $0, isProminent: $0 == plan.before) } }.disabled(!face.isAnswerable)
+                HStack(spacing: 8) { ForEach(store.afterPlan.choices(for: plan), id: \.self) { approve("Approve in \($0.name)", $0, isProminent: $0 == plan.before) } }.disabled(!face.isAnswerable)
             }
         }
     }

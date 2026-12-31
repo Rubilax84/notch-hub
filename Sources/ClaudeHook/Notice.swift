@@ -10,6 +10,7 @@ struct Notice {
     private static let kinds: [String: @Sendable (Data) -> Data?] = [
         "--stopped": { StopWord($0)?.message },
         "--asked": { NextStepWord($0)?.message },
+        "--mode": { ModeWord($0)?.message },
     ]
 
     private let read: @Sendable (Data) -> Data?

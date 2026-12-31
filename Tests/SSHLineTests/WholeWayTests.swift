@@ -216,22 +216,27 @@ struct WholeWayTests {
     }
 
     /// The real hook and helper, with all that Claude says in it. An earlier hub would hang up on it, so it is not told: `helper/tests/answers.rs`.
-    @Test func aTurnThatWasStoppedIsToldOfWithoutWhatWasSaid() async throws {
+    @Test(arguments: [
+        ("--stopped", #""hook_event_name":"StopFailure","error":"rate_limit","error_details":"secret""#, #"{"session_id":"s","error":"rate_limit"}"#),
+        ("--mode", #""hook_event_name":"UserPromptSubmit","permission_mode":"auto","prompt":"secret""#, #"{"worked_in":"s","mode":"auto"}"#),
+    ])
+    func whatAHookOnlyTellsComesWithoutWhatWasSaid(word: String, says: String, left: String) async throws {
         let states = Mutex<[RemoteState]>([]), told = Mutex<[Data]>([]), server = try server { state in states.withLock { $0.append(state) } }
-        let running = Task { await server.run { link in for await word in link.stops { told.withLock { $0.append(word) } } } }
+        let running = Task { await server.run { link in for await word in link.notices { told.withLock { $0.append(word) } } } }
         #expect(await waits { states.withLock { $0.last } == .connected })
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = folder.file(".notch-hub/notch-remote")
-        process.arguments = ["hook", "--stopped"]
+        process.arguments = ["hook", word]
         process.environment = ["HOME": folder.url.path]
         (process.standardInput, process.standardOutput) = (input, output)
         try process.run()
-        try input.fileHandleForWriting.write(contentsOf: Data(#"{"hook_event_name":"StopFailure","session_id":"s","error":"rate_limit","error_details":"secret","last_assistant_message":"secret"}"#.utf8))
+        try input.fileHandleForWriting.write(contentsOf: Data(#"{"session_id":"s",\#(says),"last_assistant_message":"secret"}"#.utf8))
         try input.fileHandleForWriting.close()
         #expect(await printed((process, output)) == "")
         #expect(await waits { !told.withLock { $0.isEmpty } })
-        #expect(told.withLock { $0.map { String(decoding: $0, as: UTF8.self) } } == [#"{"session_id":"s","error":"rate_limit"}"#])
-        #expect(told.withLock { $0.first }.flatMap { TurnStop(claude: $0, of: source) }?.cause == .tooManyRequests)
+        #expect(told.withLock { $0.map { String(decoding: $0, as: UTF8.self) } } == [left])
+        let message = try #require(told.withLock { $0.first })
+        #expect(TurnStop(claude: message, of: source)?.cause == (word == "--stopped" ? .tooManyRequests : nil) && ModeSeen(claude: message, of: source)?.mode == (word == "--mode" ? .auto : nil))
         running.cancel()
         await running.value
     }

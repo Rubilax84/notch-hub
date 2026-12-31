@@ -25,7 +25,7 @@ struct NextStepWord: Equatable {
     /// `nil` for whatever is no such question of a session itself.
     init?(_ input: Data) {
         guard let told = try? JSONDecoder().decode(Told.self, from: input), told.hook_event_name == "PostToolUse", told.tool_name == Self.tool, told.agent_id == nil,
-              told.session_id.wholeMatch(of: /[A-Za-z0-9_-]{1,100}/) != nil, let ask = told.tool_input.ask, !ask.isEmpty else { return nil }
+              told.session_id.isSessionID, let ask = told.tool_input.ask, !ask.isEmpty else { return nil }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         guard let message = try? encoder.encode(Left(asked_in: told.session_id, question: String(ask.prefix(Self.longest)))) else { return nil }

@@ -104,6 +104,26 @@ struct RequestEngineTests {
         #expect(await cards { _ in true }.isEmpty)
     }
 
+    /// The hook tells how the session works, and the card of its plan has it. Told with the gate shut too: the plan may come later.
+    @Test func howASessionWorksIsOnTheCardOfItsPlan() async throws {
+        try engine.start(in: SocketFolder(scratch.url))
+        defer { engine.stop() }
+        let told = try HelperRun(of: "notch-hook-claude", ["--mode"], in: scratch, requirement: ownRequirement())
+        told.send(Data(#"{"hook_event_name":"UserPromptSubmit","session_id":"s","permission_mode":"acceptEdits","prompt":"x"}"#.utf8))
+        let result = await told.result()
+        #expect(result.printed.isEmpty && result.complained.isEmpty && result.status == 0)
+        engine.gate.set(.wanted, true)
+        engine.gate.set(.drawn, true)
+        engine.gate.set(.shown, true)
+        #expect(await eventually { await engine.broker.isAccepting })
+        let hook = try HelperRun(of: "notch-hook-claude", ["--patience", "670"], in: scratch, requirement: ownRequirement(), environment: ["CLAUDE_CODE_ENTRYPOINT": "cli"])
+        hook.send(Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/w","tool_name":"ExitPlanMode","tool_input":{"plan":"1. a","planFilePath":"/p.md"}}"#.utf8))
+        let card = try #require(await cards { $0.count == 1 }.first)
+        #expect(card.request.ask == .plan(Plan(text: "1. a", file: "/p.md", before: .acceptEdits)))
+        #expect(await engine.broker.decide(card.id, .approvePlan(.acceptEdits)) == .sent)
+        #expect(await String(decoding: hook.result().printed, as: UTF8.self).contains(#""mode":"acceptEdits""#))
+    }
+
     @Test func whatIsAskedAtTheEndOfATurnIsToldOf() async throws {
         try engine.start(in: SocketFolder(scratch.url))
         defer { engine.stop() }

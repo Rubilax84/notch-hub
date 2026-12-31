@@ -12,7 +12,7 @@ struct ClaudeHookInput {
 
     init(
         _ json: Data, client: String?, configFolder: String?, source: AgentSource = .claude, home: URL = FileManager.default.homeDirectoryForCurrentUser,
-        links: Links = .ofThisMac()
+        links: Links = .ofThisMac(), modes: ClaudeModes = ClaudeModes()
     ) {
         let fields = JSONValue(parsing: json)?.object ?? [:]
         let tool = fields["tool_name"]?.string
@@ -21,7 +21,11 @@ struct ClaudeHookInput {
         let isRequest = fields["hook_event_name"]?.string == "PermissionRequest"
 
         let input = isRequest && session != nil && folder != nil ? fields["tool_input"]?.object : nil
-        let asked = ClaudeAsked(isRequest ? tool : nil, input, of: fields, client: client, links: links)
+        let asked = ClaudeAsked(isRequest ? tool : nil, input, of: fields, client: client, links: links) {
+            // What was told last counts, also where that mode is not offered here.
+            if let session, let told = modes.last(of: SessionID(source: source, value: session)) { return told.mode }
+            return links.isOfThisMac ? ModeBeforePlan(record: fields["transcript_path"]?.string).mode : nil
+        }
         read = HookRequest(PermissionRequest(
             source: source,
             sessionID: session,

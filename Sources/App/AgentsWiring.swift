@@ -50,6 +50,6 @@ private extension AgentsStore {
 
 private extension RequestStore {
     func follow(_ preferences: Preferences) async {
-        for await choice in Observations({ preferences.afterPlan }) { modeAfterPlan = choice.mode }
+        for await choice in Observations({ preferences.afterPlan }) { afterPlan = choice.rule }
     }
 }

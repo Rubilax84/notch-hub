@@ -15,7 +15,7 @@ struct StopWord: Equatable {
     /// `nil` for whatever is no such end of a session's own turn.
     init?(_ input: Data) {
         guard let told = try? JSONDecoder().decode(Told.self, from: input), told.hook_event_name == "StopFailure", told.agent_id == nil,
-              told.session_id.wholeMatch(of: /[A-Za-z0-9_-]{1,100}/) != nil else { return nil }
+              told.session_id.isSessionID else { return nil }
         // A text in the place of the word is not passed on.
         let error = told.error.flatMap { $0.wholeMatch(of: /[a-z0-9_]{1,40}/) == nil ? nil : $0 }
         message = Data((#"{"session_id":"\#(told.session_id)""# + (error.map { #","error":"\#($0)""# } ?? "") + "}").utf8)

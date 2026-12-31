@@ -158,8 +158,8 @@ impl Bridge {
                 None => true, // answered or let go: it was we who hung up
             },
             // An earlier hub hangs up on a message it does not know.
-            Event::Hook(News::Stopped(_)) if self.version < Version::Third => true,
-            Event::Hook(News::Stopped(word)) => Frame::new(Kind::Stopped, NOBODY, word).is_some_and(|frame| self.outlet.say(frame)),
+            Event::Hook(News::Notice(_)) if self.version < Version::Third => true,
+            Event::Hook(News::Notice(word)) => Frame::new(Kind::Notice, NOBODY, word).is_some_and(|frame| self.outlet.say(frame)),
             Event::Hub(Frame { kind: Kind::Alive, .. }) => true,
             Event::Hub(Frame { kind: Kind::LetGo, id, .. }) => {
                 self.open.remove(&id).iter().for_each(asker::hang_up);

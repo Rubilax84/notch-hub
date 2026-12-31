@@ -21,6 +21,28 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -x \"$HOME/.notch-hub/notch-remote\" || exit 0; exec \"$HOME/.notch-hub/notch-remote\" hook --mode",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -x \"$HOME/.notch-hub/notch-remote\" || exit 0; exec \"$HOME/.notch-hub/notch-remote\" hook --mode",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

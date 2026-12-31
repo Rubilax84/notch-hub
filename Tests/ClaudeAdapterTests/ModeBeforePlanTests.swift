@@ -29,7 +29,8 @@ struct ModeBeforePlanTests {
     }
 
     @Test func whatIsNotOfferedOrNotThereIsUnknown() throws {
-        for mode in ["acceptEdits", "bypassPermissions", "dontAsk", "moonPhase"] { #expect(try read([said("auto"), said(mode), said("plan")]) == nil, "\(mode)") }
+        #expect(try read([said("auto"), said("acceptEdits"), said("plan")]) == .acceptEdits)
+        for mode in ["bypassPermissions", "dontAsk", "moonPhase"] { #expect(try read([said("auto"), said(mode), said("plan")]) == nil, "\(mode)") }
         #expect(try read([turn("plan"), said("plan")]) == nil && read([]) == nil)
         #expect(ModeBeforePlan(record: nil).mode == nil && ModeBeforePlan(record: folder.file("none.jsonl").path).mode == nil && ModeBeforePlan(record: "s.jsonl").mode == nil)
         #expect(try read([said("auto")], name: "s.txt") == nil)

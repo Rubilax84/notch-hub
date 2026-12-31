@@ -15,7 +15,8 @@ struct ClaudeAsked {
     var wording: any AnswerWording = YesOrNo()
 
     /// `fields` are all that the hook was told, `input` what of them the tool is given: `nil` when they are not understood.
-    init(_ tool: String?, _ input: [String: JSONValue]?, of fields: [String: JSONValue], client: String?, links: Links) {
+    /// `modeBefore` is how the session worked before it planned.
+    init(_ tool: String?, _ input: [String: JSONValue]?, of fields: [String: JSONValue], client: String?, links: Links, modeBefore: () -> WorkMode?) {
         let isQuestion = tool.map(Self.questions.contains) == true
         // Neither a helper nor a server has been seen to ask one.
         if isQuestion, let tool, let input, client == Self.provenForQuestions, fields["agent_id"] == nil, fields["mcp_server"] == nil {
@@ -23,7 +24,7 @@ struct ClaudeAsked {
                 (ask, obstacle, wording) = (.questions(asked.questions), nil, asked)
                 return
             }
-            if tool == "ExitPlanMode", let asked = ClaudePlan(input, before: { links.isOfThisMac ? ModeBeforePlan(record: fields["transcript_path"]?.string).mode : nil }) {
+            if tool == "ExitPlanMode", let asked = ClaudePlan(input, before: modeBefore) {
                 (ask, obstacle, wording) = (.plan(asked.plan), nil, asked)
                 return
             }

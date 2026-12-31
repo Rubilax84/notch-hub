@@ -26,8 +26,8 @@ public final class RequestStore {
     /// What the user has read of the front card and marked on it. `nil` without one.
     private(set) var progress: CardProgress?
     var isRead: Bool { progress?.isRead == true }
-    /// How agents are to go on after every plan. `nil` where the user says it each time. Other buttons stand under the pointer then.
-    public var modeAfterPlan: WorkMode? { didSet { if modeAfterPlan != oldValue { gate.changed(at: now()) } } }
+    /// How agents are to go on after every plan. With another rule other buttons stand under the pointer.
+    public var afterPlan = PlanRule.asked { didSet { if afterPlan != oldValue { gate.changed(at: now()) } } }
 
     @ObservationIgnored private var queue = CardQueue()
     @ObservationIgnored private var gate = ClickGate<RequestID>()

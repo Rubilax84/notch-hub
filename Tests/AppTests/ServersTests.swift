@@ -1,5 +1,6 @@
 @testable import AgentsFeature
 import AppKit
+@testable import ClaudeAdapter
 import Core
 import Foundation
 @testable import NotchHub
@@ -461,13 +462,23 @@ struct ServedServerTests {
     @Test func oneThatWasStoppedThereIsShownSo() async throws {
         let listening = Task { [engine, sessions] in await sessions.follow(engine.stops.stream()) }
         let idle = #"{"pid":7,"sessionId":"s","cwd":"/home/dev/shop","status":"idle","statusUpdatedAt":1,"procStart":"5000"}"#
-        let running = start(try ssh([frames[0], list(idle), RemoteFrame(kind: .stopped, payload: Data(#"{"session_id":"s","error":"billing_error"}"#.utf8))]))
+        let running = start(try ssh([frames[0], list(idle), RemoteFrame(kind: .notice, payload: Data(#"{"session_id":"s","error":"billing_error"}"#.utf8))]))
         #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.stopped] })
         #expect(sessions.rows.first?.reason == "Billing" && sessions.rows.first?.session.id.source == there)
         for task in [running, listening] {
             task.cancel()
             await task.value
         }
+    }
+
+    /// How it works is known for as long as it is heard of.
+    @Test func howASessionWorksThereIsKnownWhileItIsConnected() async throws {
+        let id = SessionID(source: there, value: "s")
+        let running = start(try ssh([frames[0], RemoteFrame(kind: .notice, payload: Data(#"{"worked_in":"s","mode":"auto"}"#.utf8))]))
+        #expect(await eventually(tries: 20_000) { engine.modes.last(of: id)?.mode == .auto })
+        running.cancel()
+        await running.value
+        #expect(engine.modes.last(of: id) == nil)
     }
 
     /// Whoever has turned answering off is not asked for a server either.

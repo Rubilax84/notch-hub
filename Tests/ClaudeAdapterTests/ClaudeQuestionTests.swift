@@ -207,7 +207,7 @@ struct ClaudePlanTests {
     }
 
     /// Word for word. The mode is always named, and is the one on the button: without one Claude goes back to that from before planning.
-    @Test(arguments: [(WorkMode.manual, "default"), (.auto, "auto")]) func approvesItAsItCameInTheModeThatWasChosen(mode: WorkMode, word: String) throws {
+    @Test(arguments: [(WorkMode.manual, "default"), (.auto, "auto"), (.acceptEdits, "acceptEdits")]) func approvesItAsItCameInTheModeThatWasChosen(mode: WorkMode, word: String) throws {
         let request = read("ExitPlanMode", ##"{"plan":"# Plan\n1. a\u200bb","planFilePath":"/p.md"}"##)
         #expect(request.wording.bytes(for: .approvePlan(mode)).map { String(decoding: $0, as: UTF8.self) }
             == ##"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow","updatedInput":{"plan":"# Plan\n1. a\##u{200B}b","planFilePath":"/p.md"},"updatedPermissions":[{"type":"setMode","mode":"\##(word)","destination":"session"}]}}}"##)

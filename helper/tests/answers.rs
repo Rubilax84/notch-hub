@@ -334,7 +334,11 @@ fn it_tells_its_number() {
 }
 
 fn tell_stop(server: &Server, text: &[u8]) -> std::process::Child {
-    let mut hook = server.helper(&["hook", "--stopped"]).env("CLAUDE_CODE_ENTRYPOINT", "cli").spawn().unwrap();
+    tell(server, "--stopped", text)
+}
+
+fn tell(server: &Server, word: &str, text: &[u8]) -> std::process::Child {
+    let mut hook = server.helper(&["hook", word]).env("CLAUDE_CODE_ENTRYPOINT", "cli").spawn().unwrap();
     hook.stdin.take().unwrap().write_all(text).unwrap();
     hook
 }
@@ -347,12 +351,22 @@ fn a_turn_that_was_stopped_is_told_and_nobody_waits() {
     let server = Server::new();
     let mut bridge = Bridge::of(&server, server.helper(&["bridge", "3"]));
     assert_eq!(printed(tell_stop(&server, STOP)), "");
-    assert_eq!(bridge.hub.expect(Kind::Stopped), (NOBODY, br#"{"session_id":"s","error":"rate_limit"}"#.to_vec()));
+    assert_eq!(bridge.hub.expect(Kind::Notice), (NOBODY, br#"{"session_id":"s","error":"rate_limit"}"#.to_vec()));
     assert_eq!(printed(tell_stop(&server, br#"{"session_id":"s","hook_event_name":"StopFailure","agent_id":"a"}"#)), "");
     let hook = server.hook(b"x"); // what comes next is that one: of the other nothing was told, nor that anybody has left
     let (id, _) = bridge.hub.expect(Kind::Request);
     bridge.hub.say(Kind::Answer, id, b"yes");
     assert_eq!(printed(hook), "yes");
+}
+
+/// A hub from version 3 on takes it in, and one that does not know what it says leaves it at that.
+#[test]
+fn how_a_session_works_is_told_and_nobody_waits() {
+    let server = Server::new();
+    let bridge = Bridge::of(&server, server.helper(&["bridge", "3"]));
+    let said = br#"{"session_id":"s","hook_event_name":"Stop","permission_mode":"auto","last_assistant_message":"secret"}"#;
+    assert_eq!(printed(tell(&server, "--mode", said)), "");
+    assert_eq!(bridge.hub.expect(Kind::Notice), (NOBODY, br#"{"worked_in":"s","mode":"auto"}"#.to_vec()));
 }
 
 /// Any process of the user can say something at the socket, and the hub hangs up on what no helper says.
@@ -362,10 +376,10 @@ fn a_word_that_is_too_long_is_not_passed_on() {
     let bridge = Bridge::of(&server, server.helper(&["bridge", "3"]));
     for size in [1025, 1024] {
         let mut stream = std::os::unix::net::UnixStream::connect(server.socket()).unwrap();
-        Frame::new(Kind::Stopped, NOBODY, vec![b'a'; size]).unwrap().write(&mut stream).unwrap();
+        Frame::new(Kind::Notice, NOBODY, vec![b'a'; size]).unwrap().write(&mut stream).unwrap();
         let _ = std::io::Read::read(&mut stream, &mut [0]);
     }
-    assert_eq!(bridge.hub.expect(Kind::Stopped).1.len(), 1024);
+    assert_eq!(bridge.hub.expect(Kind::Notice).1.len(), 1024);
 }
 
 /// It would hang up on a message that it does not know.
