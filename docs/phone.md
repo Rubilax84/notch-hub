@@ -1,18 +1,73 @@
-# Notices on the phone
+# Notifications in Telegram
 
-**Status: only the relay is built, and it runs nowhere yet.** The Mac's side (the tab "Phone" in the settings, when a notice is due, the sending itself) is not there, so the app has nothing of this. What is said here of the Mac is what the relay expects of it.
+**Status: both sides are built, and the relay is deployed nowhere yet.** So `phone` in `scripts/updates.conf` is empty, and an app built without an address has no tab "Notifications" and runs nothing of this.
 
 ## What it does
 
-One Telegram bot for all users of Notch Hub. A Mac tells a relay of ours that an agent waits or has stopped; the relay writes one of its own sentences to the chat that was linked with this Mac. One way only: nothing in the chat can answer a request, and the relay has no way to reach a Mac.
+An agent that waits for the user, or has stopped, is told on the phone while the user is away from the Mac. There is one Telegram bot for all users of Notch Hub. A Mac tells a relay of ours that an agent waits or has stopped; the relay writes one of its own sentences to the chat that was linked with this Mac. One way only: nothing in the chat can answer a request, and the relay has no way to reach a Mac.
 
 - **Connect.** The Mac asks for a link and shows it; it opens the bot with a code in it. Whoever presses Start there has connected the chat: "Connected to Notch Hub on a Mac. Not yours? Send /stop." A code works once and for 15 minutes. A chat can have 5 Macs; a sixth is refused, as a code that was used or is too old: "This link was used already or is too old, or this chat has five Macs."
-- **Notices.** "Claude wants to run a command, in shop." "Codex has stopped. It has reached a limit." Never the command, the question or a file.
+- **Notifications.** "Claude wants to run a command, in shop." "Codex has a question." Never the command, the question or a file.
 - **The name of a project** is sent only if the user wants it, and only if it is one to three plain words: the rule of the voice ([voice.md](voice.md)), and at most 4 digits altogether, for a phone may make a number of more. Otherwise the sentence goes without it.
 - **/stop** in the chat deletes all its links. Anything else that is written there gets a short help. Groups, edited messages and everything without a text get no answer.
 - **Limits:** 10 s between two messages of a Mac, 60 a day, and the 60th says that it is the last. For all users together 20,000 messages and 500 new links a day, in UTC.
 
-## How it is built
+### In the settings
+
+The tab "Notifications":
+
+| | |
+| --- | --- |
+| Connect Telegram | Asks the relay for a link |
+| Press Start in Telegram | "Open Telegram" opens the link on this Mac; the QR code of the same link is for a phone. "Cancel" gives the link up |
+| Notifications in Telegram | Connected to whom, and the main switch. It is on once connected. Switched off, the chat stays connected |
+| The line below it | When Telegram last took one, or what went wrong with the last. Never "delivered": nobody tells us that |
+| Send Test Notification | Also while it is switched off |
+| When an Agent Needs You, When an Agent Has Stopped | On |
+| Send Names of Projects | Off |
+| Disconnect | The hub forgets the chat at once, also offline |
+
+If the chat was ended in Telegram, by `/stop` or by blocking the bot, the hub learns it with the next notification. It is then not connected and says why.
+
+### When it is sent
+
+Away is: the screen is locked, or there was no key, click or movement for 5 minutes. That is looked at when something is due, in the same moment in which it is sent.
+
+| What | Sent |
+| --- | --- |
+| An agent waits, and the user is away | Once, 30 s after it began or after the screen was locked, whichever is later, if it still waits |
+| An agent waits, and the user is there | Looked at again when the 5 minutes could be full, and 30 s after a lock |
+| The same one goes on waiting | Never again. Once it was seen not to wait, or the list tells of it as new, it is another one |
+| An agent waited already when notifications were turned on | As if it had begun then |
+| Claude has stopped while the user was away | Once, after 30 s, if it is still so and they are still away |
+| Claude has stopped while the user was there | Never |
+| Several are due, or come within 10 s of the last | One message: who waits before who has stopped, and "And 2 more agents." |
+| The relay cannot be reached, refuses it or does not answer in 45 s | Given up. Nobody knows after a timeout whether it went out, so one may be lost and none comes twice |
+| The Mac sleeps | Nothing. The time stands still meanwhile, so whoever opens the lid has the rest of the 30 s to unlock it. Keep Mac Awake ([keep-awake.md](keep-awake.md)) is the answer |
+
+A card of a session and the word of the list that it waits are one thing. What the card said it waits with is kept after the card is gone, for as long as the same session goes on waiting. After a new start of the app what was told before is not told again: what is new is decided by `Novelty`, as for the light and the voice.
+
+## How it is built: the Mac
+
+| Part | Its one job |
+| --- | --- |
+| `PhoneWords` | What may be told: `PhoneFact` (agent, what kind of thing, the project), and which name of a project (`PhoneName`) |
+| `AgentsFeature` (`PhoneFacts.swift`) | Fills the facts in, beside what may be said aloud. No other module does |
+| `NotchShell` (`HubAudience`) | Tells whoever listens what is new and how it stands. The voice and this listen side by side, and neither knows of the other |
+| `Presence` | Whether somebody is at the Mac: the lock and the last input. `MacQuiet` takes what a lock looks like from here |
+| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `Reacher` has the one timer |
+| `PhoneRelay` | The line to the relay (`PhoneLine`), and the file with the secret (`LinkKeeping`) |
+| `App` (`Phone….swift`) | `PhoneConnection` connects and lets go, `PhoneSender` sends and knows what became of it, `PhoneDesk` turns all of it on and off, `PhoneChoices` has the switches, and the tab |
+
+**From a session to the phone.** A module gives its `Happening` or `Attention` a `PhoneFact`. `NotchShell` tells its audience, `PhoneAudience` makes `Notice`s of it, `Watch` keeps them with the moment at which to look. When one is due `Reacher` asks `Presence`, and `PhoneSender` takes the name of the project out, unless it is wanted, and sends. Nothing here knows how requests are answered.
+
+**The secret** comes with the link and stays in memory. It is written down only once the relay says that somebody has taken the link, so a hub that quits before leaves nothing on the Mac. It lies with the first name of that chat in `~/Library/Application Support/NotchHub/phone/link.json` (0600, in a folder of its own with 0700 that is left out of backups), and goes when the user disconnects. A file that makes no sense counts as none.
+
+**While connecting** the relay is asked every 3 s, for 15 minutes at most and only while the tab is open. When the user leaves the tab or the window, or the time is up, it is asked once more: a chat that says "Connected" is then connected here too, and a link that nobody has taken is deleted. "Cancel" deletes it at once.
+
+**The address** of the relay is `NotchPhoneRelay` in the Info.plist, from `phone` in `scripts/updates.conf`, https alone. For a trial `NOTCHHUB_PHONE=https://… scripts/build-app.sh <folder>`. `scripts/release.sh` looks whether the relay answers there before a version is given out ([release.md](release.md)).
+
+## How it is built: the relay
 
 `relay/` is a Cloudflare Worker in TypeScript with a D1 database. It has no dependency and no build step; wrangler bundles it. Node runs the same files for the tests.
 
@@ -50,10 +105,22 @@ An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, 
 
 - **A limit is checked and counted by one statement**, so two at once cannot both pass. The triggers in `schema.sql` count the day for all users inside of that same statement.
 - **Counted before it is sent.** A message that Telegram did not take is counted all the same.
-- **Never sent twice.** Only when Telegram itself says "later" (429), in at most 30 s, it is tried once more, and only if the link is still there: `/stop` may have come meanwhile. The Mac does not repeat anything. Two tries of 7 s and the 30 s stay under the 45 s the Mac is to wait.
+- **Never sent twice.** Only when Telegram itself says "later" (429), in at most 30 s, it is tried once more, and only if the link is still there: `/stop` may have come meanwhile. The Mac does not repeat anything. Two tries of 7 s and the 30 s stay under the 45 s the Mac waits.
 - **The rule for names is in two places**, `SpokenName` and `projectName.ts`. Both are held to `relay/test/names.json`. There `words` is what may be sent and `aloud` what the voice may say of a name that only has too many digits.
 
+- **On the Mac the secret is in no log, error, description, command line or preference.** `PhoneSecret` describes itself as "a secret", and failures carry no text.
+- **Whatever the relay answers that is not in the table above is a failure.** The link it gives is opened on the Mac, so only `https://t.me/<name>?start=<code>` is taken for one.
+- **One timer, one request, in order.** The next is due 10 s after the answer to the last, for the relay counts from when it has counted.
+
 ## Performance
+
+### On the Mac
+
+**While it is off or not connected** nobody listens to the hub for it, no notice of macOS is waited for, no timer runs and nothing is asked. In an app without an address not even its parts are made. The facts are there all the same: an agent and a folder, of which the name of a project is found out only when it is sent.
+
+**While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, and with the user there one in 5 minutes. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to for the last 30 s and for the request; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
+
+### At the relay
 
 Counted by a test ("what each route costs"): statements, each one round trip to D1, and changed rows. The rows of D1's bill are worked out from that by its rule that an entry of an index counts as a row.
 
@@ -76,9 +143,12 @@ No route reads a whole table; the cleaning does, so a day of it costs 48 times a
 
 What is kept: for a link, SHA-256 of its secret and of its unused code, the id of the chat, times and counts; the first name in Telegram until the cleaning after the link is 15 minutes old; two numbers for each day. A link nobody took goes after 15 minutes, one without a message for 90 days goes too. Not kept: what was sent, names of projects, addresses. Nothing is logged: `observability` is off and the code writes no line.
 
+Kept on the Mac: the secret and the first name of the chat in the file above, four switches and the time of the last message in the preferences. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
+
 - No text of a stranger reaches a chat: an event has fixed values, and a name passes only as letters, digits and spaces.
 - The webhook believes only whoever has `WEBHOOK_SECRET`, compared in constant time, and nobody when it is not set.
 - The bot's token is a part of Telegram's address. So errors of that request are never passed on, and redirects are not followed.
+- The Mac follows no redirection, so the secret goes to the one address and nowhere else, and keeps no cookie and no cache. The first name of a chat is a stranger's text: it is cut at 64 signs and shown with everything hidden in it spelled out.
 - Bodies are read up to their limit and no further, whatever `Content-Length` says.
 - `workers_dev` and `preview_urls` are off: the custom domain is the only way in.
 
@@ -93,6 +163,7 @@ What is kept: for a link, SHA-256 of its secret and of its unused code, the id o
 - **Deleted is not gone at once:** D1 can be set back 7 days on the free plan.
 - **A flood can silence the notices until midnight UTC**, and every other Worker in the same Cloudflare account with them. New links alone can be used up by one person with many addresses. It costs no money on the free plan.
 - **If D1 fails during `/stop`** there is no reply and Telegram does not repeat it. Send it again, or block the bot.
+- **A hub that quits while it connects, or has no network when the link is given up,** leaves a link that can still be taken, for 15 minutes. Whoever takes it is told "Connected", and nothing ever comes; `/stop` ends it.
 - **A message may be lost or late.** Telegram promises no delivery; the agents' own windows are what counts.
 
 ## By the owner's hand
@@ -106,14 +177,22 @@ Nobody else can do these, and no agent should see what is typed in them.
 5. `scripts/phone-webhook.sh https://phone.<domain>` in a terminal of one's own. It asks for both without showing them, hands them to curl by its standard input and sets the webhook for messages alone.
 6. In the dashboard, for the domain: "Always Use HTTPS", and one rate limiting rule: path begins with `/phone/`, 30 requests in 10 s for an address, block.
 7. If the token was ever seen: `/token` in BotFather makes a new one, then 4 and 5 again. Links stay.
-8. The page says "There is no account and no tracking": add what is sent when this is turned on. The privacy text names Telegram's cloud (no end-to-end encryption), Cloudflare (the address), what is stored, the 90 and the 7 days.
+8. Put `https://phone.<domain>` into `phone` in `scripts/updates.conf`. From then on apps are built with the tab, and a release is refused while the relay does not answer there.
+9. The page says "There is no account and no tracking": add what is sent when this is turned on. The privacy text names Telegram's cloud (no end-to-end encryption), Cloudflare (the address), what is stored, the 90 and the 7 days.
 
 **If the bot does not answer `/help`:** the secret of the webhook is not the same in 4 and 5, or D1 fails. The relay tells nobody which, so set both anew.
 
 ## Tests
 
-`node --test "relay/test/*.test.ts"` from the root, with Node 26, without a download. D1 is played by `node:sqlite` with the real `schema.sql`, Telegram by a stand-in; `phone-webhook.sh` runs against one on 127.0.0.1. `swift test --filter SpokenWordsTests` holds the voice's rule to the shared names.
+`swift test --filter 'PhoneWordsTests|PresenceTests|ReachingTests|PhoneRelayTests|AppPhoneTests|PhoneFactsTests'` for the Mac, with time in the hand of the test. `PhoneRelayTests` asks a small server on 127.0.0.1, and in `RelayTrialTests` the relay's own code, which Node 24 or newer runs there with a Telegram that is none (`relay/test/support/server.ts`); without Node these are skipped. `NOTCH_PICTURES=<folder> swift test --filter PhoneDeskTests` draws the tab in each state.
+
+`node --test "relay/test/*.test.ts"` from the root, with Node 26, without a download. D1 is played by `node:sqlite` with the real `schema.sql`, Telegram by a stand-in; `phone-webhook.sh` runs against one on 127.0.0.1. `SpokenWordsTests` and `PhoneWordsTests` hold the Mac's rules to the shared names.
 
 ## Known gaps
 
+- **"Stopped" is known of Claude alone.** What Codex asks in the conversation, and its questions about the network alone and about tools of an MCP server, show as waiting for 20 s at most and so are never sent.
+- Of several requests behind one card only that their sessions wait is known.
+- An agent that waited before the hub was started anew, and was not told of then, is not told of after either.
+- Another user's session in front is not taken for being away until 5 minutes have gone without input.
+- **Only a locked Mac shows** that macOS tells of the lock as it is expected here. Without that notice the user is looked for when something is due, and then up to 5 minutes later.
 - **Only a real deployment shows:** that D1 takes the schema with its triggers and counts rows as worked out here, whether the rate limiting binding works on the free plan (its page does not say; without it take `ratelimits` out of `wrangler.jsonc`, and the firewall rule and the 500 a day stand alone), and that a sentence with a name shows nothing to tap in Telegram.

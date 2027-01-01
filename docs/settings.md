@@ -12,23 +12,25 @@
 | Servers | [Other computers](remote-sessions.md) with Claude Code or Codex: add, how it stands with each, a switch, remove. Not there in an app that was built without the helpers |
 | Programs | [Other programs and scripts](clients.md) that have asked to show something, each with a switch |
 | Voice | Whether the hub [says aloud](voice.md) what happens, with the download it needs; how it stands now, in a line; an example; which kinds of things it speaks of, and whether with names; removing it from this Mac. Not there in an app that was built without the voice |
+| Notifications | Whether the hub [writes to the user in Telegram](phone.md) while they are away: connecting a chat by a link or a QR code, to whom it is connected, a test, when it writes, whether with names of projects, disconnecting. Not there in an app that was built without the address of the relay |
 
-Everything is on at first, but for the voice and for idle and background sessions. A session that has finished a turn stays in the list until its result is put away. A request, and a session that waits for the user, are shown whatever is chosen for the capsule and for background sessions, but for "Never": then displays without a notch show nothing at all, and with no notch among them (the lid is closed) agents ask in their own windows.
+Everything is on at first, but for the voice, for notifications and for idle and background sessions. A session that has finished a turn stays in the list until its result is put away. A request, and a session that waits for the user, are shown whatever is chosen for the capsule and for background sessions, but for "Never": then displays without a notch show nothing at all, and with no notch among them (the lid is closed) agents ask in their own windows.
 
 ## How it is built
 
 - `SettingsWindow` shows the panes it is given (`SettingsPane`: title, symbol, content) and does not know what is set there. `App` composes the panes. Another tab is one more pane in `Wiring.swift`.
-- `Preferences` keeps what was chosen in `UserDefaults`. A missing or broken value is the usual one. The choice of [Keep Mac Awake](keep-awake.md), which stands on the page of Mac, is kept here too. Of plugins it keeps those that are off, so a new one is on. The switches of the voice are in a part of its own, `VoiceChoices`: of its topics it keeps only those that were ever switched. Of servers it keeps the name, whether it is on, and whether something of ours may be on it.
+- `Preferences` keeps what was chosen in `UserDefaults`. A missing or broken value is the usual one. The choice of [Keep Mac Awake](keep-awake.md), which stands on the page of Mac, is kept here too. Of plugins it keeps those that are off, so a new one is on. The switches of the voice are in a part of its own, `VoiceChoices`: of its topics it keeps only those that were ever switched. Those of notifications are in `PhoneChoices`; with which chat the hub is connected is in a file of its own and never here. Of servers it keeps the name, whether it is on, and whether something of ours may be on it.
 - `Plugins` makes a module when it is on and drops it when it is off; `ModuleHub.set` takes the new list, leaves the others undisturbed and starts a new module of the same id only after the old one has let go.
 - **No request may hang unseen.** "Answer Requests from the Notch" and the switch of Sessions shut the gate of [architecture.md](architecture.md), Security, before anything leaves the screen.
 - Sessions are left out of the list only where it is drawn: the broker and the cards know them all.
+- Closing the window tells its panes nothing, for they are kept. What is to end then is told by `onClose`, as a link to a chat that nobody has taken yet.
 - One window is made at the first opening and kept: it stays where the user put it. It is as tall as its pane; more than five servers are scrolled.
 - "Settings…" closes the hub before it runs, or the window would stand behind it. "Show Closed Items" leaves it open: what comes back is seen there. A request stays open: it has to be dealt with.
 - **The keyboard goes back.** When the window closes, AppKit would hand the keyboard to the next window of the app, which is the surface around the notch, and a key could press a button there. So the app hides for a moment, which gives the keyboard back to the app that had it. It does so only while it is active itself. The surfaces cannot hide.
 
 ## Performance and security
 
-Nothing is made before the first opening, and nothing runs while the window is closed. The window grants nothing by itself. Adding a server puts something on it, after a sheet has said what.
+Nothing is made before the first opening, and nothing runs while the window is closed. While a chat is being connected the relay is asked every 3 s, until the tab or the window is left. The window grants nothing by itself. Adding a server puts something on it, after a sheet has said what.
 
 ## Known gaps
 

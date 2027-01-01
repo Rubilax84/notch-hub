@@ -17,3 +17,21 @@ public struct HubNews {
     /// The user has the overview open somewhere, and so sees it. A card that has opened by itself is not that.
     public let isSeen: Bool
 }
+
+/// Who hears of the hub. Nobody is held by it: one that is gone has left.
+@MainActor
+struct HubListeners {
+    private struct Place { weak var listener: (any HubAudience)? }
+
+    private var places: [Place] = []
+
+    var all: [any HubAudience] { places.compactMap(\.listener) }
+
+    /// One that is there already is there once.
+    mutating func add(_ listener: any HubAudience) {
+        remove(listener)
+        places.append(Place(listener: listener))
+    }
+
+    mutating func remove(_ listener: any HubAudience) { places.removeAll { $0.listener == nil || $0.listener === listener } }
+}

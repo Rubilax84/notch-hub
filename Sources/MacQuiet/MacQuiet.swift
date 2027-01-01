@@ -1,5 +1,6 @@
 import Announcing
 import AppKit
+import Presence
 
 /// Whether this Mac asks for quiet: what it says of the screen, of sleep, of VoiceOver, of the microphone and of the output.
 ///
@@ -10,7 +11,7 @@ public final class MacQuiet {
     struct Questions: Sendable {
         /// Takes some hundredths of a second, so never on the main thread.
         var sound: @Sendable () -> Set<Quiet.Reason> = { MacSound().reasons }
-        var session: @MainActor @Sendable () -> [String: Any]? = { CGSessionCopyCurrentDictionary() as? [String: Any] }
+        var session: @MainActor @Sendable () -> [String: Any]? = { MacSession.current() }
         var hasVoiceOver: @MainActor @Sendable () -> Bool = { NSWorkspace.shared.isVoiceOverEnabled }
         var now: @MainActor @Sendable () -> ContinuousClock.Instant = { .now }
     }
@@ -38,8 +39,8 @@ public final class MacQuiet {
         observe(centers.workspace, NSWorkspace.willSleepNotification) { $0.sleep = .asleep; onBegin() }
         observe(centers.workspace, NSWorkspace.didWakeNotification) { $0.sleep = .woken($0.questions.now()) }
         observe(centers.workspace, NSWorkspace.sessionDidResignActiveNotification) { _ in onBegin() }
-        // Not in the public documentation. Without it a sentence is said to its end, and the next one is not begun.
-        observe(centers.everywhere, Notification.Name("com.apple.screenIsLocked")) { _ in onBegin() }
+        // Should it ever not come, a sentence is said to its end, and the next one is not begun.
+        observe(centers.everywhere, MacSession.screenIsLocked) { _ in onBegin() }
     }
 
     public func stop() {
@@ -60,9 +61,8 @@ public final class MacQuiet {
 
     private func atOnce() -> Set<Quiet.Reason> {
         var reasons: Set<Quiet.Reason> = []
-        // None for a session that is on no screen at all.
         let session = questions.session()
-        if session?["CGSSessionScreenIsLocked"] as? Bool == true { reasons.insert(.locked) } // not in the public documentation either
+        if MacSession.isLocked(session) { reasons.insert(.locked) }
         if session?[kCGSessionOnConsoleKey as String] as? Bool == false { reasons.insert(.away) }
         switch sleep {
         case .awake: break

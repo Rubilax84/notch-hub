@@ -1,3 +1,4 @@
+import PhoneWords
 import SpokenWords
 import SwiftUI
 
@@ -38,9 +39,11 @@ public struct Happening: Equatable, Sendable {
     public let color: Color
     /// What may be said aloud of it, `nil` where nothing is.
     public var spoken: Spoken?
+    /// What may be told of it on the phone, `nil` where nothing is.
+    public let phone: PhoneFact?
 
-    public init(_ what: String, time: Time? = nil, _ weight: Weight, _ color: Color, spoken: Spoken? = nil) {
-        (self.what, self.time, self.weight, self.color, self.spoken) = (what, time, weight, color, spoken)
+    public init(_ what: String, time: Time? = nil, _ weight: Weight, _ color: Color, spoken: Spoken? = nil, phone: PhoneFact? = nil) {
+        (self.what, self.time, self.weight, self.color, self.spoken, self.phone) = (what, time, weight, color, spoken, phone)
     }
 }
 

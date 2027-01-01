@@ -1,4 +1,5 @@
 import Foundation
+import PhoneWords
 import SpokenWords
 import SwiftUI
 
@@ -146,12 +147,15 @@ public struct Attention: Equatable, Sendable {
     public var announcement: String
     /// What the hub's own voice may say of it, `nil` where it says nothing.
     public var spoken: Spoken?
+    /// What may be told of it on the phone, `nil` where nothing is.
+    public let phone: PhoneFact?
 
-    public init(id: UUID, title: String, detail: String? = nil, announcement: String, spoken: Spoken? = nil) {
+    public init(id: UUID, title: String, detail: String? = nil, announcement: String, spoken: Spoken? = nil, phone: PhoneFact? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
         self.announcement = announcement
         self.spoken = spoken
+        self.phone = phone
     }
 }

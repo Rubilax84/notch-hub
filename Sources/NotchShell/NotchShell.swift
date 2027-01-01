@@ -6,8 +6,7 @@ import SwiftUI
 public final class NotchShell<Content: View> {
     private let commands: [MenuCommand]
     private let listener: ShellListener
-    /// Hears of everything that happens, if somebody wants to. Whoever begins to is told how it stands: nothing of that is new.
-    public weak var audience: (any HubAudience)? { didSet { audience?.hear(HubNews(new: [], signal: signal, isSeen: true)) } }
+    private var listeners = HubListeners()
     /// When the hub shows itself on displays without a notch.
     public var capsule = CapsuleRule.whenBusy { didSet { if capsule != oldValue { arrange() } } }
     /// Whether the hub lights up for what happens.
@@ -66,9 +65,20 @@ public final class NotchShell<Content: View> {
         let news = novelty.take(signal.happenings, isSeen: surfaces.values.contains { $0.model.mode.isOpen })
         lights.shine(for: news, on: surfaces.values)
         lights.glow(on: surfaces.values)
-        audience?.hear(HubNews(new: news.all, signal: signal, isSeen: isLookedAt))
+        audience.forEach { $0.hear(HubNews(new: news.all, signal: signal, isSeen: isLookedAt)) }
         if isNew, let attention = signal.attention { surroundings.announce(attention.announcement) }
     }
+
+    /// All who hear of everything that happens, in the order they have come.
+    public var audience: [any HubAudience] { listeners.all }
+
+    /// From now on it hears of everything, until it leaves or is gone. It is told how it stands: nothing of that is new.
+    public func join(_ listener: any HubAudience) {
+        listeners.add(listener)
+        listener.hear(HubNews(new: [], signal: signal, isSeen: true))
+    }
+
+    public func leave(_ listener: any HubAudience) { listeners.remove(listener) }
 
     /// The user has the overview open on a display. A card that has opened by itself is not that.
     public var isLookedAt: Bool { surfaces.values.contains { $0.model.mode.overview != .closed } }
@@ -83,7 +93,7 @@ public final class NotchShell<Content: View> {
     private func modeChanged(from old: NotchMode, to new: NotchMode) {
         if old.overview == .closed, new.overview != .closed {
             listener.opened()
-            audience?.opened()
+            audience.forEach { $0.opened() }
         }
         if old.overview != .closed, new.overview == .closed { listener.closed() }
         if new.isOpen { lights.end(on: surfaces.values) } else { arrangeAll() }
@@ -122,6 +132,6 @@ public final class NotchShell<Content: View> {
 
     func clicked() {
         let point = surroundings.pointer()
-        if surfaces.values.map({ $0.clicked(at: point) }).contains(true) { audience?.clicked() }
+        if surfaces.values.map({ $0.clicked(at: point) }).contains(true) { audience.forEach { $0.clicked() } }
     }
 }

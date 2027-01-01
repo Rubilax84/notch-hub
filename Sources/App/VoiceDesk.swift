@@ -19,8 +19,7 @@ final class VoiceDesk {
     @ObservationIgnored private let audience: VoiceAudience
     @ObservationIgnored private let keeper: any ModelKeeping
     @ObservationIgnored private let room: VoiceRoom
-    /// Has the hub tell somebody of all that happens, or nobody.
-    @ObservationIgnored private var listen: ((any HubAudience)?) -> Void = { _ in }
+    @ObservationIgnored private weak var hub: (any HubToHear)?
     @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored private var minding: Task<Void, Never>?
 
@@ -37,7 +36,7 @@ final class VoiceDesk {
     /// From now on it speaks of the hub, if it is on.
     func start(_ hub: some HubToHear) {
         room.isLookedAt = { [weak hub] in hub?.isLookedAt == true }
-        listen = { [weak hub] in hub?.audience = $0 }
+        self.hub = hub
         if choices.isOn { follow() }
     }
 
@@ -106,14 +105,14 @@ final class VoiceDesk {
         isSpeaking = speaks
         if speaks {
             room.start { [announcer] in announcer.hush() }
-            listen(audience)
+            hub?.join(audience)
             minding = Task { [announcer, keeper] in
                 await announcer.tryAgain() // with what went wrong before this has nothing to do
                 for await trouble in Observations({ announcer.trouble }) { if case .model = trouble { await keeper.check() } }
             }
             Task { await look() }
         } else {
-            listen(nil)
+            hub?.leave(audience)
             room.stop()
             minding?.cancel()
             silence = nil
@@ -124,8 +123,7 @@ final class VoiceDesk {
 
 /// The hub as the voice needs it.
 @MainActor
-protocol HubToHear: AnyObject {
-    var audience: (any HubAudience)? { get set }
+protocol HubToHear: HubToJoin {
     var isLookedAt: Bool { get }
 }
 

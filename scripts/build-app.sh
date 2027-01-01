@@ -2,6 +2,7 @@
 # Builds NotchHub.app and what it gives to other programs: the plugins for Claude Code and Codex, the helper for envai and those for servers.
 # The last need Rust with four targets (README.md). Without it they are left out, and the app says nothing of servers.
 # The voice needs what scripts/voice-parts.sh lays out. Without that it is left out too.
+# Notifications need the address of the relay, from scripts/updates.conf or for a trial from NOTCHHUB_PHONE. Without one they are left out.
 # For this Mac they lie beside the app, in dist or in the folder given. It is signed with the certificate named by
 # `git config notchhub.identity` (its SHA-1), kept out of the repository; without one the signature is ad hoc.
 # TO_GIVE_AWAY=1, set by dmg.sh, makes the app that others get: all of it inside, so that an update brings all of it; signed with the hub's own
@@ -95,6 +96,8 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>
 P
+phone=${NOTCHHUB_PHONE:-$phone}
+[ -z "$phone" ] || plutil -insert NotchPhoneRelay -string "$phone" "$app/Contents/Info.plist"
 [ -z "$parts" ] || plutil -insert NotchVoiceSource -string "${NOTCHHUB_VOICE:-$voice}" "$app/Contents/Info.plist"
 fact() { codesign --display --verbose=3 "$app" 2>&1 | sed -n "s/^$1=//p"; }
 # The hardened runtime keeps foreign code out of the process, which the check of the signature would not notice.

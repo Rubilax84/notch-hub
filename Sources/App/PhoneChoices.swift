@@ -1,0 +1,41 @@
+import Foundation
+import Observation
+import PhoneWords
+
+/// What the user has chosen for the phone, kept by macOS: switches, and when Telegram last took a message. With whom the hub is connected is not here.
+/// A value that is missing or makes no sense is the usual one.
+@MainActor @Observable
+final class PhoneChoices {
+    private enum Key {
+        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", names = "phoneSendsNames", taken = "phoneTaken"
+        static let all = [isOn, needed, stopped, names, taken]
+    }
+
+    var isOn: Bool { didSet { defaults.set(isOn, forKey: Key.isOn) } }
+    var whenNeeded: Bool { didSet { defaults.set(whenNeeded, forKey: Key.needed) } }
+    var whenStopped: Bool { didSet { defaults.set(whenStopped, forKey: Key.stopped) } }
+    var sendsNames: Bool { didSet { defaults.set(sendsNames, forKey: Key.names) } }
+    /// When Telegram last took a message of this connection.
+    var taken: Date? { didSet { defaults.set(taken, forKey: Key.taken) } }
+    /// Nothing had ever been chosen when the app was started.
+    let isUntouched: Bool
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(_ defaults: UserDefaults) {
+        self.defaults = defaults
+        isUntouched = Key.all.allSatisfy { defaults.object(forKey: $0) == nil }
+        isOn = defaults.object(forKey: Key.isOn) as? Bool ?? false
+        whenNeeded = defaults.object(forKey: Key.needed) as? Bool ?? true
+        whenStopped = defaults.object(forKey: Key.stopped) as? Bool ?? true
+        sendsNames = defaults.object(forKey: Key.names) as? Bool ?? false
+        taken = defaults.object(forKey: Key.taken) as? Date
+    }
+
+    func wants(_ fact: PhoneFact) -> Bool {
+        switch fact.matter {
+        case .waits: whenNeeded
+        case .failed: whenStopped
+        case .test: true
+        }
+    }
+}

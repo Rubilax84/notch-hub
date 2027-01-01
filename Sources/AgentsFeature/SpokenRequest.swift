@@ -32,17 +32,17 @@ extension CardFace {
 
     /// `isNamed`: all of it is known, so that the command can be named.
     private static func words(for tool: String?, _ parts: [PermissionRequest.Part], isNamed: Bool) -> String {
-        switch tool {
-        case "Bash":
+        guard let tool else { return "needs you" }
+        switch AskedTool(tool) {
+        case .command:
             let command = isNamed ? parts.first { $0.label == "command" }.flatMap { SpokenCommand($0.text) } : nil
             return command.map { "is asking to \($0.words)" } ?? "wants to run a command"
-        case "Edit", "MultiEdit", "Write", "NotebookEdit": return "wants to edit a file"
-        case "apply_patch": return "wants to edit files"
-        case "Read": return "wants to read a file"
-        case "WebFetch": return "wants to fetch a web page"
-        case "WebSearch": return "wants to search the web"
-        case nil: return "needs you"
-        default: return "wants to use a tool"
+        case .editFile: return "wants to edit a file"
+        case .editFiles: return "wants to edit files"
+        case .read: return "wants to read a file"
+        case .fetch: return "wants to fetch a web page"
+        case .search: return "wants to search the web"
+        case .other: return "wants to use a tool"
         }
     }
 }

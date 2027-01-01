@@ -8,16 +8,19 @@ public final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private let panes: [SettingsPane]
     private let onLook: () -> Void
+    private let onClose: () -> Void
     private let leave: () -> Void
     private(set) var window: NSWindow?
 
     /// `onLook` is called whenever the user turns to the window: what it shows may have been changed elsewhere meanwhile.
-    public convenience init(_ panes: [SettingsPane], onLook: @escaping () -> Void) {
-        self.init(panes, onLook: onLook, leave: Self.giveBackTheKeyboard)
+    /// `onClose` is called when it is closed. Its panes are not told: they are kept as they are.
+    public convenience init(_ panes: [SettingsPane], onClose: @escaping () -> Void = {}, onLook: @escaping () -> Void) {
+        self.init(panes, onClose: onClose, onLook: onLook, leave: Self.giveBackTheKeyboard)
     }
 
-    init(_ panes: [SettingsPane], onLook: @escaping () -> Void, leave: @escaping () -> Void) {
+    init(_ panes: [SettingsPane], onClose: @escaping () -> Void = {}, onLook: @escaping () -> Void, leave: @escaping () -> Void) {
         self.panes = panes
+        self.onClose = onClose
         self.onLook = onLook
         self.leave = leave
     }
@@ -55,7 +58,10 @@ public final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     public func windowDidBecomeKey(_ notification: Notification) { onLook() }
-    public func windowWillClose(_ notification: Notification) { leave() }
+    public func windowWillClose(_ notification: Notification) {
+        onClose()
+        leave()
+    }
 
     /// The hub has no other window that wants the keyboard. Left alone, AppKit hands it to the surface around the notch, where a key could
     /// press a button. Hiding gives it back to the app that had it before, and only when it is ours; the surfaces never hide.

@@ -158,7 +158,7 @@ struct VoiceHubTests {
         let house = try House(isOn: false)
         defer { house.end() }
         let id = await house.ask()
-        #expect(await eventually { house.hub.signal.attention?.id == id.value } && house.shell.audience == nil)
+        #expect(await eventually { house.hub.signal.attention?.id == id.value } && house.shell.audience.isEmpty)
         #expect(await !house.keeper.isWatched && house.mac.asked == 0 && house.mac.onBegin == nil && house.voice.resets == 0, "while it is off nobody is asked")
         house.desk.turn(on: true)
         #expect(await house.isReady())
@@ -166,7 +166,7 @@ struct VoiceHubTests {
         _ = await house.ask("git commit", session: "u")
         #expect(await eventually { house.hub.signal.attention?.detail == "1 of 2" } && house.voice.made == [])
         house.desk.turn(on: false)
-        #expect(house.shell.audience == nil && house.mac.onBegin == nil && !house.desk.isSpeaking)
+        #expect(house.shell.audience.isEmpty && house.mac.onBegin == nil && !house.desk.isSpeaking)
         #expect(await eventually { house.voice.resets == 2 } && house.desk.isResting)
     }
 

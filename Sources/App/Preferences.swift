@@ -33,6 +33,7 @@ final class Preferences {
     /// Which sessions have a result to show, and of which it was put away. No names either.
     @ObservationIgnored private var finished: [TurnMarks.Mark] { didSet { defaults.set(try? JSONEncoder().encode(finished), forKey: Key.finished) } }
     let voice: VoiceChoices
+    let phone: PhoneChoices
     /// Nothing had ever been chosen when the app was started.
     let isUntouched: Bool
     @ObservationIgnored private let defaults: UserDefaults
@@ -40,7 +41,8 @@ final class Preferences {
     init(_ defaults: UserDefaults = .standard) {
         self.defaults = defaults
         voice = VoiceChoices(defaults)
-        isUntouched = voice.isUntouched && Key.all.allSatisfy { defaults.object(forKey: $0) == nil }
+        phone = PhoneChoices(defaults)
+        isUntouched = voice.isUntouched && phone.isUntouched && Key.all.allSatisfy { defaults.object(forKey: $0) == nil }
         answers = defaults.object(forKey: Key.answers) as? Bool ?? true
         showsBackground = defaults.object(forKey: Key.background) as? Bool ?? false
         showsIdle = defaults.object(forKey: Key.idle) as? Bool ?? false

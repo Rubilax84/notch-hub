@@ -15,8 +15,10 @@ import VoiceModel
 @MainActor @Suite(.timeLimit(.minutes(1)))
 struct VoiceDeskTests {
     private final class Hub: HubToHear {
-        var audience: (any HubAudience)?
+        var audience: [any HubAudience] = []
         var isLookedAt = false
+        func join(_ listener: any HubAudience) { audience.append(listener) }
+        func leave(_ listener: any HubAudience) { audience.removeAll { $0 === listener } }
     }
 
     @MainActor
@@ -38,7 +40,7 @@ struct VoiceDeskTests {
         /// A card of some module.
         func card() {
             let card = Attention(id: UUID(), title: "T", announcement: "A", spoken: Spoken(.needed) { SpokenPhrase("Claude needs you", "in shop") })
-            hub.audience?.hear(HubNews(new: [], signal: HubSignal(title: "Hub", attention: card), isSeen: hub.isLookedAt))
+            hub.audience.forEach { $0.hear(HubNews(new: [], signal: HubSignal(title: "Hub", attention: card), isSeen: hub.isLookedAt)) }
         }
     }
 
@@ -75,7 +77,7 @@ struct VoiceDeskTests {
 
     @Test func offItAsksNobody() async throws {
         let bench = try Bench(isOn: false)
-        #expect(bench.hub.audience == nil && bench.mac.onBegin == nil && bench.voice.resets == 0)
+        #expect(bench.hub.audience.isEmpty && bench.mac.onBegin == nil && bench.voice.resets == 0)
         #expect(await !bench.keeper.isWatched)
         #expect(bench.desk.model == nil && bench.desk.commands.allSatisfy { !$0.isThere() })
     }
@@ -83,12 +85,12 @@ struct VoiceDeskTests {
     @Test func itSpeaksOnceItHasAllItNeeds() async throws {
         let bench = try Bench(.absent(canFetch: true), isOn: false)
         bench.desk.turn(on: true)
-        #expect(await eventually { bench.desk.model == .absent(canFetch: true) } && bench.hub.audience == nil && !bench.desk.isSpeaking)
+        #expect(await eventually { bench.desk.model == .absent(canFetch: true) } && bench.hub.audience.isEmpty && !bench.desk.isSpeaking)
         #expect(await bench.keeper.fetches == 0, "nothing is fetched before the user says so")
         bench.desk.fetch()
         #expect(await eventually { bench.desk.model == .fetching(percent: 0) })
         await bench.keeper.set(.ready)
-        #expect(await bench.isReady() && bench.hub.audience != nil && bench.mac.onBegin != nil)
+        #expect(await bench.isReady() && bench.hub.audience.count == 1 && bench.mac.onBegin != nil)
         bench.card()
         #expect(await eventually { bench.voice.said == ["Claude needs you, in shop."] })
     }
@@ -103,7 +105,7 @@ struct VoiceDeskTests {
             #expect(await eventually { bench.voice.isHeld })
         }
         bench.desk.turn(on: false)
-        #expect(bench.hub.audience == nil && bench.mac.onBegin == nil && !bench.choices.isOn)
+        #expect(bench.hub.audience.isEmpty && bench.mac.onBegin == nil && !bench.choices.isOn)
         #expect(await eventually { bench.desk.isResting && bench.voice.resets == (isFetching ? 0 : 2) } && bench.voice.said == [])
         #expect(await eventually { await bench.keeper.cancellations == (isFetching ? 1 : 0) })
     }
@@ -119,7 +121,7 @@ struct VoiceDeskTests {
         for _ in 0..<20 { bench.desk.turn(on: false); bench.desk.turn(on: true) }
         #expect(await eventually { bench.desk.isResting && bench.voice.resets == 41 } && bench.voice.said == [] && bench.desk.isSpeaking)
         bench.card()
-        #expect(await eventually { bench.voice.said.count == 1 && bench.desk.isResting } && !bench.voice.hasClashed && bench.hub.audience != nil)
+        #expect(await eventually { bench.voice.said.count == 1 && bench.desk.isResting } && !bench.voice.hasClashed && bench.hub.audience.count == 1)
     }
 
     @Test func aFetchCanBeCancelled() async throws {

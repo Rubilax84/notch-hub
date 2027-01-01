@@ -40,10 +40,10 @@ extension SessionRow {
     var happening: Happening? {
         let name = session.id.spokenSubject, since = session.since.timeIntervalSince1970
         return switch status {
-        case .waiting: Happening("waiting \(name)", time: .began(since), .waiting, status.color, spoken: spoken)
+        case .waiting: Happening("waiting \(name)", time: .began(since), .waiting, status.color, spoken: spoken, phone: phone)
         // It has ended all the same, so it lights up once and does not glow for as long as nobody answers.
-        case .asking where isNews: Happening("asks \(name)", time: .began(question?.step.moment.timeIntervalSince1970 ?? since), .news, status.color, spoken: spoken)
-        case .stopped where finished?.isNews == true: Happening("stopped \(name)", time: .began(since), .failure, Palette.red, spoken: spoken)
+        case .asking where isNews: Happening("asks \(name)", time: .began(question?.step.moment.timeIntervalSince1970 ?? since), .news, status.color, spoken: spoken, phone: phone)
+        case .stopped where finished?.isNews == true: Happening("stopped \(name)", time: .began(since), .failure, Palette.red, spoken: spoken, phone: phone)
         case .finished where finished?.isNews == true: Happening("finished \(name)", time: .began(since), .news, status.color, spoken: spoken)
         case .asking, .working, .background, .stopped, .finished, .idle, .unknown: nil
         }
@@ -57,7 +57,7 @@ extension Attention {
         guard let front = requests.front else { return nil }
         self.init(
             id: front.id.value, title: front.heading, detail: requests.count > 1 ? "1 of \(requests.count)" : nil,
-            announcement: front.announcement, spoken: front.spoken
+            announcement: front.announcement, spoken: front.spoken, phone: front.phone
         )
     }
 }

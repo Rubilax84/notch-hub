@@ -724,7 +724,7 @@ struct NotchShellTests {
         defer { end(shell) }
         shell.lightsUp = lightsUp
         shell.show(telling(done))
-        shell.audience = audience
+        shell.join(audience)
         #expect(audience.news.map(\.isSeen) == [true] && audience.news[0].new == [] && audience.news[0].signal.happenings == [done], "nothing of what is there already is new")
         var signal = telling(done, waits)
         signal.attention = attention
@@ -739,7 +739,7 @@ struct NotchShellTests {
     @Test func whoeverListensHearsThatTheUserLooks() {
         let world = World([inner, outer], pointer: onInner), shell = shell(world), audience = Audience()
         defer { end(shell) }
-        shell.audience = audience
+        shell.join(audience)
         #expect(!shell.isLookedAt)
         shell.surfaces[1]?.handle(.pointerRested)
         #expect(audience.opens == 1 && shell.isLookedAt)
@@ -752,11 +752,36 @@ struct NotchShellTests {
         #expect(!shell.isLookedAt && audience.opens == 1)
     }
 
+    /// The voice and the phone: each hears all, and one that leaves or is gone takes nothing from the other.
+    @Test func severalListenAndEachHearsAll() {
+        let world = World([inner], pointer: onInner), shell = shell(world), first = Audience(), waits = Happening("w", .waiting, .orange), done = Happening("d", .news, .green)
+        var second: Audience? = Audience()
+        defer { end(shell) }
+        shell.join(first)
+        second.map(shell.join)
+        shell.join(first)
+        #expect(shell.audience.count == 2 && first.news.count == 2 && second?.news.count == 1, "one that joins again is there once")
+        shell.show(telling(waits))
+        #expect(first.news.last?.new == [waits] && second?.news.last?.new == [waits])
+        shell.surfaces[1]?.handle(.clicked)
+        if let top = shell.surfaces[1]?.model.layout.top { world.pointer = CGPoint(x: top.x, y: top.y - 5) }
+        shell.clicked()
+        #expect([first.opens, second?.opens] == [1, 1] && [first.clicks, second?.clicks] == [1, 1])
+        weak let gone = second
+        second = nil
+        #expect(gone == nil && shell.audience.count == 1, "nobody is held")
+        let third = Audience()
+        shell.join(third)
+        shell.leave(first)
+        shell.show(telling(waits, done))
+        #expect(third.news.last?.new == [done] && first.news.last?.new == [waits] && shell.audience.count == 1)
+    }
+
     /// A click elsewhere on the Mac says nothing of what the user sees here.
     @Test func onlyAClickInWhatIsOpenCounts() throws {
         let world = World([inner], pointer: onInner), shell = shell(world), audience = Audience()
         defer { end(shell) }
-        shell.audience = audience
+        shell.join(audience)
         let top = try #require(shell.surfaces[1]).model.layout.top
         world.pointer = CGPoint(x: top.x, y: top.y - 5)
         shell.clicked()

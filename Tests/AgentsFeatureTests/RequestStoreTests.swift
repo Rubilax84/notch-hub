@@ -4,6 +4,7 @@ import AppKit
 import Foundation
 @testable import HubKit
 @testable import NotchShell
+import PhoneWords
 import SwiftUI
 import Testing
 import TestSupport
@@ -255,7 +256,7 @@ struct RequestStoreTests {
         #expect(hub.signal.attention == nil && hub.signal.glance?.text == "1")
         let a = await desk.ask("rm -rf secret", tool: "Bash")
         #expect(await desk.isFront(a))
-        var expected = Attention(id: a.value, title: "Permission", announcement: "Claude asks for permission", spoken: store.front?.spoken)
+        var expected = Attention(id: a.value, title: "Permission", announcement: "Claude asks for permission", spoken: store.front?.spoken, phone: PhoneFact(.claude, .waits(.command), in: "~/work/shop"))
         expected.spoken?.subject = "agents Claude s"
         #expect(hub.signal.attention == expected && hub.signal.attention?.spoken?.phrase()?.named == "Claude is asking to delete files, in shop.")
         _ = await desk.ask()

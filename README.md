@@ -52,6 +52,7 @@ Rest the pointer on the notch to open it, click to keep it open. The menu behind
 - Live Claude Code sessions: working, waiting for you, finished, or stopped by an error or a limit. A click opens the session; in iTerm, Terminal, Ghostty and Warp it chooses the tab, once macOS was told that it may, and never reads or types there: [docs/open-session.md](docs/open-session.md).
 - Allow or deny a permission request from the notch. Choose an option when Claude asks a question, and approve its plan: [docs/questions.md](docs/questions.md).
 - If you turn it on, the hub says aloud what happens, in a natural voice made on your Mac: who needs you and what for, what is done or has failed, which app loads the Mac. Never a command or a question word for word, and silent during a call: [docs/voice.md](docs/voice.md).
+- Built, and not in the app you get yet: while you are away, a bot writes to you in Telegram that an agent needs you or has stopped, never what it wrote: [docs/phone.md](docs/phone.md).
 - With nothing going on, the notch looks like an ordinary notch.
 - On an external display, a floating pill in place of the notch.
 

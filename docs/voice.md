@@ -61,7 +61,7 @@ After a new start of the app nothing is said again: what is new is decided once,
 | The modules, `Spoken….swift` in each | The sentences, for a module alone knows what is so |
 | `NotchShell` (`HubAudience`) | Tells whoever listens all that is new, how it stands, that the hub was opened, and a click in it. It does not know what they do with that |
 | `Announcing` | What is said and when, merging, and the reasons to be quiet. Pure, but for the one task that goes through the list (`Announcer`) |
-| `MacQuiet` | What the Mac says about being quiet |
+| `MacQuiet` | What the Mac says about being quiet. What a locked screen looks like it takes from `Presence` |
 | `App` (`Voice….swift`) | Turning it on and off, the tab, the switches, and the above joined |
 | `Speech` | The port: make a sentence ready, say it, start over. It names no program and no model |
 | `VoiceProgram` | The port, answered by `notch-voice`: starts it, asks it, judges what it says, ends it |

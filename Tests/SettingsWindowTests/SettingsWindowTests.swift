@@ -6,12 +6,12 @@ import Testing
 /// The window is made and never shown, so that a test run takes nobody's keyboard.
 @MainActor
 struct SettingsWindowTests {
-    private final class Calls { var looks = 0, leaves = 0 }
+    private final class Calls { var looks = 0, leaves = 0, closes = 0 }
     private let calls = Calls()
 
     private func made(_ panes: [SettingsPane]) -> SettingsWindow {
         _ = NSApplication.shared
-        let settings = SettingsWindow(panes, onLook: { [calls] in calls.looks += 1 }, leave: { [calls] in calls.leaves += 1 })
+        let settings = SettingsWindow(panes, onClose: { [calls] in calls.closes += 1 }, onLook: { [calls] in calls.looks += 1 }, leave: { [calls] in calls.leaves += 1 })
         settings.prepare()
         return settings
     }
@@ -44,9 +44,9 @@ struct SettingsWindowTests {
         let settings = made([pane("General")]), window = try #require(settings.window)
         #expect(calls.looks == 0)
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
-        #expect(calls.looks == 1 && calls.leaves == 0)
+        #expect(calls.looks == 1 && calls.leaves == 0 && calls.closes == 0)
         window.close()
-        #expect(calls.leaves == 1)
+        #expect(calls.leaves == 1 && calls.closes == 1)
         settings.prepare()
         #expect(settings.window === window) // the same one the next time
     }

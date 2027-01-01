@@ -8,7 +8,7 @@ rehearses=${1:-}
 if [[ -z "$rehearses" ]]; then
   [[ -z $(git status --porcelain) ]] || { echo "commit first: a release is made of what is committed" >&2; exit 1; }
   # What a rehearsal may be given would make an app that nobody could update.
-  [[ -z "${NOTCHHUB_KEYCHAIN:-}${NOTCHHUB_KEY_FILE:-}${NOTCHHUB_KEY:-}${NOTCHHUB_FEED:-}${NOTCHHUB_VOICE:-}" ]] || { echo "keys or places of a rehearsal are set" >&2; exit 1; }
+  [[ -z "${NOTCHHUB_KEYCHAIN:-}${NOTCHHUB_KEY_FILE:-}${NOTCHHUB_KEY:-}${NOTCHHUB_FEED:-}${NOTCHHUB_VOICE:-}${NOTCHHUB_PHONE:-}" ]] || { echo "keys or places of a rehearsal are set" >&2; exit 1; }
 fi
 
 tools=.build/artifacts/sparkle/Sparkle/bin
@@ -25,6 +25,9 @@ signer=(--account notch-hub)
 python3 scripts/test_publish.py
 python3 scripts/test_voice_on_site.py
 python3 scripts/voice_on_site.py "${NOTCHHUB_VOICE:-$voice}" # only read: without the model there nobody could turn the voice on
+python3 scripts/test_phone_on_site.py
+phone=${NOTCHHUB_PHONE:-$phone}
+[[ -z "$phone" ]] || python3 scripts/phone_on_site.py "$phone" # only read: with an address that does not answer nobody could connect
 (cd helper && cargo test --quiet --locked) # first: `swift test` tries the hub with the helper that this builds
 swift test
 place="$PWD/.build/release-files"
