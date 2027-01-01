@@ -30,7 +30,12 @@ struct Rollout {
     /// Since when it works or rests.
     private(set) var since = Date.distantPast
 
+    /// When something that the agent had asked to be done was last over, or refused.
+    var lastResult: Date? { Self.time(resultTime) }
+
     private let file: URL
+    /// As it was written: most are never asked for.
+    private var resultTime: String?
     private var offset: UInt64 = 0
     /// The beginning of the line that is not finished yet.
     private var line: [UInt8] = []
@@ -43,7 +48,7 @@ struct Rollout {
         defer { try? handle.close() }
         if head == nil { readHead(handle) }
         guard let end = try? handle.seekToEnd() else { return }
-        if end < offset { (offset, line, isWorking) = (0, [], false) } // written anew
+        if end < offset { (offset, line, isWorking, resultTime) = (0, [], false, nil) } // written anew
         guard end > offset, (try? handle.seek(toOffset: offset)) != nil else { return }
         // Each piece is given back before the next: a long session has hundreds of megabytes.
         while autoreleasepool(invoking: { takeNext(handle) }) {}
@@ -83,13 +88,16 @@ struct Rollout {
     private mutating func finishLine() {
         defer { line.removeAll(keepingCapacity: true) }
         let words = String(decoding: line, as: UTF8.self)
-        guard let kind = words.word(after: #""type":"event_msg","payload":{"type":""#) else { return }
+        guard let mark = words.range(of: #"","payload":{"type":""#) else { return } // looked for once: a long session has very many lines
+        let type = words[..<mark.lowerBound], kind = words[mark.upperBound...].prefix { $0 != "\"" }
+        if type.hasSuffix(#""type":"response_item"#), kind.hasSuffix("_output") { resultTime = words.timeWritten ?? resultTime }
+        guard type.hasSuffix(#""type":"event_msg"#) else { return }
         switch kind {
         case "task_started", "turn_started": isWorking = true
         case "task_complete", "turn_complete", "turn_aborted": isWorking = false
         default: return
         }
-        since = words.word(after: #"{"timestamp":""#).flatMap(Self.time) ?? since
+        since = Self.time(words.timeWritten) ?? since
     }
 
     /// As it writes the time of each line.
@@ -108,6 +116,9 @@ private extension Slice<UnsafeRawBufferPointer> {
 }
 
 private extension String {
+    /// Of a line.
+    var timeWritten: String? { word(after: #"{"timestamp":""#) }
+
     /// What stands between this and the next quotation mark.
     func word(after mark: String) -> String? {
         guard let start = range(of: mark)?.upperBound, let end = self[start...].firstIndex(of: "\"") else { return nil }

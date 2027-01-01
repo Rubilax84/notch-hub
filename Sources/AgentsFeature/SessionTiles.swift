@@ -1,6 +1,8 @@
 import Core
+import Foundation
 import HubKit
 import HubStyle
+import NotchShell
 
 /// The sessions as the overview has them: each that waits on a tile of its own, the last question of a turn on another,
 /// the others together on one.
@@ -35,7 +37,7 @@ struct SessionTiles {
     @MainActor
     func tiles(notes: [ListNote], clear: @escaping ([SessionRow]) -> Void, open: @escaping (Session, _ dismiss: () -> Void) -> Void) -> [ModuleTile] {
         var tiles = waiting.map { row in
-            ModuleTile(id: "waiting \(row.id.session.source.key) \(row.id.session.value) \(row.id.processID)", width: .full, tint: .waiting, opensPage: true, label: { row.waitingWords }) { dismiss in
+            ModuleTile(id: "waiting \(row.id.session.source.key) \(row.id.session.value) \(row.id.processID)", width: .full, tint: .waiting, opensPage: true, label: { row.waitingWords(at: .now) }) { dismiss in
                 WaitingTile(row: row) { open(row.session, dismiss) }
             }
         }
@@ -68,5 +70,7 @@ struct SessionTiles {
 private extension SessionRow {
     /// Stopped or asking, and not seen yet: this is what the list has to tell.
     var isAlarming: Bool { (status == .stopped || status == .asking) && isNews }
-    var waitingWords: String { "\(session.name), \(session.id.source.called) is waiting for you, \(project)" }
+    func waitingWords(at now: Date) -> String {
+        ["\(session.name), \(session.id.source.called) is waiting for you", project, session.since.lasted(until: now)].compactMap(\.self).joined(separator: ", ")
+    }
 }

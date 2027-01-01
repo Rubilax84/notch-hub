@@ -32,6 +32,15 @@ struct ClosedWordsTests {
         func width(_ signal: HubSignal) -> CGFloat { SurfaceLayout(surface: .capsule(below: .zero), signal: signal).wordsWidth }
         let long = Glance.Note(id: "n", title: String(repeating: "Checkout ", count: 20), state: "Waiting", color: .orange)
         #expect(width(signal()) > width(signal(nil)) && width(signal()) < 200 && width(signal(long)) == 200)
+        #expect(width(signal(waiting)) > width(signal()), "there is room for the time before it is said")
+    }
+
+    private let waiting = Glance.Note(id: "n", title: "Checkout tests", state: "Waiting", color: .orange, stays: true, since: Date(timeIntervalSince1970: 0))
+
+    @Test(arguments: [(-5.0, "Waiting"), (59, "Waiting"), (60, "Waiting 1 min"), (299, "Waiting 4 min"), (7300, "Waiting 2 hr"), (200_000, "Waiting 2 days")])
+    func saysHowLongFromTheFirstMinuteOn(elapsed: Double, expected: String) {
+        let now = Date(timeIntervalSince1970: elapsed), locale = Locale(identifier: "en_US")
+        #expect(waiting.stateWords(at: now, locale: locale) == expected && note.stateWords(at: now, locale: locale) == "Waiting")
     }
 }
 

@@ -37,6 +37,18 @@ extension SystemProcessInspector: ChildFinding {
     }
 }
 
+public protocol CommandFinding: Sendable {
+    /// When the latest of the commands began that a process has started and that still run. A command leads a group of processes of its own, so that
+    /// all of it can be ended at once; a helper that a program starts for itself stays in the group of that.
+    func latestCommand(of processID: Int32) -> Date?
+}
+
+extension SystemProcessInspector: CommandFinding {
+    public func latestCommand(of processID: Int32) -> Date? {
+        children(of: processID).compactMap { child in info(child).flatMap { $0.kp_eproc.e_pgid == child ? Self.start(of: $0) : nil } }.max()
+    }
+}
+
 /// The terminal a process is controlled by, as `/dev/ttys003`, and which process it was: its number may be another's by the next look.
 public struct ProcessTerminal: Equatable, Sendable {
     public let path: String

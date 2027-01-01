@@ -7,14 +7,17 @@ public struct Look: Sendable {
     public var report: SourceReport
     /// The processes whose end changes it.
     public var processes: Set<Int32>
+    /// The processes that change it by starting another one.
+    public var parents: Set<Int32>
     /// The files the app writes into without closing them.
     public var files: Set<URL>
     /// Something could not be read just now, as when the app was writing it: worth another look without being told.
     public var isIncomplete: Bool
 
-    public init(_ report: SourceReport, processes: Set<Int32>, files: Set<URL> = [], isIncomplete: Bool = false) {
+    public init(_ report: SourceReport, processes: Set<Int32>, parents: Set<Int32> = [], files: Set<URL> = [], isIncomplete: Bool = false) {
         self.report = report
         self.processes = processes
+        self.parents = parents
         self.files = files
         self.isIncomplete = isIncomplete
     }
@@ -25,7 +28,8 @@ public protocol SessionLooking {
     mutating func look() -> Look
 }
 
-/// The sessions of an app that writes them into files: looked at when something changes there or one of its processes ends, and never otherwise.
+/// The sessions of an app that writes them into files: looked at when something changes there, one of its processes ends or somebody says so, and
+/// never otherwise.
 public struct WatchedSource: SessionSource {
     /// An app that works writes all the time.
     public static let usualGap = 0.5
@@ -33,20 +37,31 @@ public struct WatchedSource: SessionSource {
     public let source: AgentSource
     private let folders: [URL]
     private let gap: Double
+    private let news: @Sendable () -> AsyncStream<Void>
     private let looker: @Sendable () -> any SessionLooking
 
-    /// `folders` need not be there yet. Between two looks there are at least `gap` seconds.
-    public init(_ source: AgentSource, folders: [URL], gap: Double = usualGap, looker: @escaping @Sendable () -> any SessionLooking) {
+    /// `folders` need not be there yet. Between two looks there are at least `gap` seconds. `news` tells of changes that are in no file.
+    public init(
+        _ source: AgentSource, folders: [URL], gap: Double = usualGap, news: @escaping @Sendable () -> AsyncStream<Void> = { AsyncStream { $0.finish() } },
+        looker: @escaping @Sendable () -> any SessionLooking
+    ) {
         self.source = source
         self.folders = folders
         self.gap = gap
+        self.news = news
         self.looker = looker
     }
 
     public func reports() -> AsyncStream<SourceReport> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let looks = PacedLooks(folders: folders, gap: gap, looker: looker) { continuation.yield($0) }
-            continuation.onTermination = { _ in looks.stop() }
+            let hearing = Task { [news] in
+                for await _ in news() { looks.tell() }
+            }
+            continuation.onTermination = { _ in
+                hearing.cancel()
+                looks.stop()
+            }
             looks.start()
         }
     }
@@ -54,6 +69,9 @@ public struct WatchedSource: SessionSource {
 
 /// Decides when to look. All state is confined to `queue`.
 private final class PacedLooks: @unchecked Sendable {
+    /// A process that has just been started has yet to become what it is for.
+    private static let settling = 0.2
+
     private let queue = DispatchQueue(label: "NotchHub.PacedLooks", qos: .utility)
     private let folders: [URL]
     private let gap: Double
@@ -62,7 +80,8 @@ private final class PacedLooks: @unchecked Sendable {
     private var looker: (any SessionLooking)?
     private var entries: FolderWatcher?
     private var files: FileWatcher?
-    private var exits: ExitWatcher?
+    private var exits: ProcessWatcher?
+    private var starts: ProcessWatcher?
     private var pause = GrowingPause()
     private var readyAt = DispatchTime.now()
     private var isDue = false
@@ -78,7 +97,8 @@ private final class PacedLooks: @unchecked Sendable {
     func start() {
         queue.async { [self] in
             looker = makeLooker()
-            exits = ExitWatcher(queue: queue) { [weak self] in self?.changed() }
+            exits = ProcessWatcher(queue: queue) { [weak self] in self?.changed() }
+            starts = ProcessWatcher(queue: queue, for: .fork) { [weak self] in self?.changed(after: Self.settling) }
             // Watching starts before the first look, so that a change between the two is not lost.
             files = FileWatcher(queue: queue) { [weak self] in self?.changed() }
             entries = FolderWatcher(folders: folders, queue: queue) { [weak self] in self?.changed() }
@@ -87,15 +107,19 @@ private final class PacedLooks: @unchecked Sendable {
     }
 
     func stop() {
-        queue.async { [self] in (looker, entries, files, exits) = (nil, nil, nil, nil) }
+        queue.async { [self] in (looker, entries, files, exits, starts) = (nil, nil, nil, nil, nil) }
     }
 
+    /// From any thread.
+    func tell() { queue.async { [self] in changed() } }
+
     /// However much changes, one look is enough, and the last change is never left out.
-    private func changed() {
-        guard !isDue else { return }
-        guard DispatchTime.now() < readyAt else { return look() }
+    private func changed(after delay: Double = 0) {
+        guard looker != nil, !isDue else { return }
+        let due = max(.now() + delay, readyAt)
+        guard DispatchTime.now() < due else { return look() }
         isDue = true
-        queue.asyncAfter(deadline: readyAt) { [weak self] in
+        queue.asyncAfter(deadline: due) { [weak self] in
             self?.isDue = false
             self?.look()
         }
@@ -106,6 +130,7 @@ private final class PacedLooks: @unchecked Sendable {
         let rest = pause.after(isFailing: latest.isIncomplete)
         readyAt = .now() + max(gap, rest ?? 0)
         exits?.watch(latest.processes)
+        starts?.watch(latest.parents)
         files?.watch(latest.files)
         if latest.report != delivered {
             delivered = latest.report

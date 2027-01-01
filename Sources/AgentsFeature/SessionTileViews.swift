@@ -1,5 +1,6 @@
 import Core
 import HubStyle
+import NotchShell
 import SwiftUI
 
 /// One session that waits for the user.
@@ -17,6 +18,12 @@ struct WaitingTile: View {
             .lineLimit(1)
             .accessibilityHidden(true) // the tile says it
             Spacer(minLength: 0)
+            TimelineView(.periodic(from: row.session.since, by: 60)) { context in // once a minute, as it changes
+                if let lasted = row.session.since.lasted(until: context.date) {
+                    Text(lasted).font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(.quiet).fixedSize()
+                }
+            }
+            .accessibilityHidden(true) // the tile says it
             if row.opens {
                 Button("Open", action: open)
                     .buttonStyle(PillButtonStyle())

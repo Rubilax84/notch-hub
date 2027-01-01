@@ -75,10 +75,19 @@ public struct Glance: Equatable, Sendable {
         public let color: Color
         /// As long as the glance has it. Else it is told for a moment.
         public let stays: Bool
+        /// When it began to stand so, where it matters for how long it does: that is said behind the state, from the first minute on.
+        public let since: Date?
 
-        public init(id: String, title: String, state: String, color: Color, stays: Bool = false) {
-            (self.id, self.title, self.state, self.color, self.stays) = (id, title, state, color, stays)
+        public init(id: String, title: String, state: String, color: Color, stays: Bool = false, since: Date? = nil) {
+            (self.id, self.title, self.state, self.color, self.stays, self.since) = (id, title, state, color, stays, since)
         }
+
+        func stateWords(at now: Date, locale: Locale = .current) -> String {
+            [state, since?.lasted(until: now, locale: locale)].compactMap(\.self).joined(separator: " ")
+        }
+
+        /// About the widest that those become in the first day, so that the surface need not grow while they stand.
+        var widestState: String { since.map { stateWords(at: $0 + 59 * 60) } ?? state }
     }
 
     public struct Progress: Equatable, Sendable {

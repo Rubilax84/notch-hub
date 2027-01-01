@@ -10,11 +10,12 @@ import TestSupport
 /// Sessions of servers beside those of this Mac.
 @MainActor @Suite(.timeLimit(.minutes(1)))
 struct OtherComputersTests {
+    private static let began = Date.now
     private static let long = "dev." + String(repeating: "a", count: 240) + ".example"
     private let server = AgentSource(name: "Claude", computer: "dev-vm"), other = AgentSource(name: "Claude", computer: "build-vm")
 
     private func session(_ source: AgentSource, _ activity: Session.Activity = .working, name: String = "Checkout", folder: String = "/home/dev/shop") -> Session {
-        Session(id: SessionID(source: source, value: "a"), name: name, folder: URL(filePath: folder), activity: activity, since: .distantPast, processID: 1)
+        Session(id: SessionID(source: source, value: "a"), name: name, folder: URL(filePath: folder), activity: activity, since: Self.began, processID: 1)
     }
 
     private func store(_ sessions: Session...) async -> AgentsStore {

@@ -95,9 +95,9 @@ struct AgentsStoreTests {
     @Test func theStripNamesWhoWaitsOrHasEnded() {
         func row(_ name: String, _ activity: Session.Activity, isFinished: Bool = false, since: Double = 0) -> SessionRow { SessionRow(session: session(name, activity, since: since), isFinished: isFinished) }
         #expect(Glance(rows: [row("w", .working)])?.note == nil && Glance(rows: []) == nil)
-        #expect(Glance(rows: [row("a", .waiting), row("e", .idle, isFinished: true)])?.note == .init(id: "waiting Claude a \(row("a", .waiting).session.since.timeIntervalSince1970)", title: "a", state: "Waiting", color: Palette.orange, stays: true))
+        #expect(Glance(rows: [row("a", .waiting), row("e", .idle, isFinished: true)])?.note == .init(id: "waiting Claude a \(row("a", .waiting).session.since.timeIntervalSince1970)", title: "a", state: "Waiting", color: Palette.orange, stays: true, since: row("a", .waiting).session.since))
         let ended = Glance(rows: [row("w", .working), row("e", .idle, isFinished: true, since: 7)])
-        #expect(ended?.urgency == .ongoing && ended?.note?.title == "e" && ended?.note?.stays == false)
+        #expect(ended?.urgency == .ongoing && ended?.note?.title == "e" && ended?.note?.stays == false && ended?.note?.since == nil)
         #expect(ended?.note?.id != Glance(rows: [row("e", .idle, isFinished: true, since: 8)])?.note?.id, "it ends more than once")
         #expect(ended?.note?.state == "Done" && ended?.note?.color == Palette.green, "in its own colour, whatever the others do")
     }
@@ -154,6 +154,14 @@ struct AgentsStoreTests {
     func tellsTheTime(activity: Session.Activity, elapsed: Double, expected: String) {
         let row = SessionRow(session: session("a", activity, since: Date.now.timeIntervalSince1970 - elapsed), isFinished: false)
         #expect(row.time(at: .now, locale: Locale(identifier: "en_US")) == expected)
+    }
+
+    @Test func theTileSaysHowLongItHasWaited() {
+        func label(_ elapsed: Double) -> String {
+            let row = SessionRow(session: session("a", .waiting, since: Date.now.timeIntervalSince1970 - elapsed), isFinished: false)
+            return SessionTiles([row]).tiles(notes: [], clear: { _ in }) { _, _ in }[0].label()
+        }
+        #expect(!label(30).contains("min") && label(250).hasSuffix(", 4 min"))
     }
 
     /// A folder's name comes from the disk, where any character may be in it.
@@ -274,7 +282,8 @@ struct SessionTilesTests {
     }
 
     @Test func aTileSaysWhoWaits() {
-        let tile = SessionTiles(rows(.waiting)).tiles(notes: [], clear: { _ in }) { _, _ in }[0]
+        let row = SessionRow(session: session("0", .waiting, since: Date.now.timeIntervalSince1970), isFinished: false)
+        let tile = SessionTiles([row]).tiles(notes: [], clear: { _ in }) { _, _ in }[0]
         #expect(tile.label() == "0, Claude is waiting for you, 0" && tile.tint == .waiting)
     }
 

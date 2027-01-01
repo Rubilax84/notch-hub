@@ -58,7 +58,7 @@ struct OwnFilesTests {
 struct WatchedSourceTests {
     /// Tells each time how often it was asked.
     private final class Bench: Sendable {
-        struct State { var looks = 0, told = 0, isIncomplete = false, processes: Set<Int32> = [], isStill = false, files: Set<URL> = [] }
+        struct State { var looks = 0, told = 0, isIncomplete = false, processes: Set<Int32> = [], parents: Set<Int32> = [], isStill = false, files: Set<URL> = [] }
         let state = Mutex(State())
         var looks: Int { state.withLock { $0.looks } }
     }
@@ -70,15 +70,15 @@ struct WatchedSourceTests {
                 state.looks += 1
                 let name = state.isStill ? "still" : "\(state.looks)"
                 let session = Session(id: SessionID(source: .test, value: name), name: name, folder: URL(filePath: "/"), activity: .idle, since: .distantPast, processID: 1)
-                return Look(.sessions([session]), processes: state.processes, files: state.files, isIncomplete: state.isIncomplete)
+                return Look(.sessions([session]), processes: state.processes, parents: state.parents, files: state.files, isIncomplete: state.isIncomplete)
             }
         }
     }
 
     private let bench = Bench()
 
-    private func following(_ folder: URL, gap: Double = 0.05) -> Task<Void, Never> {
-        let source = WatchedSource(.test, folders: [folder], gap: gap) { [bench] in Looker(bench: bench) }
+    private func following(_ folder: URL, gap: Double = 0.05, news: AsyncStream<Void> = AsyncStream { $0.finish() }) -> Task<Void, Never> {
+        let source = WatchedSource(.test, folders: [folder], gap: gap, news: { news }) { [bench] in Looker(bench: bench) }
         return Task { [bench] in for await _ in source.reports() { bench.state.withLock { $0.told += 1 } } }
     }
 
@@ -116,6 +116,31 @@ struct WatchedSourceTests {
         #expect(await eventually { bench.looks == 1 })
         sleeper.terminate()
         #expect(await eventually { bench.looks >= 2 })
+    }
+
+    @Test func aProcessThatStartsAnotherIsAChange() async throws {
+        let home = try ScratchHome(), shell = Process(), input = Pipe()
+        shell.executableURL = URL(filePath: "/bin/sh")
+        shell.arguments = ["-c", "read line; /bin/sleep 60 & read line; kill $!"]
+        shell.standardInput = input
+        try shell.run()
+        defer { try? input.fileHandleForWriting.close() }
+        bench.state.withLock { $0.parents = [shell.processIdentifier] }
+        let task = following(home.url)
+        defer { task.cancel() }
+        #expect(await eventually { bench.looks == 1 })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(bench.looks == 1)
+        try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
+        #expect(await eventually { bench.looks >= 2 })
+    }
+
+    @Test func whatSomebodySaysIsAChange() async throws {
+        let home = try ScratchHome(), (news, teller) = AsyncStream.makeStream(of: Void.self), task = following(home.url, news: news)
+        defer { task.cancel() }
+        #expect(await eventually { bench.looks == 1 })
+        teller.yield()
+        #expect(await eventually { bench.looks == 2 })
     }
 
     @Test func aWriteIntoAnOpenFileIsAChangeAlsoAfterAnotherTookItsPlace() async throws {
@@ -228,6 +253,25 @@ struct ProcessArgumentsTests {
         #expect(system.children(of: ProcessInfo.processInfo.processIdentifier).contains(id))
         #expect(system.children(of: 0).isEmpty && system.children(of: Int32.max).isEmpty)
         #expect(!system.wasStarted(id, withArgumentContaining: "nowhere to be found") && !system.wasStarted(0, withArgumentContaining: ""))
+    }
+
+    /// What Codex starts for the agent leads a group of its own, what it starts for itself does not.
+    @Test func aCommandIsAChildThatLeadsAGroup() async throws {
+        let shell = Process(), system = SystemProcessInspector(), input = Pipe()
+        shell.executableURL = URL(filePath: "/bin/sh")
+        shell.arguments = ["-c", "/bin/sleep 60 & a=$!; read line; /usr/bin/perl -e 'setpgrp; sleep 60' & b=$!; read line; kill $a $b"]
+        shell.standardInput = input
+        try shell.run()
+        defer { try? input.fileHandleForWriting.close() }
+        let id = shell.processIdentifier
+        #expect(await eventually { system.children(of: id).count == 1 })
+        #expect(system.latestCommand(of: id) == nil)
+        let before = Date.now
+        try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
+        #expect(await eventually { system.latestCommand(of: id) != nil })
+        let began = try #require(system.latestCommand(of: id))
+        #expect(began >= before - 0.01 && began <= .now)
+        #expect(system.latestCommand(of: 99_999_999) == nil)
     }
 
     /// `/usr/bin/script` starts a program in a terminal of its own, as a tab does.

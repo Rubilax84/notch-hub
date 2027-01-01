@@ -13,6 +13,8 @@ struct HeldRollout {
     let isWorking: Bool
     /// By the clock of the computer it lies on, as the start of the holder.
     let since: Date
+    /// Since when it waits for the user's leave, by the clock of this Mac. `nil` also where nobody can tell.
+    var waitsSince: Date?
     /// By how many seconds this Mac is ahead of that clock.
     var lag = 0.0
 
@@ -44,13 +46,14 @@ struct HeldRollouts {
     private func session(_ rollout: HeldRollout, _ head: Rollout.Head) -> Session? {
         let holder = rollout.holder
         let isWorking = rollout.isWorking && rollout.since >= holder.started // a turn from before was cut off with its process
+        let waitsSince = isWorking ? rollout.waitsSince : nil
         // The service keeps a session for a while after its terminal has been closed, and does not tell.
         let mayBeLeftOver = holder.isOnItsOwn && !holder.hasTerminal
         if mayBeLeftOver, !isWorking, terminals.isEmpty { return nil }
         let folder = URL(filePath: head.folder, directoryHint: .isDirectory)
         return Session(
             id: SessionID(source: source, value: head.id), name: (rollout.title.isEmpty ? folder.lastPathComponent : rollout.title).visibleInLine,
-            folder: folder, activity: isWorking ? .working : .idle, since: rollout.shownSince,
+            folder: folder, activity: waitsSince != nil ? .waiting : isWorking ? .working : .idle, since: waitsSince ?? rollout.shownSince,
             // With one terminal open it is that one. With more nobody can tell which.
             processID: mayBeLeftOver && terminals.count == 1 ? terminals[0].id : holder.id,
             isBackground: !head.isForTheUser

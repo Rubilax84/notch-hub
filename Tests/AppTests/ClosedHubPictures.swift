@@ -99,7 +99,7 @@ struct ClosedHubPictures {
     private static var glances: [(String, Glance?, [Happening])] {
         func sessions(_ rows: (String, Session.Activity)...) -> (Glance?, [Happening]) {
             let rows = rows.enumerated().map { place, row in
-                SessionRow(session: Session(id: SessionID(source: .test, value: "\(place)"), name: row.0, folder: URL(filePath: "/work/shop"), activity: row.1, since: .now, processID: 1), finished: FinishedTurn(ended: .now, isNews: true))
+                SessionRow(session: Session(id: SessionID(source: .test, value: "\(place)"), name: row.0, folder: URL(filePath: "/work/shop"), activity: row.1, since: .now - 250, processID: 1), finished: FinishedTurn(ended: .now, isNews: true))
             }
             return (Glance(rows: rows), rows.compactMap(\.happening))
         }

@@ -44,7 +44,7 @@ struct Pictures {
         shell.surfaces[9]?.handle(.clicked)
         try await draw("empty", shell)
         await desk.sessions.follow(ListSource([.failing(.noAccess, showing: [
-            session("Checkout tests", .waiting, 40), session("New homepage in its own worktree, with a very long name that does not fit", .working, 700),
+            session("Checkout tests", .waiting, 250), session("New homepage in its own worktree, with a very long name that does not fit", .working, 700),
             session("Slow query", .idle, 9000),
         ])]))
         try await draw("list-closed", shell)

@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeAdapter
+@testable import CodexAdapter
 import Core
 import Foundation
 @testable import NotchHub
@@ -43,6 +44,17 @@ struct RequestEngineTests {
     private func cards(until condition: ([RequestCard]) -> Bool) async -> [RequestCard] {
         for await cards in await engine.broker.snapshots() where condition(cards) { return cards }
         return []
+    }
+
+    /// Also while nobody answers here: the list tells that it waits.
+    @Test(arguments: [true, false]) func whatCodexAsksIsKnownToTheList(isAnswering: Bool) async throws {
+        try await start()
+        engine.gate.set(.wanted, isAnswering)
+        let helper = try HelperRun(["--agent", "codex"], in: scratch, requirement: ownRequirement())
+        helper.send(Data(#"{"hook_event_name":"PermissionRequest","session_id":"c","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"make"}}"#.utf8))
+        #expect(await eventually { engine.asks.open("c") != nil })
+        helper.process.terminate()
+        engine.stop()
     }
 
     @Test(arguments: [

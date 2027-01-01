@@ -1,6 +1,7 @@
 import Core
 import Foundation
 import HubKit
+import NotchShell
 import VisibleText
 
 extension Session {
@@ -34,13 +35,10 @@ extension SessionRow {
 
     /// How long it has been going on, or how long ago it stopped.
     func time(at now: Date, locale: Locale = .current) -> String {
-        let elapsed = now.timeIntervalSince(session.since)
-        if elapsed < 60 { return "Just now" }
+        guard let lasted = session.since.lasted(until: now, locale: locale) else { return "Just now" }
         switch status {
         case .waiting, .working, .background:
-            return Duration.seconds(elapsed).formatted(
-                .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 1, fractionalPart: .hide(rounded: .down)).locale(locale)
-            )
+            return lasted
         case .asking, .stopped, .finished, .idle, .unknown:
             return Date.AnchoredRelativeFormatStyle(anchor: session.since, presentation: .numeric, unitsStyle: .abbreviated, locale: locale).format(now)
         }

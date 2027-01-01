@@ -63,7 +63,7 @@ struct SurfaceLayout: Equatable {
         let telling = signal.telling
         self.init(
             surface: surface, compact: signal.attention != nil ? .dot : signal.glance == nil ? .nothing : .glance,
-            words: telling.map { [$0.title, $0.state] } ?? [signal.glance?.inCapsule].compactMap(\.self),
+            words: telling.map { [$0.title, $0.widestState] } ?? [signal.glance?.inCapsule].compactMap(\.self),
             hasNote: telling != nil, hasLine: signal.glance?.progress != nil, hasEdge: signal.edge != nil, floor: floor
         )
     }

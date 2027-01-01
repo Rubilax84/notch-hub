@@ -9,7 +9,8 @@ extension Glance {
         self.init(rows.filter { !$0.hasResult || $0.isNews }.map(\.status))
         // The rows come in this order, those that ask before those that were stopped, and these before those that are done.
         if let row = rows.first(where: { $0.status == .waiting }) ?? rows.first(where: \.isNews), let id = row.noteID {
-            note = Note(id: id, title: row.session.name, state: row.status.word, color: row.status.color, stays: row.status == .waiting)
+            let waits = row.status == .waiting
+            note = Note(id: id, title: row.session.name, state: row.status.word, color: row.status.color, stays: waits, since: waits ? row.session.since : nil)
         }
     }
 

@@ -63,7 +63,7 @@ private final class LiveScan: @unchecked Sendable {
     private let deliver: @Sendable (SourceReport) -> Void
     private var home: EntriesWatcher?
     private var files: FolderWatcher?
-    private var exits: ExitWatcher?
+    private var exits: ProcessWatcher?
     private var readers: [URL: PacedReader] = [:]
     private var commands: CommandWatch
     private var retryAt: DispatchTime?
@@ -79,7 +79,7 @@ private final class LiveScan: @unchecked Sendable {
 
     func start() {
         queue.async { [self] in
-            exits = ExitWatcher(queue: queue) { [weak self] in self?.scan() }
+            exits = ProcessWatcher(queue: queue) { [weak self] in self?.scan() }
             // Watching starts before the first look, so that a change between the two is not lost.
             home = EntriesWatcher(folder: folders.home, queue: queue) { [weak self] in self?.homeChanged() }
             findFolders()
