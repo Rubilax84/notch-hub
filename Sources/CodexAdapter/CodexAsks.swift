@@ -5,6 +5,9 @@ import Synchronization
 
 /// What the sessions of Codex, here and on servers, have last asked leave for, until it is seen that they have been answered, in the hub or in the
 /// terminal. Only which session and when, and in memory only.
+///
+/// The listeners are told only after the state is let go of: to tell one wakes its task, and when that task is being cancelled, its end waits for the
+/// state.
 public final class CodexAsks: Sendable {
     /// Of each computer.
     static let most = 64
@@ -22,8 +25,6 @@ public final class CodexAsks: Sendable {
         /// The latest at the end.
         var asks: [Ask] = []
         var listeners: [UUID: AsyncStream<Void>.Continuation] = [:]
-
-        func tell() { listeners.values.forEach { $0.yield() } }
     }
 
     private let state = Mutex(State())
@@ -36,17 +37,23 @@ public final class CodexAsks: Sendable {
         case .arrived(let incoming):
             guard incoming.request.source.name == AgentSource.codex.name, let session = incoming.request.session, session.value.isSessionID else { return }
             let ask = Ask(session: session, request: incoming.id, asked: incoming.arrived, showsItsAnswer: incoming.request.showsItsAnswer)
-            state.withLock {
-                $0.asks.keep(ask, of: \.session, most: Self.most)
-                $0.tell()
+            change {
+                $0.keep(ask, of: \.session, most: Self.most)
+                return true
             }
         case .closed(let id):
-            state.withLock {
-                guard let index = $0.asks.firstIndex(where: { $0.request == id }) else { return }
-                $0.asks[index].isHeld = false
-                $0.tell()
+            change {
+                guard let index = $0.firstIndex(where: { $0.request == id }) else { return false }
+                $0[index].isHeld = false
+                return true
             }
         }
+    }
+
+    /// `act` says whether there is something to tell.
+    private func change(_ act: (inout [Ask]) -> Bool) {
+        let listeners = state.withLock { act(&$0.asks) ? Array($0.listeners.values) : [] }
+        listeners.forEach { $0.yield() }
     }
 
     /// Something has changed here.

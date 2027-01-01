@@ -145,6 +145,22 @@ struct CodexAsksTests {
     private func waiting(_ session: SessionID? = nil, seesAnswers: Bool = true) -> Date? { asks.waiting(session ?? one, signs: [nil], seesAnswers: seesAnswers) }
     private func close(_ event: RequestEvent) { if case .arrived(let request) = event { asks.hear(.closed(request.id)) } }
 
+    /// A server is lost, and with it whoever listens, in the same moment in which something is asked. Each once waited for the other, for ever. On
+    /// threads of their own, so that the test itself is not held.
+    @Test func whoeverStopsListeningAsSomethingIsAskedHoldsNobody() async {
+        let asks = asks, event = ask(), isOver = Atomic(false)
+        Thread.detachNewThread {
+            for _ in 0..<4000 {
+                let both = DispatchGroup(), listening = Task { for await _ in asks.news() {} }
+                DispatchQueue.global().async(group: both) { asks.hear(event) }
+                DispatchQueue.global().async(group: both) { listening.cancel() }
+                both.wait()
+            }
+            isOver.store(true, ordering: .releasing)
+        }
+        #expect(await eventually(tries: 20_000) { isOver.load(ordering: .acquiring) })
+    }
+
     @Test(arguments: [ask(of: .test), ask(nil), ask("a b"), .closed(RequestID(UUID()))]) func whatIsNoneOfCodexIsNotKept(event: RequestEvent) {
         asks.hear(event)
         #expect([one, SessionID(source: .test, value: "s1"), SessionID(source: .codex, value: "a b")].allSatisfy { asks.waiting($0, signs: []) == nil })
