@@ -85,19 +85,25 @@ struct Rollout {
     }
 
     /// Within a text every quotation mark has a backslash before it, so nothing that was said can look like this.
+    /// It is told by the bytes: a long session has very many lines, and hardly any is worth making a text of.
     private mutating func finishLine() {
         defer { line.removeAll(keepingCapacity: true) }
-        let words = String(decoding: line, as: UTF8.self)
-        guard let mark = words.range(of: #"","payload":{"type":""#) else { return } // looked for once: a long session has very many lines
-        let type = words[..<mark.lowerBound], kind = words[mark.upperBound...].prefix { $0 != "\"" }
-        if type.hasSuffix(#""type":"response_item"#), kind.hasSuffix("_output") { resultTime = words.timeWritten ?? resultTime }
-        guard type.hasSuffix(#""type":"event_msg"#) else { return }
-        switch kind {
+        guard let mark = line.place(of: Mark.payload) else { return }
+        let type = line[..<mark.lowerBound], kind = line[mark.upperBound...].prefix { $0 != Mark.quote }
+        if type.ends(in: Mark.item), kind.ends(in: Mark.output) { resultTime = timeWritten ?? resultTime }
+        guard type.ends(in: Mark.event) else { return }
+        switch String(decoding: kind, as: UTF8.self) {
         case "task_started", "turn_started": isWorking = true
         case "task_complete", "turn_complete", "turn_aborted": isWorking = false
         default: return
         }
-        since = Self.time(words.timeWritten) ?? since
+        since = Self.time(timeWritten) ?? since
+    }
+
+    /// Of the line: what stands between its mark and the next quotation mark.
+    private var timeWritten: String? {
+        guard let start = line.place(of: Mark.time)?.upperBound, let end = line[start...].firstIndex(of: Mark.quote) else { return nil }
+        return String(decoding: line[start..<end], as: UTF8.self)
     }
 
     /// As it writes the time of each line.
@@ -115,15 +121,26 @@ private extension Slice<UnsafeRawBufferPointer> {
     }
 }
 
-private extension String {
-    /// Of a line.
-    var timeWritten: String? { word(after: #"{"timestamp":""#) }
+/// What a line is known by.
+private enum Mark {
+    static let payload = Array(#"","payload":{"type":""#.utf8), item = Array(#""type":"response_item"#.utf8), event = Array(#""type":"event_msg"#.utf8)
+    static let output = Array("_output".utf8), time = Array(#"{"timestamp":""#.utf8)
+    static let quote = UInt8(ascii: "\"")
+}
 
-    /// What stands between this and the next quotation mark.
-    func word(after mark: String) -> String? {
-        guard let start = range(of: mark)?.upperBound, let end = self[start...].firstIndex(of: "\"") else { return nil }
-        return String(self[start..<end])
+private extension [UInt8] {
+    /// The first one.
+    func place(of mark: [UInt8]) -> Range<Int>? {
+        withUnsafeBytes { bytes in
+            guard let start = bytes.baseAddress, let found = memmem(start, bytes.count, mark, mark.count) else { return nil }
+            let place = UnsafeRawPointer(found) - start
+            return place..<place + mark.count
+        }
     }
+}
+
+private extension ArraySlice<UInt8> {
+    func ends(in mark: [UInt8]) -> Bool { suffix(mark.count).elementsEqual(mark) }
 }
 
 private struct FirstLine: Decodable {

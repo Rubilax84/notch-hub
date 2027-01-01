@@ -305,6 +305,9 @@ Left out on purpose (YAGNI): modules loaded at run time, settings for things nob
 - One short process per permission request, and one per turn of Claude that ended by an error or, in the Claude app, with a question; none for any other tool call.
 - Animations run only while something moves; a quiet notch draws nothing. While the displays sleep an open surface leaves its overview or page out (`SurfaceModel.isAwake`): it stays open, nothing in it counts as seen, and a request is not touched. The open hub with the Mac measured each second is in [mac-load.md](mac-load.md).
 - The hook takes about 6 ms when the app is not there and about 10 ms with the check of the signature and an answer, on the Mac of 2026-12-27 (the first start after a build, about 0.2 s).
+- A light and a surface that go are windows, and AppKit keeps a window for as long as it is animated. With the displays asleep an animation goes on until they wake, so `NotchPanel.fadeAway` ends it itself; else each light would leave about 0.25 MB until then.
+- A signal that leaves the window its size lays nothing out (`SurfaceWindow.fit`): what is new is laid out once, when it is drawn.
+- Under load, release build, off the displays, 2027-01-01 (M5): 30 sessions of Claude of which 20 change twice a second cost 2 to 4% of a core for reading their files and 0.2 ms for each list that the hub is told. Ten sessions of Codex with 200 MB each take 0.3 s at the first look and 1 ms at each later one.
 - To measure before release: CPU at rest close to 0%, memory after a day.
 
 ## How sessions are read
@@ -312,7 +315,7 @@ Left out on purpose (YAGNI): modules loaded at run time, settings for things nob
 - `ClaudeConfigFolders` finds `.claude` and `.claude-<profile>` in the home folder. A watch on the home folder's own list of files (not on what is inside its folders) notices one that is made or removed later.
 - `ClaudeSessionSource` reads `sessions/<pid>.json` in each: name, folder, status, times. Transcripts and the keys beside these files are never opened.
 - A session started to print one answer (`claude -p`, or an SDK) is a background session and is left out of the list, unless it waits for the user or the settings ask for all. Its file does not tell: started from another session it carries that one's `entrypoint`. So the arguments of its process are looked through for `-p` and go no further. The broker and the cards know it all the same.
-- A Claude that the hub has started itself, directly or through another program, is not a session: it is only asked something ([limits.md](limits.md)). Its ancestors are looked up at each scan, about 0.04 ms for a session.
+- A Claude that the hub has started itself, directly or through another program, is not a session: it is only asked something ([limits.md](limits.md)). Its ancestors and its arguments are looked at once for each process (`SessionOrigins`): they do not change while it runs, and with many sessions at work the folder is read up to seven times a second.
 - A session counts as live when its process runs and started at the recorded time, since process ids are reused. The end of a process is watched too: a killed session leaves its file behind.
 - A folder that is closed to us, or whose files nobody understands while their processes run, is a failure, not an empty list ([integrations.md](integrations.md)). Reading it again waits for a change, and longer after each failure, up to 8 s; other folders are read as ever.
 - A file caught half-written keeps its last state. A status word we do not know is shown as "Unknown". `shell`, seen while a command of Claude went on after its answer, is "In background"; nothing of Claude's documents says what it means.

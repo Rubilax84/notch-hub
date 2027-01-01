@@ -47,6 +47,8 @@ final class NotchPanel: NSPanel {
         }
         Task {
             try? await Task.sleep(for: .seconds(time))
+            // Set plainly it ends the animation. With the displays asleep that would go on until they wake, and AppKit keeps the window as long.
+            alphaValue = 0
             orderOut(nil)
         }
     }

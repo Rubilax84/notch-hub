@@ -5,7 +5,7 @@ import SystemWatch
 /// Reads a folder again whenever asked, unless reading keeps failing: then it waits longer each time.
 /// It holds no timer. Whoever asks too early is told when to ask again.
 struct PacedReader {
-    private let reader: SessionFolderReader
+    private var reader: SessionFolderReader
     private var pause = GrowingPause()
     private var readyAt: DispatchTime?
     private(set) var reading = FolderReading()

@@ -46,6 +46,32 @@ struct RolloutTests {
         #expect(!rollout.isWorking)
     }
 
+    private func item(_ kind: String, at second: Int) -> String {
+        #"{"timestamp":"2026-12-28T09:00:\#(String(format: "%02d", second)).250Z","type":"response_item","payload":{"type":"\#(kind)","output":"x"}}"# + "\n"
+    }
+
+    @Test func theLastResultIsThatOfWhateverWasAskedToBeDone() throws {
+        #expect(try read(line("task_started", at: 1) + item("reasoning", at: 2)).lastResult == nil)
+        let rollout = try read(item("function_call_output", at: 3) + item("custom_tool_call_output", at: 4) + item("function_call", at: 5) + line("an_output", at: 6))
+        #expect(rollout.lastResult.map { abs($0.timeIntervalSince(day) - 4.25) < 0.01 } == true)
+        #expect(rollout.isWorking && abs(rollout.since.timeIntervalSince(day) - 1.25) < 0.01)
+    }
+
+    /// Of a line only the beginning is looked at, and what is missing there changes nothing that was known.
+    @Test(arguments: [
+        #"{"type":"event_msg","payload":{"type":"task_complete"}}"#, #"{"timestamp":"soon","type":"event_msg","payload":{"type":"task_complete"}}"#, #"{"timestamp":"2026","#,
+    ])
+    func aLineWithoutAReadableTime(line text: String) throws {
+        let rollout = try read(line("task_started", at: 5) + text + "\n")
+        #expect(rollout.isWorking == !text.contains("task_complete") && abs(rollout.since.timeIntervalSince(day) - 5.25) < 0.01)
+    }
+
+    @Test(arguments: [#"{"timestamp":"2026-12-28T09:00:07.000Z","type":"event_msg","payload":{"type":"task_complete"#, #"{"timestamp":"2026-12-28T09:00:07.000Z","type":"other","payload":{"type":"task_complete"}}"#, ""])
+    func otherLines(text: String) throws {
+        let isCut = text.hasSuffix("task_complete")
+        #expect(try read(line("task_started", at: 5) + text + "\n").isWorking == !isCut, "a kind that is cut off is taken as far as it goes")
+    }
+
     @Test func readsOnFromWhereItWasAlsoInTheMiddleOfALine() throws {
         var rollout = Rollout(file)
         rollout.readOn()

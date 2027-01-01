@@ -14,31 +14,40 @@ struct FolderReading: Equatable, Sendable {
 }
 
 /// Reads the live sessions of one `sessions` folder.
-struct SessionFolderReader: Sendable {
-    let folder: URL
-    /// The login whose folder it is, `nil` for the usual one.
-    var profile: String?
-    let processes: any ProcessInspecting
-    /// This app. A Claude that it has started itself, or through another program, is asked something and is nobody's session.
-    var hub = ProcessInfo.processInfo.processIdentifier
-    private static let printing: Set = ["-p", "--print"]
+struct SessionFolderReader {
     private static let sizeLimit = 1_048_576
 
+    let folder: URL
+    /// The login whose folder it is, `nil` for the usual one.
+    let profile: String?
+    private let processes: any ProcessInspecting
+    private var origins: SessionOrigins
+
+    /// `hub` is this app. A Claude that it has started itself, or through another program, is asked something and is nobody's session.
+    init(folder: URL, profile: String? = nil, processes: any ProcessInspecting, hub: Int32 = ProcessInfo.processInfo.processIdentifier) {
+        self.folder = folder
+        self.profile = profile
+        self.processes = processes
+        origins = SessionOrigins(processes: processes, hub: hub)
+    }
+
     /// `previous` fills in for a file caught halfway through being written.
-    func read(previous: [URL: Session]) -> FolderReading {
+    mutating func read(previous: [URL: Session]) -> FolderReading {
         let path = folder.path(percentEncoded: false)
         guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else {
             // Foundation says "no such file" of a closed folder too.
             let isAbsent = access(path, F_OK) != 0 && (errno == ENOENT || errno == ENOTDIR)
             return FolderReading(isClosed: !isAbsent)
         }
-        var reading = FolderReading()
+        var reading = FolderReading(), owners: Set<Int32> = []
         for file in files {
-            guard let owner = Self.owner(of: file), !isStartedByHub(owner) else { continue }
+            guard let owner = Self.owner(of: file) else { continue }
+            owners.insert(owner)
+            if origins.origin(of: owner)?.isFromHub == true { continue }
             if let decoded = decode(file) {
-                if let start = processes.startTime(of: decoded.pid), decoded.belongs(toProcessStartedAt: start) {
+                if let origin = origins.origin(of: decoded.pid), decoded.belongs(toProcessStartedAt: origin.start) {
                     reading.sessions[file] = decoded.session(
-                        of: .claude, isPrinting: processes.wasStarted(decoded.pid, withAnyOf: Self.printing),
+                        of: .claude, isPrinting: origin.isPrinting,
                         temporaryFolders: [FileManager.default.temporaryDirectory.path(percentEncoded: false)], profile: profile
                     )
                 }
@@ -48,6 +57,7 @@ struct SessionFolderReader: Sendable {
                 reading.unreadable.insert(owner)
             }
         }
+        origins.keep(only: owners)
         return reading
     }
 
@@ -55,9 +65,6 @@ struct SessionFolderReader: Sendable {
     private static func owner(of file: URL) -> Int32? {
         file.pathExtension == "json" ? Int32(file.deletingPathExtension().lastPathComponent) : nil
     }
-
-    /// Four or five looks at the system's list of processes, about 0.04 ms for a session: too little to be worth remembering.
-    private func isStartedByHub(_ process: Int32) -> Bool { processes.lineage(of: process).dropFirst().contains(hub) }
 
     /// A file older than the process was left by an earlier owner of the same id.
     private func isOfRunningProcess(_ file: URL, _ owner: Int32) -> Bool {

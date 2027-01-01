@@ -25,6 +25,7 @@ final class SurfaceWindow {
     func fit(to frame: CGRect, atOnce: Bool = false) {
         guard let panel else { return }
         shrinkTimer?.cancel()
+        if panel.frame == frame { return } // as with most changes: what is new in it is laid out when it is drawn
         if atOnce || frame.contains(panel.frame) {
             panel.setFrame(frame, display: true)
             panel.contentView?.layoutSubtreeIfNeeded()

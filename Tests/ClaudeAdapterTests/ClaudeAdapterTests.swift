@@ -36,7 +36,7 @@ struct SessionFolderReaderTests {
     private func read(_ file: String, _ text: String, starts: [Int32: Date] = [7: start], previous: [Session] = []) throws -> [Session] {
         let folder = try TemporaryFolder()
         try folder.write(file, text)
-        let reader = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: starts))
+        var reader = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: starts))
         let url = try #require(try FileManager.default.contentsOfDirectory(at: folder.sessions, includingPropertiesForKeys: nil).first)
         return Array(reader.read(previous: Dictionary(uniqueKeysWithValues: previous.map { (url, $0) })).sessions.values)
     }
@@ -82,7 +82,7 @@ struct SessionFolderReaderTests {
         #expect(mkfifo(pipe, 0o600) == 0)
         try folder.write("other.txt", json(pid: 8))
         try FileManager.default.createSymbolicLink(atPath: folder.sessions.appending(path: "8.json").path(percentEncoded: false), withDestinationPath: "other.txt")
-        let reader = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: [7: start, 8: start]))
+        var reader = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: [7: start, 8: start]))
         #expect(reader.read(previous: [:]).sessions.isEmpty)
     }
 
@@ -101,9 +101,16 @@ struct SessionFolderReaderTests {
         #expect(try read("7.json", text, starts: [7: start]).isEmpty)
     }
 
-    @Test(arguments: [nil, "yesterday"] as [String?])
+    @Test func spacesAroundTheStartSayNothing() throws {
+        let text = json(procStart: "  Sun Dec 27  15:04:15 2026 ")
+        #expect(try read("7.json", text).count == 1)
+        #expect(try read("7.json", text, starts: [7: start.addingTimeInterval(60)]).isEmpty)
+    }
+
+    /// The process is none that began another time: nobody can tell.
+    @Test(arguments: [nil, "yesterday", "Sun Dec 27 15:04:15 2026 and more", "Sun Dec 27 15:04"] as [String?])
     func trustsALiveProcessWithoutAReadableStart(procStart: String?) throws {
-        #expect(try read("7.json", json(procStart: procStart)).count == 1)
+        #expect(try read("7.json", json(procStart: procStart), starts: [7: start.addingTimeInterval(60)]).count == 1)
     }
 
     @Test(arguments: ["7.abc.key", "notes.json", "7.txt"])
@@ -126,7 +133,8 @@ struct SessionFolderReaderTests {
         let folder = try TemporaryFolder()
         try folder.write("7.json", json())
         for path in [URL(filePath: "/nowhere/at/all"), folder.sessions.appending(path: "7.json/deeper")] {
-            let reading = SessionFolderReader(folder: path, processes: FakeProcesses(starts: [:])).read(previous: [:])
+            var reader = SessionFolderReader(folder: path, processes: FakeProcesses(starts: [:]))
+            let reading = reader.read(previous: [:])
             #expect(reading == FolderReading() && !reading.isFailing)
         }
     }
@@ -138,7 +146,8 @@ struct SessionFolderReaderTests {
         let path = folder.url.appending(path: closed).path
         chmod(path, 0)
         defer { chmod(path, 0o700) }
-        let reading = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: [7: start])).read(previous: [:])
+        var reader = SessionFolderReader(folder: folder.sessions, processes: FakeProcesses(starts: [7: start]))
+        let reading = reader.read(previous: [:])
         #expect(reading == FolderReading(isClosed: true) && reading.isFailing)
     }
 
@@ -147,7 +156,7 @@ struct SessionFolderReaderTests {
         for name in ["7.json", "8.json", "9.json", "10.json"] { try folder.write(name, "{\"new\":1}") }
         try FileManager.default.setAttributes([.modificationDate: start.addingTimeInterval(-60)], ofItemAtPath: folder.sessions.appending(path: "9.json").path)
         let processes = FakeProcesses(starts: [7: start, 8: start, 9: start]) // 9 began after its file was written, 10 has ended
-        let reader = SessionFolderReader(folder: folder.sessions, processes: processes)
+        var reader = SessionFolderReader(folder: folder.sessions, processes: processes)
         let reading = reader.read(previous: [:])
         #expect(reading.unreadable == [7, 8] && reading.sessions.isEmpty && reading.isFailing)
         try folder.write("8.json", json(pid: 8))
@@ -161,12 +170,67 @@ struct SessionFolderReaderTests {
         let processes = FakeProcesses(
             starts: Dictionary(uniqueKeysWithValues: [7, 8, 9, 10, 50].map { ($0, start) }), parents: [7: 50, 8: 81, 81: 50, 50: 1, 9: 91, 91: 1]
         )
-        let reader = SessionFolderReader(folder: folder.sessions, processes: processes, hub: 50)
+        var reader = SessionFolderReader(folder: folder.sessions, processes: processes, hub: 50)
         for pid in [Int32(7), 8, 9, 10, 50] { try folder.write("\(pid).json", json(pid: pid)) }
         #expect(Set(reader.read(previous: [:]).sessions.values.map(\.processID)) == [9, 10, 50])
         for pid in [7, 8] { try folder.write("\(pid).json", "{\"pid\":") }
         let halfWritten = reader.read(previous: [:])
         #expect(halfWritten.sessions.count == 3 && halfWritten.unreadable.isEmpty, "nor is it something that cannot be read")
+    }
+}
+
+/// Processes that count how often somebody asks how they were started.
+private final class AskedProcesses: ProcessInspecting {
+    struct State { var starts: [Int32: Date], parents: [Int32: Int32] = [:], printing: Set<Int32> = [], asked: [Int32] = [] }
+    let state: Mutex<State>
+    init(_ state: State) { self.state = Mutex(state) }
+
+    func startTime(of processID: Int32) -> Date? { state.withLock { $0.starts[processID] } }
+    func parent(of processID: Int32) -> Int32? { state.withLock { $0.parents[processID] } }
+    func wasStarted(_ processID: Int32, withAnyOf words: Set<String>) -> Bool {
+        state.withLock {
+            $0.asked.append(processID)
+            return $0.printing.contains(processID)
+        }
+    }
+}
+
+struct SessionOriginsTests {
+    @Test func eachProcessIsAskedAboutOnce() throws {
+        let processes = AskedProcesses(.init(starts: [7: start, 8: start], parents: [7: 50], printing: [8]))
+        var origins = SessionOrigins(processes: processes, hub: 50)
+        for _ in 0..<3 {
+            let found = (origins.origin(of: 7), origins.origin(of: 8)), mine = try #require(found.0), other = try #require(found.1)
+            #expect(mine.isFromHub && !mine.isPrinting && mine.start == start && !other.isFromHub && other.isPrinting)
+        }
+        #expect(processes.state.withLock { $0.asked } == [7, 8])
+    }
+
+    @Test func anIdThatIsUsedAgainIsAnotherProcess() throws {
+        let processes = AskedProcesses(.init(starts: [7: start], parents: [7: 50], printing: [7]))
+        var origins = SessionOrigins(processes: processes, hub: 50)
+        let first = origins.origin(of: 7)
+        #expect(first?.isFromHub == true)
+        processes.state.withLock { ($0.starts, $0.parents, $0.printing) = ([7: start + 60], [:], []) }
+        let found = origins.origin(of: 7), later = try #require(found)
+        #expect(!later.isFromHub && !later.isPrinting && later.start == start + 60)
+        processes.state.withLock { $0.starts = [:] }
+        let ended = origins.origin(of: 7)
+        #expect(ended == nil)
+    }
+
+    /// Or each session there ever was would be remembered.
+    @Test func whatHasNoFileIsForgotten() throws {
+        let folder = try TemporaryFolder(), processes = AskedProcesses(.init(starts: [7: start, 8: start]))
+        var reader = SessionFolderReader(folder: folder.sessions, processes: processes)
+        func asked() -> [Int32] { processes.state.withLock { $0.asked.sorted() } }
+        for pid in [Int32(7), 8] { try folder.write("\(pid).json", json(pid: pid)) }
+        func count() -> Int { reader.read(previous: [:]).sessions.count }
+        #expect([count(), count()] == [2, 2] && asked() == [7, 8])
+        try FileManager.default.removeItem(at: folder.sessions.appending(path: "8.json"))
+        #expect(count() == 1)
+        try folder.write("8.json", json(pid: 8))
+        #expect(count() == 2 && asked() == [7, 8, 8])
     }
 }
 
@@ -491,7 +555,8 @@ struct BackgroundSessionTests {
         let folder = try TemporaryFolder()
         try folder.write("7.json", json(extra: entrypoint.map { "\"entrypoint\":\"\($0)\"," } ?? ""))
         let processes = FakeProcesses(starts: [7: start], printing: isPrinting ? [7] : [])
-        let reading = SessionFolderReader(folder: folder.sessions, processes: processes).read(previous: [:])
+        var reader = SessionFolderReader(folder: folder.sessions, processes: processes)
+        let reading = reader.read(previous: [:])
         #expect(reading.sessions.values.map(\.isBackground) == [isBackground])
     }
 }

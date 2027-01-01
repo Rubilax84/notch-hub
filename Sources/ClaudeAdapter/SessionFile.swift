@@ -75,17 +75,11 @@ struct SessionFile: Decodable {
         return ticks == actual
     }
 
-    /// "Sun Dec 27 15:04:15 2026" in UTC. `ps` pads a one-digit day with a second space.
+    /// "Sun Dec 27 15:04:15 2026" in UTC. `ps` pads a one-digit day with a second space; a space here stands for any number of them.
+    /// Not with a `DateFormatter`, which takes many times as long: the files are read again with every change of a session.
     private static func parseStart(_ text: String) -> Date? {
-        startFormatter.date(from: text.split(separator: " ").joined(separator: " "))
+        var parts = tm()
+        let isWhole = text.withCString { strptime($0, " %a %b %d %H:%M:%S %Y ", &parts)?.pointee == 0 }
+        return isWhole ? Date(timeIntervalSince1970: TimeInterval(timegm(&parts))) : nil
     }
-
-    /// Kept, since making one costs more than the rest of a scan.
-    private static let startFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "EEE MMM d HH:mm:ss yyyy"
-        return formatter
-    }()
 }
