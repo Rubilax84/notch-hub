@@ -1,6 +1,6 @@
 # Notifications in Telegram
 
-**Status: both sides are built, and the relay is deployed nowhere yet.** So `phone` in `scripts/updates.conf` is empty, and an app built without an address has no tab "Notifications" and runs nothing of this.
+**Status: both sides are built, and the relay is deployed (2027-01-01).** Its address is `phone` in `scripts/updates.conf`; an app built without one has no tab and runs none of this. No version with it has been given out yet, and the bot is open to its owner alone until then.
 
 ## What it does
 
