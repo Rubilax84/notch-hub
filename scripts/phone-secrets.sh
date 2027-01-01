@@ -7,7 +7,10 @@ set +x
 set -euo pipefail
 relay=${1:?where is the relay, such as https://phone.example.com} config=${2:?which wrangler.jsonc}
 [[ -f $config ]] || { echo "There is no $config." >&2; exit 1; }
+config=${config:A} here=${0:a:h}
 wrangler=(${=WRANGLER:-npx wrangler})
+# Where it runs it makes a folder ".wrangler", and one in the home folder would hide the sign-in from it.
+cd "${config:h}"
 export WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
 
 read -rs "token?Paste the bot's token and press Return (it is not shown): "; echo
@@ -17,4 +20,4 @@ secret=$(openssl rand -hex 32)
 keep() { printf '%s' "$2" | $wrangler secret put "$1" --config "$config" > /dev/null 2>&1 || { echo "Cloudflare did not take $1. Are you signed in (wrangler login)? Run it again." >&2; exit 1; }; echo "$1 is set."; }
 keep BOT_TOKEN "$token"
 keep WEBHOOK_SECRET "$secret"
-printf '%s\n%s\n' "$token" "$secret" | "${0:a:h}/phone-webhook.sh" "$relay"
+printf '%s\n%s\n' "$token" "$secret" | "$here/phone-webhook.sh" "$relay"

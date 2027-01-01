@@ -7,3 +7,4 @@ xcuserdata/
 dist/
 # Libraries and data of the voice: scripts/voice-parts.sh.
 voice-parts/
+.wrangler/
