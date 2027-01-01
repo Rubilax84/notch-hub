@@ -44,10 +44,7 @@ In the order of development. Work after version 1 is a proposal: its order can c
 26. Print farm: print progress and new orders.
 27. Quick input: a task for an agent or a note, by a hotkey.
 28. Everyday modules: music and timer, the next meeting, mail. Each after a check of what macOS lets an app read.
-31. **Next: the hub says aloud what happens**, in a natural woman's voice (Kokoro, `af_heart`, English), off until it is turned on. It says who, and what of: what an agent wants to do, what it asks, what has ended or failed and why, which app loads the Mac, which limit is near.
-    - Names make each sentence new, so it is spoken on the Mac as it comes, and nothing leaves it. To find out: a smaller form of the model, its place on the disk (fetched only by whoever turns it on), the time to the first word, memory, and how names of projects and commands sound.
-    - Commands and secrets are never read out word for word: a sentence of our own says what kind of thing is asked. A switch leaves names out.
-    - A switch for each kind (waits, done, failed, load, limits), once for each event, several at once in one sentence, silent on a locked screen and during a call.
+31. [The hub says aloud what happens](voice.md) (built), in a natural woman's voice, in English, off until it is turned on: who waits and with what, what has ended or failed and why, which app loads the Mac, which limit is near. Later, if wanted: another language, which needs another voice.
 30. Siri and voice. First a trial of one action, "Who is waiting for me?", as an App Intent: it needs no microphone of the hub's own, and the action then stands in Spotlight and Shortcuts too.
     - To find out: whether macOS takes the description of the actions from an app that is built without an Xcode project and is not notarized, and whether Siri understands the name of the app within a Russian sentence (a second name may help).
     - Then: limits, opening a session by its name, keeping the Mac awake, clearing what is done. Names of sessions are spoken aloud, so that has a switch.

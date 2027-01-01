@@ -36,7 +36,7 @@ extension ActivityStore {
         }
     }
 
-    var happenings: [Happening] { told.compactMap(Happening.init) + strangers.map { Happening("new \($0.id)", .news, Palette.blue) } }
+    var happenings: [Happening] { told.compactMap(Happening.init) + strangers.map { Happening("new \($0.id)", .news, Palette.blue, spoken: .newcomer) } }
 
     private var told: [ActivityBoard.Entry] { entries.filter { !($0.isSeen && [.failed, .finished].contains($0.activity.state)) } }
     private var strangers: [Newcomer] { newcomers.filter { !seenNewcomers.contains($0.id) } }
@@ -51,7 +51,7 @@ extension Happening {
         case .finished: (weight, color) = (.news, Palette.green)
         case .working: return nil
         }
-        self.init("\(entry.activity.state) \(entry.id.client)/\(entry.id.activity)", time: .began(Double(entry.change)), weight, color)
+        self.init("\(entry.activity.state) \(entry.id.client)/\(entry.id.activity)", time: .began(Double(entry.change)), weight, color, spoken: entry.spoken)
     }
 }
 

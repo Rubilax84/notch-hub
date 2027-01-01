@@ -1,4 +1,5 @@
 import Foundation
+import SpokenWords
 import SwiftUI
 
 /// All that the shell is told: what stands beside the camera, and what it opens for by itself.
@@ -141,13 +142,16 @@ public struct Attention: Equatable, Sendable {
     public var title: String
     /// Beside the title, on the other side of the camera.
     public var detail: String?
-    /// Spoken aloud when it begins, so nothing private belongs here.
+    /// Said by VoiceOver when it begins, so nothing private belongs here.
     public var announcement: String
+    /// What the hub's own voice may say of it, `nil` where it says nothing.
+    public var spoken: Spoken?
 
-    public init(id: UUID, title: String, detail: String? = nil, announcement: String) {
+    public init(id: UUID, title: String, detail: String? = nil, announcement: String, spoken: Spoken? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
         self.announcement = announcement
+        self.spoken = spoken
     }
 }

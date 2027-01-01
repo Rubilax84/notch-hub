@@ -71,23 +71,23 @@ extension Happening {
     @MainActor
     init?(_ store: StartStore) {
         guard let start = store.start else { return nil }
-        self.init("start \(start.id)", .waiting, Palette.orange)
+        self.init("start \(start.id)", .waiting, Palette.orange, spoken: start.spoken)
     }
 }
 
 private extension QuarantineStore {
-    var happenings: [Happening] { news.sorted().map { Happening("moved \($0)", .warning, Palette.yellow) } + (hasWord ? [Happening("danger", .warning, Palette.yellow)] : []) }
+    var happenings: [Happening] { news.sorted().map { Happening("moved \($0)", .warning, Palette.yellow, spoken: .moved) } + (hasWord ? [Happening("danger", .warning, Palette.yellow, spoken: .danger)] : []) }
 }
 
 extension Attention {
     init?(_ start: StoppedStart?) {
         guard let start else { return nil }
-        self.init(id: start.id, title: "Trust This?", announcement: "An agent waits for you to let it start")
+        self.init(id: start.id, title: "Trust This?", announcement: "An agent waits for you to let it start", spoken: start.spoken)
     }
 
     init?(_ card: QuarantineCards.Card?) {
         guard let card else { return nil }
-        self.init(id: card.id, title: "Quarantine", announcement: "envai moved something to quarantine")
+        self.init(id: card.id, title: "Quarantine", announcement: "envai moved something to quarantine", spoken: .moved)
     }
 }
 

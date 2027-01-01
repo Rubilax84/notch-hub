@@ -108,7 +108,7 @@ public final class ModuleHub {
 
         hasClosed = modules.contains { $0.section?.closed?.areThere() == true }
 
-        let next = HubSignal(title: Self.name, glance: glance(voices), happenings: modules.flatMap(\.ownHappenings), glow: modules.lazy.compactMap { $0.glow() }.first, attention: front.flatMap { voices[$0].attention })
+        let next = HubSignal(title: Self.name, glance: glance(voices), happenings: modules.flatMap(\.ownHappenings), glow: modules.lazy.compactMap { $0.glow() }.first, attention: front.flatMap { modules[$0].own(voices[$0].attention) })
         guard next != signal else { return }
         signal = next
         onSignal(next)
@@ -132,10 +132,19 @@ private extension HubModule {
     var ownHappenings: [Happening] {
         happenings().map { happening in
             var own = happening
-            own.what = "\(id.value) \(happening.what)"
+            own.what = self.own(happening.what)
+            own.spoken?.subject = happening.spoken?.subject.map(self.own)
             return own
         }
     }
+
+    func own(_ attention: Attention?) -> Attention? {
+        var own = attention
+        own?.spoken?.subject = attention?.spoken?.subject.map(self.own)
+        return own
+    }
+
+    private func own(_ name: String) -> String { "\(id.value) \(name)" }
 }
 
 /// A tile and whose it is.

@@ -255,7 +255,9 @@ struct RequestStoreTests {
         #expect(hub.signal.attention == nil && hub.signal.glance?.text == "1")
         let a = await desk.ask("rm -rf secret", tool: "Bash")
         #expect(await desk.isFront(a))
-        #expect(hub.signal.attention == Attention(id: a.value, title: "Permission", announcement: "Claude asks for permission"))
+        var expected = Attention(id: a.value, title: "Permission", announcement: "Claude asks for permission", spoken: store.front?.spoken)
+        expected.spoken?.subject = "agents Claude s"
+        #expect(hub.signal.attention == expected && hub.signal.attention?.spoken?.phrase()?.named == "Claude is asking to delete files, in shop.")
         _ = await desk.ask()
         #expect(await eventually { store.count == 2 })
         #expect(hub.signal.attention?.detail == "1 of 2")

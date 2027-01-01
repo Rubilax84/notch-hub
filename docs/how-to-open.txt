@@ -14,5 +14,6 @@ If you use Claude Code or Codex, click Connect in the open hub, then start it an
 from then on. Codex asks first whether to trust the hook.
 
 To take it all out: in the settings, remove your servers, if any, under Servers, and turn off Claude and Codex under Sessions.
+If you have turned on the voice, remove it under Voice.
 Then quit Notch Hub and move it to the Trash. If you have allowed it to put things back for envai, also run
 "envai asker off" in Terminal.

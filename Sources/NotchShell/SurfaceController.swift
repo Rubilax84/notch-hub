@@ -101,9 +101,13 @@ final class SurfaceController {
     }
 
     /// The mouse went down anywhere on the Mac, in screen coordinates. What the pointer has opened stays once something in it is clicked:
-    /// a page that was asked for must not go away with the pointer.
-    func clicked(at point: CGPoint) {
-        if model.mode.isOpen { handle(drawnFrame.contains(point) ? .clicked : .clickedElsewhere) }
+    /// a page that was asked for must not go away with the pointer. Tells whether it was in what is open here.
+    @discardableResult
+    func clicked(at point: CGPoint) -> Bool {
+        guard model.mode.isOpen else { return false }
+        let isInside = drawnFrame.contains(point)
+        handle(isInside ? .clicked : .clickedElsewhere)
+        return isInside
     }
 
     func handle(_ event: NotchEvent) {

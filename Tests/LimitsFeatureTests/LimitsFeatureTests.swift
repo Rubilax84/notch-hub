@@ -420,11 +420,29 @@ struct LimitsModuleTests {
         #expect(warning.note == .init(id: "Agent 1 secret 9", title: "Agent 1 secret", state: "90% used", color: Palette.yellow))
     }
 
+    /// With the figure and the logins of the moment in which it is said, and without the hub being told of anything for that.
+    @Test func whatIsSaidOfALimitIsAsItIsThen() async {
+        let desk = Desk()
+        desk.agents.say([Desk.reading("Claude", "work", Desk.window(90))])
+        desk.run()
+        #expect(await eventually { desk.store.phase == .unasked && desk.store.hasSource })
+        desk.store.request()
+        #expect(await eventually { desk.module.happenings().count == 1 })
+        let happening = desk.module.happenings()[0]
+        #expect(happening.spoken?.phrase()?.named.hasPrefix("Claude has used 90 percent of its 5-hour limit.") == true)
+        desk.agents.say([Desk.reading("Claude", "work", Desk.window(94))], [Desk.reading("Claude", nil, Desk.window(10))])
+        desk.now += 600
+        desk.store.request()
+        #expect(await eventually { desk.store.lines.count == 2 })
+        #expect(happening.spoken?.phrase()?.named.hasPrefix("Claude's work login has used 94 percent of its 5-hour limit.") == true && desk.module.happenings() == [happening])
+        await desk.stop()
+    }
+
     @Test func eachLimitLightsTheNotchUpNearItsEndAndWhenItIsUsedUp() {
         var warnings = LimitWarnings()
         func happen(_ percents: Double...) -> [Happening] {
             warnings.settle(percents.enumerated().map { Desk.warning(Desk.reading("Agent \($0)", nil, Desk.window($1))) })
-            return warnings.unseen.map(Happening.init)
+            return warnings.unseen.map { Happening($0) }
         }
         let near = happen(20, 90, 95)
         #expect(near.map(\.weight) == [.warning, .warning] && near.map(\.color) == [Palette.yellow, Palette.yellow] && happen(20, 91, 99) == near, "a few percent more are the same")

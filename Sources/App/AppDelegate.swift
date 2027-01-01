@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var servers: Servers?
     private var hub: ModuleHub?
     private var settings: SettingsWindow?
+    private var voice: VoiceDesk?
     private var choosing: Task<Void, Never>?
 
     init(
@@ -42,17 +43,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let clients = KnownClients(), servers = Servers(preferences), running = RunningSessions()
+        let voice = VoiceDesk(preferences.voice), clients = KnownClients(), servers = Servers(preferences), running = RunningSessions()
         let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences, clients, servers, running), preferences)
         let connections = AgentConnection.all(), offers = connections.map { $0.offer(plugins, preferences) }
         let updates = SparkleUpdater().map { UpdateStore($0) }, always = (updates.map { [.update($0)] } ?? []) + offers
         let hub = ModuleHub(always + plugins.modules)
         plugins.onChange = { hub.set(always + $0) }
 
-        let settings = SettingsWindow.hub(plugins, preferences, clients, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off), updates, servers, running)
+        let settings = SettingsWindow.hub(plugins, preferences, clients, connections, Answering(preferences, gate: engine.gate, hasFailed: start == .off), updates, servers, running, voice)
         NSApplication.shared.mainMenu = MainMenu.make(update: updates.map { updates in { updates.check() } }) { settings.show() }
         let shell = NotchShell(
-            signal: hub.signal, commands: [.showClosed(of: hub), MenuCommand("Settings…") { settings.show() }], novelty: preferences.novelty,
+            signal: hub.signal, commands: [.showClosed(of: hub)] + (voice?.commands ?? []) + [MenuCommand("Settings…") { settings.show() }], novelty: preferences.novelty,
             onRoom: { [engine] in engine.gate.set(.shown, $0) }, onOpen: { hub.opened() }, onClose: { hub.seen() }, onWords: { hub.followNote($0, in: $1) }
         ) { page, dismiss in
             HubView(hub: hub, page: page, dismiss: dismiss)
@@ -62,9 +63,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for await chosen in Observations({ (capsule: preferences.capsule, lightsUp: preferences.lightsUp) }) { (shell.capsule, shell.lightsUp) = chosen }
         }
         shell.start()
+        voice?.start(shell) // before the first signal: what the last run has told is known to the shell
         hub.start { shell.show($0) }
         updates?.start()
         self.servers = servers
+        self.voice = voice
         self.hub = hub
         self.settings = settings
         if first.isNow { settings.show() }

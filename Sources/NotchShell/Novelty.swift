@@ -6,6 +6,16 @@ import Foundation
 public struct Novelty {
     public typealias Instant = SuspendingClock.Instant
 
+    /// What has just come to be so.
+    struct News {
+        /// In the order it was told in.
+        let all: [Happening]
+        /// It came while the hub was open.
+        let isSeen: Bool
+        /// The most important of it, or `nil` where the user need not be shown that it is there.
+        var toShow: Happening? { isSeen ? nil : all.foremost }
+    }
+
     /// Told again within this time after it was gone, it is the same. By a clock that stands still while the Mac sleeps.
     static let remembers = Duration.seconds(600)
 
@@ -34,8 +44,8 @@ public struct Novelty {
         self.keep = keep
     }
 
-    /// The most important of what is new in all that is told now, or `nil`. What comes while the user looks at the hub is known from then on.
-    mutating func take(_ all: [Happening], isSeen: Bool, at now: Instant = .now) -> Happening? {
+    /// What is new in all that is told now. From then on it is known, seen or not.
+    mutating func take(_ all: [Happening], isSeen: Bool, at now: Instant = .now) -> News {
         let before = Set(known.keys)
         known = known.filter { $0.value.gone.map { now - $0 < Self.remembers } ?? true }
         var new: [Happening] = [], told: Set<String> = []
@@ -47,7 +57,7 @@ public struct Novelty {
         }
         for mark in known.keys where !told.contains(mark) && known[mark]!.gone == nil { known[mark]!.gone = now }
         if Set(known.keys) != before { keep(known.keys.sorted()) }
-        return isSeen ? nil : new.foremost
+        return News(all: new, isSeen: isSeen)
     }
 
     /// What is kept on disk says nothing of projects or sessions.

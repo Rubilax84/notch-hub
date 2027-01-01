@@ -1,5 +1,6 @@
 @testable import HubKit
 @testable import NotchShell
+import SpokenWords
 
 /// What every module owes the hub. Each module's tests ask this in each of its states; an empty answer means it keeps its word.
 @MainActor
@@ -27,6 +28,7 @@ public enum ModuleContract {
             if attention.announcement.isEmpty { breaches.append("its page says nothing to VoiceOver") }
         }
         breaches += section(of: module)
+        breaches += (module.happenings().map(\.spoken) + [module.attention?.current()?.spoken]).compactMap(\.self).flatMap(speech)
         let happenings = module.happenings(), names = happenings.map(\.what)
         if Set(names).count < names.count { breaches.append("two of its happenings are called the same: \(names)") }
         if happenings != module.happenings() { breaches.append("asked twice it tells of other happenings, so the notch would light up again and again") }
@@ -35,6 +37,18 @@ public enum ModuleContract {
             breaches.append("asked twice it answers differently, so the hub would never come to rest")
         }
         return breaches
+    }
+
+    /// What may be said aloud is short, whole without the names, and nothing that the voice could stumble over.
+    private static func speech(_ spoken: Spoken) -> [String] {
+        guard let phrase = spoken.phrase() else { return ["it has nothing to say of \(spoken.topic.rawValue)"] }
+        return [phrase.named, phrase.bare].flatMap { text in
+            let isPlain = text.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || $0.properties.numericType != nil || " .,-'".unicodeScalars.contains($0)) }
+            return [
+                text.isEmpty || text.last != "." ? "“\(text)” is no sentence" : nil, text.count > 170 ? "“\(text)” is too long to listen to" : nil,
+                isPlain ? nil : "“\(text)” has signs that nobody can say",
+            ].compactMap(\.self)
+        }
     }
 
     private static func section(of module: HubModule) -> [String] {

@@ -45,6 +45,7 @@ The card does not follow the pointer once it is shown, and the next one in the q
 | `openNote` | Your words were clicked: can you open that very thing? | A click leads to its page |
 | `section` | Which tiles do you have for the overview, and what is on the page behind them? | It is not in the open hub; one without tiles at the moment is left out as well |
 | `attention` | Is there something that cannot wait? | It never opens the hub |
+| `spoken` of a happening or of what wants attention | What may be said aloud of it? | The voice says nothing of it |
 | `run` | Work until you are cancelled; the user can switch a module off at any time | Every module has it |
 | `lack` | Asked by the settings: what do you need on this Mac and do not have? | It needs nothing |
 
@@ -153,10 +154,18 @@ flowchart TD
   Envai --> Transport
   Envai --> VisibleText
   EnvaiHelper[notch-envai] --> Transport
+  Shell --> SpokenWords
+  Kit & Agents & Load & LimitsF & CodeF & QuarF & UpdateFeature --> SpokenWords
+  App --> Announcing
+  App --> MacQuiet
+  App --> VoiceProgram
+  App --> VoiceModel
+  Announcing --> Speech
+  Announcing --> SpokenWords
+  MacQuiet --> Announcing
   VoiceProgram --> Speech
   VoiceProgram --> VoiceTalk
   Voice[notch-voice] --> VoiceTalk
-  VoiceModel
 ```
 
 | Target | Its one job | It changes when | Must not know |
@@ -202,7 +211,10 @@ flowchart TD
 | `EnvaiAdapter` | Ask envai, translate its answer, and answer what it asks | envai changes a format | views, requests of agents |
 | `notch-envai` | Carry envai's question to the app and the answer back | almost never | what the bytes mean |
 | `QuarantineFeature` | The card, the tile and the page of the quarantine | that screen changes | envai's formats, programs |
-| `Speech` | The port for saying a sentence aloud ([voice.md](voice.md)). No part of the app uses it yet | what the hub must know of speaking changes | programs, the model, views |
+| `SpokenWords` | What may be said aloud of something, and which names ([voice.md](voice.md)) | the rule for names changes | who says it and when, any module |
+| `Announcing` | What is said and when, several at once, and the reasons to be quiet | these rules change | the hub, macOS, programs, any module |
+| `MacQuiet` | Whether this Mac asks for quiet: lock, sleep, microphone, output, VoiceOver | macOS tells it in another way | what is said |
+| `Speech` | The port for saying a sentence aloud | what the hub must know of speaking changes | programs, the model, views |
 | `VoiceProgram` | Have `notch-voice` say it, and bear whatever goes wrong there | the lines to it, or how it is started, change | what is said and when, the model |
 | `VoiceTalk` | The lines between the hub and `notch-voice` | a message is added | what is done with them |
 | `notch-voice` | Turn English text into speech and play it, in a process of its own that ends by itself | the model, a library or the sound of macOS changes | the hub, the network |
@@ -253,11 +265,15 @@ struct HubSignal { var title: String; var glance: Glance?; var happenings: [Happ
 /// One symbol and a few characters, and the words below. Urgency: news, ongoing, warning, waiting.
 struct Glance { var urgency: Urgency; var symbol: String; var color: Color; var text: String?; var words: String?; var label: String; var note: Note?; var progress: Progress? }
 /// Something that has come to be so, for as long as it is and nobody has seen it. The shell lights its edge up once for each new one.
-struct Happening { var what: String; let time: Time?; let weight: Weight; let color: Color }
-/// Who decides that it is new, by a clock that stands still while the Mac sleeps. What it keeps over a new start names nothing.
+struct Happening { var what: String; let time: Time?; let weight: Weight; let color: Color; var spoken: Spoken? }
+/// Who decides that it is new, for the light and for whoever listens, by a clock that stands still while the Mac sleeps. What it keeps over a new start names nothing.
 struct Novelty { init(_ last: [String], keep: ([String]) -> Void) }
 /// Something that cannot wait: the shell opens for it by itself and names it in the top row. Its owner draws the rest.
-struct Attention { var id: UUID; var title: String; var detail: String?; var announcement: String }
+struct Attention { var id: UUID; var title: String; var detail: String?; var announcement: String; var spoken: Spoken? }
+/// Hears all that is new and how it stands, also while the hub does not light up; that the overview was opened; and a click in what is open.
+protocol HubAudience: AnyObject { func hear(_ news: HubNews); func opened(); func clicked() }
+/// What may be said of it. Two are the same when topic, subject and crowd are: another sentence is no change of the signal. docs/voice.md
+struct Spoken { let topic: Topic; var subject: String?; let crowd: Crowd?; let gather: () -> Void; let phrase: () -> SpokenPhrase? }
 enum HubPage { case overview, attention }
 /// The content names itself in the top row and may offer a way back, as in a navigation stack. Attention keeps its own title.
 extension View { func hubTitle(_ text: String?, back: (() -> Void)?) -> some View }

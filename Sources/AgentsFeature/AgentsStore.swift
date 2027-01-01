@@ -146,7 +146,7 @@ public final class AgentsStore {
     }
 }
 
-public struct SessionRow: Identifiable, Equatable {
+public struct SessionRow: Identifiable, Equatable, Sendable {
     public enum Status: Equatable, CaseIterable, Sendable {
         case waiting, asking, working, background, stopped, finished, idle, unknown
 
@@ -154,7 +154,7 @@ public struct SessionRow: Identifiable, Equatable {
     }
 
     /// One session may be open in two places at once.
-    public struct ID: Hashable {
+    public struct ID: Hashable, Sendable {
         let session: SessionID
         let processID: Int32
     }

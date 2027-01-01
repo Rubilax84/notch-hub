@@ -12,10 +12,10 @@ extension HubModule {
     /// the module has ended. `glows` tells whether the closed notch is to glow while the Mac works hard.
     public static func load(from source: some LoadSource, uses: some UseSource, strains: some StrainSource, awake: AwakeKeeper, glows: @escaping @MainActor @Sendable () -> Bool) -> HubModule {
         let changes = ModuleChanges(), work = WorkLevel { changes.tell() }
-        return load(LoadStore(source, uses: uses, onUse: work.take), StrainStore(strains) { changes.tell() }, work, awake, glows: glows, changes: changes)
+        return load(LoadStore(source, uses: uses, onUse: work.take), StrainStore(strains) { changes.tell() }, CulpritFinder(source), work, awake, glows: glows, changes: changes)
     }
 
-    static func load(_ load: LoadStore, _ strain: StrainStore, _ work: WorkLevel, _ awake: AwakeKeeper, glows: @escaping @MainActor @Sendable () -> Bool, changes: ModuleChanges) -> HubModule {
+    static func load(_ load: LoadStore, _ strain: StrainStore, _ culprits: CulpritFinder, _ work: WorkLevel, _ awake: AwakeKeeper, glows: @escaping @MainActor @Sendable () -> Bool, changes: ModuleChanges) -> HubModule {
         HubModule(
             id: ID("load"), name: "Mac", changes: changes,
             run: {
@@ -25,7 +25,7 @@ extension HubModule {
                 await strain.follow()
                 _ = await (minute, waking)
             },
-            glance: { strain.shown.map(Glance.init) }, happenings: { strain.shown.map { [Happening($0)] } ?? [] },
+            glance: { strain.shown.map(Glance.init) }, happenings: { strain.shown.map { [Happening($0, spoken: $0.spoken(with: culprits))] } ?? [] },
             glow: { glows() ? max(work.level, strain.shown?.level ?? .usual).glow : nil },
             section: ModuleSection(tiles: { [.load(load, strain, awake)] }) { _ in LoadPage(store: load, strain: strain, awake: awake) }
         )

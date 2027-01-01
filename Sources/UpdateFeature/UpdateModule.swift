@@ -2,6 +2,7 @@ import HubKit
 import HubStyle
 import NotchShell
 import Observation
+import SpokenWords
 import SwiftUI
 
 extension HubModule {
@@ -11,7 +12,7 @@ extension HubModule {
         return HubModule(
             id: ID("update"), name: "Update", changes: changes,
             run: { for await _ in Observations({ store.offered }) { changes.tell() } },
-            glance: { store.unseen.map(Glance.init(update:)) }, happenings: { store.unseen.map { [Happening($0, .news, Palette.blue)] } ?? [] },
+            glance: { store.unseen.map(Glance.init(update:)) }, happenings: { store.unseen.map { [Happening($0, .news, Palette.blue, spoken: .update)] } ?? [] },
             openNote: { id in
                 guard id == store.unseen else { return false }
                 store.check()
@@ -20,6 +21,10 @@ extension HubModule {
             section: ModuleSection(tiles: { store.offered.map { [.update($0) { store.check() }] } ?? [] }, seen: { store.closed(); changes.tell() })
         )
     }
+}
+
+extension Spoken {
+    static let update = Spoken(.news) { SpokenPhrase("A new version of Notch Hub is ready", nil) }
 }
 
 private enum Look { static let symbol = "arrow.down" }

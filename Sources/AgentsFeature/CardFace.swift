@@ -3,8 +3,8 @@ import HubStyle
 import CoreGraphics
 
 /// The front card as it is drawn.
-public struct CardFace: Identifiable, Equatable {
-    enum Kind: Equatable {
+public struct CardFace: Identifiable, Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
         case request(deadline: ContinuousClock.Instant)
         /// The answer is on its way: the same card, with nothing left to press.
         case sending(deadline: ContinuousClock.Instant)

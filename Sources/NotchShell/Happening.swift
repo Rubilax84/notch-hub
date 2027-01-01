@@ -1,3 +1,4 @@
+import SpokenWords
 import SwiftUI
 
 /// Something that has come to be so and that the user may want to know of: a session waits, a build has failed, a review was asked for.
@@ -35,8 +36,12 @@ public struct Happening: Equatable, Sendable {
     public let weight: Weight
     /// Of the state: red, orange, yellow, green, blue or purple. A light one of these is for small words, and the edge is none.
     public let color: Color
+    /// What may be said aloud of it, `nil` where nothing is.
+    public var spoken: Spoken?
 
-    public init(_ what: String, time: Time? = nil, _ weight: Weight, _ color: Color) { (self.what, self.time, self.weight, self.color) = (what, time, weight, color) }
+    public init(_ what: String, time: Time? = nil, _ weight: Weight, _ color: Color, spoken: Spoken? = nil) {
+        (self.what, self.time, self.weight, self.color, self.spoken) = (what, time, weight, color, spoken)
+    }
 }
 
 extension Sequence<Happening> {

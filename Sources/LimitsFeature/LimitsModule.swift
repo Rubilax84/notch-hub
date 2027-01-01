@@ -2,13 +2,14 @@ import HubKit
 import HubStyle
 import Limits
 import NotchShell
+import SpokenWords
 
 extension HubModule {
     /// How much of its allowance each coding agent has used.
     public static func limits(_ store: LimitsStore, changes: ModuleChanges) -> HubModule {
         HubModule(
             id: ID("limits"), name: "Limits", changes: changes, run: { await store.follow() },
-            glance: { store.warning.map(Glance.init) }, happenings: { store.unseen.map(Happening.init) },
+            glance: { store.warning.map(Glance.init) }, happenings: { store.unseen.map { Happening($0, spoken: $0.spoken(in: store)) } },
             section: ModuleSection(tiles: { store.isShown ? [.limits(store)] : [] }, seen: { store.markSeen() }) { _ in LimitsPage(store: store) },
             opened: { store.request() }
         )
@@ -36,9 +37,9 @@ extension Glance {
 
 extension Happening {
     /// Near, and again when it is used up.
-    init(_ warning: LimitWarning) {
+    init(_ warning: LimitWarning, spoken: Spoken? = nil) {
         let owner = warning.owner, window = warning.window, isUsedUp = window.percent == 100
         let limit = [owner.agent, owner.profile, "\(window.minutes)", window.models].map { $0 ?? "" }.joined(separator: " ")
-        self.init("\(limit) \(isUsedUp ? "used up" : "near")", isUsedUp ? .failure : .warning, isUsedUp ? Palette.red : Palette.yellow)
+        self.init("\(limit) \(isUsedUp ? "used up" : "near")", isUsedUp ? .failure : .warning, isUsedUp ? Palette.red : Palette.yellow, spoken: spoken)
     }
 }

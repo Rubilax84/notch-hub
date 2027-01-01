@@ -25,6 +25,9 @@ public final class LimitsStore {
     var warning: LimitWarning? { warnings.front }
     var unseen: [LimitWarning] { warnings.unseen }
 
+    /// An agent with more than one login, so that its name does not tell whose limits are meant.
+    func hasSeveral(of agent: String) -> Bool { (lines.map(\.owner) + mute).count { $0.agent == agent } > 1 }
+
     /// When an owner can go on whose allowance for all models is used up, as far as it was told. One for a few models stops nobody who uses another.
     public func end(ofUsedUp owner: LimitOwner) -> Date? {
         (windows[owner] ?? []).filter { $0.models == nil && $0.percent == 100 }.compactMap(\.resets).max()

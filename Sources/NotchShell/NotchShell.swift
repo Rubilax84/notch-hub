@@ -4,27 +4,23 @@ import SwiftUI
 /// The hub on every display. Knows how it looks and where it stands, not what it shows.
 @MainActor
 public final class NotchShell<Content: View> {
-    /// Whom the shell tells what the user does.
-    private struct Listener {
-        let room: (Bool) -> Void
-        let opened: () -> Void
-        let closed: () -> Void
-        let words: (_ note: String, _ visit: HubVisit) -> Bool
-    }
-
     private let commands: [MenuCommand]
-    private let listener: Listener
-    private var hasRoom = false
+    private let listener: ShellListener
+    /// Hears of everything that happens, if somebody wants to. Whoever begins to is told how it stands: nothing of that is new.
+    public weak var audience: (any HubAudience)? { didSet { audience?.hear(HubNews(new: [], signal: signal, isSeen: true)) } }
     /// When the hub shows itself on displays without a notch.
     public var capsule = CapsuleRule.whenBusy { didSet { if capsule != oldValue { arrange() } } }
-    /// Whether the hub lights up for what happens. Without it nothing is drawn around the surfaces: they say it in words and symbols alone.
-    public var lightsUp = true {
-        didSet {
-            guard lightsUp != oldValue else { return }
-            if !lightsUp { surfaces.values.forEach { $0.light.end() } }
+    /// Whether the hub lights up for what happens.
+    public var lightsUp: Bool {
+        get { lights.isOn }
+        set {
+            guard newValue != lights.isOn else { return }
+            lights.isOn = newValue
+            if !newValue { lights.end(on: surfaces.values) }
             arrangeAll()
         }
     }
+    private var lights: HubLights
     private let content: (_ page: HubPage, _ dismiss: @escaping () -> Void) -> Content
     private let surroundings: Surroundings
     private var signal: HubSignal
@@ -51,7 +47,8 @@ public final class NotchShell<Content: View> {
         self.commands = commands
         self.novelty = novelty
         self.surroundings = surroundings
-        listener = Listener(room: onRoom, opened: onOpen, closed: onClose, words: onWords)
+        lights = HubLights(isStill: surroundings.reducesMotion)
+        listener = ShellListener(room: onRoom, opened: onOpen, closed: onClose, words: onWords)
         self.content = content
     }
 
@@ -65,46 +62,31 @@ public final class NotchShell<Content: View> {
         let isNew = signal.attention.map { $0.id != self.signal.attention?.id || $0.announcement != self.signal.attention?.announcement } ?? false
         self.signal = signal
         arrange()
-        shine()
-        glow()
+        // Once for all who tell of it: what is new is known from then on.
+        let news = novelty.take(signal.happenings, isSeen: surfaces.values.contains { $0.model.mode.isOpen })
+        lights.shine(for: news, on: surfaces.values)
+        lights.glow(on: surfaces.values)
+        audience?.hear(HubNews(new: news.all, signal: signal, isSeen: isLookedAt))
         if isNew, let attention = signal.attention { surroundings.announce(attention.announcement) }
     }
 
-    /// What the surfaces are told: with no light, nothing of what it would be for.
-    private var shown: HubSignal {
-        var shown = signal
-        if !lightsUp { (shown.happenings, shown.glow) = ([], nil) }
-        return shown
-    }
-
-    /// One light for all that is new, on every display. Whoever has the hub open sees it there. What came while there was no light is not made up for later.
-    private func shine() {
-        guard let new = novelty.take(signal.happenings, isSeen: surfaces.values.contains { $0.model.mode.isOpen }), lightsUp else { return }
-        surfaces.values.forEach { $0.shine(for: new, isStill: surroundings.reducesMotion()) }
-    }
-
-    /// What lasts, on every display that is not the one where the user has the hub open: there is nothing to call them for.
-    private func glow() {
-        if !surfaces.values.contains(where: { $0.model.mode.isOpen }) { surfaces.values.forEach { $0.glow(isStill: surroundings.reducesMotion()) } }
-    }
+    /// The user has the overview open on a display. A card that has opened by itself is not that.
+    public var isLookedAt: Bool { surfaces.values.contains { $0.model.mode.overview != .closed } }
 
     private func arrangeAll() {
         arrange()
-        glow()
+        lights.glow(on: surfaces.values)
     }
 
     func displaysChanged(areAwake: Bool) { surfaces.values.forEach { $0.model.isAwake = areAwake } }
 
     private func modeChanged(from old: NotchMode, to new: NotchMode) {
-        if old.overview == .closed, new.overview != .closed { listener.opened() }
+        if old.overview == .closed, new.overview != .closed {
+            listener.opened()
+            audience?.opened()
+        }
         if old.overview != .closed, new.overview == .closed { listener.closed() }
-        if new.isOpen { surfaces.values.forEach { $0.light.end() } } else { arrangeAll() }
-    }
-
-    private func tellRoom(_ hasRoom: Bool) {
-        guard hasRoom != self.hasRoom else { return }
-        self.hasRoom = hasRoom
-        listener.room(hasRoom)
+        if new.isOpen { lights.end(on: surfaces.values) } else { arrangeAll() }
     }
 
     func arrange() {
@@ -113,7 +95,7 @@ public final class NotchShell<Content: View> {
         isArranging = true
         defer { isArranging = false }
         let screens = surroundings.screens()
-        tellRoom(PlacementPolicy.hasRoom(on: screens, capsule: capsule))
+        listener.tell(hasRoom: PlacementPolicy.hasRoom(on: screens, capsule: capsule))
         let current = surfaces.first { $0.value.model.mode.isAttending }?.key
         let placement = PlacementPolicy.place(on: screens, signal: signal, capsule: capsule, pointer: surroundings.pointer(), current: current)
         for (id, surface) in surfaces where placement.surfaces[id] == nil {
@@ -125,7 +107,7 @@ public final class NotchShell<Content: View> {
                 surfaces[id] = nil
             }
         }
-        let signal = shown
+        let signal = lights.shown(signal)
         for screen in screens {
             guard let surface = placement.surfaces[screen.id] else { continue }
             let controller = surfaces[screen.id] ?? SurfaceController(
@@ -138,7 +120,8 @@ public final class NotchShell<Content: View> {
         }
     }
 
-    private func clicked() {
-        surfaces.values.forEach { $0.clicked(at: surroundings.pointer()) }
+    func clicked() {
+        let point = surroundings.pointer()
+        if surfaces.values.map({ $0.clicked(at: point) }).contains(true) { audience?.clicked() }
     }
 }

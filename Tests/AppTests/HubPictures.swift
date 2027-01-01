@@ -179,7 +179,7 @@ private final class Cast {
         let loadChanges = ModuleChanges(), clock = clock
         let work = FakeWork(true, words: AgentWork(running: RunningSessions()) { true }.words)
         let awake = AwakeKeeper([.busy, .everything, .mac].contains(kind) ? .whileWorking : .off, save: { _ in }, power: FakePower(), work: work, blocker: FakeBlocker())
-        let loadModule = HubModule.load(LoadStore(Source(load), uses: NoUse(), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, WorkLevel { loadChanges.tell() }, awake, glows: { true }, changes: loadChanges)
+        let loadModule = HubModule.load(LoadStore(Source(load), uses: NoUse(), now: { clock.now }), StrainStore(Signs(strain)) { loadChanges.tell() }, CulpritFinder(Source(load)), WorkLevel { loadChanges.tell() }, awake, glows: { true }, changes: loadChanges)
         let codeChanges = ModuleChanges(), envaiChanges = ModuleChanges(), projects = Projects(kind)
         let code = CodeStore(hosts: { projects.map { [$0] } ?? [] }, news: NoNews()) { codeChanges.tell() }
         var all = kind == .always ? [] : kind == .nothing ? [agents] : [agents, loadModule, .limits(limits, changes: limitChanges), .code(code, changes: codeChanges, needs: "") { _ in true }]

@@ -712,6 +712,63 @@ struct NotchShellTests {
         #expect(edges() == [nil, nil], "nor the edge in place of a breath")
     }
 
+    private final class Audience: HubAudience {
+        var news: [HubNews] = [], opens = 0, clicks = 0
+        func hear(_ news: HubNews) { self.news.append(news) }
+        func opened() { opens += 1 }
+        func clicked() { clicks += 1 }
+    }
+
+    @Test(arguments: [true, false]) func whoeverListensHearsAllThatIsNew(lightsUp: Bool) {
+        let world = World([inner, outer], pointer: onInner), shell = shell(world), audience = Audience(), waits = Happening("w", .waiting, .orange), done = Happening("d", .news, .green)
+        defer { end(shell) }
+        shell.lightsUp = lightsUp
+        shell.show(telling(done))
+        shell.audience = audience
+        #expect(audience.news.map(\.isSeen) == [true] && audience.news[0].new == [] && audience.news[0].signal.happenings == [done], "nothing of what is there already is new")
+        var signal = telling(done, waits)
+        signal.attention = attention
+        shell.show(signal)
+        #expect(audience.news.count == 2 && audience.news[1].new == [waits] && !audience.news[1].isSeen && audience.news[1].signal == signal, "a card that has opened by itself is no look")
+        shell.show(signal)
+        #expect(audience.news.count == 2)
+        shell.show(telling(done, waits))
+        #expect(audience.news[2].new == [] && audience.opens == 0)
+    }
+
+    @Test func whoeverListensHearsThatTheUserLooks() {
+        let world = World([inner, outer], pointer: onInner), shell = shell(world), audience = Audience()
+        defer { end(shell) }
+        shell.audience = audience
+        #expect(!shell.isLookedAt)
+        shell.surfaces[1]?.handle(.pointerRested)
+        #expect(audience.opens == 1 && shell.isLookedAt)
+        shell.surfaces[1]?.handle(.clicked)
+        shell.show(telling(Happening("w", .waiting, .orange)))
+        #expect(audience.opens == 1 && audience.news.last?.isSeen == true)
+        shell.surfaces[1]?.handle(.dismissed)
+        #expect(!shell.isLookedAt)
+        shell.show(asking)
+        #expect(!shell.isLookedAt && audience.opens == 1)
+    }
+
+    /// A click elsewhere on the Mac says nothing of what the user sees here.
+    @Test func onlyAClickInWhatIsOpenCounts() throws {
+        let world = World([inner], pointer: onInner), shell = shell(world), audience = Audience()
+        defer { end(shell) }
+        shell.audience = audience
+        let top = try #require(shell.surfaces[1]).model.layout.top
+        world.pointer = CGPoint(x: top.x, y: top.y - 5)
+        shell.clicked()
+        #expect(audience.clicks == 0, "a click on the closed notch opens it")
+        shell.show(asking)
+        shell.clicked()
+        #expect(audience.clicks == 1)
+        world.pointer = CGPoint(x: top.x - 700, y: top.y - 700)
+        shell.clicked()
+        #expect(audience.clicks == 1)
+    }
+
     @Test func aGlowIsThereWithoutABreathAndGivesWayToWhatLasts() {
         let world = World([inner, outer], pointer: onInner), shell = shell(world), waits = Happening("w", .waiting, .orange)
         defer { end(shell) }

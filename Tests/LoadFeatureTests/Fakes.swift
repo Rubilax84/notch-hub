@@ -79,7 +79,7 @@ final class Bench {
         told += 1
         changes.tell()
     }
-    private(set) lazy var module = HubModule.load(loadStore, strainStore, workLevel, awake, glows: { [glows] in glows.isOn }, changes: changes)
+    private(set) lazy var module = HubModule.load(loadStore, strainStore, CulpritFinder(load, now: { [unowned self] in wallNow }), workLevel, awake, glows: { [glows] in glows.isOn }, changes: changes)
 
     init(work: FakeWork = FakeWork()) {
         self.work = work

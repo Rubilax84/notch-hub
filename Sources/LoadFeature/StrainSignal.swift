@@ -1,6 +1,7 @@
 import HubStyle
 import LoadCore
 import NotchShell
+import SpokenWords
 import SwiftUI
 
 extension Glance {
@@ -15,7 +16,9 @@ extension Glance {
 }
 
 extension Happening {
-    init(_ strain: Strain) { self.init(strain.name, strain.isTooLate ? .failure : .warning, strain.isTooLate ? Palette.red : Palette.yellow) }
+    init(_ strain: Strain, spoken: Spoken? = nil) {
+        self.init(strain.name, strain.isTooLate ? .failure : .warning, strain.isTooLate ? Palette.red : Palette.yellow, spoken: spoken)
+    }
 }
 
 extension Strain {

@@ -2,16 +2,67 @@
 
 ## What it does
 
-The hub is to say aloud, in a natural woman's voice, who waits for the user, what has ended and what has failed: [roadmap.md](roadmap.md), 31. This document tells of what is built so far: a sentence in English becomes speech on this Mac and is played. **Nothing in the app uses it yet.** What is said and when, when to be silent, and the settings come next.
+The hub says aloud, in a natural woman's voice and in English, who waits for the user, what has ended and what has failed: "Claude is asking to run git push, in shop.", "Your Mac is low on memory. Chrome is using most of it." It is off until the user turns it on, in the settings under Voice.
 
 - The voice is `af_heart` of [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0. Nothing leaves the Mac.
-- The app carries the programs and the voice, and not the model: 164 MB, fetched only by whoever turns the voice on.
-- Apple silicon only, as the app that others get.
+- The app carries the programs and the voice, and not the model: 164 MB, fetched only by whoever turns the voice on and then clicks "Download".
+- Apple silicon only, as the app that others get. An app that was built without the parts of the voice has no such tab.
+- It only tells. Nothing is ever answered or allowed by voice, and nothing here knows how requests are answered.
+
+### In the settings
+
+| | |
+| --- | --- |
+| Say Aloud What Happens | The main switch. Without the model it says so, with the size and "Download", then how far that is, and "Cancel" |
+| The line below it | How it stands now: ready, silent and why, or what went wrong, with "Try Again". It is as it was when the tab was opened or the user came back to the window |
+| Play Example | Also where it is a time to be quiet, but not into a call |
+| A switch for each topic | When You Are Needed, When Something Fails, When Something Is Done, When the Mac Is Overloaded, When a Limit Is Near: on. Other News: off |
+| Say Names of Projects | One switch for all names: of projects, servers, apps, logins, and what a question is about |
+| Remove the Voice from This Mac | Takes the model away and turns the voice off |
+
+The menu of the hub has "Mute Voice" and "Unmute Voice" while the voice is on.
+
+### What is said
+
+Each thing has one sentence of our own, or two: what, where, and what is known of the reason.
+
+| Topic | Sentences |
+| --- | --- |
+| Needed | "Claude is asking to run npm install", "wants to edit a file", "has a question about checkout", "has three questions", "has a plan ready", "Codex needs you", each with ", in shop"; an agent that envai holds back; a program that waits |
+| Failed | "Claude has stopped, in shop. You need to sign in again.", a limit, billing, an error; "A build has failed, in shop."; a program |
+| Done | "Codex is done, in shop."; a program |
+| Load | What is wrong, and the app that uses the most, "most of it" only where that is more than half |
+| Limits | From 90 percent and when it is used up, with the day or the time at which it starts over |
+| News | Reviews, conflicts, changes wanted, quarantine, a new program, a new version |
+
+**Nothing that somebody else has written is read out:** no question, title, command line, path, branch, plan or message. An agent, or whoever gave it its text, would else speak to everybody in the room through the hub.
+
+- **A command** is named only when it is one of a short list (`SpokenCommand`) and nothing in the line could make another one of it: no quote, operator, redirection, substitution, line break, assignment or `sudo`, and no flag before the word that says what is done. Everything else is "a command". It is never said where something goes or that it is safe. `rm` is "to delete files".
+- **A name** is a `SpokenName`: at most three words and 24 letters, Latin letters and digits, and no word that gives an order or an answer, such as "allow" or "press", also when they are written in one. Anybody can call a folder "press allow", and who hears it cannot see where our words end. What does not pass is left out, and the sentence is right without it. A home folder is no project.
+
+### When it is said
+
+1. What has happened waits 0.8 s, and news about it does not start that anew. Then its sentence is made of what is known by then. What is over by then is not said. A card, which the hub opens by itself, is said at once.
+2. Several at one time are one sentence: one alone as it is, two short ones both, of more the most important and "And two more agents need you." or "And three more things."
+3. When the sound is ready everything is looked at once more: is it still so, still no time to be quiet, still wanted. If a part of it is over, the rest is made anew.
+4. Between two there are 10 s, but for who waits for the user. What has not begun to be said 5 s after it happened is dropped.
+5. A card of a session and the word of the list that it waits are one thing and said once, whichever comes first. Two requests of one session are two.
+6. A request that is answered while it is said ends the sentence. Within 2.5 s of a click in the open hub the next card is not said: the user sees it.
+
+**It is silent, and what was missed is never said later,** while the screen is locked, another user is on the screen, the Mac sleeps or has woken in the last 10 s, another program uses the microphone, the user has the hub open on any display, VoiceOver is on, the output is off or at zero, or the voice is muted. That the displays are dark is no reason. Opening the hub, a lock and sleep also end what is being said. A card that has opened by itself is not "the hub is open".
+
+After a new start of the app nothing is said again: what is new is decided once, by `Novelty`, for the light and for the voice.
 
 ## How it is built
 
 | Part | Its one job |
 | --- | --- |
+| `SpokenWords` | What may be said of something: topic, subject, the sentence with names and without, and which name may be said |
+| The modules, `Spoken….swift` in each | The sentences, for a module alone knows what is so |
+| `NotchShell` (`HubAudience`) | Tells whoever listens all that is new, how it stands, that the hub was opened, and a click in it. It does not know what they do with that |
+| `Announcing` | What is said and when, merging, and the reasons to be quiet. Pure, but for the one task that goes through the list (`Announcer`) |
+| `MacQuiet` | What the Mac says about being quiet |
+| `App` (`Voice….swift`) | Turning it on and off, the tab, the switches, and the above joined |
 | `Speech` | The port: make a sentence ready, say it, start over. It names no program and no model |
 | `VoiceProgram` | The port, answered by `notch-voice`: starts it, asks it, judges what it says, ends it |
 | `VoiceTalk` | The lines between the two: one JSON object each |
@@ -19,13 +70,17 @@ The hub is to say aloud, in a natural woman's voice, who waits for the user, wha
 | `VoiceModel` | The file of the model: whether it is there, fetching it, taking it away |
 | `COnnxRuntime` | The part of a header of ONNX Runtime that is called |
 
+**From an event to a sentence.** A module gives its `Happening` or `Attention` a `Spoken`. Its sentence is a closure that is asked when it is to be said, so it costs nothing before, and another sentence for the same thing is no change of the `HubSignal`: nothing is drawn for it. `NotchShell.show` opens the card, asks `Novelty` once what is new, lights up by that, and tells its audience. `VoiceAudience` makes `Telling`s of it, `Agenda` keeps them with their times, `SaidSubjects` remembers of whom something was said, and `Announcer` takes the next one: quiet? make it, look once more, say it. What a sentence needs and nobody knows yet is found out by its `gather`, called once: so the Mac is measured for a second when it begins to choke, and only if that is going to be said (`CulpritFinder`).
+
+**Another topic** is a name beside the sentences of its module and a line in `VoiceTopic.all`. One that is missing there is never said, since nobody could turn it off.
+
 ### A sentence, step by step
 
 1. `prepare(text)` starts `notch-voice` if it does not run, and sends the text with a fresh id.
 2. The program looks at the text: at most 300 signs, no control characters. With its first sentence it maps the model, holds these very bytes against the SHA-256 and makes the network of them; the file is not opened a second time.
 3. espeak-ng tells how the words sound. It is given them without their punctuation, which is put back between them afterwards (`Punctuation`), and each sign becomes a number (`Tokens`). Both as `kokoro_onnx` 0.6.1 does it: the model was trained on what comes of that.
 4. The network makes 24 000 samples a second. The silence at both ends goes, and the loudest sample is put at 0.8.
-5. "Ready", with the length. **Whoever asked decides now whether it may still be said.** One that is not wanted needs no word: the next one takes its place.
+5. "Ready", with the length. **`Announcer` decides now whether it may still be said.** One that is not wanted needs no word: the next one takes its place.
 6. `play` opens the device, plays and closes it again. On Bluetooth a quarter of a second of silence goes first, for the headphones to wake.
 7. After 20 s without anything to make or to say the program ends, and its memory goes back. It ends at once when the hub does.
 
@@ -36,6 +91,7 @@ To cancel, the task that waits is cancelled. While the sound is made the network
 - A crash, an answer nobody asked for, or none in time (30 s to make it, 5 s beyond the sound to say it, 2 s to cancel) is the failure of that sentence, `breakdown`. It is never tried again by itself: by then it may no longer be true. The program is ended and a new one started for the next sentence.
 - After three in a row, with nothing said to its end in between, nothing more is started (`unusable`) until `reset`. That is also for turning the voice off.
 - Another device chosen in the middle ends the sentence: what was meant for headphones is not for the room.
+- The settings say so, and after the third failure, or with a model that cannot be used, nothing more is tried before the user clicks "Try Again" or has the model fetched anew.
 - A model that is missing or damaged is told as such and counts as no breakdown. `ModelKeeper` takes a file of the right size for the model, without reading it; told that it is damaged, `check` reads it.
 
 ### The model
@@ -66,7 +122,9 @@ On an M5, 2027-01-01, quiet, with the program from a signed release build:
 | Memory | 590 MB for a short sentence, 670 MB for 5 s of speech, 910 MB for one of 300 signs; all of it back 20 s after the last |
 | The app | 36 MB more on the disk, 11 MB more in the image |
 
-So short sentences are better, and two said one after the other cost one start. While the voice is off nothing runs, and of the model only the size is asked. Nothing here is done on the main thread.
+So short sentences are better, and two said one after the other cost one start.
+
+**While the voice is off** the shell has nobody to tell, no sentence is made, no notice is listened to and no timer runs; of the model only the size is asked, once the tab is opened. **While it is on** and nothing happens it is the same but for four notices of macOS (sleep, waking, another user, the lock). An event costs one timer, two looks at the reasons to be quiet and one sentence. The microphone and the output are asked only then, or when the user looks at the tab: 60 to 80 ms, never on the main thread.
 
 ## Security
 
@@ -76,18 +134,28 @@ So short sentences are better, and two said one after the other cost one start. 
 - The hub starts only its own program, by its full path, without a shell and without its environment. The text goes over a pipe, never on the command line. Nobody writes it down, in no log and no file.
 - Signed with a certificate of our own instead of a team of Apple's, the program needs the entitlement `disable-library-validation` to load its libraries; it has that one alone. With an Apple certificate it goes without.
 
+- **The sentences have no text of anybody else,** see above: what is said to a room cannot be taken back, and nobody can check it by looking twice.
+- The microphone is never opened. Which programs record is asked of Core Audio (`kAudioProcessPropertyIsRunningInput`), which needs no permission. It is asked by program and not by device, for a headset that only plays counts as recording too. What listens for "Siri" is left out.
+- The settings keep switches only. What was said is kept nowhere.
+
 ## Licences
 
 The hub is under the GPL 3, and so is espeak-ng (version 3 or later), whose source is at [its tag 1.52.0](https://github.com/espeak-ng/espeak-ng/tree/1.52.0). ONNX Runtime is under the MIT licence, Kokoro under Apache 2.0. Their texts lie in the app, and `Voice.txt` beside them says what was changed.
 
 ## Tests
 
-`swift test --filter 'VoiceTests|VoiceProgramTests|VoiceModelTests'`. None of them makes a sound. Those that need the libraries or the model are skipped without them. 36 sentences are held against the sounds that `kokoro_onnx` gives for them, and one against its loudness; compared by hand, eight sentences had the same samples to the last bit. With `NOTCH_VOICE_DEVICE=1` the real device is opened too, and given silence.
+`swift test --filter 'SpokenWordsTests|AnnouncingTests|MacQuietTests|AppVoiceTests|SpokenPhrasesTests'` for what is said and when, with time in the hand of the test. `NOTCH_PHRASES=<folder> swift test --filter SpokenPhrasesTests` writes all sentences down with their sounds, `NOTCH_PICTURES=<folder> swift test --filter VoiceDeskTests` draws the tab in each state.
+
+`swift test --filter 'VoiceTests|VoiceProgramTests|VoiceModelTests'` for the rest. None of them makes a sound. Those that need the libraries or the model are skipped without them. 36 sentences are held against the sounds that `kokoro_onnx` gives for them, and one against its loudness; compared by hand, eight sentences had the same samples to the last bit. With `NOTCH_VOICE_DEVICE=1` the real device is opened too, and given silence.
 
 ## Known gaps
 
 - The model is not on the server yet.
-- English only. A Cyrillic word is spelled out as "Cyrillic letter" and a number, so names in other alphabets have to be left out by whoever makes the sentence.
-- Some words sound odd: "nginx" as "engine x" with the stress elsewhere, and a time such as "17:30" has a pause at the colon.
+- English only. A Cyrillic word is spelled out as "Cyrillic letter" and a number, so a name in another alphabet is left out.
+- Some words sound odd: "nginx" as "engine x" with the stress elsewhere, and a time such as "17:30" has a pause at the colon, so times are written "5 30 PM" for the voice.
+- `git commit -m "…"` has quotes, so it is "a command", as most commits of an agent are.
+- Of a request that waits behind another card only that its session needs the user is said.
+- The reasons to be quiet in the settings are those of the last look, and do not change while one looks.
+- Not tried: what macOS says of the microphone while it listens for "Siri", and a locked screen or another user with the real notices.
 - Not tried: a real change of the device in the middle, and Bluetooth headphones.
 - The program would need a new build of ONNX Runtime without the part that tells of its use to be rid of it altogether.

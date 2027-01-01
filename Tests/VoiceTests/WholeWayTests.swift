@@ -1,5 +1,7 @@
+import Announcing
 import Foundation
 import Speech
+import SpokenWords
 import Testing
 import TestSupport
 @testable import VoiceProgram
@@ -14,6 +16,18 @@ struct WholeWayTests {
     private func failure(_ act: () async throws -> Void) async -> SpeechFailure? {
         do { try await act() } catch { return error as? SpeechFailure }
         return nil
+    }
+
+    /// From what has happened to the last sample, with the real program. Nothing is heard of it.
+    @MainActor @Test(.enabled(if: VoiceBox.hasModel, "needs the libraries and the model: docs/voice.md"))
+    func whatHappensIsSaid() async {
+        let voice = VoiceProgram(box.program, [VoiceBox.model.path, VoiceBox.digest, "--silent"], patience: .init())
+        let announcer = Announcer(voice, FakeRoom()) { .init(topics: [.needed, .done], saysNames: true) }
+        let card = Telling.card("c", Spoken(.needed) { SpokenPhrase("Claude is asking to run git push", "in shop") }), done = Telling.happening("d", Spoken(.done) { SpokenPhrase("Codex is done", nil) }, weight: 0)
+        announcer.hear([done], of: [card, done], isSeen: false)
+        #expect(!announcer.isResting)
+        #expect(await eventually(tries: 20_000) { announcer.isResting } && announcer.trouble == nil)
+        await announcer.end()
     }
 
     @Test func aModelThatIsNotRightIsToldAsSuch() async throws {

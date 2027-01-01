@@ -124,11 +124,11 @@ struct PreferencesTests {
         let preferences = Preferences(shelf.defaults)
         var novelty = preferences.novelty
         let waits = Happening("agents waiting Checkout tests", .waiting, .orange)
-        #expect(novelty.take([waits], isSeen: false) != nil)
+        #expect(novelty.take([waits], isSeen: false).toShow != nil)
         let kept = shelf.defaults.stringArray(forKey: "told") ?? []
         #expect(kept.count == 1 && !kept[0].contains("Checkout") && Preferences(shelf.defaults).isUntouched)
         var next = Preferences(shelf.defaults).novelty
-        #expect(next.take([waits], isSeen: false) == nil)
+        #expect(next.take([waits], isSeen: false).toShow == nil)
     }
 
     @Test func whatHasEndedAndWhatOfItWasPutAwayIsKeptAndIsNoChoice() {
@@ -168,7 +168,7 @@ struct PreferencesTests {
         let preferences = Preferences(shelf.defaults)
         preferences.showsIdle = true
         #expect(preferences.isUntouched && !Preferences(shelf.defaults).isUntouched && !FirstStart(Preferences(shelf.defaults), new).isNow)
-        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff", "servers", "putAway", "keepAwake", "lightsUp", "glowsForLoad", "afterPlan"] {
+        for key in ["answersFromNotch", "showsBackgroundSessions", "capsule", "pluginsOff", "offersOff", "servers", "putAway", "keepAwake", "lightsUp", "glowsForLoad", "afterPlan", "speaks", "voiceMuted", "voiceSaysNames", "voiceTopics"] {
             let other = try ScratchSettings()
             other.defaults.set("x", forKey: key)
             #expect(!Preferences(other.defaults).isUntouched, "\(key)")

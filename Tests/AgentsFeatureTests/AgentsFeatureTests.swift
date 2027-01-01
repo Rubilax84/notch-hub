@@ -107,7 +107,7 @@ struct AgentsStoreTests {
     @Test func whoWaitsOrHasEndedLightsTheNotchUp() {
         let all = [Session.Activity.waiting, .working, .background, .idle, .unknown].map { SessionRow(session: session("a", $0, since: 7), isFinished: $0 == .idle) }
         #expect(all.map(\.happening) == [
-            Happening("waiting Claude a", time: .began(7), .waiting, Palette.orange), nil, nil, Happening("finished Claude a", time: .began(7), .news, Palette.green), nil,
+            Happening("waiting Claude a", time: .began(7), .waiting, Palette.orange, spoken: all[0].spoken), nil, nil, Happening("finished Claude a", time: .began(7), .news, Palette.green, spoken: all[3].spoken), nil,
         ])
         #expect(SessionRow(session: session("a", .idle), isFinished: false).happening == nil)
         #expect(all.map { $0.noteID != nil } == [true, false, false, true, false])

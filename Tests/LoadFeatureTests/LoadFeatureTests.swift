@@ -245,8 +245,9 @@ struct LoadModuleTests {
         }
         #expect(Set(Strain.allCases.map(\.symbol)).count == 3 && Set(Strain.allCases.map(\.title)).count == 4)
         #expect(Strain.allCases.map { "\($0.words.what), \($0.words.state)" }.sorted() == ["Mac memory, Full", "Mac memory, Low", "Mac, Overloaded", "Mac, Too hot"])
-        let happenings = Strain.allCases.map(Happening.init)
-        #expect(Set(happenings.map(\.what)).count == 4 && happenings.filter { $0.color == Palette.red }.map(\.weight) == [.failure, .failure] && happenings.filter { $0.color == Palette.yellow }.map(\.weight) == [.warning, .warning])
+        let happenings = Strain.allCases.map { Happening($0) }
+        #expect(Set(happenings.map(\.what)).count == 4 && happenings.filter { $0.color == Palette.red }.map(\.weight) == [.failure, .failure])
+        #expect(happenings.filter { $0.color == Palette.yellow }.map(\.weight) == [.warning, .warning])
     }
 }
 

@@ -2,12 +2,15 @@
 
 1. Raise the number in `VERSION`.
 2. Write what is new for the people who use the app in `docs/news/<version>.md`: in English only, a line or two, each beginning with `- `. Anything else is refused.
-3. Commit. `scripts/release.sh --rehearse` does everything but the site and leaves the files in `.build/release-files`.
-4. `scripts/release.sh`
-5. In `site/index.html` put the new version, its size and its link, then `python3 -B scripts/publish_site.py` ([site.md](site.md)).
-6. `git tag -a v<version> -m "Notch Hub <version>" && git push origin v<version>`
+3. Once, and again after a change of the model: `kokoro-v1.0-half.onnx` lies at the address `voice` in `scripts/updates.conf`, 163,500,798 bytes, SHA-256 `70857d9646498bd2886f6cd055bf08c3be001ce8b2af59f073f77b6692f2a34c` (`ModelFile.kokoro`; [voice.md](voice.md#the-model) says how it is made). Without it the voice of the app cannot be turned on. Fetch it from there and compare it before the first version with a voice is given out. No step of `release.sh` looks for it.
+4. Commit. `scripts/release.sh --rehearse` does everything but the site and leaves the files in `.build/release-files`.
+5. `scripts/release.sh`
+6. In `site/index.html` put the new version, its size and its link, then `python3 -B scripts/publish_site.py` ([site.md](site.md)).
+7. `git tag -a v<version> -m "Notch Hub <version>" && git push origin v<version>`
 
 It runs all tests, builds and signs the app, makes the disk image `notchHubMac_<version>.dmg`, tries updates with it on this Mac, signs the image and the list of versions, and hands both to `scripts/publish.py`. That one uploads the image, fetches it from the site and compares it, and only then puts up the list the apps look at. In the end it deletes all but the newest three versions. When a step fails, the later ones do not happen, and people keep the version they have. A version that is on the site already is refused.
+
+An app to give away is not built without `voice-parts`, the libraries and data of the voice ([voice.md](voice.md#in-the-app)). With them the image is about 21 MB.
 
 The image is then at `https://notch.layerflow3d.com/mac/notchHubMac_<version>.dmg`.
 

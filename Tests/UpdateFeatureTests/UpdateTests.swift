@@ -35,7 +35,7 @@ struct UpdateTests {
         module.section?.seen()
         #expect(module.glance() == nil && module.section?.tiles().count == 1)
         updates.tell("0.4.0")
-        #expect(module.glance()?.words == "Version 0.4.0" && module.happenings() == [Happening("0.4.0", .news, Palette.blue)])
+        #expect(module.glance()?.words == "Version 0.4.0" && module.happenings() == [Happening("0.4.0", .news, Palette.blue, spoken: .update)])
     }
 
     @Test func aClickOnTheWordsBringsUpTheWindowOfTheUpdate() throws {

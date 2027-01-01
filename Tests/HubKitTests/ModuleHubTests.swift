@@ -2,6 +2,7 @@
 import Foundation
 import HubStyle
 @testable import NotchShell
+import SpokenWords
 import SwiftUI
 import Testing
 import TestSupport
@@ -210,6 +211,22 @@ struct ModuleHubTests {
 }
 
 @MainActor
+struct SpokenOfModulesTests {
+    /// Two modules may mean something else by the same name, and a card and a happening of one module the same.
+    @Test func whomItIsAboutIsNamedWithTheModule() {
+        func module(_ id: String) -> HubModule {
+            HubModule(
+                id: .init(id), name: id, changes: ModuleChanges(), run: {}, happenings: { [Happening("a", .news, .green, spoken: Spoken(.done, of: "s") { nil }), Happening("b", .news, .green, spoken: Spoken(.done) { nil }), Happening("c", .news, .green)] },
+                attention: ModuleAttention(current: { Attention(id: UUID(), title: id, announcement: id, spoken: Spoken(.needed, of: "s") { nil }) }) { _ in Text("") }
+            )
+        }
+        let signal = ModuleHub([module("m"), module("n")]).signal
+        #expect(signal.happenings.map { $0.spoken?.subject } == ["m s", nil, nil, "n s", nil, nil] && signal.happenings.map { $0.spoken == nil } == [false, false, true, false, false, true])
+        #expect(signal.attention?.spoken?.subject == "m s")
+    }
+}
+
+@MainActor
 struct ModuleContractTests {
     private func module(glance: Glance? = nil, attention: Attention? = nil, name: String = "M", run: @escaping () async -> Void = {}) -> HubModule {
         HubModule(id: .init("m"), name: name, changes: ModuleChanges(), run: run, glance: { glance },
@@ -243,6 +260,21 @@ struct ModuleContractTests {
         var asked = 0
         #expect(happen({ [one] }, glance: glance(.news, "a")) == 0 && happen({ [one, one] }, glance: glance(.news, "a")) == 1 && happen({ [one] }, glance: nil) == 1)
         #expect(happen({ asked += 1; return [Happening("\(asked)", .news, .green)] }, glance: glance(.news, "a")) == 1)
+    }
+
+    /// It is said to a room, and nobody can look at it twice.
+    @Test func whatIsSaidAloudIsAShortSentence() {
+        func breaches(_ named: String?, _ bare: String = "Done.") -> Int {
+            let spoken = Spoken(.done) { named.map { SpokenPhrase(named: $0, bare: bare) } }
+            let module = HubModule(
+                id: .init("m"), name: "M", changes: ModuleChanges(), run: {}, glance: { glance(.news, "a") }, happenings: { [Happening("a", .news, .green, spoken: spoken)] },
+                attention: ModuleAttention(current: { Attention(id: UUID(uuidString: "00000000-0000-0000-0000-000000000000")!, title: "T", announcement: "A", spoken: spoken) }) { _ in Text("") }
+            )
+            return ModuleContract.breaches(of: module).count / 2 // once for each of the two
+        }
+        #expect(breaches("Claude is done, in 3mf shop.") == 0 && breaches(nil) == 1)
+        #expect(breaches("Done", "Done.") == 1 && breaches("Done.", "") == 1 && breaches(String(repeating: "a", count: 170) + ".") == 1)
+        for sign in ["\"", "$", "é", "—", ":", "/"] { #expect(breaches("Done \(sign).") == 1, "\(sign)") }
     }
 
     @Test func whatATileOwesTheHub() {
