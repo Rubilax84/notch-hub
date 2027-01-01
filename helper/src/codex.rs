@@ -35,7 +35,7 @@ impl Codex {
                     files
                         .into_iter()
                         .filter_map(|file| Some((sessions_folder(&file, user)?, file)))
-                        .map(|(folder, file)| (file, (program.id, folder))),
+                        .map(|(folder, file)| (file, (program, folder))),
                 ),
                 // What it holds is hidden from us: then nobody may say that it holds nothing.
                 Err(error) if error.kind() == io::ErrorKind::PermissionDenied => unseen.push(session_entry(program.id, false, "")),
@@ -43,7 +43,7 @@ impl Codex {
             }
         }
         self.rollouts.retain(|file, _| held.contains_key(file));
-        let told = held.iter().filter_map(|(file, (holder, folder))| self.tell(file, *holder, folder));
+        let told = held.iter().filter_map(|(file, (holder, folder))| self.tell(file, holder, folder));
         for entry in unseen.into_iter().chain(told).take(MOST) {
             // One that is too large for what is left must not keep out the others.
             if list.len() + entry.len() <= LIST_ROOM {
@@ -54,18 +54,25 @@ impl Codex {
     }
 
     /// `None` for one that has just begun.
-    fn tell(&mut self, file: &Path, holder: u32, folder: &Path) -> Option<Vec<u8>> {
+    fn tell(&mut self, file: &Path, holder: &Program, folder: &Path) -> Option<Vec<u8>> {
         let rollout = self.rollouts.entry(file.to_owned()).or_default();
         let _ = rollout.read_on(file); // what is known of it stays, until it can be read again
         let Some(head) = &rollout.head else {
-            return (!rollout.is_just_begun).then(|| session_entry(holder, false, ""));
+            return (!rollout.is_just_begun).then(|| session_entry(holder.id, false, ""));
         };
         let title = self.names.name(&head.id, folder);
         let mut fields = vec![format!("\"id\":{},\"cwd\":{}", head.id, head.folder)];
-        for (name, value) in [("source", head.source.as_deref()), ("since", rollout.since.as_deref()), ("title", title)] {
+        for (name, value) in [
+            ("source", head.source.as_deref()),
+            ("since", rollout.since.as_deref()),
+            ("title", title),
+            ("result", rollout.result.as_deref()),
+        ] {
             fields.extend(value.map(|value| format!("\"{name}\":{value}")));
         }
-        Some(session_entry(holder, rollout.is_working, &format!("{{{}}}", fields.join(","))))
+        // Always there, so that the hub knows that somebody looks.
+        fields.push(format!("\"command\":{}", holder.command.unwrap_or(0)));
+        Some(session_entry(holder.id, rollout.is_working, &format!("{{{}}}", fields.join(","))))
     }
 }
 

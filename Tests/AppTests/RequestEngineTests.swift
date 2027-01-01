@@ -52,7 +52,7 @@ struct RequestEngineTests {
         engine.gate.set(.wanted, isAnswering)
         let helper = try HelperRun(["--agent", "codex"], in: scratch, requirement: ownRequirement())
         helper.send(Data(#"{"hook_event_name":"PermissionRequest","session_id":"c","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"make"}}"#.utf8))
-        #expect(await eventually { engine.asks.open("c") != nil })
+        #expect(await eventually { engine.asks.waiting(SessionID(source: .codex, value: "c"), signs: []) != nil })
         helper.process.terminate()
         engine.stop()
     }

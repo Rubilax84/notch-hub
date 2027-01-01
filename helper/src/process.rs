@@ -46,6 +46,17 @@ pub struct Program {
     pub is_on_its_own: bool,
     /// In milliseconds since 1970. `None` when the system does not tell.
     pub started: Option<u64>,
+    /// When the latest of the commands began that it has started and that still run, as `started`. A command leads a group of processes of its own,
+    /// so that all of it can be ended at once; a helper that a program starts for itself stays in the group of that.
+    pub command: Option<u64>,
+}
+
+/// Our own hook is started as a command is, and asks for leave before one.
+const OURS: &[u8] = b"notch-remote";
+
+/// Whether somebody has started this process as a command.
+fn is_command(id: u32, group: u32, name: &[u8]) -> bool {
+    group == id && name != OURS
 }
 
 /// The system this was built for.

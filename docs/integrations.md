@@ -112,11 +112,11 @@ Tried on 2026-12-28 with Codex 0.180.0 in a folder of its own, with a small prog
   | No, or Esc | The result, or the end of the turn (`turn_aborted`) | at the write |
 
   The hub hears of the child from the system (`NOTE_FORK`), only while somebody waits; no timer runs. Seen once it holds, since a command may be over before its result is written. Where it is in doubt the session says "Working", as before, and never "Waiting" for nothing:
-  - A tool of an MCP server, and a question about the network alone (`network-access …` in its description, by Codex's own text; not tried), may go on for minutes after a yes without a sign. They are not marked.
+  - A tool of an MCP server, and a question about the network alone (`network-access …` in its description, by Codex's own text; not tried), may go on for minutes after a yes without a sign. They are marked only while the hook is there, which is as long as Codex itself stands still for the hub: up to 20 s, and not at all for what is a notice only.
   - When two commands of one session run side by side, the result of the other ends the waiting early. So does the start of another command in the same service.
   - After the hub has been started anew, what was asked before is not known.
   - A turn that is over within half a second of the answer goes from "Waiting" to idle without "Done", as one of Claude does: whoever has just answered is there.
-  - On a server it is not told: the helper does not look at the children there.
+  - On a server the same rules count from helper 7 on, seen up to 2 s later: [remote-sessions.md](remote-sessions.md#the-messages). From an earlier one it is known only while the hook is there.
 
 Not tried: the desktop app and the editors, a request of a subagent, a question about the network alone (it would be a notice).
 

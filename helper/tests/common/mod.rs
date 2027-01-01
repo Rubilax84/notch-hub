@@ -66,10 +66,10 @@ impl Server {
     pub fn runs(&self, program: Running) {
         let folder = self.proc().join(program.id.to_string());
         fs::create_dir_all(folder.join("fd")).unwrap();
-        let Running { id, name, parent, terminal, start, is_ours } = program;
+        let Running { id, name, parent, group, terminal, start, is_ours } = program;
         let user = fs::metadata(self.proc()).unwrap().uid() + u32::from(!is_ours);
         fs::write(folder.join("status"), format!("Name:\t{name}\nUid:\t0\t{user}\t0\t0\n")).unwrap();
-        fs::write(folder.join("stat"), format!("{id} ({name}) S {parent} 7 7 {terminal} -1 4 1 2 3 4 5 6 7 8 20 0 1 0 {start} 1 2"))
+        fs::write(folder.join("stat"), format!("{id} ({name}) S {parent} {group} 7 {terminal} -1 4 1 2 3 4 5 6 7 8 20 0 1 0 {start} 1 2"))
             .unwrap();
     }
 
@@ -113,6 +113,7 @@ pub struct Running {
     pub id: u32,
     pub name: &'static str,
     pub parent: u32,
+    pub group: u32,
     pub terminal: i32,
     pub start: u64,
     pub is_ours: bool,
@@ -120,7 +121,7 @@ pub struct Running {
 
 impl Running {
     pub fn codex(id: u32) -> Running {
-        Running { id, name: "codex", parent: 900, terminal: 34816, start: 5000, is_ours: true }
+        Running { id, name: "codex", parent: 900, group: 7, terminal: 34816, start: 5000, is_ours: true }
     }
 }
 

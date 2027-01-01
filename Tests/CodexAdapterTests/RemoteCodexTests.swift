@@ -7,9 +7,10 @@ import TestSupport
 
 private let server = AgentSource(name: "Codex", computer: "dev-vm")
 
-private func json(_ id: String = "s", cwd: String = "/home/dev/shop", source: String? = "cli", since: String? = "2026-12-28T09:00:07.000Z", title: String? = nil) -> String {
-    let more = [("source", source), ("since", since), ("title", title)].map { name, value in value.map { #","\#(name)":"\#($0)""# } ?? "" }
-    return #"{"id":"\#(id)","cwd":"\#(cwd)"\#(more.joined())}"#
+private func json(_ id: String = "s", cwd: String = "/home/dev/shop", source: String? = "cli", since: String? = "2026-12-28T09:00:07.000Z", title: String? = nil, result: String? = nil, command: Double? = nil) -> String {
+    let more = [("source", source), ("since", since), ("title", title), ("result", result)].map { name, value in value.map { #","\#(name)":"\#($0)""# } ?? "" }
+    let last = command.map { #","command":\#(UInt64($0 * 1000))"# } ?? ""
+    return #"{"id":"\#(id)","cwd":"\#(cwd)"\#(more.joined())\#(last)}"#
 }
 
 private let nine = 1_798_448_400.0 // 2026-12-28 09:00:00 UTC
@@ -83,8 +84,87 @@ struct RemoteRolloutReaderTests {
     }
 }
 
+private struct NoReply: ReplyChannel {
+    func send(_ answer: Answer) async -> Delivery { .gone }
+    func release() {}
+}
+
+private func asking(_ second: Double, _ id: RequestID = RequestID(UUID())) -> RequestEvent {
+    .arrived(IncomingRequest(
+        id: id, request: PermissionRequest(source: server, sessionID: "s", agentID: nil, folder: "~", tool: "Bash", parts: []),
+        arrived: Date(timeIntervalSince1970: nine + second), reply: NoReply()
+    ))
+}
+
+/// The clock there is 100 s behind: what stands at 7 s in the file was at 107 s here.
+struct RemoteWaitingTests {
+    private let asks = CodexAsks()
+
+    private func activity(_ text: String, isWorking: Bool = true) -> Session.Activity? {
+        var reader = RemoteRolloutReader(source: server, asks: asks)
+        return reader.read(HeldSessionList([terminal(7)], [held(text, isWorking: isWorking)], lag: 100)).sessions.first?.activity
+    }
+
+    @Test func waitsByTheClockOfThisMac() {
+        asks.hear(asking(110))
+        var reader = RemoteRolloutReader(source: server, asks: asks)
+        let session = reader.read(HeldSessionList([terminal(7)], [held(json(result: "2026-12-28T09:00:09.000Z", command: nine + 8))], lag: 100)).sessions.first
+        #expect(session?.activity == .waiting && session?.since == Date(timeIntervalSince1970: nine + 110))
+    }
+
+    @Test(arguments: [json(result: "2026-12-28T09:00:11.000Z", command: 0), json(command: nine + 11), json(since: "2026-12-28T09:00:11.000Z", command: 0)])
+    func whatFollowsAnAnswerEndsIt(text: String) {
+        asks.hear(asking(110))
+        #expect(activity(text) == .working && activity(json(command: 0)) == .working, "and it stays so")
+    }
+
+    /// Linux tells only the second in which it was started.
+    @Test func aCommandMayBeToldASecondEarly() {
+        asks.hear(asking(110))
+        #expect(activity(json(command: nine + 8.9)) == .waiting)
+        #expect(activity(json(command: nine + 9.1)) == .working)
+    }
+
+    /// Its clock was never set: 0 is no command, and not one that has just begun.
+    @Test func withoutACommandNoneHasBegun() {
+        asks.hear(asking(110))
+        var reader = RemoteRolloutReader(source: server, asks: asks)
+        let sessions = reader.read(HeldSessionList([terminal(7, started: 0)], [held(json(since: "1970-01-01T00:00:05.000Z", command: 0))], lag: nine + 104)).sessions
+        #expect(sessions.map(\.activity) == [.waiting])
+        asks.hear(asking(104.5))
+        #expect(reader.read(HeldSessionList([terminal(7, started: 0)], [held(json(since: "1970-01-01T00:00:00.000Z", command: 0))], lag: nine + 104)).sessions.map(\.activity) == [.waiting])
+    }
+
+    /// The list may be from before the turn began: that is no answer.
+    @Test func aListFromBeforeDoesNotEndIt() {
+        asks.hear(asking(110))
+        #expect(activity(json(command: 0), isWorking: false) == .idle)
+        #expect(activity(json(command: 0)) == .waiting)
+    }
+
+    @Test func anEarlierHelperSeesNoAnswers() {
+        let id = RequestID(UUID())
+        asks.hear(asking(110, id))
+        #expect(activity(json()) == .waiting, "the hook is still there")
+        asks.hear(.closed(id))
+        #expect(activity(json()) == .working)
+    }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct RemoteCodexSessionsTests {
+    @Test func theListIsToldAgainWhenOneAsks() async {
+        let asks = CodexAsks(), sessions = RemoteCodexSessions(of: server, asks: asks), (lists, tell) = AsyncStream.makeStream(of: HeldSessionList.self)
+        let following = Task { await sessions.follow(lists) }
+        var reports = sessions.reports().makeAsyncIterator()
+        tell.yield(HeldSessionList([terminal(7)], [held(json(command: 0))]))
+        #expect(await reports.next()?.sessions.map(\.activity) == [.working])
+        asks.hear(asking(10))
+        #expect(await reports.next()?.sessions.map(\.activity) == [.waiting])
+        tell.finish()
+        await following.value
+    }
+
     @Test func aConnectionThatEndsTakesItsSessionsWithIt() async {
         let sessions = RemoteCodexSessions(of: server)
         #expect(sessions.source == server)

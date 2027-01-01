@@ -2,13 +2,15 @@ import Core
 import Foundation
 import HookRequests
 import RemoteHosts
+import Synchronization
 import SystemWatch
 
 /// Codex's sessions on another computer, over all the connections to it.
 public struct RemoteCodexSessions: SessionSource {
     private let relay: RelayedSessionSource
+    private let asks: CodexAsks
 
-    public init(of source: AgentSource) { relay = RelayedSessionSource(source) }
+    public init(of source: AgentSource, asks: CodexAsks = CodexAsks()) { (relay, self.asks) = (RelayedSessionSource(source), asks) }
 
     public var source: AgentSource { relay.source }
     /// For one reader.
@@ -16,8 +18,8 @@ public struct RemoteCodexSessions: SessionSource {
 
     /// Runs for as long as one connection brings lists.
     public func follow(_ lists: AsyncStream<HeldSessionList>) async {
-        var reader = RemoteRolloutReader(source: source)
-        await relay.follow(lists) { reader.read($0) }
+        var reader = RemoteRolloutReader(source: source, asks: asks)
+        await relay.follow(lists.again(at: asks.news())) { reader.read($0) }
     }
 }
 
@@ -28,11 +30,15 @@ struct RemoteRolloutReader {
         let lag: Double
     }
 
+    /// The helper tells when a command began by the second in which that computer was started.
+    private static let coarseness = 1.0
+
     let source: AgentSource
+    let asks: CodexAsks
     /// By the id of the session.
     private var last: [String: Known] = [:]
 
-    init(source: AgentSource) { self.source = source }
+    init(source: AgentSource, asks: CodexAsks = CodexAsks()) { (self.source, self.asks) = (source, asks) }
 
     mutating func read(_ list: HeldSessionList) -> SourceReport {
         let holders = Dictionary(list.processes.map { ($0.id, RunningProgram($0)) }) { first, _ in first }
@@ -48,11 +54,18 @@ struct RemoteRolloutReader {
             known[fields.id] = Known(since: since, lag: lag)
             return HeldRollout(
                 holder: holder, head: Rollout.Head(id: fields.id, folder: fields.cwd, source: fields.source),
-                title: (fields.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines), isJustBegun: false, isWorking: session.isWorking, since: since, lag: lag
+                title: (fields.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines), isJustBegun: false, isWorking: session.isWorking, since: since,
+                waitsSince: waitsSince(fields, lag: list.lag), lag: lag
             )
         }
         last = known
         return HeldRollouts(source: source, terminals: holders.values.filter(\.hasTerminal)).report(of: rollouts)
+    }
+
+    /// By the clock of this Mac.
+    private func waitsSince(_ fields: Fields, lag: Double) -> Date? {
+        let signs = [fields.changedAt, Rollout.time(fields.result), fields.commandBegan.map { $0 + Self.coarseness }].map { $0.map { $0 + lag } }
+        return asks.waiting(SessionID(source: source, value: fields.id), signs: signs, seesAnswers: fields.command != nil)
     }
 }
 
@@ -66,6 +79,10 @@ private struct Fields: Decodable {
     let source: String?
     let since: String?
     let title: String?
+    /// When something that was to be done was last over, or refused.
+    let result: String?
+    /// When the latest command of its process began that still runs, in milliseconds since 1970, and 0 for none. `nil` from a helper that does not look.
+    let command: UInt64?
 
     init?(_ contents: Data) {
         guard JSONValue.isShallow(contents), let fields = try? JSONDecoder().decode(Self.self, from: contents),
@@ -75,6 +92,30 @@ private struct Fields: Decodable {
     }
 
     var changedAt: Date { Rollout.time(since) ?? .distantPast }
+    var commandBegan: Date? { command.flatMap { $0 == 0 ? nil : Date(told: Double($0) / 1000) } }
+}
+
+private extension AsyncStream where Element: Sendable {
+    /// Gives the last one once more each time something else has changed that it is read by. It ends with the elements.
+    func again(at changes: AsyncStream<Void>) -> AsyncStream {
+        AsyncStream { continuation in
+            let last = Mutex<Element?>(nil)
+            let listening = Task { for await _ in changes { last.withLock { $0.map { _ = continuation.yield($0) } } } }
+            let passing = Task {
+                for await element in self {
+                    last.withLock {
+                        $0 = element
+                        continuation.yield(element)
+                    }
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                listening.cancel()
+                passing.cancel()
+            }
+        }
+    }
 }
 
 private extension RunningProgram {

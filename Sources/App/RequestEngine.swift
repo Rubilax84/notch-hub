@@ -16,7 +16,7 @@ final class RequestEngine {
     let questions = TurnQuestions()
     /// How sessions of Claude work, here and on servers, for the card of a plan.
     let modes = ClaudeModes()
-    /// What sessions of Codex on this Mac wait for, for the list.
+    /// What sessions of Codex wait for, here and on servers, for the list.
     let asks = CodexAsks()
     private var server: SocketServer?
     private var following: Task<Void, Never>?

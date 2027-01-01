@@ -44,12 +44,13 @@ struct Servers {
 extension RequestEngine {
     /// The agents on one server: their sessions, and their requests, which wait behind the same gate as those from here.
     func serve(_ host: RemoteHost, over lines: any RemoteLines, nudge: Nudge = Nudge(), _ sessions: AgentsStore, tell: @escaping @Sendable (RemoteState) -> Void) async {
-        let claude = RemoteClaudeSessions(of: .claude.on(host)), codex = RemoteCodexSessions(of: .codex.on(host))
+        let claude = RemoteClaudeSessions(of: .claude.on(host)), codex = RemoteCodexSessions(of: .codex.on(host), asks: asks)
         // Codex's past the broker, as on this Mac.
         let showing = [Task { await sessions.follow(watching(claude)) }, Task { await sessions.follow(codex) }]
-        await RemoteServer(host, over: lines, nudge: nudge, tell: tell).run { [broker, stops, modes] link in
+        await RemoteServer(host, over: lines, nudge: nudge, tell: tell).run { [broker, stops, modes, asks] link in
             let dialects: [any HookDialect] = [ClaudeDialect(source: claude.source, home: link.home, links: .ofServer(home: link.home), modes: modes), CodexDialect(source: codex.source, home: link.home, links: .ofServer(home: link.home))]
-            async let asking: Void = broker.follow(HookRequestSource(connections: link.requests, dialects: dialects))
+            let requests = ObservedRequestSource(HookRequestSource(connections: link.requests, dialects: dialects)) { asks.hear($0) }
+            async let asking: Void = broker.follow(requests)
             async let listing: Void = claude.follow(link.sessions)
             async let holding: Void = codex.follow(link.heldSessions)
             async let hearing: Void = {
@@ -60,6 +61,7 @@ extension RequestEngine {
             }()
             _ = await (asking, listing, holding, hearing)
             modes.forget(claude.source) // they may be changed while nobody hears of it
+            asks.forget(codex.source)
         }
         for task in showing {
             task.cancel()

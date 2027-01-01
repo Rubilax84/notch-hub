@@ -1,6 +1,7 @@
 //! Linux tells of processes in `/proc`.
 
-use super::{Process, Processes, Program, Programs, is_printing};
+use super::{Process, Processes, Program, Programs, is_command, is_printing};
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::os::unix::fs::MetadataExt;
@@ -52,22 +53,31 @@ impl Programs for ProcFolder {
     fn running(&self, name: &str) -> io::Result<Vec<Program>> {
         /// `USER_HZ`: the same on every kind of processor this is built for.
         const TICK: u64 = 10;
-        let user = self.user()?;
-        let mut found = Vec::new();
+        let (user, boot) = (self.user()?, self.boot());
+        let time = |start: u64| boot.map(|boot| boot.saturating_mul(1000).saturating_add(start.saturating_mul(TICK)));
+        let (mut found, mut commands) = (Vec::new(), BTreeMap::new());
         for entry in fs::read_dir(&self.0)? {
             let Some(id) = entry?.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
             // One that has ended meanwhile is none.
             let Some(all) = self.stat(id) else { continue };
-            let Some(stat) = Stat::of(&all).filter(|stat| stat.name == name.as_bytes()) else { continue };
-            if self.user_of(id) != Some(user) {
+            let Some(stat) = Stat::of(&all) else { continue };
+            if is_command(id, stat.group, stat.name) {
+                let latest = commands.entry(stat.parent).or_insert(0);
+                *latest = stat.start.max(*latest);
+            }
+            if stat.name != name.as_bytes() || self.user_of(id) != Some(user) {
                 continue;
             }
             found.push(Program {
                 id,
                 has_terminal: stat.terminal != 0,
                 is_on_its_own: self.takes_in_orphans(stat.parent),
-                started: self.boot().map(|boot| boot.saturating_mul(1000).saturating_add(stat.start.saturating_mul(TICK))),
+                started: time(stat.start),
+                command: None,
             });
+        }
+        for program in &mut found {
+            program.command = commands.get(&program.id).and_then(|start| time(*start));
         }
         found.sort_by_key(|program| program.id);
         Ok(found)
@@ -96,6 +106,7 @@ fn line<'a>(all: &'a [u8], word: &str) -> Option<&'a str> {
 struct Stat<'a> {
     name: &'a [u8],
     parent: u32,
+    group: u32,
     terminal: i32,
     /// In ticks since the computer was started.
     start: u64,
@@ -114,7 +125,8 @@ impl Stat<'_> {
         Some(Stat {
             name: stat.get(name_start..name_end)?,
             parent: fields.next()?.parse().ok()?,
-            terminal: fields.nth(2)?.parse().ok()?, // the 7th
+            group: fields.next()?.parse().ok()?,
+            terminal: fields.nth(1)?.parse().ok()?, // the 7th
             start: fields.nth(14)?.parse().ok()?,   // the 22nd
         })
     }
@@ -125,13 +137,13 @@ mod tests {
     use super::*;
 
     fn stat(name: &str, state: &str, start: &str) -> Vec<u8> {
-        format!("7 ({name}) {state} 3 7 7 -34 -1 4194304 1 2 3 4 5 6 7 8 20 0 1 0 {start} 1000 200 18446744073709551615").into_bytes()
+        format!("7 ({name}) {state} 3 7 8 -34 -1 4194304 1 2 3 4 5 6 7 8 20 0 1 0 {start} 1000 200 18446744073709551615").into_bytes()
     }
 
     #[test]
     fn finds_the_facts_behind_any_name() {
         for name in ["claude", "a b", "a) S 1 2 3", "(((", ")", ""] {
-            let expected = Stat { name: name.as_bytes(), parent: 3, terminal: -34, start: 123456 };
+            let expected = Stat { name: name.as_bytes(), parent: 3, group: 7, terminal: -34, start: 123456 };
             assert_eq!(Stat::of(&stat(name, "S", "123456")), Some(expected), "{name}");
         }
         let mut odd = stat("x", "R", "5");

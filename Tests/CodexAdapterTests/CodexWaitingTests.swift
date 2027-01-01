@@ -100,7 +100,9 @@ struct CodexWaitingTests {
     @Test mutating func whatIsToldAfterTheTurnIsLookedForNoMore() throws {
         try home.append(ended, to: file)
         asks.hear(ask(at: 25))
-        #expect(session()?.activity == .idle && watching.look().parents.isEmpty && asks.open("s1") == nil)
+        #expect(session()?.activity == .idle && watching.look().parents.isEmpty)
+        try home.append(line("event_msg", "task_started", at: 30), to: file)
+        #expect(session()?.activity == .working)
     }
 
     @Test mutating func onlyTheOneThatAskedWaits() throws {
@@ -128,42 +130,76 @@ struct CodexWaitingTests {
 }
 
 struct CodexAsksTests {
-    private let asks = CodexAsks()
+    private let asks = CodexAsks(), one = SessionID(source: .codex, value: "s1"), dev = AgentSource(name: "Codex", computer: "dev-vm")
+    private func waiting(_ session: SessionID? = nil, seesAnswers: Bool = true) -> Date? { asks.waiting(session ?? one, signs: [nil], seesAnswers: seesAnswers) }
+    private func close(_ event: RequestEvent) { if case .arrived(let request) = event { asks.hear(.closed(request.id)) } }
 
+    @Test(arguments: [ask(of: .test), ask(nil), .closed(RequestID(UUID()))]) func whatIsNoneOfCodexIsNotKept(event: RequestEvent) {
+        asks.hear(event)
+        #expect(waiting() == nil && asks.waiting(SessionID(source: .test, value: "s1"), signs: []) == nil)
+    }
+
+    /// Whether the user has said yes to it could not be seen, so it waits only for as long as the hook does.
     @Test(arguments: [
-        ask(of: AgentSource(name: "Codex", computer: "dev-vm")), ask(of: .test), ask(nil), ask(tool: nil), ask(tool: "mcp__shop__buy"), ask(tool: "other"), .closed(RequestID(UUID())),
+        ask(tool: nil), ask(tool: "mcp__shop__buy"), ask(tool: "other"),
         ask(parts: [.init(label: "command", text: "curl x"), .init(label: "description", text: "network-access https://example.com")]),
     ])
-    func isNotToldOfWhatNobodyCouldSeeAnswered(event: RequestEvent) {
+    func whatNobodyCouldSeeAnsweredWaitsWithItsHook(event: RequestEvent) {
         asks.hear(event)
-        #expect(asks.open("s1") == nil)
+        #expect(waiting() == day + 10 && waiting(seesAnswers: false) == day + 10)
+        asks.hear(.closed(RequestID(UUID()))) // of another
+        #expect(waiting() == day + 10)
+        close(event)
+        #expect(waiting() == nil)
     }
 
-    @Test func aCommandAndAChangeAreSeenWhenAnswered() {
-        asks.hear(ask(parts: [.init(label: "command", text: "network-access "), .init(label: "description", text: "Fetch the network-access list")]))
-        #expect(asks.open("s1") == day + 10)
-        asks.hear(ask("s2", tool: "apply_patch"))
-        #expect(asks.open("s2") == day + 10)
+    @Test(arguments: [
+        ask(parts: [.init(label: "command", text: "network-access "), .init(label: "description", text: "Fetch the network-access list")]), ask(tool: "apply_patch"),
+    ])
+    func aCommandAndAChangeWaitOnInTheTerminal(event: RequestEvent) {
+        asks.hear(event)
+        close(event)
+        #expect(waiting() == day + 10)
+        #expect(waiting(seesAnswers: false) == nil, "a helper that does not look")
     }
 
-    @Test func aLaterOneIsNotClosedWithAnEarlier() {
+    @Test func aSignEndsItAndNoneThatIsOlder() {
         asks.hear(ask(at: 10))
+        #expect(asks.waiting(one, signs: [nil, day + 9, day + 10]) == day + 10)
+        #expect(asks.waiting(one, signs: [nil, day + 11, day + 9]) == nil && waiting() == nil)
+    }
+
+    @Test func onlyTheLastOfASessionCounts() {
+        let first = ask(at: 10)
+        asks.hear(first)
         asks.hear(ask(at: 12))
-        asks.close("s1", asked: day + 10)
-        #expect(asks.open("s1") == day + 12)
-        asks.close("s2", asked: day + 12)
-        #expect(asks.open("s1") == day + 12)
-        asks.close("s1", asked: day + 12)
-        #expect(asks.open("s1") == nil)
-        asks.hear(ask(at: 14))
-        asks.hear(ask(at: 16))
-        asks.close("s1", asked: day + 16)
-        #expect(asks.open("s1") == nil, "an earlier one does not come back")
+        close(first)
+        #expect(waiting() == day + 12)
+        #expect(asks.waiting(one, signs: [day + 13]) == nil && waiting() == nil, "the earlier one does not come back")
+    }
+
+    @Test func theSameIdOnAServerIsAnother() {
+        let there = SessionID(source: dev, value: "s1")
+        asks.hear(ask(at: 10, of: dev))
+        #expect(waiting() == nil && waiting(there) == day + 10)
+        asks.hear(ask(at: 12))
+        asks.forget(dev)
+        #expect(waiting(there) == nil && waiting() == day + 12)
     }
 
     @Test func theOldestGoesWhenThereAreTooMany() {
         for index in 0...CodexAsks.most { asks.hear(ask("s\(index)")) }
-        #expect(asks.open("s0") == nil && asks.open("s1") != nil && asks.open("s\(CodexAsks.most)") != nil)
+        #expect([0, 1, CodexAsks.most].map { waiting(SessionID(source: .codex, value: "s\($0)")) != nil } == [false, true, true])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func allWhoListenAreTold() async {
+        let here = asks.news(), there = asks.news(), event = ask()
+        asks.hear(event)
+        var first = here.makeAsyncIterator(), second = there.makeAsyncIterator()
+        #expect(await first.next() != nil)
+        #expect(await second.next() != nil)
+        close(event)
+        #expect(await first.next() != nil)
     }
 }
 

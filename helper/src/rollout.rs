@@ -30,6 +30,8 @@ pub struct Rollout {
     pub is_working: bool,
     /// Since when it works or rests, as a text of JSON.
     pub since: Option<String>,
+    /// When something that the agent had asked to be done was last over, or refused, as a text of JSON.
+    pub result: Option<String>,
     offset: u64,
     /// The beginning of the line that is not finished yet.
     line: Vec<u8>,
@@ -47,7 +49,7 @@ impl Rollout {
             self.read_head(&mut file)?;
         }
         if end < self.offset {
-            (self.offset, self.is_working) = (0, false); // written anew
+            (self.offset, self.is_working, self.result) = (0, false, None); // written anew
             self.line.clear();
         }
         file.seek(SeekFrom::Start(self.offset))?;
@@ -93,15 +95,23 @@ impl Rollout {
     /// Within a text every quotation mark has a backslash before it, so nothing that was said can look like this.
     fn finish_line(&mut self) {
         let line = std::mem::take(&mut self.line);
-        self.is_working = match word_after(&line, br#""type":"event_msg","payload":{"type":""#) {
-            Some(b"task_started" | b"turn_started") => true,
-            Some(b"task_complete" | b"turn_complete" | b"turn_aborted") => false,
+        let Some((kind_of_line, kind)) = kinds(&line) else { return };
+        let time = || {
+            let time = word_after(&line, br#"{"timestamp":""#).and_then(|time| std::str::from_utf8(time).ok());
+            time.map(|time| format!("\"{time}\""))
+        };
+        if kind_of_line.ends_with(br#""type":"response_item"#) && kind.ends_with(b"_output") {
+            self.result = time().or(self.result.take());
+        }
+        if !kind_of_line.ends_with(br#""type":"event_msg"#) {
+            return;
+        }
+        self.is_working = match kind {
+            b"task_started" | b"turn_started" => true,
+            b"task_complete" | b"turn_complete" | b"turn_aborted" => false,
             _ => return,
         };
-        let time = word_after(&line, br#"{"timestamp":""#).and_then(|time| std::str::from_utf8(time).ok());
-        if let Some(time) = time {
-            self.since = Some(format!("\"{time}\""));
-        }
+        self.since = time().or(self.since.take());
     }
 }
 
@@ -122,6 +132,14 @@ fn line_end(piece: &[u8]) -> Option<usize> {
     let mut rest = piece;
     let end = rest.skip_until(b'\n').unwrap_or(0);
     piece[..end].ends_with(b"\n").then_some(end)
+}
+
+/// What stands before the kind of the payload, up to the kind of the line, and that kind. Looked for once: a long session has very many lines.
+fn kinds(line: &[u8]) -> Option<(&[u8], &[u8])> {
+    const MARK: &[u8] = br#"","payload":{"type":""#;
+    let start = line.windows(MARK.len()).position(|part| part == MARK)?;
+    let rest = &line[start + MARK.len()..];
+    Some((&line[..start], &rest[..rest.iter().position(|byte| *byte == b'"')?]))
 }
 
 /// What stands between this and the next quotation mark.

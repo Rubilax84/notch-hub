@@ -1,6 +1,7 @@
 @testable import AgentsFeature
 import AppKit
 @testable import ClaudeAdapter
+@testable import CodexAdapter
 import Core
 import Foundation
 @testable import NotchHub
@@ -479,6 +480,22 @@ struct ServedServerTests {
         running.cancel()
         await running.value
         #expect(engine.modes.last(of: id) == nil)
+    }
+
+    /// It waits until the helper tells of what follows a yes, or is not heard of any more.
+    @Test(arguments: [true, false]) func codexThereIsSeenWaiting(isAnswered: Bool) async throws {
+        let ask = #"{"hook_event_name":"PermissionRequest","session_id":"c","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"pwd"}}"#
+        let begun = #"{"id":"c","cwd":"/home/dev/site","source":"cli","since":"1970-01-01T00:00:00.000Z","command":"#
+        let asking = RemoteFrame(kind: .request, id: Data("fedcba9876543210".utf8), payload: Data("NOTCH_AGENT=codex\0\0\(ask)".utf8))
+        let running = start(try ssh([frames[0], held(begun + "0}"), asking]))
+        #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.waiting] })
+        if isAnswered {
+            try held(begun + "60000}").bytes?.write(to: folder.file("more"), options: .atomic) // a minute later by the clock there
+            #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.working] })
+        }
+        running.cancel()
+        await running.value
+        #expect(engine.asks.waiting(SessionID(source: AgentSource(name: "Codex", computer: "dev-vm"), value: "c"), signs: []) == nil)
     }
 
     /// Whoever has turned answering off is not asked for a server either.

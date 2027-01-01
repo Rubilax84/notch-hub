@@ -37,14 +37,9 @@ struct CodexLook: SessionLooking {
         return Look(report, processes: Set(running.map(\.id)), parents: waiting, files: Set(held.keys))
     }
 
-    /// Since when the session waits for leave. Nothing tells of an answer, but what follows it can be seen: the command begins, the result of what was
-    /// refused or is over is written down, or the turn ends. What was seen once holds: the command may be over before its result is there.
     private func waitsSince(_ rollout: Rollout, in holder: RunningProgram) -> Date? {
-        guard let id = rollout.head?.id, let asked = asks.open(id) else { return nil }
-        let isOver = !rollout.isWorking || [rollout.since, rollout.lastResult, commands.latestCommand(of: holder.id)].contains { $0.map { $0 > asked } ?? false }
-        guard isOver else { return asked }
-        asks.close(id, asked: asked)
-        return nil
+        guard rollout.isWorking, let id = rollout.head?.id else { return nil }
+        return asks.waiting(SessionID(source: .codex, value: id), signs: [rollout.since, rollout.lastResult, commands.latestCommand(of: holder.id)])
     }
 
     private static func isRollout(_ file: URL) -> Bool {

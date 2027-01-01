@@ -1,7 +1,8 @@
 //! macOS is asked by calls of its own. These are the only ones in the helper that Rust cannot check.
 #![allow(unsafe_code)]
 
-use super::{Process, Processes, Program, Programs, is_printing};
+use super::{Process, Processes, Program, Programs, is_command, is_printing};
+use std::collections::BTreeMap;
 use std::ffi::{OsString, c_int, c_uint, c_void};
 use std::io;
 use std::os::unix::ffi::OsStringExt;
@@ -26,15 +27,23 @@ impl Processes for Mac {
 
 impl Programs for Mac {
     fn running(&self, name: &str) -> io::Result<Vec<Program>> {
-        let mut found: Vec<_> = processes(geteuid())?
+        let all: Vec<_> = processes(geteuid())?.into_iter().filter_map(|id| Some((id, Facts::of(id)?))).collect();
+        let mut commands = BTreeMap::new();
+        for (id, facts) in &all {
+            if is_command(id.unsigned_abs(), facts.group(), facts.name()) {
+                let latest = commands.entry(facts.parent()).or_insert(0);
+                *latest = facts.start_in_milliseconds().max(*latest);
+            }
+        }
+        let mut found: Vec<_> = all
             .into_iter()
-            .filter_map(|id| Some((id, Facts::of(id)?)))
             .filter(|(_, facts)| facts.name() == name.as_bytes())
             .map(|(id, facts)| Program {
                 id: id.unsigned_abs(),
                 has_terminal: facts.has_terminal(),
                 is_on_its_own: facts.parent() <= 1, // launchd takes in what others have left behind
-                started: Some(facts.start().saturating_mul(1000).saturating_add(facts.start_rest() / 1000)),
+                started: Some(facts.start_in_milliseconds()),
+                command: commands.get(&id.unsigned_abs()).copied(),
             })
             .collect();
         found.sort_by_key(|program| program.id);
@@ -77,6 +86,10 @@ impl Facts {
         self.0[48..64].split(|byte| *byte == 0).next().unwrap_or_default()
     }
 
+    fn group(&self) -> u32 {
+        u32::from_ne_bytes(self.at::<100, 4>())
+    }
+
     fn has_terminal(&self) -> bool {
         i32::from_ne_bytes(self.at::<108, 4>()) != -1 // `NODEV`
     }
@@ -89,6 +102,10 @@ impl Facts {
     /// And the microseconds beside them.
     fn start_rest(&self) -> u64 {
         u64::from_ne_bytes(self.at::<128, 8>())
+    }
+
+    fn start_in_milliseconds(&self) -> u64 {
+        self.start().saturating_mul(1000).saturating_add(self.start_rest() / 1000)
     }
 
     fn at<const PLACE: usize, const SIZE: usize>(&self) -> [u8; SIZE] {
@@ -250,6 +267,26 @@ mod tests {
         drop(file);
         assert!(!Mac.open_files(me).unwrap().contains(&place));
         std::fs::remove_file(place).unwrap();
+    }
+
+    #[test]
+    fn a_command_leads_a_group_of_its_own() {
+        use std::os::unix::process::CommandExt;
+        let me = std::process::id();
+        let name = String::from_utf8(Facts::of(me as c_int).unwrap().name().to_vec()).unwrap();
+        let latest = || Mac.running(&name).unwrap().into_iter().find(|program| program.id == me).unwrap().command;
+        let before = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
+        // Other tests start children too, but none that leads a group.
+        let mut helper = Command::new("/bin/sleep").arg("60").spawn().unwrap();
+        assert_eq!(latest(), None);
+        let mut command = Command::new("/bin/sleep").arg("60").process_group(0).spawn().unwrap();
+        let began = latest().unwrap();
+        assert!(began >= before && began <= before + 20_000, "{began} {before}");
+        for child in [&mut helper, &mut command] {
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
+        assert_eq!(latest(), None);
     }
 
     /// One with a terminal of its own, made by `script`, and one that was left behind by whoever started it.

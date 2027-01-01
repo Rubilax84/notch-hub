@@ -147,7 +147,7 @@ struct SessionListTests {
 
 struct HeldSessionListTests {
     private let time = Data([0, 0, 0, 0, 0, 0, 0x03, 0xE8]), now = Date(timeIntervalSince1970: 100)
-    private let process = Data([0, 0, 0, 7, 1, 0, 0, 0, 0, 0, 0x10, 0x05, 0x90]), session = Data([0, 0, 0, 7, 0, 0, 0, 0, 0x15]) + Data(#"{"id":"s","cwd":"/w"}"#.utf8)
+    private let process = Data([0, 0, 0, 7, 1, 0, 0, 0, 0, 0, 0x10, 0x05, 0x90]), session = Data([0, 0, 0, 7, 0, 0, 0, 0, 0x21]) + Data(#"{"id":"s","cwd":"/w","command":0}"#.utf8)
 
     private func read(_ payload: Data) -> HeldSessionList? { HeldSessionList(reading: payload, at: now) }
 
@@ -155,7 +155,7 @@ struct HeldSessionListTests {
     @Test func looksLikeThis() {
         #expect(read(time + [0, 1] + process + session) == HeldSessionList(
             [RemoteProcess(id: 7, hasTerminal: true, isOnItsOwn: false, started: Date(timeIntervalSince1970: 1050))],
-            [HeldSession(holder: 7, isWorking: false, contents: Data(#"{"id":"s","cwd":"/w"}"#.utf8))], lag: 99
+            [HeldSession(holder: 7, isWorking: false, contents: Data(#"{"id":"s","cwd":"/w","command":0}"#.utf8))], lag: 99
         ))
         #expect(read(time + [0, 0]) == HeldSessionList([], [], lag: 99))
     }

@@ -30,7 +30,7 @@ fn event(kind: &str, second: u32) -> String {
 type Told = (u32, bool, String);
 
 fn told(id: &str, since: &str, more: &str) -> String {
-    format!("{{\"id\":\"{id}\",\"cwd\":\"/work/shop\",\"source\":\"cli\",\"since\":\"2026-12-28T09:00:{since}Z\"{more}}}")
+    format!("{{\"id\":\"{id}\",\"cwd\":\"/work/shop\",\"source\":\"cli\",\"since\":\"2026-12-28T09:00:{since}Z\"{more},\"command\":0}}")
 }
 
 fn read(list: &[u8]) -> (Vec<Program>, Vec<Told>) {
@@ -42,6 +42,7 @@ fn read(list: &[u8]) -> (Vec<Program>, Vec<Told>) {
         has_terminal: entry[4] & 1 != 0,
         is_on_its_own: entry[4] & 2 != 0,
         started: Some(number(&entry[5..])).filter(|time| *time != 0),
+        command: None,
     });
     let mut sessions = Vec::new();
     while !rest.is_empty() {
@@ -68,7 +69,7 @@ fn a_list_looks_like_this() {
     server.runs(Running::codex(7));
     server.write(A, "{\"type\":\"session_meta\",\"payload\":{\"id\":\"s\",\"cwd\":\"/w\"}}\n");
     server.holds(7, &[A]);
-    let expected = b"\0\x01\0\0\0\x07\x01\0\0\0\0\0\x10\x05\x90\0\0\0\x07\0\0\0\0\x15{\"id\":\"s\",\"cwd\":\"/w\"}";
+    let expected = b"\0\x01\0\0\0\x07\x01\0\0\0\0\0\x10\x05\x90\0\0\0\x07\0\0\0\0\x21{\"id\":\"s\",\"cwd\":\"/w\",\"command\":0}";
     assert_eq!(Codex::default().list(&*server.system()).unwrap(), expected, "1000 s and 5000 ticks");
 }
 
@@ -85,7 +86,7 @@ fn a_session_is_known_by_the_file_its_process_holds() {
     server.runs(Running::codex(7));
     server.holds(7, &[A, "notes"]);
     let (programs, sessions) = list(&server);
-    assert_eq!(programs, [Program { id: 7, has_terminal: true, is_on_its_own: false, started: None }]);
+    assert_eq!(programs, [Program { id: 7, has_terminal: true, is_on_its_own: false, started: None, command: None }]);
     assert_eq!(sessions, [(7, true, told("s1", "05.250", ",\"title\":\"Fix\\u202Etxt\""))]);
 }
 
@@ -119,6 +120,38 @@ fn the_last_turn_tells() {
         server.write(A, head("s1", "\"cli\"") + &before + &event(kind, 7) + &event("token_count", 9));
         assert_eq!(list(&server).1, [(7, is_working, told("s1", "07.250", ""))], "{kind}");
     }
+}
+
+/// What tells the hub that a question was answered in the terminal.
+#[test]
+fn the_last_result_and_the_latest_command_tell() {
+    let server = Server::new();
+    fs::write(server.proc().join("stat"), "btime 1000\n").unwrap();
+    server.runs(Running::codex(7));
+    server.holds(7, &[A]);
+    let result = |kind: &str, second: u32| event(kind, second).replace("event_msg", "response_item");
+    let text = head("s1", "\"cli\"") + &event("task_started", 5);
+    let field = |second: u32| format!(",\"result\":\"2026-12-28T09:00:{second:02}.250Z\"");
+    server.write(A, text.clone() + &event("some_output", 6) + &result("message", 7) + &result("task_complete", 7));
+    assert_eq!(list(&server).1, [(7, true, told("s1", "05.250", ""))]);
+    server.write(A, text.clone() + &result("function_call_output", 8) + &result("custom_tool_call_output", 9));
+    assert_eq!(list(&server).1, [(7, true, told("s1", "05.250", &field(9)))]);
+
+    let mut codex = Codex::default();
+    codex.list(&*server.system()).unwrap();
+    server.write(A, text);
+    assert_eq!(read(&codex.list(&*server.system()).unwrap()).1, [(7, true, told("s1", "05.250", ""))], "written anew");
+
+    let child = |id, name, parent, group, start| Running { id, name, parent, group, terminal: 0, start, is_ours: true };
+    let commands = || list(&server).1[0].2.rsplit_once(':').unwrap().1.to_owned();
+    server.runs(child(20, "git", 7, 7, 9000)); // of Codex itself
+    server.runs(child(21, "notch-remote", 7, 21, 9000)); // our hook
+    server.runs(child(22, "zsh", 8, 22, 9000)); // of another
+    assert_eq!(commands(), "0}");
+    server.runs(child(23, "zsh", 7, 23, 7000));
+    assert_eq!(commands(), "1070000}");
+    server.runs(child(19, "sleep", 7, 19, 8000));
+    assert_eq!(commands(), "1080000}", "the latest");
 }
 
 #[test]
@@ -177,7 +210,7 @@ fn who_started_it_is_told_where_it_is_a_word() {
     server.holds(7, &[A]);
     for (source, expected) in [("\"exec\"", ",\"source\":\"exec\""), ("{\"subagent\":{\"other\":\"x\"}}", ""), ("null", "")] {
         server.write(A, head("s1", source));
-        let expected = format!("{{\"id\":\"s1\",\"cwd\":\"/work/shop\"{expected},\"since\":\"2026-12-28T09:00:00.500Z\"}}");
+        let expected = format!("{{\"id\":\"s1\",\"cwd\":\"/work/shop\"{expected},\"since\":\"2026-12-28T09:00:00.500Z\",\"command\":0}}");
         assert_eq!(list(&server).1, [(7, false, expected)]);
     }
 }
@@ -220,7 +253,8 @@ fn a_title_is_taken_when_it_comes() {
     server.write(A, head("s1", "\"cli\""));
     let index = server.home().join(".codex/session_index.jsonl");
     let mut codex = Codex::default();
-    let mut title = || read(&codex.list(&*server.system()).unwrap()).1.remove(0).2.split_once("Z\"").unwrap().1.to_owned();
+    let mut title =
+        || read(&codex.list(&*server.system()).unwrap()).1.remove(0).2.split_once("Z\"").unwrap().1.replace(",\"command\":0", "");
     assert_eq!(title(), "}");
     for (second, name) in [(1, "Later"), (2, "Last")] {
         server.write(".codex/session_index.jsonl", format!("{{\"id\":\"s1\",\"thread_name\":\"{name}\"}}"));
