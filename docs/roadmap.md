@@ -44,6 +44,11 @@ In the order of development. Work after version 1 is a proposal: its order can c
 26. Print farm: print progress and new orders.
 27. Quick input: a task for an agent or a note, by a hotkey.
 28. Everyday modules: music and timer, the next meeting, mail. Each after a check of what macOS lets an app read.
+30. Siri and voice. First a trial of one action, "Who is waiting for me?", as an App Intent: it needs no microphone of the hub's own, and the action then stands in Spotlight and Shortcuts too.
+    - To find out: whether macOS takes the description of the actions from an app that is built without an Xcode project and is not notarized, and whether Siri understands the name of the app within a Russian sentence (a second name may help).
+    - Then: limits, opening a session by its name, keeping the Mac awake, clearing what is done. Names of sessions are spoken aloud, so that has a switch.
+    - Later, if wanted, a voice of the hub's own on the same actions: it listens only while a key is held, and Apple's dictation on the Mac knows Russian and Ukrainian.
+    - **Never by voice:** allowing a request or approving a plan. Anyone in the room can say it, and words are misheard. Voice may open the card; a person presses the button.
 
 ## If it is given to others
 
