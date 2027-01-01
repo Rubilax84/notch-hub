@@ -72,14 +72,14 @@ private final class Desk {
     final class Clock: @unchecked Sendable {
         private let lock = NSLock()
         private var time = ContinuousClock.now
-        private var isOver = false
+        private var ends = 0
         var now: ContinuousClock.Instant { lock.withLock { time } }
         func pass(_ span: Duration) { lock.withLock { time += span } }
-        /// The time of every card on the screen is up.
-        func end() { lock.withLock { isOver = true } }
+        /// The time of every card on the screen is up. One that only begins to count it then goes on: say it until it is heard.
+        func end() { lock.withLock { ends += 1 } }
         func sleep(_ span: Duration) async throws {
-            lock.withLock { isOver = false }
-            while !lock.withLock({ isOver }) { try await Task.sleep(for: .milliseconds(1)) }
+            let before = lock.withLock { ends }
+            while lock.withLock({ ends }) == before { try await Task.sleep(for: .milliseconds(1)) }
         }
     }
 
@@ -250,13 +250,12 @@ struct QuarantineStoreTests {
         #expect(desk.glance == nil && desk.module.happenings().isEmpty)
     }
 
-    @Test(.disabled("unstable: on a busy Mac the end of the card took more than two seconds")) func aCardThatNobodySawLeavesItsMark() async {
+    @Test func aCardThatNobodySawLeavesItsMark() async {
         let desk = await Desk(QuarantineShelf())
         await desk.moves([thing("a")])
         desk.store.closed()
         #expect(desk.attention != nil && desk.glance != nil, "closed over the card")
-        desk.timeIsUp()
-        #expect(await eventually { desk.attention == nil })
+        #expect(await eventually { desk.timeIsUp(); return desk.attention == nil })
         desk.store.closed() // the hub closes behind it
         #expect(desk.glance?.text == "1")
         desk.store.closed() // and now the user has had it open
@@ -293,8 +292,7 @@ struct QuarantineStoreTests {
         desk.store.putBack(shown)
         #expect(await eventually { desk.keeper.asked.count == 2 })
         #expect(await eventually { desk.store.steps["a"] == .failed })
-        desk.timeIsUp()
-        #expect(await eventually { desk.attention == nil }, "the card goes on to its end")
+        #expect(await eventually { desk.timeIsUp(); return desk.attention == nil }, "the card goes on to its end")
     }
 
     @Test func aClickOnWhatHasChangedMeanwhileDoesNothing() async throws {

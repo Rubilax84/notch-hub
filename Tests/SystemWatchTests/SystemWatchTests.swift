@@ -126,15 +126,22 @@ struct WatchedSourceTests {
         #expect(await eventually { bench.looks >= 2 })
     }
 
-    @Test(.disabled("unstable: on a busy Mac the shell is still on its way to another program, which is a change as well")) func aProcessThatStartsAnotherIsAChange() async throws {
-        let home = try ScratchHome(), shell = Process(), input = Pipe()
+    /// It starts one with the first line of `input`, and ends it with the second. It has said that it is there.
+    private func shellThatStartsAnother(_ input: Pipe) async throws -> Process {
+        let shell = Process(), output = Pipe()
         shell.executableURL = URL(filePath: "/bin/sh")
-        shell.arguments = ["-c", "read line; /bin/sleep 60 & read line; kill $!"]
-        shell.standardInput = input
+        shell.arguments = ["-c", "echo; read line; /bin/sleep 60 > /dev/null & read line; kill $!"]
+        (shell.standardInput, shell.standardOutput) = (input, output)
         try shell.run()
+        for try await _ in output.fileHandleForReading.bytes { break }
+        return shell
+    }
+
+    @Test func aProcessThatStartsAnotherIsAChange() async throws {
+        let home = try ScratchHome(), input = Pipe(), shell = try await shellThatStartsAnother(input)
         defer { input.end() }
         bench.state.withLock { $0.parents = [shell.processIdentifier] }
-        let task = following(home.url)
+        let task = following(home.url.appending(path: "none", directoryHint: .isDirectory)) // macOS may tell of a new folder only now
         defer { task.cancel() }
         #expect(await eventually { bench.looks == 1 })
         try await Task.sleep(for: .milliseconds(300))
@@ -145,11 +152,7 @@ struct WatchedSourceTests {
 
     /// The look that was due comes before the child is what it is for, and another one after it.
     @Test func aProcessThatStartsWhileALookIsDueIsLookedForOnceMore() async throws {
-        let home = try ScratchHome(), shell = Process(), input = Pipe(), (news, teller) = AsyncStream.makeStream(of: Void.self)
-        shell.executableURL = URL(filePath: "/bin/sh")
-        shell.arguments = ["-c", "read line; /bin/sleep 60 & read line; kill $!"]
-        shell.standardInput = input
-        try shell.run()
+        let home = try ScratchHome(), input = Pipe(), (news, teller) = AsyncStream.makeStream(of: Void.self), shell = try await shellThatStartsAnother(input)
         defer { input.end() }
         bench.state.withLock { $0.parents = [shell.processIdentifier] }
         let task = following(home.url, gap: 0.15, news: news) // shorter than a child is given
