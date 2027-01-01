@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy: Notch Hub</title>
+<meta name="description" content="What Notch Hub, its Telegram bot and this site know of you, where it goes and how long it is kept.">
+<link rel="canonical" href="https://notch.layerflow3d.com/privacy.html">
+<link rel="icon" href="img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<style>
+/* One quiet page to read, in the ink and on the paper of the other one. */
+* { box-sizing: border-box; margin: 0; }
+body { background: #eef1ee; color: #0b0d10; font: 400 1.125rem/1.55 -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+header { background: #000; color: #fff; }
+header a { display: inline-flex; align-items: center; min-height: 3.25rem; font-weight: 600; text-decoration: none; }
+header, main { padding-inline: max(1.25rem, (100vw - 42rem) / 2); }
+main { padding-block: clamp(2.5rem, 6vw, 5rem) 5rem; }
+h1 { font-size: clamp(2.125rem, 5.5vw, 3.625rem); line-height: 1.02; letter-spacing: -0.035em; }
+h2 { margin-top: 3rem; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.015em; }
+p, ul { margin-top: 0.875rem; text-wrap: pretty; }
+ul { padding-left: 1.25rem; }
+li + li { margin-top: 0.375rem; }
+a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.18em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<header><a href="./">Notch Hub</a></header>
+<main>
+<h1>Privacy</h1>
+<p>Notch Hub works on your Mac. There is no account, no advertising and nothing that counts what you do. This page says what leaves your Mac all the same, and when.</p>
+
+<h2>The app</h2>
+<ul>
+<li>Once a day it asks this site for a newer version. You can turn that off.</li>
+<li>The voice is downloaded from this site once, if you turn it on. After that it speaks on your Mac alone.</li>
+<li>GitHub, GitLab and the limits of your agents are asked through the programs you are signed in to already.</li>
+<li>Servers that you add yourself are reached over your own ssh.</li>
+</ul>
+
+<h2>Notifications in Telegram</h2>
+<p>They are off until you connect them in the settings. Then, while you are away from your Mac, it tells our server that an agent waits for you or has stopped. Our server writes one sentence of its own, and the bot @NotchHubBot sends it to you.</p>
+<p><b>What your Mac sends:</b> which agent, what kind of thing it wants, such as to run a command, or why it has stopped, and how many more agents wait. The name of the project goes with it only if you turn that on. Commands, questions, plans, files and code are never sent.</p>
+<p><b>What our server keeps:</b></p>
+<ul>
+<li>the number of your chat in Telegram, to know where to write;</li>
+<li>a fingerprint of the key of your Mac, to know who may write to you;</li>
+<li>when you connected, when the last notification went out, and how many went out that day;</li>
+<li>your first name in Telegram, for about an hour, so that the app can show whom it is connected to.</li>
+</ul>
+<p>It does not keep the sentences, names of projects, what you write to the bot, or your IP address.</p>
+<p><b>How long:</b> until you press Disconnect in the app or send /stop to the bot. A connection that is not used for 90 days is deleted by itself. What was deleted can be brought back from the backups of the database for 7 more days, and is then gone. If you press Disconnect without a network, /stop deletes it at once.</p>
+<p><b>Who else sees it:</b> Telegram carries the messages and keeps them in its cloud, without end-to-end encryption, under <a href="https://telegram.org/privacy">its own privacy policy</a>. Our server and its database run at <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, the database in the European Union. We give nothing to anybody else and sell nothing.</p>
+<p>The bot only tells. Nothing in the chat can answer an agent or reach your Mac.</p>
+
+<h2>This site</h2>
+<p>It sets no cookies and has no analytics. It is delivered by Cloudflare, which sees the IP address of whoever asks for a page, a download or an update, as any host does.</p>
+
+<h2>Questions and requests</h2>
+<p>To have something deleted, or to know what is kept of you, disconnect as above, or <a href="https://github.com/Rubilax84/notch-hub/issues">write to us on GitHub</a>. Do not put anything private there, for everybody can read it. What could harm others belongs into <a href="https://github.com/Rubilax84/notch-hub/security">a private report</a>. The source of the app and of the server is open: <a href="https://github.com/Rubilax84/notch-hub/blob/main/docs/phone.md">how the notifications work</a>.</p>
+<p>Last changed on 1 January 2027.</p>
+</main>
+</body>
+</html>

@@ -15,7 +15,7 @@ test('what a search shows is there once and is not cut', () => {
 test('the page has one address everywhere', () => {
   assert.equal(one(/<link rel="canonical" href="(.*?)">/g), HOME);
   assert.equal(one(/<meta property="og:url" content="(.*?)">/g), HOME);
-  assert.deepEqual([...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((found) => found[1]), [HOME]);
+  assert.deepEqual([...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((found) => found[1]), [HOME, `${HOME}privacy.html`]);
 });
 
 test('the data for a search can be read, and names only what is there', () => {

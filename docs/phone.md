@@ -1,6 +1,6 @@
 # Notifications in Telegram
 
-**Status: both sides are built, and the relay is deployed (2027-01-01).** Its address is `phone` in `scripts/updates.conf`; an app built without one has no tab and runs none of this. No version with it has been given out yet, and the bot is open to its owner alone until then.
+**Status: in the app from version 0.10.0, and the relay is deployed.** Its address is `phone` in `scripts/updates.conf`; an app built without one has no tab and runs none of this.
 
 ## What it does
 
@@ -190,7 +190,6 @@ Nobody else can do these, and no agent should see what is typed in them.
 
 ## Known gaps
 
-- **The limit of new links for one address** did not hold on the free plan when it was tried on 2027-01-01: 9 in a minute passed where 5 may. The 500 a day for all together stand behind it.
 - **"Stopped" is known of Claude alone.** What Codex asks in the conversation, and its questions about the network alone and about tools of an MCP server, show as waiting for 20 s at most and so are never sent.
 - Of several requests behind one card only that their sessions wait is known.
 - An agent that waited before the hub was started anew, and was not told of then, is not told of after either.
