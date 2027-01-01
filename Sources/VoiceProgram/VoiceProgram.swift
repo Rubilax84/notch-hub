@@ -10,6 +10,8 @@ public actor VoiceProgram: Speaking {
         var preparing = Duration.seconds(30) // about half a second on a quiet Mac
         var beyondTheSound = Duration.seconds(5)
         var cancelling = Duration.seconds(2)
+        /// A second before it goes by itself. What it is asked just then would be lost with it.
+        var resting = VoiceRest.time - .seconds(1)
     }
 
     private struct Waiting {
@@ -29,6 +31,8 @@ public actor VoiceProgram: Speaking {
     private let arguments: [String]
     private let patience: Patience
     private var running: RunningVoice?
+    /// When it last said something: from then on it rests.
+    private var heard = ContinuousClock.now
     private var waiting: Waiting?
     /// In a row: since something was last said to its end.
     private var failures = 0
@@ -47,6 +51,7 @@ public actor VoiceProgram: Speaking {
     public func prepare(_ text: String) async throws(SpeechFailure) -> Prepared {
         guard failures < Self.mostFailures else { throw .unusable }
         guard waiting == nil else { throw .busy }
+        if running != nil, heard.duration(to: .now) >= patience.resting { letGo() }
         guard let voice = running ?? start() else {
             failures += 1
             throw .breakdown
@@ -116,6 +121,7 @@ public actor VoiceProgram: Speaking {
 
     private func hear(_ answer: VoiceAnswer, from voice: UUID) {
         guard isRunning(voice) else { return }
+        heard = .now
         guard let waiting, waiting.id == answer.id else { return breakDown() } // we have asked nothing of the kind
         switch (answer, waiting.step) {
         case (.ready, .preparing) where waiting.isCancelled: break // on its way before it heard of that, which it will answer too

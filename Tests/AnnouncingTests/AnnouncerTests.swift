@@ -230,6 +230,36 @@ struct AnnouncerTests {
         #expect(voice.made == ["A, in shop.", "Claude asks, in shop. A, in shop."] && voice.said == [voice.made[1]] && !voice.hasClashed)
     }
 
+    /// Calling one off takes a moment, and the hub tells of other things in it.
+    @Test(arguments: [true, false]) func whatIsCalledOffIsTakenAlongOnceAndNotAfterAHush(isHushed: Bool) async {
+        voice.holdsMaking = true
+        let done = telling("A"), asks = card("c", "Claude asks")
+        await stage.happen(done)
+        await stage.pass(0.8)
+        voice.holdsMaking = false
+        if isHushed { stage.announcer.hush() }
+        for _ in 0..<3 { stage.announcer.hear([], of: [asks, done], isSeen: false) }
+        await stage.settle()
+        #expect(voice.said == [isHushed ? "Claude asks, in shop." : "Claude asks, in shop. A, in shop."] && voice.made.count == 2)
+    }
+
+    /// It was over, and is so again before the first sentence of it has ended.
+    @Test func whatComesAgainWhileItIsCalledOffIsSaidOnce() async {
+        voice.holdsMaking = true
+        let done = telling("A")
+        await stage.happen(done)
+        await stage.pass(0.8)
+        voice.holdsMaking = false
+        stage.announcer.hear([], of: [], isSeen: false)
+        stage.announcer.hear([done], of: [done], isSeen: false)
+        stage.announcer.hear([], of: [card("c", "Claude asks"), done], isSeen: false)
+        await stage.settle()
+        await stage.pass(0.8)
+        #expect(voice.said == ["Claude asks, in shop."], "the other one waits for the pause")
+        await stage.pass(5)
+        #expect(voice.made.count == 2 && stage.announcer.isResting)
+    }
+
     @Test func twoCardsAreSaidOneAfterTheOther() async {
         voice.holdsMaking = true
         await stage.happen(card("c", "Claude asks", of: "s"))
@@ -281,6 +311,18 @@ struct AnnouncerTests {
 
     @Test(arguments: [(4.9, 1), (5.0, 2)]) func aCardThatWasSaidJustNowCounts(seconds: Double, count: Int) async {
         await stage.happen(card("c", "Claude asks", of: "s"))
+        await stage.end("c")
+        await stage.pass(seconds)
+        await stage.happen(telling("waits", "Claude needs you", .needed, of: "s"))
+        await stage.pass(0.8)
+        #expect(voice.said.count == count)
+    }
+
+    /// The user sees the card after a click and answers it, and the list of sessions is a moment behind. So it is with one that has stood for long.
+    @Test(arguments: [(4.9, true, 0), (5.0, true, 1), (4.9, false, 1), (5.0, false, 2)]) func aCardThatIsOverJustNowCountsAlsoWhenItWasNotSaid(seconds: Double, isSeen: Bool, count: Int) async {
+        if isSeen { stage.announcer.clicked() }
+        await stage.happen(card("c", "Claude asks", of: "s"))
+        await stage.pass(20)
         await stage.end("c")
         await stage.pass(seconds)
         await stage.happen(telling("waits", "Claude needs you", .needed, of: "s"))

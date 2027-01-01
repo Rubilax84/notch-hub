@@ -2,7 +2,7 @@
 
 1. Raise the number in `VERSION`.
 2. Write what is new for the people who use the app in `docs/news/<version>.md`: in English only, a line or two, each beginning with `- `. Anything else is refused.
-3. Once, and again after a change of the model: `kokoro-v1.0-half.onnx` lies at the address `voice` in `scripts/updates.conf`, 163,500,798 bytes, SHA-256 `70857d9646498bd2886f6cd055bf08c3be001ce8b2af59f073f77b6692f2a34c` (`ModelFile.kokoro`; [voice.md](voice.md#the-model) says how it is made). Without it the voice of the app cannot be turned on. Fetch it from there and compare it before the first version with a voice is given out. No step of `release.sh` looks for it.
+3. Once, and again after a change of the model: `kokoro-v1.0-half.onnx` lies at the address `voice` in `scripts/updates.conf`, 163,500,798 bytes, SHA-256 `70857d9646498bd2886f6cd055bf08c3be001ce8b2af59f073f77b6692f2a34c` (`ModelFile.kokoro`; [voice.md](voice.md#the-model) says how it is made). Without it the voice of the app cannot be turned on. `release.sh` asks for it there as the app does, and goes no further when it is not the one: its size each time, and every byte of it where the last version had another model (`scripts/voice_on_site.py`).
 4. Commit. `scripts/release.sh --rehearse` does everything but the site and leaves the files in `.build/release-files`.
 5. `scripts/release.sh`
 6. In `site/index.html` put the new version, its size and its link, then `python3 -B scripts/publish_site.py` ([site.md](site.md)).
@@ -27,7 +27,7 @@ There is no way back to an older version: an app never installs one. A bad versi
 
 None of them belongs in the repository or in a chat. Without the first two nobody can update the apps that are already given out, so a copy of both belongs in a safe place outside of this Mac: `scripts/backup-keys.sh <folder>` makes an encrypted image of them, with a password you choose. The third can be made anew at any time.
 
-A rehearsal can do without the first two: `NOTCHHUB_KEYCHAIN` and `NOTCHHUB_KEYCHAIN_PASSWORD` name a certificate for the occasion, `NOTCHHUB_KEY_FILE` and `NOTCHHUB_KEY` a key, `NOTCHHUB_FEED` a list.
+A rehearsal can do without the first two: `NOTCHHUB_KEYCHAIN` and `NOTCHHUB_KEYCHAIN_PASSWORD` name a certificate for the occasion, `NOTCHHUB_KEY_FILE` and `NOTCHHUB_KEY` a key, `NOTCHHUB_FEED` a list, `NOTCHHUB_VOICE` the folder with the model of the voice. With any of them set nothing is given out.
 
 ## The icon
 

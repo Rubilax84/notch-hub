@@ -1,5 +1,8 @@
 import Foundation
 
+/// With nothing to make or to say for so long, `notch-voice` ends by itself. The hub knows it, and asks nothing of one that is about to go.
+public enum VoiceRest { public static let time = Duration.seconds(20) }
+
 /// What the hub says to `notch-voice`: one JSON object on a line.
 public enum VoiceRequest: Codable, Equatable, Sendable {
     case prepare(id: UUID, text: String)

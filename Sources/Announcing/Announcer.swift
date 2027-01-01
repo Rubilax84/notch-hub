@@ -28,6 +28,15 @@ public final class Announcer {
         let task: Task<Void, Never>
         /// It cannot be heard yet.
         var isBeingMade = true
+        /// It takes a moment until it has ended, and what comes meanwhile is not for it any more.
+        private(set) var isCalledOff = false
+
+        init(items: [Agenda.Item], task: Task<Void, Never>) { (self.items, self.task) = (items, task) }
+
+        mutating func callOff() {
+            isCalledOff = true
+            task.cancel()
+        }
     }
 
     /// Why the last sentence was not said, until one is. After some nothing is tried any more until `tryAgain`.
@@ -55,14 +64,14 @@ public final class Announcer {
     public func hear(_ new: [Telling], of all: [Telling], isSeen: Bool) {
         let topics = choices().topics, isDeaf = isSeen || trouble?.lasts == true
         for telling in agenda.hear(new, of: all, at: time.now(), isWanted: { !isDeaf && topics.contains($0) }) { telling.spoken.gather() }
-        if let saying {
+        if let saying, !saying.isCalledOff {
             let isOver = !saying.items.isEmpty && !saying.items.contains(where: agenda.isSo), hasCard = saying.items.contains(where: \.telling.isCard)
             if isOver, saying.isBeingMade || hasCard {
-                saying.task.cancel()
+                self.saying?.callOff()
             } else if !isOver, saying.isBeingMade, !hasCard, agenda.hasCard {
                 // The card tells more, and somebody waits. The rest is said with it.
                 agenda.putBack(saying.items)
-                saying.task.cancel()
+                self.saying?.callOff()
             }
         }
         wake()
@@ -74,7 +83,7 @@ public final class Announcer {
     /// Nothing that was to be said is, and what is being said ends.
     public func hush() {
         agenda.clear()
-        saying?.task.cancel()
+        saying?.callOff()
         rest?.cancel()
     }
 

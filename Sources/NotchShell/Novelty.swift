@@ -18,6 +18,9 @@ public struct Novelty {
 
     /// Told again within this time after it was gone, it is the same. By a clock that stands still while the Mac sleeps.
     static let remembers = Duration.seconds(600)
+    /// In seconds. The clock of a server is read anew with each connection, so what was gone with the last one comes back with a time that is a little
+    /// other. Less than one, for some count instead of telling the time.
+    static let wobble = 0.5
 
     private struct Known {
         var time: Happening.Time?
@@ -28,8 +31,11 @@ public struct Novelty {
 
         func isSame(_ time: Happening.Time?) -> Bool {
             if isOfLastRun || self.time == time { return true }
-            if gone == nil, case .moved = time { return true }
-            return false
+            switch (self.time, time) {
+            case (_, .moved): return gone == nil
+            case (.began(let before), .began(let now)): return gone != nil && abs(now - before) < Novelty.wobble
+            default: return false
+            }
         }
     }
 

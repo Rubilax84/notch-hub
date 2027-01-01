@@ -41,6 +41,17 @@ struct NoveltyTests {
         #expect(novelty.lit([failed(moved: 3)], isSeen: false, at: start) == failed(moved: 3), "it ran and has failed again")
     }
 
+    /// A session on a server waits all the while.
+    @Test(arguments: [(0.49, false), (-0.49, false), (0.5, true), (-0.5, true)]) func aLostConnectionMakesNothingNew(shift: Double, isNew: Bool) {
+        var novelty = Novelty()
+        _ = novelty.lit([waits(since: 100)], isSeen: false, at: start)
+        #expect(novelty.lit([waits(since: 100.1)], isSeen: false, at: start) != nil, "it was there all the time, so this is another one")
+        _ = novelty.lit([], isSeen: false, at: start)
+        #expect((novelty.lit([waits(since: 100.1 + shift)], isSeen: false, at: start + .seconds(3)) != nil) == isNew)
+        _ = novelty.lit([], isSeen: false, at: start)
+        #expect(novelty.lit([waits(since: nil)], isSeen: false, at: start + .seconds(3)) != nil, "nobody tells when")
+    }
+
     @Test(arguments: [(599, false), (600, true)]) func whatWasGoneForLongIsNew(seconds: Int, isNew: Bool) {
         var novelty = Novelty()
         _ = novelty.lit([waits(since: nil)], isSeen: false, at: start - .seconds(5000))

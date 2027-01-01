@@ -188,6 +188,31 @@ struct ModelKeeperTests {
         await fetching.value
     }
 
+    /// It is read for a moment, and nobody waits for that before taking it away.
+    @Test func aCheckDoesNotBringBackWhatWasTakenAway() async throws {
+        let large = ModelFile(name: "voice.onnx", size: 64_000_000, digest: "0")
+        for _ in 0..<5 {
+            try put(Data(count: large.size))
+            let keeper = ModelKeeper(large, in: folder, from: nil)
+            let checking = Task { await keeper.check() }
+            try await Task.sleep(for: .milliseconds(5))
+            await keeper.remove()
+            await checking.value
+            #expect(await state(keeper) == .absent(canFetch: false))
+        }
+    }
+
+    /// One that is cancelled before it has begun tells of its end before anybody listens.
+    @Test(arguments: [ModelFault.unreachable, nil]) func theEndIsHeardHoweverEarlyItComes(fault: ModelFault?) async {
+        let early = Ending(), late = Ending()
+        early.tell(fault)
+        #expect(await early.fault() == fault)
+        let waiting = Task { await late.fault() }
+        for _ in 0..<50 { await Task.yield() }
+        late.tell(fault)
+        #expect(await waiting.value == fault)
+    }
+
     /// Two copies of the app: the one that began later gets it, and the other leaves it alone.
     @Test func twoAppsDoNotSpoilItForEachOther() async throws {
         var answer = whole

@@ -59,8 +59,9 @@ public actor ModelKeeper: ModelKeeping {
     public func check() async {
         guard fetching == nil else { return }
         let isRight = await Self.isRight(place, file)
-        // Somebody may have begun to fetch it meanwhile.
+        // Somebody may have begun to fetch it meanwhile, or have taken it away.
         guard fetching == nil else { return }
+        guard FileManager.default.fileExists(atPath: place.path(percentEncoded: false)) else { return state(absent) }
         state(isRight.map { $0 ? .ready : .broken(.damaged) } ?? absent)
     }
 

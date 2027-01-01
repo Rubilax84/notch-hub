@@ -108,6 +108,20 @@ struct VoiceDeskTests {
         #expect(await eventually { await bench.keeper.cancellations == (isFetching ? 1 : 0) })
     }
 
+    /// In mid-word, and before any of it has come to an end.
+    @Test func turnedOffAndOnAgainQuicklyItSpeaksOnceOfWhatComesThen() async throws {
+        let bench = try Bench()
+        #expect(await bench.isReady())
+        bench.voice.holdsPlaying = true
+        bench.card()
+        #expect(await eventually { bench.voice.isHeld })
+        bench.voice.holdsPlaying = false
+        for _ in 0..<20 { bench.desk.turn(on: false); bench.desk.turn(on: true) }
+        #expect(await eventually { bench.desk.isResting && bench.voice.resets == 41 } && bench.voice.said == [] && bench.desk.isSpeaking)
+        bench.card()
+        #expect(await eventually { bench.voice.said.count == 1 && bench.desk.isResting } && !bench.voice.hasClashed && bench.hub.audience != nil)
+    }
+
     @Test func aFetchCanBeCancelled() async throws {
         let bench = try Bench(.fetching(percent: 7))
         #expect(await eventually { bench.desk.model == .fetching(percent: 7) })

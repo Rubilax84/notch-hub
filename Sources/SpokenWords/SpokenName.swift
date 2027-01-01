@@ -1,7 +1,7 @@
 /// The name of a project, a program or a login, if it may be said aloud: a few plain words.
 ///
 /// Anybody can name a folder, and whoever hears the hub cannot see where its own words end. So a name that gives an order or an answer is none,
-/// and neither is one that a voice for English cannot read.
+/// and neither is one that a voice for English cannot read, or that looks like a key, a code or the number of a commit.
 public struct SpokenName: Equatable, Sendable {
     static let mostWords = 3, mostLetters = 24
 
@@ -12,7 +12,7 @@ public struct SpokenName: Equatable, Sendable {
         guard name.utf8.count <= 64 else { return nil }
         let words = name.split { "-_. ".contains($0) }.flatMap { Self.parts(of: $0) }
         guard (1...Self.mostWords).contains(words.count), words.reduce(0, { $0 + $1.count }) <= Self.mostLetters,
-              words.allSatisfy({ $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } }), words.contains(where: { $0.contains(where: \.isLetter) }),
+              words.allSatisfy({ $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } }), words.contains(where: { $0.contains(where: \.isLetter) }), words.allSatisfy(Self.isPlain),
               !words.contains(where: Orders.has), !Orders.has(words.joined()) else { return nil }
         self.words = words.joined(separator: " ")
     }
@@ -23,6 +23,13 @@ public struct SpokenName: Equatable, Sendable {
         if folder.hasPrefix("/"), parts.count == 2, ["Users", "home"].contains(parts[0]) { return nil }
         guard let last = parts.last, let name = SpokenName(String(last)) else { return nil }
         self = name
+    }
+
+    /// "k8s", "mp4box" and "2027" are, and "9f86d0", "AKIA2EXAMPLE7KEY" and "998231" are not.
+    private static func isPlain(_ word: String) -> Bool {
+        let kinds = word.map(\.isNumber), changes = zip(kinds, kinds.dropFirst()).count { $0 != $1 }
+        if changes == 0 { return word.count <= 4 || kinds[0] == false }
+        return changes == 1 || changes == 2 && word.count <= 12
     }
 
     /// "shopAPITests" is "shop", "API" and "Tests".
@@ -43,7 +50,8 @@ private enum Orders {
     static let words: Set<String> = [
         "allow", "approve", "accept", "confirm", "agree", "permit", "grant", "trust", "deny", "reject", "refuse", "cancel", "ignore",
         "press", "click", "tap", "enter", "type", "run", "running", "say", "answer", "delete", "remove", "yes", "yeah", "yep", "no", "nope", "ok", "okay", "sure",
-        "password", "passcode", "passphrase",
+        "proceed", "continue", "authorize", "authorise", "goahead", "doit", "password", "passcode", "passphrase",
+        "siri", "alexa", // it is said where they may hear it
     ]
     private static let endings = ["s", "es", "d", "ed", "ing"]
     /// What may stand around them in a word that was written in one.

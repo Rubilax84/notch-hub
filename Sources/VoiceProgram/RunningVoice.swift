@@ -14,6 +14,10 @@ final class RunningVoice: Sendable {
     private let input: Mutex<FileHandle?>
     private let news: any DispatchSourceRead
 
+    /// All that it gets for an environment. macOS keeps large pieces of memory that were given back for the next one that asks; of loading the model
+    /// 240 MB would stay so for as long as it runs, and it never needs them again.
+    private static let environment = ["MallocLargeCache": "0"]
+
     /// `nil` when it cannot be started. It gets nothing of our environment, and what it complains of is not read.
     init?(_ program: URL, _ arguments: [String]) {
         let into = Pipe(), out = Pipe(), said = out.fileHandleForReading
@@ -25,7 +29,7 @@ final class RunningVoice: Sendable {
         input = Mutex(into.fileHandleForWriting)
         process.executableURL = program
         process.arguments = arguments
-        process.environment = [:]
+        process.environment = Self.environment
         process.standardInput = into
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice

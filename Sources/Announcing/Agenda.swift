@@ -39,8 +39,10 @@ struct Agenda {
 
     /// `new` of `all` that is so now has just come to be so. Of cards it is known here which are new. Gives back what is to be said, if it lasts.
     mutating func hear(_ new: [Telling], of all: [Telling], at now: Instant, isWanted: (Spoken.Topic) -> Bool) -> [Telling] {
+        let isThere = Set(all.map(\.id))
+        said.ended(present.filter { $0.isCard && !isThere.contains($0.id) }, at: now)
         present = all
-        said.follow(new: Set(new.map(\.id)), all: Set(all.map(\.id)))
+        said.follow(new: Set(new.map(\.id)), all: isThere)
         let arrived = all.filter { $0.isCard && !cards.contains($0.id) }
         cards = (cards + arrived.map(\.id)).suffix(Self.mostCards)
         let isSeen = clicked.map { now - $0 < Self.afterClick } ?? false

@@ -2,6 +2,7 @@ import Announcing
 import Foundation
 import Speech
 import SpokenWords
+import SystemWatch
 import Testing
 import TestSupport
 @testable import VoiceProgram
@@ -28,6 +29,21 @@ struct WholeWayTests {
         #expect(!announcer.isResting)
         #expect(await eventually(tries: 20_000) { announcer.isResting } && announcer.trouble == nil)
         await announcer.end()
+    }
+
+    /// 426 MB at most while it loads, as the hub starts it. It was 615 before macOS was told to take back what it gives back.
+    @Test(.enabled(if: VoiceBox.hasModel, "needs the libraries and the model: docs/voice.md"))
+    func itTakesNoMoreMemoryThanItNeeds() async throws {
+        let voice = VoiceProgram(box.program, [VoiceBox.model.path, VoiceBox.digest, "--silent"], patience: .init())
+        _ = try await voice.prepare("Claude needs you.")
+        let own = SystemProcessInspector().children(of: getpid()).compactMap { child -> UInt64? in
+            var path = [CChar](repeating: 0, count: 4096), use = rusage_info_v4()
+            guard proc_pidpath(child, &path, 4096) > 0, String(decoding: path.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self).contains(box.scratch.url.lastPathComponent) else { return nil }
+            let isTold = withUnsafeMutablePointer(to: &use) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(child, RUSAGE_INFO_V4, $0) } } == 0
+            return isTold ? use.ri_lifetime_max_phys_footprint : nil
+        }
+        #expect(own.count == 1 && own[0] > 100_000_000 && own[0] < 500_000_000, "\(own)")
+        await voice.reset()
     }
 
     @Test func aModelThatIsNotRightIsToldAsSuch() async throws {

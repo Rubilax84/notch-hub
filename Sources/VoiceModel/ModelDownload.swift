@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// Gets one file from one address, piece by piece into a file beside its place. It stands in its place only when all of it is right.
 struct ModelDownload: Sendable {
@@ -46,7 +47,7 @@ private final class Arrival: NSObject, URLSessionDataDelegate, @unchecked Sendab
     private var count = 0
     private var percent = 0
     private var fault: ModelFault?
-    private var ended: CheckedContinuation<ModelFault?, Never>?
+    private let ending = Ending()
 
     init(_ file: ModelFile, into writer: FileHandle, progress: @escaping @Sendable (Int) -> Void) {
         self.file = file
@@ -55,10 +56,8 @@ private final class Arrival: NSObject, URLSessionDataDelegate, @unchecked Sendab
     }
 
     func end(of task: URLSessionDataTask) async -> ModelFault? {
-        await withCheckedContinuation { ended in
-            self.ended = ended
-            task.resume()
-        }
+        task.resume()
+        return await ending.fault()
     }
 
     /// The file is at the address we know, or nowhere.
@@ -88,13 +87,44 @@ private final class Arrival: NSObject, URLSessionDataDelegate, @unchecked Sendab
         if fault == nil, error != nil { fault = .unreachable }
         if fault == nil, (try? writer.close()) == nil { fault = .disk }
         if fault == nil, count != file.size || sum.finalize().text != file.digest { fault = .damaged }
-        ended?.resume(returning: fault)
-        ended = nil
+        ending.tell(fault)
     }
 
     private func refuse(_ why: ModelFault) -> URLSession.ResponseDisposition {
         fault = why
         return .cancel
+    }
+}
+
+/// What became of it, told once. One that is cancelled before it has begun may be over before anybody waits for that.
+final class Ending: Sendable {
+    private enum State {
+        case open
+        case awaited(CheckedContinuation<ModelFault?, Never>)
+        case over(ModelFault?)
+    }
+
+    private let state = Mutex(State.open)
+
+    func tell(_ fault: ModelFault?) {
+        let waiting = state.withLock { state in
+            defer { state = .over(fault) }
+            if case .awaited(let waiting) = state { return Optional(waiting) }
+            return nil
+        }
+        waiting?.resume(returning: fault)
+    }
+
+    /// For one who asks.
+    func fault() async -> ModelFault? {
+        await withCheckedContinuation { waiting in
+            let told: ModelFault?? = state.withLock { state in
+                if case .over(let fault) = state { return .some(fault) }
+                state = .awaited(waiting)
+                return .none
+            }
+            if let told { waiting.resume(returning: told) }
+        }
     }
 }
 

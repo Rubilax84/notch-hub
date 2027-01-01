@@ -1,7 +1,7 @@
 import SpokenWords
 
 /// Of whom something was said lately, so that one thing is not said twice: once as a card, which knows what is asked, and once as no more than
-/// that somebody waits. Two cards are always two things.
+/// that somebody waits. Two cards are always two things. A card that is over counts too, said or not: whoever has answered it waits for nobody.
 struct SaidSubjects {
     typealias Instant = ContinuousClock.Instant
     /// The lists of sessions may tell of a wait only after its card is gone.
@@ -17,16 +17,23 @@ struct SaidSubjects {
         }
     }
 
+    /// The last moment at which a card was there or began to be said.
     private var cards: [Key: Instant] = [:]
     /// What was said of it without a card, by its id, for as long as that is so and no card has come for it.
     private var bare: [Key: String] = [:]
 
     mutating func began(_ tellings: [Telling], at now: Instant) {
+        note(cards: tellings.filter(\.isCard), at: now)
+        for telling in tellings where !telling.isCard { Key(telling).map { bare[$0] = telling.id } }
+    }
+
+    /// These cards are gone.
+    mutating func ended(_ cards: [Telling], at now: Instant) { note(cards: cards, at: now) }
+
+    private mutating func note(cards latest: [Telling], at now: Instant) {
+        guard !latest.isEmpty else { return }
         cards = cards.filter { now - $0.value < Self.just }
-        for telling in tellings {
-            guard let key = Key(telling) else { continue }
-            if telling.isCard { cards[key] = now } else { bare[key] = telling.id }
-        }
+        for card in latest { Key(card).map { cards[$0] = now } }
     }
 
     /// `new` are those that have come to be so once more.

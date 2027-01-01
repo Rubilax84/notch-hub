@@ -26,6 +26,7 @@ struct VoiceProgramTests {
         let script = """
         #!/bin/sh
         echo "start $$" >> '\(log.path)'
+        env | grep -vE '^(PWD|SHLVL|_|OLDPWD)=' > '\(log.path)env'
         while read -r line; do
           id=${line#*'"id":"'}; id=${id%%'"'*}
           case $line in
@@ -215,6 +216,35 @@ struct VoiceProgramTests {
             #expect(await eventually { await failure { try await voice.play(prepared) } == .gone })
         }
         #expect(starts.count == 4, "and it is no failure")
+    }
+
+    /// It is about to go, and what it is asked then would be lost with it.
+    @Test func oneThatHasRestedToTheLastIsNotAskedAnyMore() async throws {
+        var patience = VoiceProgram.Patience()
+        patience.resting = .zero
+        let voice = try voice(patience: patience)
+        for count in 1...3 {
+            try await voice.play(voice.prepare("One."))
+            #expect(starts.count == count)
+        }
+        #expect(await eventually { hasEnded(0) && hasEnded(1) })
+        #expect(VoiceProgram.Patience().resting == .seconds(19))
+    }
+
+    /// Each word of its own begins its rest anew.
+    @Test func oneThatHasJustSpokenIsAskedAgain() async throws {
+        var patience = VoiceProgram.Patience()
+        patience.resting = .seconds(3)
+        let voice = try voice(patience: patience)
+        try await Task.sleep(for: .milliseconds(3100))
+        for _ in 0..<2 { try await voice.play(voice.prepare("One.")) }
+        #expect(starts.count == 1)
+    }
+
+    /// Nothing of ours, and the one word that keeps its memory small.
+    @Test func itGetsNoEnvironmentOfOurs() async throws {
+        _ = try await voice().prepare("One.")
+        #expect(try String(contentsOfFile: log.path + "env", encoding: .utf8) == "MallocLargeCache=0\n")
     }
 
     @Test func resetEndsWhatGoesOnAndTheProgram() async throws {

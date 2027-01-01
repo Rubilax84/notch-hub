@@ -138,7 +138,7 @@ let package = Package(
         ]),
         .testTarget(name: "CodeFeatureTests", dependencies: ["SpokenWords", "CodeFeature", "CodeHosts", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "EnvaiAdapterTests", dependencies: ["EnvaiAdapter", "Quarantine", "Programs", "Transport", "notch-envai", "TestSupport"]),
-        .testTarget(name: "VoiceTests", dependencies: ["notch-voice", "Announcing", "SpokenWords", "Speech", "VoiceProgram", "VoiceTalk", "TestSupport"]),
+        .testTarget(name: "VoiceTests", dependencies: ["notch-voice", "Announcing", "SpokenWords", "Speech", "SystemWatch", "VoiceProgram", "VoiceTalk", "TestSupport"]),
         .testTarget(name: "VoiceProgramTests", dependencies: ["VoiceProgram", "Speech", "TestSupport"]),
         .testTarget(name: "VoiceModelTests", dependencies: ["VoiceModel", "TestSupport"]),
         .testTarget(name: "QuarantineFeatureTests", dependencies: ["SpokenWords", "QuarantineFeature", "Quarantine", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),

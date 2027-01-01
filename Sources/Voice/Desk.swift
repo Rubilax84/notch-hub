@@ -22,7 +22,7 @@ actor Desk {
 
     /// `end` is called after a time of `rest` with nothing being made or said. One that is ready and not asked for does not keep the program.
     init(
-        maker: any SoundMaker, player: any SoundPlayer, clock: any Clock<Duration> = ContinuousClock(), rest: Duration = .seconds(20),
+        maker: any SoundMaker, player: any SoundPlayer, clock: any Clock<Duration> = ContinuousClock(), rest: Duration = VoiceRest.time,
         say: @escaping @Sendable (VoiceAnswer) -> Void, end: @escaping @Sendable () -> Void
     ) {
         self.maker = maker

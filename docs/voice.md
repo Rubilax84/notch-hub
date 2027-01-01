@@ -37,8 +37,8 @@ Each thing has one sentence of our own, or two: what, where, and what is known o
 
 **Nothing that somebody else has written is read out:** no question, title, command line, path, branch, plan or message. An agent, or whoever gave it its text, would else speak to everybody in the room through the hub.
 
-- **A command** is named only when it is one of a short list (`SpokenCommand`) and nothing in the line could make another one of it: no quote, operator, redirection, substitution, line break, assignment or `sudo`, and no flag before the word that says what is done. Everything else is "a command". It is never said where something goes or that it is safe. `rm` is "to delete files".
-- **A name** is a `SpokenName`: at most three words and 24 letters, Latin letters and digits, and no word that gives an order or an answer, such as "allow" or "press", also when they are written in one. Anybody can call a folder "press allow", and who hears it cannot see where our words end. What does not pass is left out, and the sentence is right without it. A home folder is no project.
+- **A command** is named only when it is one of a short list (`SpokenCommand`) and nothing in the line could make another one of it: no quote, operator, redirection, substitution, line break, assignment or `sudo`, no flag before the word that says what is done, and none with which git runs another program (`--exec`, `-x`, `--upload-pack`, `--receive-pack`). Everything else is "a command". It is never said where something goes or that it is safe. `rm` is "to delete files".
+- **A name** is a `SpokenName`: at most three words and 24 letters, Latin letters and digits, and no word that gives an order or an answer, such as "allow", "press" or "go ahead", also when they are written in one, and no "Siri" or "Alexa", who may hear it. What looks like a key, a code or the number of a commit is none either: digits between letters in a long word, or more than four digits by themselves. Anybody can call a folder "press allow", and who hears it cannot see where our words end. What does not pass is left out, and the sentence is right without it. A home folder is no project.
 
 ### When it is said
 
@@ -46,7 +46,7 @@ Each thing has one sentence of our own, or two: what, where, and what is known o
 2. Several at one time are one sentence: one alone as it is, two short ones both, of more the most important and "And two more agents need you." or "And three more things."
 3. When the sound is ready everything is looked at once more: is it still so, still no time to be quiet, still wanted. If a part of it is over, the rest is made anew.
 4. Between two there are 10 s, but for who waits for the user. What has not begun to be said 5 s after it happened is dropped.
-5. A card of a session and the word of the list that it waits are one thing and said once, whichever comes first. Two requests of one session are two.
+5. A card of a session and the word of the list that it waits are one thing and said once, whichever comes first. Two requests of one session are two. A card that is over counts for 5 s more, also one that was not said: the list may be a moment behind the answer.
 6. A request that is answered while it is said ends the sentence. Within 2.5 s of a click in the open hub the next card is not said: the user sees it.
 
 **It is silent, and what was missed is never said later,** while the screen is locked, another user is on the screen, the Mac sleeps or has woken in the last 10 s, another program uses the microphone, the user has the hub open on any display, VoiceOver is on, the output is off or at zero, or the voice is muted. That the displays are dark is no reason. Opening the hub, a lock and sleep also end what is being said. A card that has opened by itself is not "the hub is open".
@@ -82,7 +82,7 @@ After a new start of the app nothing is said again: what is new is decided once,
 4. The network makes 24 000 samples a second. The silence at both ends goes, and the loudest sample is put at 0.8.
 5. "Ready", with the length. **`Announcer` decides now whether it may still be said.** One that is not wanted needs no word: the next one takes its place.
 6. `play` opens the device, plays and closes it again. On Bluetooth a quarter of a second of silence goes first, for the headphones to wake.
-7. After 20 s without anything to make or to say the program ends, and its memory goes back. It ends at once when the hub does.
+7. After 20 s without anything to make or to say the program ends, and its memory goes back. It ends at once when the hub does. In the last second of that time the hub asks it nothing more and starts a new one: what it was asked would be lost with it.
 
 To cancel, the task that waits is cancelled. While the sound is made the network stops between two steps; in mid-word the sound fades within 20 ms, and the call comes back once it is silent.
 
@@ -98,7 +98,7 @@ To cancel, the task that waits is cancelled. While the sound is made the network
 
 `scripts/make-voice-model.py` makes it of Kokoro's own file. Each weight is kept in 16 bits and turned back into 32 while it is loaded, so the file is half as large and the speech the same. Name, size and SHA-256 stand in `ModelFile`, and the script refuses to write anything else.
 
-`ModelKeeper` fetches it to `~/Library/Application Support/NotchHub/voice/`, a folder with nothing else in it. The address is the one in the Info.plist (`NotchVoiceSource`, from `scripts/updates.conf`), https alone, and no other: a redirection is an error. What comes goes into a file beside the place, never more of it than the model has, and is moved there in one step once its size and SHA-256 are right. Broken off, it begins anew the next time.
+`ModelKeeper` fetches it to `~/Library/Application Support/NotchHub/voice/`, a folder with nothing else in it. The address is the one in the Info.plist (`NotchVoiceSource`, from `scripts/updates.conf`), https alone, and no other: a redirection is an error. What comes goes into a file beside the place, never more of it than the model has, and is moved there in one step once its size and SHA-256 are right. `scripts/release.sh` looks whether it lies at that address before a version is given out ([release.md](release.md)). Broken off, it begins anew the next time.
 
 ### In the app
 
@@ -119,12 +119,14 @@ On an M5, 2027-01-01, quiet, with the program from a signed release build:
 | From nothing to "ready", 1 s of speech | 0.6 s (1.0 to 1.6 s the first time after the app was built: macOS looks at the signature) |
 | The next ones | 0.6 s for 2.6 s of speech, 1.0 s for 5 s |
 | Processor | 1.3 s with the start, then about 0.3 s for each second of speech, on 4 threads |
-| Memory | 590 MB for a short sentence, 670 MB for 5 s of speech, 910 MB for one of 300 signs; all of it back 20 s after the last |
+| Memory | 430 MB at most while the model is loaded and for a short sentence, 460 MB for 5 s of speech, 530 MB for 7 s, 760 MB for one of 300 signs; all of it back 20 s after the last |
 | The app | 36 MB more on the disk, 11 MB more in the image |
+
+macOS keeps large pieces of memory that a program gives back, for the next time it asks. Of loading the model 240 MB stayed so for as long as the program ran, so the hub starts it with `MallocLargeCache=0`. That is no documented name: a macOS that does not know it lets the program be as large as before, and nothing else changes. The weights are laid out for the processor on all threads (`session.prepack.enable_parallel`), which makes up for the time. Tried as well, with the same samples but no gain: no arena (more at the peak, and slower), no memory pattern, an arena that shrinks after each sentence. Not taken, for the samples are others: 2 threads, and a graph that is not optimized, which would need 370 MB for 5 s of speech. 6 threads are a seventh faster for an eighth more of the processor.
 
 So short sentences are better, and two said one after the other cost one start.
 
-**While the voice is off** the shell has nobody to tell, no sentence is made, no notice is listened to and no timer runs; of the model only the size is asked, once the tab is opened. **While it is on** and nothing happens it is the same but for four notices of macOS (sleep, waking, another user, the lock). An event costs one timer, two looks at the reasons to be quiet and one sentence. The microphone and the output are asked only then, or when the user looks at the tab: 60 to 80 ms, never on the main thread.
+**While the voice is off** the shell has nobody to tell, no sentence is made, no notice is listened to and no timer runs; of the model only the size is asked, once the tab is opened. **While it is on** and nothing happens it is the same but for four notices of macOS (sleep, waking, another user, the lock). An event costs one timer, two looks at the reasons to be quiet and one sentence. The microphone and the output are asked only then, or when the user looks at the tab: about 10 ms, and 70 the first time, never on the main thread. 30 sessions of which 20 change twice a second cost the same with the voice on and off, within a tenth of a percent of a core, and after hours of events nothing more is kept than after one.
 
 ## Security
 

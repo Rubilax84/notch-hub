@@ -29,6 +29,8 @@ final class SpeechModel {
         try check(self.api.SetIntraOpNumThreads(options, Self.threads))
         // Its threads rest while they wait: a sentence takes no longer, and the processor is left to others.
         try check(self.api.AddSessionConfigEntry(options, "session.intra_op.allow_spinning", "0"))
+        // Else one of them lays out the weights for the processor, and the others look on.
+        try check(self.api.AddSessionConfigEntry(options, "session.prepack.enable_parallel", "1"))
         try check(self.api.CreateSessionFromArray(environment, bytes.baseAddress, bytes.count, options, &session))
     }
 

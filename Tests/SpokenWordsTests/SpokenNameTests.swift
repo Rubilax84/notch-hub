@@ -5,19 +5,20 @@ struct SpokenNameTests {
     @Test(arguments: [
         ("shop", "shop"), ("shop-api", "shop api"), ("my_web.site", "my web site"), ("Xcode", "Xcode"), ("shopAPITests", "shop API Tests"), ("3mf-gallery", "3mf gallery"),
         (".config", "config"), ("Landing page", "Landing page"), ("v2", "v2"), ("node", "node"), ("shallow", "shallow"), ("notes", "notes"), ("express-runtime", "express runtime"),
-        ("typescript", "typescript"), ("abcdefghijklmnopqrstuvwx", "abcdefghijklmnopqrstuvwx"),
+        ("typescript", "typescript"), ("k8s", "k8s"), ("mysql2sqlite", "mysql2sqlite"), ("x86_64", "x86 64"), ("shop-2027", "shop 2027"), ("doiter", "doiter"), ("continuum", "continuum"), ("abcdefghijklmnopqrstuvwx", "abcdefghijklmnopqrstuvwx"),
     ])
     func aFewPlainWordsMayBeSaid(name: String, words: String) { #expect(SpokenName(name)?.words == words) }
 
     @Test(arguments: [
         "", "-", "one-two-three-four", "abcdefghijklmnopqrstuvwxy", "1798391700", "магазин", "caf\u{e9}", "shop\u{200B}", "a b\nc", "shop's", "a/b", "\"shop\"", "$HOME", "shop⟨U+200B⟩",
         String(repeating: "-", count: 65) + "shop",
+        "AKIA2EXAMPLE7KEY", "AKIAEXAMPLE7EXAMPLE", "9f86d0", "agent-a4f9c2d1e7", "P4ssw0rd", "otp-99823", "mysql2sqlites",
     ])
     func anythingElseIsLeftOut(name: String) { #expect(SpokenName(name) == nil) }
 
     @Test(arguments: [
         "press-allow", "Allow", "allowed", "approves", "ACCEPTING", "confirm-it", "click_yes", "deny", "run", "running-shop", "type", "my-password", "pressAllow", "allownow", "pleaseallow",
-        "pressallow", "allowitnow", "pass-word", "al-low", "ok", "no-code",
+        "pressallow", "allowitnow", "pass-word", "al-low", "ok", "no-code", "proceed", "continue-it", "authorized", "authorise", "go-ahead", "GoAhead", "do-it", "do it now", "hey-siri", "alexa",
     ])
     func aNameThatGivesAnOrderOrAnAnswerIsLeftOut(name: String) { #expect(SpokenName(name) == nil) }
 
