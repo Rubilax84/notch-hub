@@ -475,7 +475,7 @@ struct ServedServerTests {
     /// How it works is known for as long as it is heard of.
     @Test func howASessionWorksThereIsKnownWhileItIsConnected() async throws {
         let id = SessionID(source: there, value: "s")
-        let running = start(try ssh([frames[0], RemoteFrame(kind: .notice, payload: Data(#"{"worked_in":"s","mode":"auto"}"#.utf8))]))
+        let running = start(try ssh([frames[0], RemoteFrame(kind: .notice, payload: Data("junk".utf8)), RemoteFrame(kind: .notice, payload: Data(#"{"worked_in":"s","mode":"auto"}"#.utf8))]))
         #expect(await eventually(tries: 20_000) { engine.modes.last(of: id)?.mode == .auto })
         running.cancel()
         await running.value

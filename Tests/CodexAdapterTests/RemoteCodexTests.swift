@@ -2,6 +2,7 @@
 import Core
 import Foundation
 import RemoteHosts
+import Synchronization
 import Testing
 import TestSupport
 
@@ -118,6 +119,38 @@ struct RemoteWaitingTests {
         #expect(activity(text) == .working && activity(json(command: 0)) == .working, "and it stays so")
     }
 
+    /// What stands at 9 s was there before the question. A list that was 3 s longer on its way than another makes it look like an answer.
+    @Test func aListThatWasLongOnItsWayEndsNothing() {
+        var reader = RemoteRolloutReader(source: server, asks: asks)
+        func activity(_ second: String, lag: Double) -> Session.Activity? {
+            reader.read(HeldSessionList([terminal(7)], [held(json(result: "2026-12-28T09:00:\(second).000Z", command: 0))], lag: lag)).sessions.first?.activity
+        }
+        #expect(activity("09", lag: 104) == .working, "nobody has asked")
+        asks.hear(asking(110))
+        #expect(["09", "09", "09"].enumerated().map { activity($1, lag: [100, 103, 100][$0]) } == [.waiting, .working, .waiting])
+        #expect(activity("11", lag: 103) == .working && activity("09", lag: 100) == .working, "that was an answer, however long it took")
+    }
+
+    /// From then on all there seems older than it is. What was written before seems newer: of a turn that began then nobody can say that it waits.
+    @Test func whenTheClockThereIsSetBackNothingWaitsThatWasAnswered() {
+        asks.hear(asking(110))
+        var reader = RemoteRolloutReader(source: server, asks: asks)
+        func activity(_ text: String, lag: Double) -> Session.Activity? { reader.read(HeldSessionList([terminal(7, started: nil)], [held(text)], lag: lag)).sessions.first?.activity }
+        #expect(activity(json(command: 0), lag: 100) == .waiting)
+        let answered = json(since: "2026-12-28T08:00:11.000Z", result: "2026-12-28T08:00:11.000Z", command: 0)
+        #expect(activity(json(command: nine - 3589), lag: 3700) == .working && activity(answered, lag: 3700) == .working && activity(answered, lag: 3701) == .working)
+        asks.hear(asking(150))
+        #expect(activity(answered, lag: 3700) == .waiting, "and a question of the next turn is known")
+    }
+
+    @Test func whenTheClockThereIsSetForwardAnAnswerIsSeen() {
+        asks.hear(asking(110))
+        var reader = RemoteRolloutReader(source: server, asks: asks)
+        func activity(_ result: String, lag: Double) -> Session.Activity? { reader.read(HeldSessionList([terminal(7)], [held(json(result: result, command: 0))], lag: lag)).sessions.first?.activity }
+        #expect(activity("2026-12-28T09:00:09.000Z", lag: 100) == .waiting && activity("2026-12-28T09:00:09.000Z", lag: -3500) == .waiting)
+        #expect(activity("2026-12-28T10:00:11.000Z", lag: -3500) == .working)
+    }
+
     /// Linux tells only the second in which it was started.
     @Test func aCommandMayBeToldASecondEarly() {
         asks.hear(asking(110))
@@ -165,11 +198,45 @@ struct RemoteCodexSessionsTests {
         await following.value
     }
 
+    /// A list comes with each command, and mostly all that is shown is as it was.
+    @Test func theSameIsToldOnce() {
+        var reader = RemoteRolloutReader(source: server)
+        func news(_ text: String) -> [String]? { reader.news(HeldSessionList([terminal(7)], [held(text)]))?.sessions.map(\.name) }
+        #expect(news(json(title: "a", command: 0)) == ["a"])
+        #expect(news(json(title: "a", command: nine + 8)) == nil && news(json(title: "a", command: 0)) == nil)
+        #expect(news(json(title: "b", command: 0)) == ["b"] && news(json(title: "a", command: 0)) == ["a"])
+    }
+
+    @Test func whatIsNewIsToldAfterWhatIsNot() async {
+        let sessions = RemoteCodexSessions(of: server), (lists, tell) = AsyncStream.makeStream(of: HeldSessionList.self)
+        let following = Task { await sessions.follow(lists) }
+        var reports = sessions.reports().makeAsyncIterator()
+        for (titles, expected) in [(["a"], "a"), (["a", "b"], "b")] {
+            for title in titles { tell.yield(HeldSessionList([terminal(7)], [held(json(title: title))])) }
+            #expect(await reports.next()?.sessions.map(\.name) == [expected])
+        }
+        tell.finish()
+        await following.value
+    }
+
+    /// Each is the whole. The end is asked for once the last has been passed on.
+    @Test func whoeverComesLateGetsTheLatestListAlone() async {
+        let left = Mutex([1, 2, 3]), (ended, tell) = AsyncStream.makeStream(of: Void.self)
+        let numbers = AsyncStream<Int>(unfolding: {
+            let next = left.withLock { $0.isEmpty ? nil : $0.removeFirst() }
+            if next == nil { tell.finish() }
+            return next
+        })
+        let told = numbers.again(at: AsyncStream { $0.finish() })
+        for await _ in ended {}
+        #expect(await told.reduce(into: []) { $0.append($1) } == [3])
+    }
+
     @Test func aConnectionThatEndsTakesItsSessionsWithIt() async {
         let sessions = RemoteCodexSessions(of: server)
         #expect(sessions.source == server)
         var reports = sessions.reports().makeAsyncIterator()
-        for id in ["a", "b"] { // one connection after the other
+        for id in ["a", "b", "b"] { // one connection after the other
             let (lists, tell) = AsyncStream.makeStream(of: HeldSessionList.self)
             let following = Task { await sessions.follow(lists) }
             tell.yield(HeldSessionList([terminal(7)], [held(json(id))]))

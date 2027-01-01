@@ -52,7 +52,7 @@ public struct HookRequestSource: RequestSource {
             let input = dialect.read(envelope)
             return .arrived(IncomingRequest(
                 id: RequestID(connection.id), request: input.request, obstacle: input.obstacle, patience: patience(told: envelope.labels[patienceLabel]) ?? dialect.patience,
-                reply: HookReplyChannel(connection: connection, wording: input.wording)
+                reply: HookReplyChannel(connection: connection, wording: input.wording, sent: input.sent)
             ))
         }
     }
@@ -67,16 +67,19 @@ public struct HookRequestSource: RequestSource {
 struct HookReplyChannel: ReplyChannel {
     let connection: any Connection
     let wording: any AnswerWording
+    var sent: @Sendable (Answer) -> Void = { _ in }
 
     func send(_ answer: Answer) async -> Delivery {
         guard let bytes = wording.bytes(for: answer) else {
             release()
             return .gone
         }
-        return switch await connection.reply(bytes) {
-        case .complete: .sent
-        case .partial: .uncertain
-        case .nothing: .gone
+        switch await connection.reply(bytes) {
+        case .complete:
+            sent(answer)
+            return .sent
+        case .partial: return .uncertain
+        case .nothing: return .gone
         }
     }
 

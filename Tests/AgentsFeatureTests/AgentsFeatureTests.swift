@@ -95,7 +95,9 @@ struct AgentsStoreTests {
     @Test func theStripNamesWhoWaitsOrHasEnded() {
         func row(_ name: String, _ activity: Session.Activity, isFinished: Bool = false, since: Double = 0) -> SessionRow { SessionRow(session: session(name, activity, since: since), isFinished: isFinished) }
         #expect(Glance(rows: [row("w", .working)])?.note == nil && Glance(rows: []) == nil)
-        #expect(Glance(rows: [row("a", .waiting), row("e", .idle, isFinished: true)])?.note == .init(id: "waiting Claude a \(row("a", .waiting).session.since.timeIntervalSince1970)", title: "a", state: "Waiting", color: Palette.orange, stays: true, since: row("a", .waiting).session.since))
+        let waits = row("a", .waiting, since: 7)
+        #expect(Glance(rows: [waits, row("e", .idle, isFinished: true)])?.note == .init(id: "waiting Claude a 7.0", title: "a", state: "Waiting", color: Palette.orange, stays: true, since: waits.session.since))
+        for unknown in [0, Date.distantPast.timeIntervalSince1970] { #expect(Glance(rows: [row("a", .waiting, since: unknown)]).map { $0.note?.stays == true && $0.note?.since == nil } == true) }
         let ended = Glance(rows: [row("w", .working), row("e", .idle, isFinished: true, since: 7)])
         #expect(ended?.urgency == .ongoing && ended?.note?.title == "e" && ended?.note?.stays == false && ended?.note?.since == nil)
         #expect(ended?.note?.id != Glance(rows: [row("e", .idle, isFinished: true, since: 8)])?.note?.id, "it ends more than once")
@@ -157,11 +159,13 @@ struct AgentsStoreTests {
     }
 
     @Test func theTileSaysHowLongItHasWaited() {
-        func label(_ elapsed: Double) -> String {
-            let row = SessionRow(session: session("a", .waiting, since: Date.now.timeIntervalSince1970 - elapsed), isFinished: false)
+        func label(_ elapsed: Double) -> String { label(since: Date.now.timeIntervalSince1970 - elapsed) }
+        func label(since: Double) -> String {
+            let row = SessionRow(session: session("a", .waiting, since: since), isFinished: false)
             return SessionTiles([row]).tiles(notes: [], clear: { _ in }) { _, _ in }[0].label()
         }
         #expect(!label(30).contains("min") && label(250).hasSuffix(", 4 min"))
+        #expect([0, Date.distantPast.timeIntervalSince1970].map { label(since: $0) } == Array(repeating: "a, Claude is waiting for you, a", count: 2), "nobody knows since when")
     }
 
     /// A folder's name comes from the disk, where any character may be in it.

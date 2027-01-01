@@ -34,6 +34,10 @@ struct ClaudeHookInput {
             folder: folder,
             tool: tool?.visibleInLine,
             ask: asked.ask
-        ), obstacle: asked.obstacle, wording: asked.wording)
+        ), obstacle: asked.obstacle, wording: asked.wording) { answer in
+            // Claude goes on in it, and its hooks tell of that only at the end of the turn. Whatever they say later counts.
+            guard case .approvePlan(let mode) = answer, let session, session.isSessionID else { return }
+            modes.tell(ModeSeen(session: SessionID(source: source, value: session), mode: mode))
+        }
     }
 }

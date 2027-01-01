@@ -32,7 +32,12 @@ private func ask(_ session: String? = "s1", at second: Double = 10, tool: String
 
 private final class FakeCommands: CommandFinding {
     let latest = Mutex<[Int32: Date]>([:])
-    func latestCommand(of processID: Int32) -> Date? { latest.withLock { $0[processID] } }
+    /// What was not to be taken for one.
+    let others = Mutex<Set<String>>([])
+    func latestCommand(of processID: Int32, besides names: Set<String>) -> Date? {
+        others.withLock { $0 = names }
+        return latest.withLock { $0[processID] }
+    }
 }
 
 struct CodexWaitingTests {
@@ -78,6 +83,12 @@ struct CodexWaitingTests {
         #expect(session()?.activity == .working)
         asks.hear(ask(at: 15))
         #expect(session()?.activity == .waiting && session()?.since == day + 15)
+    }
+
+    /// Codex starts it as it does a command, and it may be that of another session.
+    @Test mutating func ourOwnHookIsNoCommand() {
+        _ = session()
+        #expect(commands.others.withLock { $0 } == ["notch-hook", "notch-hook-claude"])
     }
 
     @Test(arguments: ["function_call_output", "custom_tool_call_output"])
@@ -134,9 +145,9 @@ struct CodexAsksTests {
     private func waiting(_ session: SessionID? = nil, seesAnswers: Bool = true) -> Date? { asks.waiting(session ?? one, signs: [nil], seesAnswers: seesAnswers) }
     private func close(_ event: RequestEvent) { if case .arrived(let request) = event { asks.hear(.closed(request.id)) } }
 
-    @Test(arguments: [ask(of: .test), ask(nil), .closed(RequestID(UUID()))]) func whatIsNoneOfCodexIsNotKept(event: RequestEvent) {
+    @Test(arguments: [ask(of: .test), ask(nil), ask("a b"), .closed(RequestID(UUID()))]) func whatIsNoneOfCodexIsNotKept(event: RequestEvent) {
         asks.hear(event)
-        #expect(waiting() == nil && asks.waiting(SessionID(source: .test, value: "s1"), signs: []) == nil)
+        #expect([one, SessionID(source: .test, value: "s1"), SessionID(source: .codex, value: "a b")].allSatisfy { asks.waiting($0, signs: []) == nil })
     }
 
     /// Whether the user has said yes to it could not be seen, so it waits only for as long as the hook does.
@@ -169,6 +180,21 @@ struct CodexAsksTests {
         #expect(asks.waiting(one, signs: [nil, day + 11, day + 9]) == nil && waiting() == nil)
     }
 
+    /// Nobody can say that it waits for as long as there is such a sign, and it goes on waiting without.
+    @Test func aDoubtfulSignHidesItAndDoesNotEndIt() {
+        asks.hear(ask(at: 10))
+        #expect(asks.waiting(one, signs: [day + 9], doubtful: [nil, day + 11]) == nil)
+        #expect(asks.waiting(one, signs: [day + 9], doubtful: [nil, day + 10]) == day + 10)
+        #expect(asks.waiting(one, signs: [day + 11], doubtful: [day + 11]) == nil && waiting() == nil)
+    }
+
+    /// The clock was set back since: every sign from now on would look older than the question.
+    @Test func aQuestionFromATimeToComeIsNotWaitedFor() {
+        asks.hear(ask(at: 10))
+        #expect(asks.waiting(one, signs: [], now: day + 10) == day + 10)
+        #expect(asks.waiting(one, signs: [], now: day + 9) == nil && waiting() == nil)
+    }
+
     @Test func onlyTheLastOfASessionCounts() {
         let first = ask(at: 10)
         asks.hear(first)
@@ -190,6 +216,12 @@ struct CodexAsksTests {
     @Test func theOldestGoesWhenThereAreTooMany() {
         for index in 0...CodexAsks.most { asks.hear(ask("s\(index)")) }
         #expect([0, 1, CodexAsks.most].map { waiting(SessionID(source: .codex, value: "s\($0)")) != nil } == [false, true, true])
+    }
+
+    @Test func eachComputerHasRoomOfItsOwn() {
+        asks.hear(ask())
+        for index in 0...CodexAsks.most { asks.hear(ask("s\(index)", of: dev)) }
+        #expect(waiting() != nil && [0, 1].map { waiting(SessionID(source: dev, value: "s\($0)")) != nil } == [false, true])
     }
 
     @Test(.timeLimit(.minutes(1))) func allWhoListenAreTold() async {

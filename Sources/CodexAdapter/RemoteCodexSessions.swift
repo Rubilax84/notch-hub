@@ -19,7 +19,7 @@ public struct RemoteCodexSessions: SessionSource {
     /// Runs for as long as one connection brings lists.
     public func follow(_ lists: AsyncStream<HeldSessionList>) async {
         var reader = RemoteRolloutReader(source: source, asks: asks)
-        await relay.follow(lists.again(at: asks.news())) { reader.read($0) }
+        await relay.follow(lists.again(at: asks.news())) { reader.news($0) }
     }
 }
 
@@ -37,10 +37,21 @@ struct RemoteRolloutReader {
     let asks: CodexAsks
     /// By the id of the session.
     private var last: [String: Known] = [:]
+    /// The smallest lag so far. Each has the way of its message in it, and this one the shortest.
+    private var leastLag = Double.infinity
+    private var told: SourceReport?
 
     init(source: AgentSource, asks: CodexAsks = CodexAsks()) { (self.source, self.asks) = (source, asks) }
 
+    /// `nil` where all is as it was told last: a list comes with each command, and mostly nothing of that is shown.
+    mutating func news(_ list: HeldSessionList) -> SourceReport? {
+        let report = read(list)
+        defer { told = report }
+        return report == told ? nil : report
+    }
+
     mutating func read(_ list: HeldSessionList) -> SourceReport {
+        leastLag = min(leastLag, list.lag)
         let holders = Dictionary(list.processes.map { ($0.id, RunningProgram($0)) }) { first, _ in first }
         var known: [String: Known] = [:]
         let rollouts = list.sessions.compactMap { session -> HeldRollout? in
@@ -62,10 +73,12 @@ struct RemoteRolloutReader {
         return HeldRollouts(source: source, terminals: holders.values.filter(\.hasTerminal)).report(of: rollouts)
     }
 
-    /// By the clock of this Mac.
+    /// By the clock of this Mac. A list with a greater lag than another was long on its way, and may have an older sign than it seems, or the clock
+    /// there was set back, and the sign is as new as it seems: nobody can tell.
     private func waitsSince(_ fields: Fields, lag: Double) -> Date? {
-        let signs = [fields.changedAt, Rollout.time(fields.result), fields.commandBegan.map { $0 + Self.coarseness }].map { $0.map { $0 + lag } }
-        return asks.waiting(SessionID(source: source, value: fields.id), signs: signs, seesAnswers: fields.command != nil)
+        let signs = [fields.changedAt, Rollout.time(fields.result), fields.commandBegan.map { $0 + Self.coarseness }]
+        func here(_ lag: Double) -> [Date?] { signs.map { $0.map { $0 + lag } } }
+        return asks.waiting(SessionID(source: source, value: fields.id), signs: here(leastLag), doubtful: here(lag), seesAnswers: fields.command != nil)
     }
 }
 
@@ -95,10 +108,11 @@ private struct Fields: Decodable {
     var commandBegan: Date? { command.flatMap { $0 == 0 ? nil : Date(told: Double($0) / 1000) } }
 }
 
-private extension AsyncStream where Element: Sendable {
-    /// Gives the last one once more each time something else has changed that it is read by. It ends with the elements.
+extension AsyncStream where Element: Sendable {
+    /// Gives the last one once more each time something else has changed that it is read by. It ends with the elements. Each is the whole, so whoever
+    /// comes late gets the latest alone.
     func again(at changes: AsyncStream<Void>) -> AsyncStream {
-        AsyncStream { continuation in
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let last = Mutex<Element?>(nil)
             let listening = Task { for await _ in changes { last.withLock { $0.map { _ = continuation.yield($0) } } } }
             let passing = Task {

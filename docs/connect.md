@@ -58,6 +58,7 @@ Two more hooks, `UserPromptSubmit` and `Stop`, run at each word of the user and 
 - **What is sent:** the id of the session and Claude's one word for the mode, letters only, 40 at most. The prompt and the last answer, which Claude hands to these hooks as well, stay in the hook program. Of planning itself and of a helper of the session nothing is sent.
 - **It prints nothing:** what `UserPromptSubmit` prints would be told to Claude.
 - **Claude waits for `UserPromptSubmit`.** It takes some hundredths of a second, 0.3 s at most where the app hangs, and nothing where nobody listens.
+- **The hub reads a word of its hooks once,** and only one of at most 8 KiB with the id of a session as a hook passes it on: letters, digits, `_` and `-`, 100 at most. Claude has UUIDs. That goes for turns that were stopped and questions at their end too. A request with another id is shown all the same.
 - **An app of before** refuses it without a word, as it does a turn that was stopped. A hub of before that is told of it by a newer helper takes it for nothing.
 - **On a server** it comes in the same message `E`; what is known of the sessions there is forgotten when the connection ends, for they may be changed meanwhile.
 

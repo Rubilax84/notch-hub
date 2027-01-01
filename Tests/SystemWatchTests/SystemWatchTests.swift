@@ -5,6 +5,14 @@ import Testing
 import TestSupport
 @testable import SystemWatch
 
+private extension Pipe {
+    /// Has a shell go on that reads a line from it. That it is closed would not do: what another test starts at the same time may hold it open.
+    func end() {
+        try? fileHandleForWriting.write(contentsOf: Data("\n".utf8))
+        try? fileHandleForWriting.close()
+    }
+}
+
 struct GrowingPauseTests {
     @Test func growsUpToALimitAndBeginsAnewWhenAllIsWell() {
         var pause = GrowingPause()
@@ -124,7 +132,7 @@ struct WatchedSourceTests {
         shell.arguments = ["-c", "read line; /bin/sleep 60 & read line; kill $!"]
         shell.standardInput = input
         try shell.run()
-        defer { try? input.fileHandleForWriting.close() }
+        defer { input.end() }
         bench.state.withLock { $0.parents = [shell.processIdentifier] }
         let task = following(home.url)
         defer { task.cancel() }
@@ -133,6 +141,25 @@ struct WatchedSourceTests {
         #expect(bench.looks == 1)
         try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
         #expect(await eventually { bench.looks >= 2 })
+    }
+
+    /// The look that was due comes before the child is what it is for, and another one after it.
+    @Test func aProcessThatStartsWhileALookIsDueIsLookedForOnceMore() async throws {
+        let home = try ScratchHome(), shell = Process(), input = Pipe(), (news, teller) = AsyncStream.makeStream(of: Void.self)
+        shell.executableURL = URL(filePath: "/bin/sh")
+        shell.arguments = ["-c", "read line; /bin/sleep 60 & read line; kill $!"]
+        shell.standardInput = input
+        try shell.run()
+        defer { input.end() }
+        bench.state.withLock { $0.parents = [shell.processIdentifier] }
+        let task = following(home.url, gap: 0.15, news: news) // shorter than a child is given
+        defer { task.cancel() }
+        #expect(await eventually { bench.looks == 1 })
+        teller.yield()
+        #expect(await eventually { bench.looks == 2 })
+        teller.yield()
+        try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
+        #expect(await eventually { bench.looks >= 4 })
     }
 
     @Test func whatSomebodySaysIsAChange() async throws {
@@ -246,7 +273,7 @@ struct ProcessArgumentsTests {
         process.arguments = ["-c", "read line", "name", "-p"]
         process.standardInput = input
         try process.run()
-        defer { try? input.fileHandleForWriting.close(); process.waitForEnd() }
+        defer { input.end(); process.waitForEnd() }
         let system = SystemProcessInspector(), id = process.processIdentifier
         #expect(system.wasStarted(id, withAnyOf: ["-p"]) && !system.wasStarted(id, withAnyOf: ["--print"]))
         #expect(!system.wasStarted(0, withAnyOf: ["-p"]) && !system.wasStarted(Int32.max, withAnyOf: ["-p"]))
@@ -262,16 +289,29 @@ struct ProcessArgumentsTests {
         shell.arguments = ["-c", "/bin/sleep 60 & a=$!; read line; /usr/bin/perl -e 'setpgrp; sleep 60' & b=$!; read line; kill $a $b"]
         shell.standardInput = input
         try shell.run()
-        defer { try? input.fileHandleForWriting.close() }
+        defer { input.end() }
         let id = shell.processIdentifier
         #expect(await eventually { system.children(of: id).count == 1 })
-        #expect(system.latestCommand(of: id) == nil)
+        #expect(system.latestCommand(of: id, besides: []) == nil)
         let before = Date.now
         try input.fileHandleForWriting.write(contentsOf: Data("\n".utf8))
-        #expect(await eventually { system.latestCommand(of: id) != nil })
-        let began = try #require(system.latestCommand(of: id))
+        #expect(await eventually { system.latestCommand(of: id, besides: ["other"]) != nil })
+        let began = try #require(system.latestCommand(of: id, besides: []))
         #expect(began >= before - 0.01 && began <= .now)
-        #expect(system.latestCommand(of: 99_999_999) == nil)
+        #expect(system.latestCommand(of: 99_999_999, besides: []) == nil)
+    }
+
+    /// One with a longer name than the system keeps is in `Tests/AppTests/OwnHookTests.swift`.
+    @Test func aProgramThatIsNamedIsNoCommand() async throws {
+        let shell = Process(), system = SystemProcessInspector(), input = Pipe()
+        shell.executableURL = URL(filePath: "/bin/sh")
+        shell.arguments = ["-c", "/usr/bin/perl -e 'setpgrp; exec @ARGV' /bin/sleep 60 & read line; kill $!"]
+        shell.standardInput = input
+        try shell.run()
+        defer { input.end() }
+        let id = shell.processIdentifier
+        #expect(await eventually(tries: 10_000) { system.latestCommand(of: id, besides: ["other", "sleep"]) == nil && system.latestCommand(of: id, besides: []) != nil })
+        #expect(system.latestCommand(of: id, besides: ["slee", "sleeper"]) != nil, "only the whole name counts")
     }
 
     /// `/usr/bin/script` starts a program in a terminal of its own, as a tab does.

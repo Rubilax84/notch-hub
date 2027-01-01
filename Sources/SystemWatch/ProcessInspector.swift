@@ -39,13 +39,16 @@ extension SystemProcessInspector: ChildFinding {
 
 public protocol CommandFinding: Sendable {
     /// When the latest of the commands began that a process has started and that still run. A command leads a group of processes of its own, so that
-    /// all of it can be ended at once; a helper that a program starts for itself stays in the group of that.
-    func latestCommand(of processID: Int32) -> Date?
+    /// all of it can be ended at once; a helper that a program starts for itself stays in the group of that. A program with one of `names` is none,
+    /// though it leads a group as well.
+    func latestCommand(of processID: Int32, besides names: Set<String>) -> Date?
 }
 
 extension SystemProcessInspector: CommandFinding {
-    public func latestCommand(of processID: Int32) -> Date? {
-        children(of: processID).compactMap { child in info(child).flatMap { $0.kp_eproc.e_pgid == child ? Self.start(of: $0) : nil } }.max()
+    public func latestCommand(of processID: Int32, besides names: Set<String>) -> Date? {
+        children(of: processID).compactMap { child in
+            info(child).flatMap { info in info.kp_eproc.e_pgid == child && !names.contains(where: info.isCalled) ? Self.start(of: info) : nil }
+        }.max()
     }
 }
 

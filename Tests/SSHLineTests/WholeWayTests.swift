@@ -235,7 +235,7 @@ struct WholeWayTests {
         #expect(await printed((process, output)) == "")
         #expect(await waits { !told.withLock { $0.isEmpty } })
         #expect(told.withLock { $0.map { String(decoding: $0, as: UTF8.self) } } == [left])
-        let message = try #require(told.withLock { $0.first })
+        let message = try #require(told.withLock { $0.first }.flatMap(ClaudeNotice.init))
         #expect(TurnStop(claude: message, of: source)?.cause == (word == "--stopped" ? .tooManyRequests : nil) && ModeSeen(claude: message, of: source)?.mode == (word == "--mode" ? .auto : nil))
         running.cancel()
         await running.value

@@ -2,7 +2,6 @@ import Core
 import Foundation
 import HubKit
 import HubStyle
-import NotchShell
 
 /// The sessions as the overview has them: each that waits on a tile of its own, the last question of a turn on another,
 /// the others together on one.
@@ -71,6 +70,6 @@ private extension SessionRow {
     /// Stopped or asking, and not seen yet: this is what the list has to tell.
     var isAlarming: Bool { (status == .stopped || status == .asking) && isNews }
     func waitingWords(at now: Date) -> String {
-        ["\(session.name), \(session.id.source.called) is waiting for you", project, session.since.lasted(until: now)].compactMap(\.self).joined(separator: ", ")
+        ["\(session.name), \(session.id.source.called) is waiting for you", project, waited(until: now)].compactMap(\.self).joined(separator: ", ")
     }
 }

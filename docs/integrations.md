@@ -107,14 +107,15 @@ Tried on 2026-12-28 with Codex 0.180.0 in a folder of its own, with a small prog
 
   | After | What is seen | How soon |
   | --- | --- | --- |
-  | Yes to a command | A child of the Codex that holds the session, leading a process group of its own. Codex starts each command so, also within its service (`codex app-server`); what it starts for itself, such as `git`, stays in its own group | 0.25 s |
+  | Yes to a command | A child of the Codex that holds the session, leading a process group of its own. Codex starts each command so, also within its service (`codex app-server`); what it starts for itself, such as `git`, stays in its own group. The hub's own hook leads a group as well and is left out by its name | 0.25 s |
   | Yes to a change of files, or to a short command | The result in the session file (`…_output`) | at the write |
   | No, or Esc | The result, or the end of the turn (`turn_aborted`) | at the write |
 
-  The hub hears of the child from the system (`NOTE_FORK`), only while somebody waits; no timer runs. Seen once it holds, since a command may be over before its result is written. Where it is in doubt the session says "Working", as before, and never "Waiting" for nothing:
+  The hub hears of the child from the system (`NOTE_FORK`), only while somebody waits, and looks 0.2 s later, also where it was about to look anyway; no timer runs else. Seen once it holds, since a command may be over before its result is written. Where it is in doubt the session says "Working", as before, and never "Waiting" for nothing:
   - A tool of an MCP server, and a question about the network alone (`network-access …` in its description, by Codex's own text; not tried), may go on for minutes after a yes without a sign. They are marked only while the hook is there, which is as long as Codex itself stands still for the hub: up to 20 s, and not at all for what is a notice only.
-  - When two commands of one session run side by side, the result of the other ends the waiting early. So does the start of another command in the same service.
-  - After the hub has been started anew, what was asked before is not known.
+  - When two commands of one session run side by side, the result of the other ends the waiting early. So does the start of another command in the same service, or of a hook of somebody else's: Codex starts those in the same way.
+  - After the hub has been started anew, what was asked before is not known. Nor is it once the clock of this Mac was set back to before the question: every sign would look older than that.
+  - 64 sessions are kept for each computer, so a server with many does not push out those of this Mac, and only where the id is one of letters, digits, `_` and `-`, 100 at most: Codex has UUIDs.
   - A turn that is over within half a second of the answer goes from "Waiting" to idle without "Done", as one of Claude does: whoever has just answered is there.
   - On a server the same rules count from helper 7 on, seen up to 2 s later: [remote-sessions.md](remote-sessions.md#the-messages). From an earlier one it is known only while the hook is there.
 

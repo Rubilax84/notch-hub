@@ -34,10 +34,11 @@ final class RequestEngine {
         let server = try SocketServer(in: folder)
         self.server = server
         following = Task { [broker, stops, questions, modes, asks] in
-            let requests = HookRequestSource(connections: server.events, dialects: [ClaudeDialect(modes: modes), CodexDialect()]) { word in
-                NextStep(claude: word).map(questions.tell)
-                ModeSeen(claude: word).map(modes.tell)
-                TurnStop(claude: word).map(stops.tell)
+            let requests = HookRequestSource(connections: server.events, dialects: [ClaudeDialect(modes: modes), CodexDialect()]) { message in
+                guard let notice = ClaudeNotice(message) else { return }
+                NextStep(claude: notice).map(questions.tell)
+                ModeSeen(claude: notice).map(modes.tell)
+                TurnStop(claude: notice).map(stops.tell)
             }
             await broker.follow(ObservedRequestSource(requests) { asks.hear($0) })
         }

@@ -54,9 +54,10 @@ extension RequestEngine {
             async let listing: Void = claude.follow(link.sessions)
             async let holding: Void = codex.follow(link.heldSessions)
             async let hearing: Void = {
-                for await word in link.notices {
-                    ModeSeen(claude: word, of: claude.source).map(modes.tell)
-                    TurnStop(claude: word, of: claude.source).map(stops.tell)
+                for await message in link.notices {
+                    guard let notice = ClaudeNotice(message) else { continue }
+                    ModeSeen(claude: notice, of: claude.source).map(modes.tell)
+                    TurnStop(claude: notice, of: claude.source).map(stops.tell)
                 }
             }()
             _ = await (asking, listing, holding, hearing)

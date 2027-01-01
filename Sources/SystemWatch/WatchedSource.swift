@@ -98,7 +98,7 @@ private final class PacedLooks: @unchecked Sendable {
         queue.async { [self] in
             looker = makeLooker()
             exits = ProcessWatcher(queue: queue) { [weak self] in self?.changed() }
-            starts = ProcessWatcher(queue: queue, for: .fork) { [weak self] in self?.changed(after: Self.settling) }
+            starts = ProcessWatcher(queue: queue, for: .fork) { [weak self] in self?.childStarted() }
             // Watching starts before the first look, so that a change between the two is not lost.
             files = FileWatcher(queue: queue) { [weak self] in self?.changed() }
             entries = FolderWatcher(folders: folders, queue: queue) { [weak self] in self?.changed() }
@@ -113,13 +113,17 @@ private final class PacedLooks: @unchecked Sendable {
     /// From any thread.
     func tell() { queue.async { [self] in changed() } }
 
+    /// Only then is it a change, also where a look was due before: that one may have come too early for it.
+    private func childStarted() {
+        queue.asyncAfter(deadline: .now() + Self.settling) { [weak self] in self?.changed() }
+    }
+
     /// However much changes, one look is enough, and the last change is never left out.
-    private func changed(after delay: Double = 0) {
+    private func changed() {
         guard looker != nil, !isDue else { return }
-        let due = max(.now() + delay, readyAt)
-        guard DispatchTime.now() < due else { return look() }
+        guard DispatchTime.now() < readyAt else { return look() }
         isDue = true
-        queue.asyncAfter(deadline: due) { [weak self] in
+        queue.asyncAfter(deadline: readyAt) { [weak self] in
             self?.isDue = false
             self?.look()
         }

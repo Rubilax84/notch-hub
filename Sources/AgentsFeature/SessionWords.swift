@@ -8,6 +8,8 @@ extension Session {
     /// The folder it works in, by its name and in full. On a disk any character may be in them.
     var project: String { folder.lastPathComponent.visibleInLine }
     var path: String { folder.path(percentEncoded: false).visibleInLine }
+    /// Since when it does what it does. `nil` where nobody knows: that is told as the beginning of 1970, or as no time at all.
+    var knownSince: Date? { since.timeIntervalSince1970 > 0 ? since : nil }
 }
 
 extension SessionRow {
@@ -32,6 +34,9 @@ extension SessionRow {
         if let limitEnds { return ["Limit resets \(limitEnds.ahead(of: now, locale: locale, timeZone: timeZone))"] }
         return [reason, time(at: now, locale: locale)].compactMap(\.self)
     }
+
+    /// How long it waits for the user already. `nil` in the first minute, and where nobody knows.
+    func waited(until now: Date) -> String? { session.knownSince?.lasted(until: now) }
 
     /// How long it has been going on, or how long ago it stopped.
     func time(at now: Date, locale: Locale = .current) -> String {

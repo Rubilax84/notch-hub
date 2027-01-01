@@ -3,7 +3,7 @@ import Foundation
 import HookRequests
 import Synchronization
 
-/// How a session of Claude worked when its hook last told of it. `mode` is `nil` for one that is not offered here.
+/// How a session of Claude worked when that was last told of it. `mode` is `nil` for one that is not offered here.
 public struct ModeSeen: Equatable, Sendable {
     public let session: SessionID
     public let mode: WorkMode?
@@ -11,8 +11,8 @@ public struct ModeSeen: Equatable, Sendable {
     public init(session: SessionID, mode: WorkMode?) { (self.session, self.mode) = (session, mode) }
 
     /// What the hook has left of it, here (`Sources/ClaudeHook/ModeWord.swift`) and on a server (`helper/src/mode.rs`). `nil` for anything else.
-    public init?(claude message: Data, of source: AgentSource = .claude) {
-        guard let fields = JSONValue(parsing: message)?.object, let session = fields["worked_in"]?.string, let word = fields["mode"]?.string else { return nil }
+    public init?(claude notice: ClaudeNotice, of source: AgentSource = .claude) {
+        guard let session = notice.session("worked_in"), let word = notice.text("mode") else { return nil }
         self.init(session: SessionID(source: source, value: session), mode: WorkMode(claude: word))
     }
 }
@@ -34,8 +34,10 @@ extension WorkMode {
     }
 }
 
-/// The last mode of each session that is no planning, since the hook of a plan is told only that Claude plans. It is kept in memory only.
+/// The last mode of each session that is no planning, since the hook of a plan is told only that Claude plans: by its hooks, and by a plan that was
+/// approved from here. It is kept in memory only.
 public final class ClaudeModes: Sendable {
+    /// Of each computer.
     static let most = 256
 
     /// The latest at the end.
@@ -44,11 +46,7 @@ public final class ClaudeModes: Sendable {
     public init() {}
 
     public func tell(_ latest: ModeSeen) {
-        seen.withLock {
-            $0.removeAll { $0.session == latest.session }
-            $0.append(latest)
-            if $0.count > Self.most { $0.removeFirst() }
-        }
+        seen.withLock { $0.keep(latest, of: \.session, most: Self.most) }
     }
 
     func last(of session: SessionID) -> ModeSeen? { seen.withLock { $0.last { $0.session == session } } }

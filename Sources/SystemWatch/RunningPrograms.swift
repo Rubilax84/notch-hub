@@ -25,6 +25,13 @@ public protocol RunningPrograms: Sendable {
     func openFiles(of processID: Int32) -> [URL]
 }
 
+extension kinfo_proc {
+    /// Whether its program has this name. Of a longer one the system keeps the first 16 letters.
+    func isCalled(_ name: String) -> Bool {
+        withUnsafeBytes(of: kp_proc.p_comm) { $0.prefix { $0 != 0 }.elementsEqual(name.utf8.prefix(Int(MAXCOMLEN))) }
+    }
+}
+
 public struct SystemPrograms: RunningPrograms {
     private let hub: Int32
 
@@ -35,7 +42,7 @@ public struct SystemPrograms: RunningPrograms {
         let parents = Dictionary(all.map { ($0.kp_proc.p_pid, $0.kp_eproc.e_ppid) }, uniquingKeysWith: { first, _ in first })
         return all.compactMap { info in
             let id = info.kp_proc.p_pid
-            guard Self.name(of: info) == name, Int32(info.kp_proc.p_stat) != SZOMB, !isFromHub(id, parents) else { return nil }
+            guard info.isCalled(name), Int32(info.kp_proc.p_stat) != SZOMB, !isFromHub(id, parents) else { return nil }
             let start = info.kp_proc.p_un.__p_starttime
             return RunningProgram(
                 id: id, hasTerminal: info.kp_eproc.e_tdev != -1, isOnItsOwn: info.kp_eproc.e_ppid <= 1,
@@ -63,10 +70,6 @@ public struct SystemPrograms: RunningPrograms {
     /// A ring of parents cannot be in one listing, but the listing is not made in one moment.
     private func isFromHub(_ process: Int32, _ parents: [Int32: Int32]) -> Bool {
         sequence(first: process) { parents[$0] }.prefix(32).dropFirst().contains(hub)
-    }
-
-    private static func name(of info: kinfo_proc) -> String {
-        withUnsafeBytes(of: info.kp_proc.p_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 
     private static func ownProcesses() -> [kinfo_proc] {

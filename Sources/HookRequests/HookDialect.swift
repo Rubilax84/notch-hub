@@ -20,15 +20,18 @@ public struct HookRequest: Sendable {
     public let request: PermissionRequest
     public let obstacle: NoticeReason?
     public let wording: any AnswerWording
+    /// Called with an answer that has gone out whole, and with no other.
+    public let sent: @Sendable (Answer) -> Void
 
     /// One that is too long becomes a notice without its text.
-    public init(_ request: PermissionRequest, obstacle: NoticeReason?, wording: any AnswerWording = YesOrNo()) {
+    public init(_ request: PermissionRequest, obstacle: NoticeReason?, wording: any AnswerWording = YesOrNo(), sent: @escaping @Sendable (Answer) -> Void = { _ in }) {
         // The card shows the tool and the folder in full as well.
         let texts = [request.tool, request.folder].compactMap(\.self) + request.ask.texts
         let isTooLong = texts.reduce(0) { $0 + $1.utf8.count } > Self.textLimit
         self.request = isTooLong ? request.withoutText : request
         self.obstacle = isTooLong && obstacle != .needsMoreThanYesOrNo && obstacle != .unreadable ? request.ask.obstacleOfLength : obstacle
         self.wording = wording
+        self.sent = sent
     }
 }
 

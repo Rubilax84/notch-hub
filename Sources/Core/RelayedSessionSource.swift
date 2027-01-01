@@ -13,9 +13,9 @@ public struct RelayedSessionSource: SessionSource {
     /// For one reader.
     public func reports() -> AsyncStream<SourceReport> { told }
 
-    /// Runs for as long as one connection brings lists.
-    public func follow<List: Sendable>(_ lists: AsyncStream<List>, _ read: (List) -> SourceReport) async {
-        for await list in lists { tell.yield(read(list)) }
+    /// Runs for as long as one connection brings lists. `read` gives `nil` for one that has nothing new to tell.
+    public func follow<List: Sendable>(_ lists: AsyncStream<List>, _ read: (List) -> SourceReport?) async {
+        for await list in lists { read(list).map { _ = tell.yield($0) } }
         tell.yield(.nothing)
     }
 }
