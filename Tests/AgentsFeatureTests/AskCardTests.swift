@@ -39,23 +39,28 @@ extension RequestCardTests {
             #expect(!panel.isKeyWindow, "the keyboard stays with the app in use")
         }
 
-        @Test(.disabled("unstable: the last click was not taken twice in full runs, never alone")) func anOptionPressedOnOneCardIsNotTakenOnTheNext() async throws {
+        @Test func anOptionPressedOnOneCardIsNotTakenOnTheNext() async throws {
             let first = FakeReply(), second = FakeReply(), ask = Ask.questions([.test()]), (shell, panel) = try await show(ask, first)
             defer { stage.end(shell) }
             let front = try #require(desk.store.front?.id), next = await desk.ask(ask, reply: second)
             desk.pass()
-            let point = try stage.middle(of: "Red", in: panel)
-            stage.mouse(.leftMouseDown, at: point, in: panel)
-            try await Task.sleep(for: .milliseconds(60))
-            await desk.broker.leaveToAgent(front)
-            #expect(await desk.isFront(next))
-            try await stage.settle()
-            desk.pass(.seconds(2))
-            stage.mouse(.leftMouseUp, at: point, in: panel)
-            try await Task.sleep(for: .milliseconds(100))
+            try await Mouse.click(at: stage.middle(of: "Red", in: panel), in: panel) {
+                await desk.broker.leaveToAgent(front)
+                #expect(await desk.isFront(next))
+                try await stage.settle()
+                #expect(await eventually { desk.store.isRead })
+                desk.pass(.seconds(2))
+            }
             #expect(first.sent.isEmpty && second.sent.isEmpty && desk.store.front?.id == next)
-            try await stage.click("Red", in: panel)
-            #expect(await eventually { second.sent.count == 1 })
+            // Another option, so that the answer tells which click gave it. Again where the card was laid out late and was dead once more.
+            #expect(try await eventually(tries: 20) {
+                desk.pass()
+                try await stage.click("Blue", in: panel)
+                return desk.store.front?.isAnswerable != true
+            })
+            #expect(await eventually { !second.sent.isEmpty })
+            let answer = try chosen([[1]], [.test()])
+            #expect(first.sent.isEmpty && second.sent == answer)
         }
 
         /// An option held down from before the buttons were alive again.
@@ -63,36 +68,29 @@ extension RequestCardTests {
             let reply = FakeReply(), (shell, panel) = try await show(.questions([.test()]), reply)
             defer { stage.end(shell) }
             let point = try stage.middle(of: "Red", in: panel)
-            stage.mouse(.leftMouseDown, at: point, in: panel)
-            try await Task.sleep(for: .milliseconds(60))
-            desk.pass(.seconds(3))
-            stage.mouse(.leftMouseUp, at: point, in: panel)
+            try await Mouse.click(at: point, in: panel) { desk.pass(.seconds(3)) }
             try await Task.sleep(for: .milliseconds(100))
             #expect(reply.sent.isEmpty && desk.store.front != nil)
         }
 
-        /// The way of the mouse through two questions, with what VoiceOver is told on it.
-        @Test(.disabled("unstable: beside other suites its first click does not reach the card; alone it does")) func severalQuestionsAreMarkedAndSent() async throws {
+        /// The way through two questions, and what VoiceOver is told on it. That the mouse reaches such buttons is seen in the tests of single clicks.
+        @Test func severalQuestionsAreMarkedAndSent() async throws {
             let questions = [Question.test("First?"), .test("Second?", ["x", "y"], several: true)], reply = FakeReply(), (shell, panel) = try await show(.questions(questions), reply)
             defer { stage.end(shell) }
             func says(_ words: String) -> Bool { AccessibleTree(panel).words.joined(separator: "|").contains(words) }
             #expect(await eventually { stage.isOn("Next", in: panel) == false && says("First?") && says("1 of 2") && value("Blue", in: panel) == "Not chosen, 2 of 3" })
             #expect(stage.button("Back", in: panel) == nil && stage.button("Send", in: panel) == nil)
-            desk.pass()
-            try await stage.click("Blue", in: panel)
+            await stage.press("Blue", in: panel)
             #expect(await eventually { value("Blue", in: panel) == "Chosen, 2 of 3" && value("Red", in: panel) == "Not chosen, 1 of 3" && stage.isOn("Next", in: panel) == true })
             #expect(stage.button("Blue", in: panel)?.value(forKey: "accessibilitySelected") as? Bool == true)
-            try await stage.click("Next", in: panel)
-            try await stage.settle()
+            await stage.press("Next", in: panel)
             #expect(await eventually { says("Second?") && says("2 of 2") && !says("First?") && stage.isOn("Send", in: panel) == false && stage.isOn("Back", in: panel) == true })
             #expect(await eventually { desk.store.isRead })
-            desk.pass()
-            try await stage.click("y", in: panel)
-            try await stage.click("x", in: panel)
+            await stage.press("y", in: panel)
+            await stage.press("x", in: panel)
             #expect(await eventually { value("y", in: panel) == "Chosen, 2 of 2" && value("x", in: panel) == "Chosen, 1 of 2" && stage.isOn("Send", in: panel) == true })
             #expect(reply.sent.isEmpty)
-            desk.pass()
-            try await stage.click("Send", in: panel)
+            await stage.press("Send", in: panel)
             #expect(await eventually { reply.sent.count == 1 })
             #expect(reply.sent == (try chosen([[1], [0, 1]], questions)))
         }
@@ -209,16 +207,16 @@ extension RequestCardTests {
             let ofShortLines = Ask.plan(Plan(text: String(repeating: "- `a` **b**\n", count: PlanText.mostRows), file: "/p.md")), ofMostLines = Ask.plan(Plan(text: String(repeating: "- a\n", count: 16_000), file: "/p.md"))
             let options = (0..<4).map { Question.Option(label: "\($0)", detail: String(repeating: line, count: 16_000 / line.utf8.count)) }
             for ask in [plan, ofShortLines, ofMostLines, .questions([Question(topic: "", text: "Which?", options: options, takesSeveral: false)])] {
-                let shell = stage.shell(), start = ContinuousClock.now
+                let shell = stage.shell()
                 defer { stage.end(shell) }
                 let id = await desk.ask(ask)
                 #expect(await desk.isFront(id))
                 let panel = try stage.panel(shell)
                 panel.contentView?.layoutSubtreeIfNeeded()
                 panel.displayIfNeeded()
-                let took = start.duration(to: .now)
-                print("LONGEST ask: \(took)")
-                #expect(took < .milliseconds(1000))
+                let work = try desk.millionsOfInstructionsForTheCard()
+                print("LONGEST ask: \(work) million instructions")
+                #expect(work < 6000, "about three times as many as on 2027-01-01")
                 try await stage.settle()
                 #expect(!desk.store.isRead)
                 let scrolling = ContinuousClock.now

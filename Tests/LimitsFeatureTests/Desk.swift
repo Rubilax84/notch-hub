@@ -40,14 +40,30 @@ final class FakeAgents: LimitSource {
 final class Desk {
     /// Waits that end when the test says so, as at the waking of the Mac.
     private final class Waits: Sendable {
-        private let state = Mutex((asked: [TimeInterval](), isOver: false))
+        private typealias Waiter = (time: TimeInterval, continuation: CheckedContinuation<Void, any Error>)
+        private let state = Mutex((asked: [TimeInterval](), standing: [UUID: Waiter]()))
         var asked: [TimeInterval] { state.withLock { $0.asked } }
-        func end() { state.withLock { $0.isOver = true } }
+        var standing: [TimeInterval] { state.withLock { $0.standing.values.map(\.time) } }
+
+        func end() {
+            let all = state.withLock { state in defer { state.standing = [:] }; return Array(state.standing.values) }
+            all.forEach { $0.continuation.resume() }
+        }
+
         func wait(_ time: TimeInterval) async throws {
+            let id = UUID()
             state.withLock { $0.asked.append(time) }
-            while true {
-                try await Task.sleep(for: .milliseconds(1)) // throws in one that was given up, so that it takes no end from another
-                if state.withLock({ state in defer { state.isOver = false }; return state.isOver }) { return }
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    let isGivenUp = state.withLock { state in
+                        if Task.isCancelled { return true }
+                        state.standing[id] = (time, continuation)
+                        return false
+                    }
+                    if isGivenUp { continuation.resume(throwing: CancellationError()) }
+                }
+            } onCancel: {
+                state.withLock { $0.standing.removeValue(forKey: id) }?.continuation.resume(throwing: CancellationError())
             }
         }
     }
@@ -68,7 +84,10 @@ final class Desk {
     }
     private(set) lazy var module = HubModule.limits(store, changes: changes)
 
+    /// All that were ever begun, also by a task that had been given up before it ran.
     var waited: [TimeInterval] { waits.asked }
+    /// Those under way.
+    var waiting: [TimeInterval] { waits.standing }
     func endWait() { waits.end() }
 
     /// The hub of the app with this module alone in it, on displays far away from the real ones: 9 has a notch.

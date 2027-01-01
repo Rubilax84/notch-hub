@@ -125,23 +125,25 @@ struct DoneTests {
     }
 
     /// Where the cross stands on a tile of Code: 8 pt from its edge, 24 wide.
-    @Test(.disabled("unstable: it goes by the clock, and fails on a busy Mac"), arguments: [false, true]) func theCrossPutsAwayAndOpensNothing(isOnPage: Bool) async throws {
+    @Test(arguments: [false, true]) func theCrossPutsAwayAndOpensNothing(isOnPage: Bool) async throws {
         await play(done: ["Checkout", "Landing"], beside: [session("Works", .working)])
         var opened: [String] = []
         let (shell, panel) = try await open(isHovered: true) { opened.append($0) }
         defer { stage.end(shell) }
         if isOnPage { await press("Sessions", in: panel) }
         #expect(await eventually { row("Landing", in: panel) != nil && (stage.button("Back", in: panel) != nil) == isOnPage })
-        try await stage.settle()
-        func cross(_ name: String) throws -> CGPoint {
-            let frame = try #require(row(name, in: panel)?.value(forKey: "accessibilityFrame") as? NSValue).rectValue
+        func cross(_ name: String) async throws -> CGPoint {
+            var frame = CGRect.zero, looks = 0
+            #expect(try await eventually {
+                let next = try #require(row(name, in: panel)?.value(forKey: "accessibilityFrame") as? NSValue).rectValue
+                (frame, looks) = (next, next == frame ? looks + 1 : 0)
+                try await Task.sleep(for: .milliseconds(10))
+                return looks == 30
+            }, "the rows never come to rest")
             return CGPoint(x: frame.maxX + 4 - 20, y: frame.midY)
         }
         for (name, left) in [("Landing", ["Checkout"]), ("Works", ["Checkout"])] {
-            let point = try cross(name)
-            stage.mouse(.leftMouseDown, at: point, in: panel)
-            try await Task.sleep(for: .milliseconds(60))
-            stage.mouse(.leftMouseUp, at: point, in: panel)
+            try await Mouse.click(at: cross(name), in: panel)
             #expect(await eventually { done == left && opened == (name == "Works" ? ["Works"] : []) }, "one that works has no cross there")
         }
     }

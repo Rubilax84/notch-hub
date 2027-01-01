@@ -87,7 +87,7 @@ struct CommandWatchTests {
     }
 
     /// With real processes, one inside the other as Claude has them, and the system telling of the end.
-    @Test(.disabled("unstable: at times the child that was just found is not found again a moment later"), .timeLimit(.minutes(1))) func theEndOfARealCommandIsHeard() async throws {
+    @Test(.timeLimit(.minutes(1))) func theEndOfARealCommandIsHeard() async throws {
         let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), sessions = home.appending(path: ".claude/sessions")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -102,10 +102,14 @@ struct CommandWatchTests {
         try claude.run()
         defer { claude.terminate() }
         let id = claude.processIdentifier
-        // A child that has just been started still has the arguments of its parent.
-        func commands() -> [Int32] { system.children(of: id).filter { system.wasStarted($0, withArgumentContaining: "/shell-snapshots/") } }
-        #expect(await eventually { system.children(of: id).count == 2 && commands().count == 1 })
-        let command = try #require(commands().first)
+        // A child that has just been started still has the arguments of its parent, and /bin/sh becomes another shell before it reads its file. What
+        // it has started from there tells that it will change no more.
+        var command: Int32 = 0
+        #expect(await eventually {
+            let children = system.children(of: id), marked = children.filter { system.wasStarted($0, withArgumentContaining: "/shell-snapshots/") }
+            command = marked.first ?? 0
+            return children.count == 2 && marked.count == 1 && system.children(of: command).count == 1
+        })
         try Data(#"{"pid":\#(id),"sessionId":"s","cwd":"/w","status":"idle","statusUpdatedAt":1000}"#.utf8).write(to: sessions.appending(path: "\(id).json"))
         var updates = ClaudeSessionSource(home: home, hub: 0).reports().makeAsyncIterator()
         #expect(await updates.next()?.sessions.map(\.activity) == [.background])

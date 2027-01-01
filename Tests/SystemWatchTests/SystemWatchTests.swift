@@ -282,6 +282,25 @@ struct ProcessArgumentsTests {
         #expect(!system.wasStarted(id, withArgumentContaining: "nowhere to be found") && !system.wasStarted(0, withArgumentContaining: ""))
     }
 
+    /// What the system says while a process becomes another program is no answer.
+    @Test(arguments: [
+        ([0], true, 1, true), ([EIO, EINVAL, EIO, 0], true, 4, true), ([EINVAL, 0], false, 1, false), ([EPERM, 0], true, 1, false), ([], true, 40, false),
+    ] as [([Int32], Bool, Int, Bool)])
+    func theArgumentsAreAskedForAgainWhileAProcessTurns(answers: [Int32], mayTell: Bool, asked: Int, isTold: Bool) {
+        var asks = 0, pauses = 0
+        let told = SystemProcessInspector.insist(mayTell: { mayTell }, pause: { pauses += 1 }) {
+            defer { asks += 1 }
+            return asks < answers.count ? answers[asks] : EIO // for ever
+        }
+        #expect(told == isTold && asks == asked && pauses == (asked == 40 ? 40 : asked - 1))
+    }
+
+    /// Nobody waits for the arguments of a process that will never tell them.
+    @Test func onlyARunningProcessOfThisUserIsOurs() {
+        let system = SystemProcessInspector()
+        #expect(system.isOurs(getpid()) && !system.isOurs(1) && !system.isOurs(Int32.max) && !system.isOurs(0))
+    }
+
     /// What Codex starts for the agent leads a group of its own, what it starts for itself does not.
     @Test func aCommandIsAChildThatLeadsAGroup() async throws {
         let shell = Process(), system = SystemProcessInspector(), input = Pipe()

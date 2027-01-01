@@ -456,7 +456,7 @@ struct LoadViewTests {
         #expect(await eventually { !AccessibleTree(panel).words.contains("It tells no figures") })
     }
 
-    @Test(.disabled("unstable: it goes by the clock, and fails on a busy Mac")) func saysWhyItChokesAndLeavesOutJobsNobodyTells() async throws {
+    @Test func saysWhyItChokes() async throws {
         let bench = Bench()
         let shell = bench.shell(Surroundings(screens: { [screen] }, pointer: { .zero }, announce: { _ in }))
         shell.arrange()
@@ -474,21 +474,29 @@ struct LoadViewTests {
         AccessibleTree(panel).button(Strain.memory.title)?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
         #expect(await eventually { AccessibleTree(panel).button("Back") != nil && AccessibleTree(panel).words.contains(Strain.memory.spoken(holder: nil)) })
 
-        func height() -> CGFloat { surface.model.drawnSize.height }
         var sample = LoadSample.publicOnly
         sample.memoryHolder = LoadSample.working.memoryHolder
-        sample.cores = [] // or all of it would be taller than the hub may be
         bench.load.told.say(sample)
-        #expect(await eventually { bench.loadStore.sample == sample })
         #expect(await eventually { AccessibleTree(panel).words.contains(Strain.memory.spoken(holder: LoadSample.working.memoryHolder.value)) }, "who has it is told as soon as it is known")
-        try await Task.sleep(for: .milliseconds(600))
-        let full = height()
-        sample.jobs = .known([])
-        bench.load.told.say(sample)
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(height() == full, "the hub does not jump when a job ends")
-        sample.jobs = .missing
-        bench.load.told.say(sample)
-        #expect(await eventually { height() < full - 60 })
+    }
+
+    /// Of the page itself, as tall as it is at rest: on its way there the hub may have any height.
+    @Test func theHubDoesNotJumpWhenAJobEnds() async throws {
+        let bench = Bench()
+        let looking = Task { await bench.loadStore.look() }
+        defer { looking.cancel() }
+        #expect(await eventually { bench.load.told.listening == 1 })
+        func height(_ jobs: Figure<[Job]>) async -> CGFloat {
+            var sample = LoadSample.publicOnly
+            sample.jobs = jobs
+            bench.load.told.say(sample)
+            #expect(await eventually { bench.loadStore.sample == sample })
+            // A new one each time: one that stands already goes to its new height by and by.
+            let page = LoadPage(store: bench.loadStore, strain: bench.strainStore, awake: bench.awake).frame(width: SurfaceLayout.openWidth)
+            return NSHostingView(rootView: page).fittingSize.height
+        }
+        let full = await height(LoadSample.publicOnly.jobs)
+        #expect(await height(.known([])) == full)
+        #expect(await height(.missing) < full - 60, "jobs that nobody tells have no room")
     }
 }

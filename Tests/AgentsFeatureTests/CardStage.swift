@@ -30,14 +30,6 @@ final class CardStage {
     func button(_ title: String, in panel: NSPanel) -> NSObject? { AccessibleTree(panel).button(title) }
     func isOn(_ title: String, in panel: NSPanel) -> Bool? { button(title, in: panel)?.value(forKey: "accessibilityEnabled") as? Bool }
 
-    func mouse(_ type: NSEvent.EventType, at point: CGPoint, in panel: NSPanel) {
-        let event = NSEvent.mouseEvent(
-            with: type, location: panel.convertPoint(fromScreen: point), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1
-        )
-        event.map(panel.sendEvent)
-    }
-
     func middle(of title: String, in panel: NSPanel) throws -> CGPoint {
         let element = try #require(button(title, in: panel), "no button \(title)")
         let frame = try #require(element.value(forKey: "accessibilityFrame") as? NSValue).rectValue
@@ -46,10 +38,28 @@ final class CardStage {
 
     func click(_ title: String, in panel: NSPanel) async throws {
         _ = await eventually { button(title, in: panel) != nil }
-        let point = try middle(of: title, in: panel)
-        mouse(.leftMouseDown, at: point, in: panel)
-        try await Task.sleep(for: .milliseconds(60))
-        mouse(.leftMouseUp, at: point, in: panel)
-        try await Task.sleep(for: .milliseconds(60))
+        try await Mouse.click(at: middle(of: title, in: panel), in: panel)
+    }
+
+    /// As VoiceOver does it, as soon as it can. Nothing comes between the end of the pause and the press: a card that is laid out late, on a busy Mac,
+    /// makes its buttons dead anew, and the time of the desk stands still.
+    func press(_ title: String, in panel: NSPanel) async {
+        #expect(await eventually { isOn(title, in: panel) == true }, "no button \(title)")
+        let element = button(title, in: panel)
+        desk.pass()
+        element?.perform(#selector(NSAccessibilityElement.accessibilityPerformPress))
+    }
+}
+
+extension Desk {
+    /// What it takes to make the card in front, once more in a view of its own, where all of it is made at one stroke.
+    func millionsOfInstructionsForTheCard() throws -> UInt64 {
+        try #require(Effort.instructions {
+            let card = RequestCardView(store: store, sessions: sessions) { _ in true }.frame(width: SurfaceLayout.openWidth)
+            let view = NSHostingView(rootView: card)
+            view.frame.size = view.fittingSize
+            view.layoutSubtreeIfNeeded()
+            if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) { view.cacheDisplay(in: view.bounds, to: bitmap) }
+        }) / 1_000_000
     }
 }

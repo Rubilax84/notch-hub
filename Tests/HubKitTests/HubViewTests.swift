@@ -68,15 +68,8 @@ struct HubViewTests {
     /// `offset` counts from the upper left of what is drawn in the tile.
     private func click(_ id: String, _ offset: CGPoint, _ panel: NSPanel) async throws {
         let frame = try #require(log.sizes[id])
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            let point = CGPoint(x: frame.minX + offset.x, y: panel.frame.height - frame.minY - offset.y)
-            let event = NSEvent.mouseEvent(
-                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1
-            )
-            event.map(panel.sendEvent)
-            try await Task.sleep(for: .milliseconds(60))
-        }
+        let point = CGPoint(x: frame.minX + offset.x, y: panel.frame.height - frame.minY - offset.y)
+        try await Mouse.click(at: panel.convertPoint(toScreen: point), in: panel)
     }
 
     private func open(_ shell: NotchShell<AnyView>, _ id: Screen.ID = 9) async throws {

@@ -81,11 +81,7 @@ struct ClosedSurfaceTests {
         let panel = try #require(surface.panel), form = surface.model.layout.closedForm
         try await Task.sleep(for: .milliseconds(400))
         func click(_ x: CGFloat, _ y: CGFloat) async throws {
-            let point = CGPoint(x: form.minX + x - panel.frame.minX, y: form.maxY - y - panel.frame.minY)
-            for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                panel.sendEvent(try #require(NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-            }
-            try await Task.sleep(for: .milliseconds(100))
+            try await Mouse.click(at: CGPoint(x: form.minX + x, y: form.maxY - y), in: panel)
         }
         let words: [(CGFloat, CGFloat)] = isCapsule ? [(50, 13), (form.width - 25, 13)] : [(40, 40), (form.width - 40, 40)]
         for (count, place) in words.enumerated() {
@@ -96,36 +92,24 @@ struct ClosedSurfaceTests {
         #expect(log.words.count == 2 && surface.model.mode == .pinned)
     }
 
-    /// The pointer is told to the window as macOS tells it, and nobody's cursor moves.
-    @Test(.disabled("unstable: at times none of its made-up pointer events reaches the words, alone too")) func overTheWordsTheHubGivesTimeForAClick() async throws {
+    /// From where the view tells of the pointer on. That SwiftUI tells of it is not tested: at times it took no notice of made-up events.
+    @Test func overTheWordsTheHubGivesTimeForAClick() async {
         let delays = SurfaceController.Delays(pointer: .init(rest: .milliseconds(20), restOnWords: .seconds(30), leave: .milliseconds(20)))
-        let surface = SurfaceController(screen: screen, surface: .notch(hole), signal: signal(), delays: delays, onChange: { _, _ in }, showHand: { [log] in log.hands.append($0) }) { _, _ in Text("Content") }
-        defer { surface.remove() }
-        let panel = try #require(surface.panel), view = try #require(panel.contentView), form = surface.model.layout.closedForm
-        func event(_ x: CGFloat, enters: Bool) throws -> NSEvent {
-            let place = CGPoint(x: form.minX + x - panel.frame.minX, y: form.maxY - 40 - panel.frame.minY), now = ProcessInfo.processInfo.systemUptime
-            guard enters else {
-                return try #require(NSEvent.mouseEvent(with: .mouseMoved, location: place, modifierFlags: [], timestamp: now, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
-            }
-            let area = unsafeBitCast(try #require(view.trackingAreas.first), to: Int.self)
-            return try #require(NSEvent.enterExitEvent(with: .mouseEntered, location: place, modifierFlags: [], timestamp: now, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, trackingNumber: area, userData: nil))
+        func make() -> SurfaceController {
+            SurfaceController(screen: screen, surface: .notch(hole), signal: signal(), delays: delays, onChange: { _, _ in }, showHand: { [log] in log.hands.append($0) }) { _, _ in Text("Content") }
         }
-        #expect(await eventually { !view.trackingAreas.isEmpty })
-        for (x, hands) in [(40, [true]), (form.width - 40, [true, false, true])] {
-            // Told again until it is heard: a busy Mac takes its time to lay the words out.
-            #expect(try await eventually(tries: 200) {
-                if log.hands.isEmpty { view.mouseEntered(with: try event(x, enters: true)) }
-                view.mouseMoved(with: try event(x, enters: false))
-                try await Task.sleep(for: .milliseconds(10))
-                return log.hands == hands
-            }, "\(x)")
-            try await Task.sleep(for: .milliseconds(200))
-            #expect(surface.model.mode == .collapsed, "\(x)")
-        }
-        // Beside them it opens, which also tells that the pointer was heard at all.
-        view.mouseMoved(with: try event(form.width / 2 + 10, enters: false))
+        let surface = make(), other = make()
+        defer { [surface, other].forEach { $0.remove() } }
+        surface.pointer(isInside: true)
+        surface.pointer(isOnWords: true)
+        #expect(log.hands == [true])
+        // One beside its words that began later has opened: so the time without them is over.
+        other.pointer(isInside: true)
+        #expect(await eventually { other.model.mode == .peeking })
+        #expect(surface.model.mode == .collapsed)
+        surface.pointer(isOnWords: false)
         #expect(await eventually { surface.model.mode == .peeking })
-        #expect(log.hands == [true, false, true, false])
+        #expect(log.hands == [true, false])
     }
 
     @Test func voiceOverHasBothWays() async throws {

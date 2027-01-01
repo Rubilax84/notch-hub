@@ -22,7 +22,6 @@ struct RequestCardTests {
     private func end(_ shell: NotchShell<AnyView>) { stage.end(shell) }
     private func button(_ title: String, in panel: NSPanel) -> NSObject? { stage.button(title, in: panel) }
     private func isOn(_ title: String, in panel: NSPanel) -> Bool? { stage.isOn(title, in: panel) }
-    private func mouse(_ type: NSEvent.EventType, at point: CGPoint, in panel: NSPanel) { stage.mouse(type, at: point, in: panel) }
     private func middle(of title: String, in panel: NSPanel) throws -> CGPoint { try stage.middle(of: title, in: panel) }
     private func click(_ title: String, in panel: NSPanel) async throws { try await stage.click(title, in: panel) }
 
@@ -117,10 +116,7 @@ struct RequestCardTests {
         #expect(await desk.isFront(await desk.ask(reply: reply)))
         try await settle()
         let panel = try panel(shell), point = try middle(of: "Deny", in: panel)
-        mouse(.leftMouseDown, at: point, in: panel)
-        try await Task.sleep(for: .milliseconds(60))
-        desk.pass(.seconds(3))
-        mouse(.leftMouseUp, at: point, in: panel)
+        try await Mouse.click(at: point, in: panel) { desk.pass(.seconds(3)) }
         try await Task.sleep(for: .milliseconds(100))
         #expect(reply.sent.isEmpty && desk.store.front != nil)
         try await click("Deny", in: panel)
@@ -135,14 +131,13 @@ struct RequestCardTests {
         try await settle()
         desk.pass()
         let panel = try panel(shell), point = try middle(of: "Allow", in: panel)
-        mouse(.leftMouseDown, at: point, in: panel)
-        try await Task.sleep(for: .milliseconds(60))
-        await desk.broker.leaveToAgent(a)
-        #expect(await desk.isFront(b))
-        try await settle()
-        #expect(await eventually { desk.store.isRead })
-        desk.pass(.seconds(2))
-        mouse(.leftMouseUp, at: point, in: panel)
+        try await Mouse.click(at: point, in: panel) {
+            await desk.broker.leaveToAgent(a)
+            #expect(await desk.isFront(b))
+            try await settle()
+            #expect(await eventually { desk.store.isRead })
+            desk.pass(.seconds(2))
+        }
         try await Task.sleep(for: .milliseconds(100))
         #expect(first.sent.isEmpty && second.sent.isEmpty && desk.store.front?.id == b)
         try await click("Allow", in: panel) // and the new one can be answered in its turn
@@ -243,26 +238,23 @@ struct RequestCardTests {
         #expect(await eventually { AccessibleTree(panel).words.joined(separator: "|").contains(String(repeating: "far/", count: 60) + "shop") })
     }
 
-    @Test(.disabled("unstable: it goes by the clock, and fails on a busy Mac")) func theLongestRequestOpensWithoutADelay() async throws {
+    @Test func theLongestRequestOpensWithoutADelay() async throws {
         let shell = shell()
         defer { end(shell) }
         // As many different signs as fit into a request are the most work of all.
         let signs = String(String.UnicodeScalarView((0x4E00..<0x4E00 + 20_900).compactMap(Unicode.Scalar.init)))
-        for text in [String(repeating: "a b", count: 65_000 / 3), String(repeating: "\n", count: 65_000), signs] {
-            let start = ContinuousClock.now
+        // About three times as many million instructions as it took on 2027-01-01.
+        for (text, most) in [(String(repeating: "a b", count: 65_000 / 3), 6000), (String(repeating: "\n", count: 65_000), 7500), (signs, 27_000)] as [(String, UInt64)] {
             let id = await desk.ask(text)
             #expect(await desk.isFront(id))
-            let panel = try panel(shell)
-            panel.contentView?.layoutSubtreeIfNeeded()
-            panel.displayIfNeeded()
-            let took = start.duration(to: .now)
-            print("LONGEST \(text.count) characters: \(took)")
-            #expect(took < .milliseconds(1000))
+            let work = try desk.millionsOfInstructionsForTheCard()
+            print("LONGEST \(text.count) characters: \(work) million instructions")
+            #expect(work < most)
             try await settle()
             #expect(!desk.store.isRead && desk.store.front?.id == id)
             desk.pass()
             desk.press(.leave, id)
-            try await settle()
+            #expect(await desk.isFront(nil))
         }
     }
 

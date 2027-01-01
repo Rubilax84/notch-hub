@@ -245,24 +245,23 @@ struct LimitsStoreTests {
     }
 
     /// The Mac may have slept through it: then the wait ends late, and the figure is gone all the same.
-    @Test(.disabled("unstable: it counts waits right after a real pause, and fails on a busy Mac")) func theGlanceEndsWithItsWindow() async {
+    @Test func theGlanceEndsWithItsWindow() async {
         await start()
         desk.agents.say([Desk.reading("Claude", nil, Desk.window(95, in: 1), Desk.window(10, 10_080, in: 60))])
         await look()
-        #expect(await eventually { desk.waited.last == 3601 })
+        #expect(await eventually { desk.waiting == [3601] })
         #expect(desk.module.glance()?.text == "95")
         let told = desk.told
         desk.now += 2 * 3600
         desk.endWait()
         #expect(await eventually { desk.told > told })
         #expect(desk.module.glance() == nil && desk.store.lines.map(\.front.percent) == [10])
-        #expect(await eventually { desk.waited.last == 3 * 3600 + 1 }, "then until the figure is too old: \(desk.waited)")
-        let waits = desk.waited.count
+        #expect(await eventually { desk.waiting == [3 * 3600 + 1] }, "then until the figure is too old: \(desk.waited)")
         desk.now += 3 * 3600
         desk.endWait()
         #expect(await eventually { desk.store.lines.isEmpty })
         await pause()
-        #expect(desk.waited.count == waits && desk.agents.asked == 1, "nothing more to wait for, and nobody was asked")
+        #expect(desk.waiting.isEmpty && desk.agents.asked == 1, "nothing more to wait for, and nobody was asked")
         await desk.stop()
     }
 

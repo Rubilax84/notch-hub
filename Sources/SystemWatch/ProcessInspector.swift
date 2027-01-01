@@ -107,9 +107,28 @@ public struct SystemProcessInspector: ProcessInspecting {
         // The system fills only what there is, so the rest of this costs nothing.
         let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: size, alignment: MemoryLayout<Int32>.alignment)
         defer { buffer.deallocate() }
-        guard sysctl(&name, UInt32(name.count), buffer.baseAddress, &size, nil, 0) == 0 else { return nil }
+        let isTold = Self.insist(mayTell: { isOurs(processID) }) {
+            size = Self.mostArguments
+            return sysctl(&name, UInt32(name.count), buffer.baseAddress, &size, nil, 0) == 0 ? 0 : errno
+        }
+        guard isTold else { return nil }
         return read(ProcessArguments(UnsafeRawBufferPointer(rebasing: buffer[..<size])))
     }
+
+    /// While a process becomes another program (`exec`) the system fails to tell its arguments, for up to 8 ms as seen on a busy Mac. Taken for an
+    /// answer, that would make a command that runs none at all. So it is asked again, for about 20 ms at most. `ask` returns an error number.
+    static func insist(mayTell: () -> Bool, pause: () -> Void = { usleep(500) }, _ ask: () -> Int32) -> Bool {
+        for _ in 0..<40 {
+            let error = ask()
+            if error == 0 { return true }
+            guard error == EIO || error == EINVAL, mayTell() else { return false }
+            pause()
+        }
+        return false
+    }
+
+    /// Whether it runs, and for this user. Of another's, as of anything under `sudo`, the system never tells the arguments, with the same error.
+    func isOurs(_ processID: Int32) -> Bool { info(processID)?.kp_eproc.e_ucred.cr_uid == geteuid() }
 
     private static let mostArguments: Int = {
         var name = [CTL_KERN, KERN_ARGMAX], most: Int32 = 0, size = MemoryLayout<Int32>.size

@@ -4,6 +4,7 @@ import SwiftUI
 import Testing
 import TestSupport
 
+/// When there is a hand. Whether it is really seen over a program in use is checked live: the pointer of the screen belongs to whatever lies under it.
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct PointingHandTests {
     private final class Log { var hands: [Bool] = [] }
@@ -19,17 +20,6 @@ struct PointingHandTests {
             screen: Report.notches[0].screen, surface: .notch(Report.notches[0].hole), signal: signal(note), onChange: { _, _ in },
             showHand: { [log] in log.hands.append($0) }
         ) { _, _ in Text("Content") }
-    }
-
-    /// Against the real window server, for a moment: this process is never the app in use either.
-    @Test(.disabled("unstable: the pointer of the real screen belongs to whichever program is under it")) func aProgramThatIsNotInUseShowsIt() async throws {
-        let hand = try #require(PointingHand())
-        defer { hand.show(false) }
-        #expect(!NSApplication.shared.isActive)
-        hand.show(true)
-        #expect(await eventually(tries: 500) { NSCursor.currentSystem?.hotSpot == NSCursor.pointingHand.hotSpot })
-        hand.show(false)
-        #expect(await eventually(tries: 500) { NSCursor.currentSystem?.hotSpot != NSCursor.pointingHand.hotSpot })
     }
 
     @Test(arguments: ["/nowhere", "/usr/lib/libSystem.B.dylib"]) func withoutTheFunctionTheArrowStays(library: String) {
