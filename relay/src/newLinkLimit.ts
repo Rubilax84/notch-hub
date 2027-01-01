@@ -18,10 +18,18 @@ export class AddressLimit implements NewLinkLimit {
 
   async allows(request: Request): Promise<boolean> {
     try {
-      const answer = await this.#binding?.limit({ key: request.headers.get("cf-connecting-ip") ?? "" });
+      const answer = await this.#binding?.limit({ key: household(request.headers.get("cf-connecting-ip") ?? "") });
       return answer?.success ?? true;
     } catch {
       return true;
     }
   }
+}
+
+/** Whoever has one address of IPv6 has all that begin with the same four of its eight groups, and could take another one each time. */
+function household(address: string): string {
+  if (!address.includes(":")) return address;
+  const [start, end] = address.split("::"), groups = start ? start.split(":") : [];
+  if (end !== undefined) groups.push(...Array(Math.max(0, 8 - groups.length - (end ? end.split(":").length : 0))).fill("0"), ...(end ? end.split(":") : []));
+  return groups.slice(0, 4).join(":");
 }

@@ -18,6 +18,7 @@ export interface Env {
 const time: Time = {
   now: () => Math.floor(Date.now() / 1000),
   wait: (seconds) => new Promise((done) => setTimeout(done, seconds * 1000)),
+  some: (most) => Math.random() * most,
 };
 
 export default {

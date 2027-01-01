@@ -110,6 +110,23 @@ struct PhoneRelayTests {
         #expect(server.asked.count == 1, "never a second time")
     }
 
+    /// What Telegram has taken is not told as lost for what comes after the status.
+    @Test(arguments: [SmallServer.End.never, .floods]) func anAnswerWithoutAnEndIsTheAnswer(end: SmallServer.End) async throws {
+        let patience = end == .never ? 3.0 : 45
+        let json = ["Content-Type": "application/json"] // else the system waits for more of it, to find out what it is
+        let sent = try await SmallServer(200, " ", headers: json, end: end), relay = PhoneRelay(at: sent.address, patience: patience)
+        #expect(await failure { () async throws(PhoneFailure) in try await relay.send(PhoneFact(.claude, .test), more: 0, by: secret) } == nil)
+        let state = try await SmallServer(200, #"{"state":"waiting"}"#, headers: json, end: end)
+        #expect(await failure { () async throws(PhoneFailure) in _ = try await PhoneRelay(at: state.address, patience: patience).state(of: secret) } == .refused)
+        #expect(max(sent.given, state.given) < 16 << 20, "\(sent.given) and \(state.given) bytes")
+    }
+
+    @Test(arguments: [(4096, true), (4097, false)]) func anAnswerHasALimit(length: Int, counts: Bool) async throws {
+        let server = try await SmallServer(200, #"{"state":"waiting"}"#.padding(toLength: length, withPad: " ", startingAt: 0)), relay = PhoneRelay(at: server.address)
+        #expect(await failure { () async throws(PhoneFailure) in _ = try await relay.state(of: secret) } == (counts ? nil : .refused))
+        withExtendedLifetime(server) {}
+    }
+
     @Test(arguments: [(204, nil), (200, .refused), (503, .refused)] as [(Int, PhoneFailure?)])
     func aLinkIsRemoved(status: Int, expected: PhoneFailure?) async throws {
         let server = try await SmallServer(status), relay = PhoneRelay(at: server.address)
@@ -125,7 +142,7 @@ struct PhoneRelayTests {
     }
 
     @Test func withoutAnAnswerOrANetworkItIsUnreachable() async throws {
-        let silent = try await SmallServer(nil), slow = PhoneRelay(at: silent.address, patience: 1)
+        let silent = try await SmallServer(nil), slow = PhoneRelay(at: silent.address, patience: 3)
         #expect(await failure { () async throws(PhoneFailure) in try await slow.send(PhoneFact(.claude, .test), more: 0, by: secret) } == .unreachable)
         #expect(silent.asked.count == 1, "never a second time")
         let nobody = PhoneRelay(at: URL(string: "http://127.0.0.1:1")!)

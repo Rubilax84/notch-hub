@@ -6,11 +6,12 @@ export const limits = {
   nameLives: 15 * 60,
   linkLives: 90 * 86_400,
   macsOfChat: 5,
-  newLinksOfDay: 500,
+  newLinksOfDay: 5_000,
   sentOfDay: 20_000,
   sentOfLink: 60,
   betweenSent: 10,
   longestWait: 30,
+  spread: 10,
   nameLength: 64,
 } as const;
 

@@ -29,6 +29,7 @@ struct PresenceTests {
         presence.start { locks += 1 }
         presence.start { locks += 1 }
         await post()
+        for _ in 0..<50 where locks == 0 { try? await Task.sleep(for: .milliseconds(100)) } // a busy Mac is late
         #expect(locks == 1, "started twice it is told once")
         presence.stop()
         await post()

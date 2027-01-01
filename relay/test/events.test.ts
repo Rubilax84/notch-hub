@@ -129,6 +129,17 @@ test("a short wait is waited for and then tried once more", async () => {
   }
 });
 
+test("those whom Telegram has sent away together do not all come back at one moment", async () => {
+  for (const [seconds, chance, waited] of [[1, 0, 1], [1, 0.5, 6], [1, 1, 11], [25, 1, 30], [30, 1, 30]] as const) {
+    const world = new World();
+    world.chance = chance;
+    const { secret } = await world.linked();
+    world.telegram.next = [{ is: "later", seconds }];
+    assert.equal((await world.event(secret)).status, 200);
+    assert.deepEqual(world.waited, [waited]);
+  }
+});
+
 test("a long wait and a failure are given up at once, and stay counted", async () => {
   for (const first of [{ is: "later", seconds: 31 }, { is: "failed" }] as const) {
     const world = new World();

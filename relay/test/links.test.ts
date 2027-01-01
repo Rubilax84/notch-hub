@@ -46,19 +46,36 @@ test("the limit of an address comes before everything and is asked by address", 
   assert.equal(world.d1.rows("links").length, 1);
 });
 
+test("whoever has many addresses of IPv6 is one", async () => {
+  const world = new World();
+  let keys: string[] = [];
+  world.limit = { limit: async ({ key }) => (keys.push(key), { success: true }) };
+  for (const [key, addresses] of [
+    ["2001:db8:1:2", ["2001:db8:1:2:3:4:5:6", "2001:db8:1:2::1", "2001:db8:1:2::", "2001:db8:1:2:ffff::9:1"]],
+    ["2001:db8:0:0", ["2001:db8::1", "2001:db8:0:0:5::1", "2001:db8::5:6:7:8"]],
+    ["2001:0:0:1", ["2001::1:5:6:7:8"]],
+    ["0:0:0:0", ["::1", "::"]],
+    ["192.0.2.1", ["192.0.2.1"]],
+  ] as const) {
+    keys = [];
+    for (const address of addresses) await world.ask("POST", "/phone/link", { headers: { "cf-connecting-ip": address } });
+    assert.deepEqual(keys, addresses.map(() => key));
+  }
+});
+
 test("a limit of addresses that fails lets everybody pass", async () => {
   const world = new World();
   world.limit = { limit: () => Promise.reject(new Error("made up")) };
   assert.equal((await world.ask("POST", "/phone/link")).status, 200);
 });
 
-test("500 new links a day, also when two come at once, and the next day again", async () => {
+test("5,000 new links a day, also when two come at once, and the next day again", async () => {
   const world = new World();
   await world.newLink();
-  world.d1.sqlite.exec("UPDATE days SET links = 499");
+  world.d1.sqlite.exec("UPDATE days SET links = 4999");
   const both = await Promise.all([world.ask("POST", "/phone/link"), world.ask("POST", "/phone/link")]);
   assert.deepEqual(both.map(({ status }) => status).sort(), [200, 429]);
-  assert.equal(world.d1.rows("days")[0]!.links, 500);
+  assert.equal(world.d1.rows("days")[0]!.links, 5000);
   world.now += 43_199; // the last second of the day
   assert.equal((await world.ask("POST", "/phone/link")).status, 429);
   world.now += 1;
@@ -98,6 +115,16 @@ test("nothing else is there", async () => {
   const world = new World();
   for (const [method, path] of [["GET", "/"], ["GET", "/phone/"], ["PUT", "/phone/link"], ["HEAD", "/phone/link"], ["GET", "/phone/event"], ["GET", "/phone/telegram"], ["POST", "/phone/link/"], ["POST", "/link"]] as const) {
     assert.equal((await world.ask(method, path)).status, 404, `${method} ${path}`);
+  }
+  assert.equal(world.d1.asked.length, 0);
+});
+
+test("over a line that is open to all nothing is there either", async () => {
+  const world = new World();
+  const { secret } = await world.linked();
+  world.d1.asked = [];
+  for (const [method, path] of [["GET", "/phone/link"], ["POST", "/phone/link"], ["DELETE", "/phone/link"], ["POST", "/phone/event"], ["POST", "/phone/telegram"]] as const) {
+    assert.equal((await world.ask(method, path, { secret, protocol: "http" })).status, 404, `${method} ${path}`);
   }
   assert.equal(world.d1.asked.length, 0);
 });

@@ -21,6 +21,11 @@ private extension Notice {
     /// By its subject a card and the list are about one session.
     init?(_ happening: Happening) {
         guard let fact = happening.phone else { return nil }
-        self.init(about: happening.spoken?.subject ?? happening.what, fact)
+        self.init(about: happening.spoken?.subject ?? happening.what, fact, began: happening.began)
     }
+}
+
+private extension Happening {
+    /// `nil` where nobody tells, as 0 does.
+    var began: Double? { if case .began(let moment) = time, moment > 0 { moment } else { nil } }
 }

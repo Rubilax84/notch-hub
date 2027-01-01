@@ -24,7 +24,8 @@ export async function sendEvent(request: Request, links: KnownLinks & Sending, t
   const text = sentence(event, counted.isLastToday);
   let delivery = await telegram.send(counted.chat, text);
   if (delivery.is === "later" && delivery.seconds <= limits.longestWait) {
-    await time.wait(delivery.seconds);
+    // Everybody whom Telegram has sent away at one moment would be back at one moment.
+    await time.wait(delivery.seconds + time.some(Math.min(limits.spread, limits.longestWait - delivery.seconds)));
     if (!(await links.state(secret))) return bare(401); // stopped or disconnected meanwhile
     delivery = await telegram.send(counted.chat, text);
   }

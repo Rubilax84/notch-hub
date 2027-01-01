@@ -31,14 +31,16 @@ export class World {
   readonly telegram = new FakeTelegram();
   now = noon;
   waited: number[] = [];
+  /** Which part of what it may be a made-up chance is. */
+  chance = 0;
   /** What happens while the relay waits. */
   meanwhile: () => Promise<unknown> = async () => {};
   limit: RateLimit | undefined;
   webhookSecret: string | undefined = webhookSecret;
 
-  ask(method: string, path: string, { secret, body, headers = {} }: { secret?: string; body?: BodyInit; headers?: Record<string, string> } = {}): Promise<Response> {
+  ask(method: string, path: string, { secret, body, headers = {}, protocol = "https" }: { secret?: string; body?: BodyInit; headers?: Record<string, string>; protocol?: string } = {}): Promise<Response> {
     if (secret !== undefined) headers = { ...headers, authorization: `Bearer ${secret}` };
-    const request = new Request(`https://phone.example.com${path}`, { method, headers, body, duplex: "half" } as RequestInit);
+    const request = new Request(`${protocol}://phone.example.com${path}`, { method, headers, body, duplex: "half" } as RequestInit);
     return answer(request, {
       links: new D1Links(this.d1),
       telegram: this.telegram,
@@ -49,6 +51,7 @@ export class World {
           this.waited.push(seconds);
           await this.meanwhile();
         },
+        some: (most) => this.chance * most,
       },
       bot: "invented_bot",
       webhookSecret: this.webhookSecret,

@@ -2,13 +2,14 @@ import Foundation
 import Observation
 import PhoneWords
 
-/// What the user has chosen for the phone, kept by macOS: switches, and when Telegram last took a message. With whom the hub is connected is not here.
+/// What the user has chosen for the phone, kept by macOS: switches, when Telegram last took a message, and of whom it was told. With whom the hub is
+/// connected is not here.
 /// A value that is missing or makes no sense is the usual one.
 @MainActor @Observable
 final class PhoneChoices {
     private enum Key {
-        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", names = "phoneSendsNames", taken = "phoneTaken"
-        static let all = [isOn, needed, stopped, names, taken]
+        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", names = "phoneSendsNames", taken = "phoneTaken", told = "phoneTold"
+        static let all = [isOn, needed, stopped, names, taken, told]
     }
 
     var isOn: Bool { didSet { defaults.set(isOn, forKey: Key.isOn) } }
@@ -17,6 +18,8 @@ final class PhoneChoices {
     var sendsNames: Bool { didSet { defaults.set(sendsNames, forKey: Key.names) } }
     /// When Telegram last took a message of this connection.
     var taken: Date? { didSet { defaults.set(taken, forKey: Key.taken) } }
+    /// Which waits were told of, and when they began, so that a new start does not do it again. No names, only what tells one from another.
+    @ObservationIgnored var told: [String: Double] { didSet { defaults.set(told.isEmpty ? nil : told, forKey: Key.told) } }
     /// Nothing had ever been chosen when the app was started.
     let isUntouched: Bool
     @ObservationIgnored private let defaults: UserDefaults
@@ -29,6 +32,7 @@ final class PhoneChoices {
         whenStopped = defaults.object(forKey: Key.stopped) as? Bool ?? true
         sendsNames = defaults.object(forKey: Key.names) as? Bool ?? false
         taken = defaults.object(forKey: Key.taken) as? Date
+        told = defaults.object(forKey: Key.told) as? [String: Double] ?? [:]
     }
 
     func wants(_ fact: PhoneFact) -> Bool {

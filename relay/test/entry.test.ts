@@ -48,14 +48,15 @@ test("the entry puts the parts together, with and without the limit of addresses
   assert.equal((await relay.fetch(post("/phone/link", {}), env)).status, 429);
 }));
 
-test("the entry really waits as long as Telegram says", () => inWorld(async (env, answers) => {
+test("the entry really waits as long as Telegram says, and a part of 10 s more", (run) => inWorld(async (env, answers) => {
+  run.mock.method(Math, "random", () => 0.005);
   const { secret } = await wholeWay(env);
   env.DB.sqlite.exec("UPDATE links SET last = 0");
   answers.push(Response.json({ parameters: { retry_after: 0.05 } }, { status: 429 }));
   const began = performance.now();
   const answer = await relay.fetch(post("/phone/event", { authorization: `Bearer ${secret}` }, { v: 1, kind: "test", agent: "claude" }), env);
   assert.equal(answer.status, 200);
-  assert.ok(performance.now() - began >= 45);
+  assert.ok(performance.now() - began >= 95);
 }));
 
 test("the hourly call cleans", () => inWorld(async (env) => {

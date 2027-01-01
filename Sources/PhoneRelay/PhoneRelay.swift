@@ -6,6 +6,8 @@ public struct PhoneRelay: PhoneLine {
     /// Longer than the relay itself tries to reach Telegram.
     static let patience: TimeInterval = 45
     private static let longestName = 64
+    /// In bytes. Nothing the relay says is nearly as long.
+    private static let longestAnswer = 4096
 
     private let address: URL
     private let session: URLSession
@@ -82,8 +84,16 @@ public struct PhoneRelay: PhoneLine {
         if let secret { request.setValue("Bearer \(secret.text)", forHTTPHeaderField: "Authorization") }
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         // What the system says of a failure may name the address, so it goes no further.
-        guard let (body, answer) = try? await session.data(for: request, delegate: NoRedirection()), let status = (answer as? HTTPURLResponse)?.statusCode else { throw .unreachable }
-        return (status, body)
+        guard let (bytes, answer) = try? await session.bytes(for: request, delegate: NoRedirection()), let status = (answer as? HTTPURLResponse)?.statusCode else { throw .unreachable }
+        return (status, await Self.body(bytes))
+    }
+
+    /// Nothing for one that breaks off or is too long, and nothing more of it is read: what the status says is so all the same.
+    private static func body(_ bytes: URLSession.AsyncBytes) async -> Data {
+        defer { bytes.task.cancel() }
+        var body = Data()
+        do { for try await byte in bytes.prefix(longestAnswer + 1) { body.append(byte) } } catch { return Data() }
+        return body.count > longestAnswer ? Data() : body
     }
 
     /// It is opened on this Mac, so it can only be a link to a bot with a code.

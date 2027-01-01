@@ -21,14 +21,21 @@ struct Watch: Equatable {
         let about: String
         let hasFailed: Bool
         var fact: PhoneFact
-        /// The list tells of it, and not only a card.
-        var isListed: Bool
+        /// `nil` while the list does not tell.
+        var began: Double?
         /// When to look whether the user is away.
         var look: Instant
         /// It was told, or never will be. Kept for as long as it is so, or it would be taken for a new one.
         var isDone = false
 
         func isOf(_ notice: Notice) -> Bool { about == notice.about && hasFailed == notice.hasFailed }
+
+        /// It is not so any more, or the list tells of another one. A card has come a moment before the list, and says nothing of that.
+        func isOver(in all: [Notice]) -> Bool {
+            let mine = all.filter(isOf), times = mine.compactMap(\.began)
+            guard let began, !times.isEmpty else { return mine.isEmpty }
+            return !times.contains { ToldWaits.isSame($0, began) }
+        }
     }
 
     enum Step: Equatable {
@@ -38,27 +45,33 @@ struct Watch: Equatable {
 
     private var items: [Item] = []
     private var free: Instant?
-    private var hasHeard = false
+    private(set) var told: ToldWaits
+
+    init(told: ToldWaits = ToldWaits()) { self.told = told }
 
     static func isAway(_ absence: Absence) -> Bool { absence.isLocked || absence.idle >= stillness }
 
-    /// `new` of `all` that is so now has just come to be so. Of cards it is known here which are new.
+    /// `new` of `all` that is so now has just come to be so. Whoever waits is waited for, new or not, unless they were told of: so nobody is lost by a new
+    /// start of the app or of a connection. What has gone wrong has to be new, for the user may have seen it, and so has a wait of which nobody tells when
+    /// it began.
     mutating func hear(new: [Notice], all: [Notice], at now: Instant, isAway: () -> Bool) {
-        // Who waits already when one begins to listen is waited for from now on.
-        let new = hasHeard ? new : all
-        hasHeard = true
-        items.removeAll { item in !all.contains(where: item.isOf) }
-        // Told anew by the list, it was over in between. A card has come a moment before the list, and is no reason.
-        for notice in new where !notice.isCard { items.removeAll { $0.isOf(notice) && $0.isListed } }
-        for notice in all where (notice.isCard || new.contains(notice)) && !items.contains(where: { $0.isOf(notice) }) {
-            items.append(Item(about: notice.about, hasFailed: notice.hasFailed, fact: notice.fact, isListed: false, look: now + Self.patience, isDone: notice.hasFailed && !isAway()))
+        items.removeAll { $0.isOver(in: all) }
+        for notice in all where (notice.isCard || notice.began != nil && !notice.hasFailed || new.contains(notice)) && !items.contains(where: { $0.isOf(notice) }) {
+            items.append(Item(about: notice.about, hasFailed: notice.hasFailed, fact: notice.fact, look: now + Self.patience, isDone: notice.hasFailed && !isAway()))
         }
         for place in items.indices {
-            let told = all.filter(items[place].isOf)
-            items[place].isListed = told.contains { !$0.isCard }
+            let heard = all.filter(items[place].isOf)
             // The card that said what it waits with may be gone before it is told, while the agent still waits with the same.
-            if let fact = told.first(where: { $0.fact.matter != .waits(nil) })?.fact { items[place].fact = fact }
+            if let fact = heard.first(where: { $0.fact.matter != .waits(nil) })?.fact { items[place].fact = fact }
+            guard items[place].began == nil, let began = heard.compactMap(\.began).first else { continue }
+            items[place].began = began
+            if told.has(items[place].about, began: began) { items[place].isDone = true } else { note(items[place]) }
         }
+    }
+
+    /// A wait that was told is not told again, whoever has told of it in the hub.
+    private mutating func note(_ item: Item) {
+        if item.isDone, !item.hasFailed, let began = item.began { told.add(item.about, began: began) }
     }
 
     /// The screen was locked: who locks it is going, or is back at once.
@@ -74,7 +87,10 @@ struct Watch: Equatable {
             if let free, now < free { return .wait(until: free) }
             let absence = absence()
             if Self.isAway(absence) {
-                for place in due { items[place].isDone = true }
+                for place in due {
+                    items[place].isDone = true
+                    note(items[place])
+                }
                 let first = due.first { !items[$0].hasFailed } ?? due[0]
                 return .send(items[first].fact, more: min(due.count - 1, Self.mostMore))
             }

@@ -47,7 +47,10 @@ struct WatchTests {
 
     private static let shop = PhoneFact(.claude, .waits(nil), in: "/work/shop"), command = PhoneFact(.claude, .waits(.command), in: "/work/shop"), edit = PhoneFact(.claude, .waits(.edit), in: "/work/shop")
     private static let stop = PhoneFact(.claude, .failed(.limit), in: "/work/shop"), codex = PhoneFact(.codex, .waits(.question))
-    private static let waits = Notice(about: "a", shop), card = Notice(about: "a", command, isCard: true), failed = Notice(about: "a", stop), other = Notice(about: "b", codex)
+    private static let waits = Notice(about: "a", shop, began: 1000), card = Notice(about: "a", command, isCard: true), failed = Notice(about: "a", stop, began: 1000), other = Notice(about: "b", codex)
+
+    /// The same session, and another time that it stands so.
+    private static func again(_ notice: Notice, after seconds: Double = 60) -> Notice { Notice(about: notice.about, notice.fact, began: 1000 + seconds) }
 
     // MARK: Who waits
 
@@ -142,8 +145,8 @@ struct WatchTests {
 
     // MARK: One or another
 
-    /// Told by the list as new, without having been gone in between.
-    @Test(arguments: [true, false]) func aNewWaitIsToldAgain(wasSeenGone: Bool) {
+    /// Also where nobody has seen it gone in between, and where the hub does not call it new.
+    @Test(arguments: [true, false], [true, false]) func anotherWaitIsToldAgain(wasSeenGone: Bool, isNew: Bool) {
         var bench = Bench()
         bench.isLocked = true
         bench.tell(Self.waits)
@@ -152,10 +155,119 @@ struct WatchTests {
         bench.watch.sent(at: bench.now)
         bench.pass(60)
         if wasSeenGone { bench.tell() }
-        bench.tell(Self.waits, new: [Self.waits])
+        bench.tell(Self.again(Self.waits), new: isNew ? [Self.again(Self.waits)] : [])
         #expect(bench.next() == bench.at(120))
         bench.pass(30)
         #expect(bench.next() == .send(Self.shop, more: 0))
+    }
+
+    /// The connection to a server was lost, and its clock is read anew. The hub may call it new: it forgets after a while, and knows no such clock.
+    @Test(arguments: [0, 0.3, 9.9, -9.9, 10] as [Double], [true, false]) func theSameWaitIsNotToldAgain(wobble: Double, wasGone: Bool) {
+        var bench = Bench(), same = Self.again(Self.waits, after: wobble)
+        bench.isLocked = true
+        bench.tell(Self.waits)
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.shop, more: 0))
+        if wasGone { bench.tell() }
+        bench.pass(1000)
+        bench.tell(same, new: [same])
+        bench.pass(30)
+        #expect(bench.next() == (wobble < 10 ? nil : .send(Self.shop, more: 0)))
+        // So for what has gone wrong, as long as it is there.
+        (bench, same) = (Bench(), Self.again(Self.failed, after: wobble))
+        bench.isLocked = true
+        bench.tell(Self.failed)
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.stop, more: 0))
+        bench.tell(same, new: [same])
+        bench.pass(30)
+        #expect(bench.next() == (wobble < 10 ? nil : .send(Self.stop, more: 0)))
+    }
+
+    /// The user was there, the connection to the server was lost for a moment, and then they went.
+    @Test func whoWasNotToldOfYetIsNotLostWithAConnection() {
+        var bench = Bench()
+        bench.tell(Self.waits)
+        bench.pass(10)
+        bench.tell()
+        #expect(bench.next() == nil)
+        bench.pass(10)
+        bench.tell(Self.waits, new: [])
+        #expect(bench.next() == bench.at(50), "half a minute from when it is seen again")
+        bench.lock()
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.shop, more: 0))
+    }
+
+    @Test(arguments: [true, false]) func afterANewStartOnlyWhoWasNotToldOfIsTold(wasTold: Bool) {
+        var bench = Bench()
+        bench.tell(Self.waits, Self.failed)
+        if wasTold { bench.lock() }
+        bench.pass(30)
+        #expect(bench.next() == (wasTold ? .send(Self.shop, more: 0) : bench.at(300)))
+        let kept = bench.watch.told.kept
+        #expect(kept.count == (wasTold ? 1 : 0) && kept.keys.allSatisfy { $0.count == 24 && !$0.contains("a ") })
+        for _ in 0..<3 {
+            bench.watch = Watch(told: ToldWaits(kept))
+            bench.lock()
+            bench.tell(new: [])
+            bench.tell(Self.waits, Self.failed, new: [])
+            bench.pass(30)
+            #expect(bench.next() == (wasTold ? nil : .send(Self.shop, more: 0)), "what had gone wrong the user may have seen")
+        }
+    }
+
+    /// One session is open in two places, and waits in both.
+    @Test func twoPlacesOfOneSessionAreOneWaitAndDoNotHoldEachOtherBack() {
+        var bench = Bench()
+        bench.isLocked = true
+        let two = Self.again(Self.waits)
+        bench.tell(two, Self.waits)
+        bench.pass(20)
+        bench.tell(Self.waits, two, Self.other, new: []) // whichever stands first
+        #expect(bench.next() == bench.at(30))
+        bench.pass(10)
+        #expect(bench.next() == .send(Self.shop, more: 0))
+        bench.tell(two, Self.waits, new: [])
+        bench.pass(30)
+        #expect(bench.next() == nil)
+    }
+
+    /// The card was told of before the list had a word of the session.
+    @Test func aWaitThatItsCardHasToldIsNotToldByTheList() {
+        var bench = Bench()
+        bench.isLocked = true
+        bench.tell(Self.card)
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.command, more: 0) && bench.watch.told.kept.isEmpty)
+        bench.tell(Self.card, Self.waits)
+        bench.tell()
+        bench.tell(Self.waits, new: [])
+        bench.pass(30)
+        #expect(bench.next() == nil && bench.watch.told.kept.count == 1)
+    }
+
+    /// The same session asks again: its card is there a moment before the list tells of it.
+    @Test func aCardOfAnotherWaitIsToldToo() {
+        var bench = Bench()
+        bench.isLocked = true
+        bench.tell(Self.waits)
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.shop, more: 0))
+        bench.watch.sent(at: bench.now)
+        bench.tell(Self.card, Self.waits, new: [])
+        #expect(bench.next() == nil)
+        bench.tell(Self.card, Self.again(Self.waits), new: [])
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.command, more: 0))
+    }
+
+    @Test func onlyTheLastTwoHundredAreKept() {
+        var told = ToldWaits()
+        for place in 0..<201 { told.add("\(place)", began: Double(1000 + place * 20)) }
+        #expect(told.kept.count == 200 && !told.has("0", began: 1000) && told.has("1", began: 1020) && told.has("200", began: 5000))
+        told.add("200", began: 9000)
+        #expect(told.kept.count == 200 && told.has("1", began: 1020) && !told.has("200", began: 5000) && told.has("200", began: 9000))
     }
 
     @Test func aCardAndTheListAreOneWhicheverIsFirst() {
@@ -190,25 +302,32 @@ struct WatchTests {
         bench = Bench()
         bench.isLocked = true
         bench.tell(Self.card, Self.waits)
-        bench.tell(Self.waits, new: [Self.waits])
+        bench.tell(Self.again(Self.waits), new: [])
         bench.pass(30)
         #expect(bench.next() == .send(Self.shop, more: 0), "of another wait the old card says nothing")
     }
 
-    /// As after a new start of the app: the list tells of it, and that it is not new.
-    @Test func whatIsNotNewIsNotTold() {
+    /// Where nobody tells since when it waits, nobody can say whether it was told of in the last run.
+    @Test(arguments: [true, false]) func withoutATimeItHasToBeNew(isNew: Bool) {
         var bench = Bench()
         bench.isLocked = true
-        bench.tell(Self.waits, new: [])
+        let waits = Notice(about: "a", Self.shop)
+        bench.tell(waits, new: isNew ? [waits] : [])
+        #expect(bench.next() == (isNew ? bench.at(30) : nil))
+        bench.pass(30)
+        #expect(bench.next() == (isNew ? .send(Self.shop, more: 0) : nil) && bench.watch.told.kept.isEmpty)
+        bench.tell(waits, new: [])
         #expect(bench.next() == nil)
-        bench.tell(Self.card, Self.waits, new: [])
-        #expect(bench.next() == bench.at(30), "a card is a request of now")
+        bench.tell(Self.card, waits, new: [])
+        #expect(bench.next() == (isNew ? nil : bench.at(60)), "a card is a request of now")
     }
 
     @Test func whoWaitsWhenOneBeginsToListenIsToldOf() {
-        var watch = Watch()
-        watch.hear(new: [], all: [Self.waits, Self.failed], at: Self.start) { false }
-        #expect(watch.next(at: Self.start + .seconds(30), { Absence(isLocked: true, idle: .zero) }, isWanted: { _ in true }) == .send(Self.shop, more: 0), "what had gone wrong the user has seen")
+        for absence in [Absence(isLocked: false, idle: .zero), Absence(isLocked: true, idle: .zero)] {
+            var watch = Watch()
+            watch.hear(new: [], all: [Self.waits, Self.failed], at: Self.start) { Watch.isAway(absence) }
+            #expect(watch.next(at: Self.start + .seconds(30), { Absence(isLocked: true, idle: .zero) }, isWanted: { _ in true }) == .send(Self.shop, more: 0), "what had gone wrong is from before")
+        }
     }
 
     // MARK: What has gone wrong
@@ -250,7 +369,7 @@ struct WatchTests {
         bench.tell(Self.failed)
         bench.pass(30)
         #expect(bench.next() == .send(Self.stop, more: 0))
-        bench.tell(Self.failed, new: [Self.failed])
+        bench.tell(Self.again(Self.failed), new: [Self.again(Self.failed)])
         bench.pass(30)
         #expect(bench.next() == .send(Self.stop, more: 0))
     }

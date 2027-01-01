@@ -23,7 +23,7 @@ final class PhoneDesk {
     ) {
         let connection = PhoneConnection(line, keeper, pace: pace), sender = PhoneSender(line, connection, choices, now: now)
         (self.choices, self.connection, self.sender) = (choices, connection, sender)
-        reacher = Reacher(presence, time: time, isWanted: choices.wants) { await sender.send($0, more: $1) }
+        reacher = Reacher(presence, time: time, told: choices.told, keep: { choices.told = $0 }, isWanted: choices.wants) { await sender.send($0, more: $1) }
         audience = PhoneAudience(reacher)
         connection.onChange = { [weak self] in self?.changed($0) }
     }

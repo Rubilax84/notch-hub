@@ -10,7 +10,7 @@ An agent that waits for the user, or has stopped, is told on the phone while the
 - **Notifications.** "Claude wants to run a command, in shop." "Codex has a question." Never the command, the question or a file.
 - **The name of a project** is sent only if the user wants it, and only if it is one to three plain words: the rule of the voice ([voice.md](voice.md)), and at most 4 digits altogether, for a phone may make a number of more. Otherwise the sentence goes without it.
 - **/stop** in the chat deletes all its links. Anything else that is written there gets a short help. Groups, edited messages and everything without a text get no answer.
-- **Limits:** 10 s between two messages of a Mac, 60 a day, and the 60th says that it is the last. For all users together 20,000 messages and 500 new links a day, in UTC.
+- **Limits:** 10 s between two messages of a Mac, 60 a day, and the 60th says that it is the last. For all users together 20,000 messages and 5,000 new links a day, in UTC.
 
 ### In the settings
 
@@ -37,7 +37,8 @@ Away is: the screen is locked, or there was no key, click or movement for 5 minu
 | --- | --- |
 | An agent waits, and the user is away | Once, 30 s after it began or after the screen was locked, whichever is later, if it still waits |
 | An agent waits, and the user is there | Looked at again when the 5 minutes could be full, and 30 s after a lock |
-| The same one goes on waiting | Never again. Once it was seen not to wait, or the list tells of it as new, it is another one |
+| The same one goes on waiting | Never again, also after a new start of the app or a lost connection to its server. It is another one once it waits since another time, by 10 s or more: a server's clock is read anew with each connection |
+| The same session waits again | Told again, each time |
 | An agent waited already when notifications were turned on | As if it had begun then |
 | Claude has stopped while the user was away | Once, after 30 s, if it is still so and they are still away |
 | Claude has stopped while the user was there | Never |
@@ -45,7 +46,7 @@ Away is: the screen is locked, or there was no key, click or movement for 5 minu
 | The relay cannot be reached, refuses it or does not answer in 45 s | Given up. Nobody knows after a timeout whether it went out, so one may be lost and none comes twice |
 | The Mac sleeps | Nothing. The time stands still meanwhile, so whoever opens the lid has the rest of the 30 s to unlock it. Keep Mac Awake ([keep-awake.md](keep-awake.md)) is the answer |
 
-A card of a session and the word of the list that it waits are one thing. What the card said it waits with is kept after the card is gone, for as long as the same session goes on waiting. After a new start of the app what was told before is not told again: what is new is decided by `Novelty`, as for the light and the voice.
+A card of a session and the word of the list that it waits are one thing. What the card said it waits with is kept after the card is gone, for as long as the same session goes on waiting. Who waits is waited for whether `Novelty` calls it new or not, for it forgets after ten minutes and counts as known what the phone was never told: `ToldWaits` remembers of whom the phone was told. What has stopped has to be new by `Novelty`, and so has a wait of which nobody tells when it began.
 
 ## How it is built: the Mac
 
@@ -55,7 +56,7 @@ A card of a session and the word of the list that it waits are one thing. What t
 | `AgentsFeature` (`PhoneFacts.swift`) | Fills the facts in, beside what may be said aloud. No other module does |
 | `NotchShell` (`HubAudience`) | Tells whoever listens what is new and how it stands. The voice and this listen side by side, and neither knows of the other |
 | `Presence` | Whether somebody is at the Mac: the lock and the last input. `MacQuiet` takes what a lock looks like from here |
-| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `Reacher` has the one timer |
+| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `ToldWaits` of whom was told already, `Reacher` has the one timer |
 | `PhoneRelay` | The line to the relay (`PhoneLine`), and the file with the secret (`LinkKeeping`) |
 | `App` (`Phone….swift`) | `PhoneConnection` connects and lets go, `PhoneSender` sends and knows what became of it, `PhoneDesk` turns all of it on and off, `PhoneChoices` has the switches, and the tab |
 
@@ -69,7 +70,7 @@ A card of a session and the word of the list that it waits are one thing. What t
 
 ## How it is built: the relay
 
-`relay/` is a Cloudflare Worker in TypeScript with a D1 database. It has no dependency and no build step; wrangler bundles it. Node runs the same files for the tests.
+`relay/` is a Cloudflare Worker in TypeScript with a D1 database. It has no dependency and no build step; wrangler bundles it. Node runs the same files for the tests. To try it in Cloudflare's own runtime: `wrangler dev --local --local-protocol https`, for over http it answers 404.
 
 | File in `relay/src` | Its one job |
 | --- | --- |
@@ -91,13 +92,13 @@ JSON over HTTPS. `secret` is 43 signs of base64url (32 random bytes) in `Authori
 
 | Route | Checks, in order | Answers |
 | --- | --- | --- |
-| `POST /phone/link`, no body | address (5 in 60 s), no body, new links today | 200 `{"secret","url"}`; 400; 429 |
+| `POST /phone/link`, no body | address (5 in 60 s; of IPv6 its first 64 bits), no body, new links today | 200 `{"secret","url"}`; 400; 429 |
 | `GET /phone/link` | secret | 200 `{"state":"waiting"}` or `{"state":"connected","name":"…"}`; 401. `name` is missing once it was deleted, and when Telegram sent none |
 | `DELETE /phone/link` | – | 204, also when there was none |
 | `POST /phone/event` | 512 bytes, shape, form of the secret; then all messages today, the link, 10 s, 60 a day | 200 sent; 400; 401 not linked; 410 the chat blocked the bot and the link is deleted; 429 `{"why":"soon"\|"day"\|"busy"}`; 502 Telegram did not take it |
 | `POST /phone/telegram` | the secret of the webhook, 16 KB, private chat with a text | always 200; the reply stands in the body |
 
-503 is a failure of D1, 404 everything else. The webhook answers 200 even then, without a reply: Telegram would bring the same message again and again.
+503 is a failure of D1, 404 everything else, and whatever is asked over http. The webhook answers 200 even then, without a reply: Telegram would bring the same message again and again.
 
 An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, `codex` or `antigravity`, needed for a test as well. Optional: `what` for `waits` (`command`, `edit`, `read`, `web`, `tool`, `question`, `plan`), `why` for `failed` (`limit`, `billing`, `signIn`), `more` (1 to 9 further agents), `project`. An unknown field or value is 400.
 
@@ -105,7 +106,7 @@ An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, 
 
 - **A limit is checked and counted by one statement**, so two at once cannot both pass. The triggers in `schema.sql` count the day for all users inside of that same statement.
 - **Counted before it is sent.** A message that Telegram did not take is counted all the same.
-- **Never sent twice.** Only when Telegram itself says "later" (429), in at most 30 s, it is tried once more, and only if the link is still there: `/stop` may have come meanwhile. The Mac does not repeat anything. Two tries of 7 s and the 30 s stay under the 45 s the Mac waits.
+- **Never sent twice.** Only when Telegram itself says "later" (429), in at most 30 s, it is tried once more, and only if the link is still there: `/stop` may have come meanwhile. Up to 10 s more are waited, by chance, for Telegram takes about 30 messages a second of all Macs together, and those it has sent away at one moment would be back at one moment. With the 10 s it is 30 s at most. The Mac does not repeat anything. Two tries of 7 s and the 30 s stay under the 45 s the Mac waits.
 - **The rule for names is in two places**, `SpokenName` and `projectName.ts`. Both are held to `relay/test/names.json`. There `words` is what may be sent and `aloud` what the voice may say of a name that only has too many digits.
 
 - **On the Mac the secret is in no log, error, description, command line or preference.** `PhoneSecret` describes itself as "a secret", and failures carry no text.
@@ -122,34 +123,34 @@ An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, 
 
 ### At the relay
 
-Counted by a test ("what each route costs"): statements, each one round trip to D1, and changed rows. The rows of D1's bill are worked out from that by its rule that an entry of an index counts as a row.
+Counted by a test ("what each route costs"): statements, each one round trip to D1, and changed rows. The rows of D1's bill are worked out from that by its rule that an entry of an index counts as a row; those read were counted by D1 in `wrangler dev`, which counts no entry of an index for a row that is deleted.
 
 | Route | Statements | Rows changed | Rows written, with indexes | Rows read, about |
 | --- | --- | --- | --- | --- |
-| New link | 1 | 2 | 3 | 2 |
+| New link | 1 | 2 | 3 | 4 |
 | State | 1 | 0 | 0 | 1 |
-| Event, sent | 1 | 2 | 2 | 3 |
+| Event, sent | 1 | 2 | 2 | 4 |
 | Event, refused by a limit or an unknown secret | 2 | 0 | 0 | 5 |
-| Event, sent at the second try | 2 | 2 | 2 | 4 |
-| Event, the chat blocked the bot | 2 | 3 | 5 | 4 |
+| Event, sent at the second try | 2 | 2 | 2 | 5 |
+| Event, the chat blocked the bot | 2 | 3 | 5 | 5 |
 | `/start` with a code | 1 | 1 | 3 | 2, and the links of the chat (5 at most) |
 | `/stop`, disconnecting | 1 | 1 for each link | 3 for each link | 1 for each link |
 | Wrong body, secret of a wrong form, help, odd updates | 0 | 0 | 0 | 0 |
 | The cleaning, once an hour | 2 | what it cleans | | twice all links |
 
-No route reads a whole table; the cleaning does, so a day of it costs 48 times all links. The free plan has 5 million rows read, 100,000 rows written and 100,000 requests a day, the last for the whole account. At the ceiling of 20,000 messages that is 40,000 rows written and 60,000 read, which leaves the cleaning room for about 100,000 links. Beyond a limit requests fail; nobody is billed without the paid plan.
+No route reads a whole table; the cleaning does, so a day of it costs 48 times all links. The free plan has 5 million rows read, 100,000 rows written and 100,000 requests a day, the last for the whole account. At the ceiling of 20,000 messages that is 40,000 rows written and 80,000 read, and 5,000 links that nobody takes are 30,000 more written, with their cleaning. That leaves the cleaning room for about 100,000 links; with so many it takes 30 ms of D1. Beyond a limit requests fail; nobody is billed without the paid plan.
 
 ## Security
 
 What is kept: for a link, SHA-256 of its secret and of its unused code, the id of the chat, times and counts; the first name in Telegram until the cleaning after the link is 15 minutes old; two numbers for each day. A link nobody took goes after 15 minutes, one without a message for 90 days goes too. Not kept: what was sent, names of projects, addresses. Nothing is logged: `observability` is off and the code writes no line.
 
-Kept on the Mac: the secret and the first name of the chat in the file above, four switches and the time of the last message in the preferences. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
+Kept on the Mac: the secret and the first name of the chat in the file above; in the preferences four switches, the time of the last message, and for the last 200 waits that were told of a digest of the session and when it began, until notifications are turned off. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
 
 - No text of a stranger reaches a chat: an event has fixed values, and a name passes only as letters, digits and spaces.
 - The webhook believes only whoever has `WEBHOOK_SECRET`, compared in constant time, and nobody when it is not set.
 - The bot's token is a part of Telegram's address. So errors of that request are never passed on, and redirects are not followed.
 - The Mac follows no redirection, so the secret goes to the one address and nowhere else, and keeps no cookie and no cache. The first name of a chat is a stranger's text: it is cut at 64 signs and shown with everything hidden in it spelled out.
-- Bodies are read up to their limit and no further, whatever `Content-Length` says.
+- Bodies are read up to their limit and no further, whatever `Content-Length` says. So does the Mac with an answer: 4 KB, and what is longer or breaks off counts as empty. What the status says is so all the same.
 - `workers_dev` and `preview_urls` are off: the custom domain is the only way in.
 
 ### Accepted risks
@@ -161,7 +162,7 @@ Kept on the Mac: the secret and the first name of the chat in the file above, fo
 - **Whoever takes the bot's token** can write anything to chats they know the id of, and read what is written to the bot. **Whoever takes the Cloudflare account** has the chats too. Neither can answer a request of an agent.
 - **Chat ids are not encrypted by us.** D1 encrypts at rest with keys that Cloudflare manages. Telegram's terms (4.4) ask for data encrypted at rest and kept apart from the key; we take this to be met, which is our reading.
 - **Deleted is not gone at once:** D1 can be set back 7 days on the free plan.
-- **A flood can silence the notices until midnight UTC**, and every other Worker in the same Cloudflare account with them. New links alone can be used up by one person with many addresses. It costs no money on the free plan.
+- **A flood can silence the notices until midnight UTC**, and every other Worker in the same Cloudflare account with them. New links alone: one address gets 5 a minute, so it needs 17 hours for the 5,000, and somebody with many addresses less. Messages alone: 60 for each link and 5 links in a chat, so one person with one account of Telegram needs half a day for the 20,000. Requests alone are the cheapest, and only the firewall rule below stands against them. It costs no money on the free plan.
 - **If D1 fails during `/stop`** there is no reply and Telegram does not repeat it. Send it again, or block the bot.
 - **A hub that quits while it connects, or has no network when the link is given up,** leaves a link that can still be taken, for 15 minutes. Whoever takes it is told "Connected", and nothing ever comes; `/stop` ends it.
 - **A message may be lost or late.** Telegram promises no delivery; the agents' own windows are what counts.
@@ -175,7 +176,7 @@ Nobody else can do these, and no agent should see what is typed in them.
 3. In `relay/`: `npx wrangler login`, then `npx wrangler d1 create notch-phone --jurisdiction eu`. Put the id of the database, the domain and the name of the bot into `wrangler.jsonc`. Then `npx wrangler d1 execute notch-phone --remote --file schema.sql` and `npx wrangler deploy` (wrangler 4.36 or newer).
 4. Open Workers in the dashboard once: that makes the account's `workers.dev` name, without which Cloudflare takes no schedule, and the hourly cleaning never runs. Then `npx wrangler deploy` again.
 5. `scripts/phone-secrets.sh https://phone.<domain> relay/wrangler.jsonc` in a terminal of one's own. It asks for the bot's token without showing it, makes the secret of the webhook, gives both to the Worker and sets the webhook for messages alone (`scripts/phone-webhook.sh`, which can be run by itself as well). **The token never goes into a chat, a file, a command line or an agent's session.**
-6. In the dashboard, for the domain: "Always Use HTTPS", and one rate limiting rule: path begins with `/phone/`, 30 requests in 10 s for an address, block.
+6. In the dashboard, for the domain: "Always Use HTTPS" (the relay itself answers 404 over http, but by then a secret has been sent in the clear), and one rate limiting rule: path begins with `/phone/`, 30 requests in 10 s for an address, block.
 7. If the token was ever seen: `/token` in BotFather makes a new one, then 5 again. Links stay.
 8. Put `https://phone.<domain>` into `phone` in `scripts/updates.conf`. From then on apps are built with the tab, and a release is refused while the relay does not answer there.
 9. The page says "There is no account and no tracking": add what is sent when this is turned on. The privacy text names Telegram's cloud (no end-to-end encryption), Cloudflare (the address), what is stored, the 90 and the 7 days.
@@ -192,7 +193,8 @@ Nobody else can do these, and no agent should see what is typed in them.
 
 - **"Stopped" is known of Claude alone.** What Codex asks in the conversation, and its questions about the network alone and about tools of an MCP server, show as waiting for 20 s at most and so are never sent.
 - Of several requests behind one card only that their sessions wait is known.
-- An agent that waited before the hub was started anew, and was not told of then, is not told of after either.
+- What had stopped before the hub was started anew, or before the connection to its server was lost, and was not told of then, is not told of after either.
+- A session that is started again and again, as by a loop, and stops each time by a limit, is told of each time, and can use up the 60 of a day for all others.
 - Another user's session in front is not taken for being away until 5 minutes have gone without input.
 - **Only a locked Mac shows** that macOS tells of the lock as it is expected here. Without that notice the user is looked for when something is due, and then up to 5 minutes later.
-- **Only a real deployment shows:** that D1 takes the schema with its triggers and counts rows as worked out here, whether the rate limiting binding works on the free plan (its page does not say; without it take `ratelimits` out of `wrangler.jsonc`, and the firewall rule and the 500 a day stand alone), and that a sentence with a name shows nothing to tap in Telegram.
+- **Only a real deployment shows:** that D1 takes the schema with its triggers and counts rows as worked out here, whether the rate limiting binding works on the free plan (its page does not say; without it take `ratelimits` out of `wrangler.jsonc`, and the firewall rule and the 5,000 a day stand alone), and that a sentence with a name shows nothing to tap in Telegram.

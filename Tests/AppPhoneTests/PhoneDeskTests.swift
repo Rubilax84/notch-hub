@@ -22,28 +22,29 @@ struct PhoneDeskTests {
         let line = FakeLine(), keeper: FakeKeeping, hub = FakeHub(), presence = FakePresence(), clock = TestClock(), pace = TestClock()
         private(set) lazy var desk = PhoneDesk(choices, line, keeper, presence, time: .init(clock), pace: .init(pace), now: { Date(timeIntervalSince1970: 1_800_000_000) })
 
-        init(isOn: Bool = true, isConnected: Bool = true, name: String? = "Anna") throws {
-            scratch = try ScratchSettings()
+        /// `last` has what the last run of the app has left.
+        init(isOn: Bool = true, isConnected: Bool = true, name: String? = "Anna", after last: Bench? = nil) throws {
+            scratch = try last?.scratch ?? ScratchSettings()
             choices = PhoneChoices(scratch.defaults)
-            choices.isOn = isOn
+            if choices.isOn != isOn { choices.isOn = isOn }
             keeper = FakeKeeping(isConnected ? KeptLink(secret: .made("k"), name: name) : nil)
             desk.start(hub)
         }
 
         func isReady() async -> Bool { await eventually { desk.connection.secret != nil && desk.isResting } }
 
-        func waits(_ name: String = "a", _ agent: PhoneFact.Agent = .claude) -> Happening {
-            Happening("waiting \(name)", .waiting, .orange, spoken: Spoken(.needed, of: name) { nil }, phone: PhoneFact(agent, .waits(nil), in: "/work/shop"))
+        func waits(_ name: String = "a", _ agent: PhoneFact.Agent = .claude, since began: Double? = nil) -> Happening {
+            Happening("waiting \(name)", time: began.map { .began($0) }, .waiting, .orange, spoken: Spoken(.needed, of: name) { nil }, phone: PhoneFact(agent, .waits(nil), in: "/work/shop"))
         }
 
-        func tell(_ all: Happening..., card: Attention? = nil) {
-            hub.audience.forEach { $0.hear(HubNews(new: all, signal: HubSignal(title: "Hub", happenings: all, attention: card), isSeen: false)) }
+        func tell(_ all: Happening..., card: Attention? = nil, isNew: Bool = true) {
+            hub.audience.forEach { $0.hear(HubNews(new: isNew ? all : [], signal: HubSignal(title: "Hub", happenings: all, attention: card), isSeen: false)) }
         }
 
         /// Something waits while the user is away, and becomes due.
-        func due() async -> Bool {
+        func due(_ what: Happening? = nil) async -> Bool {
             presence.isLocked = true
-            tell(waits())
+            tell(what ?? waits())
             guard await eventually({ clock.sleeping == 1 }) else { return false }
             clock.advance(by: .seconds(30))
             return await eventually { desk.isResting }
@@ -58,9 +59,9 @@ struct PhoneDeskTests {
         (first.isOn, first.whenNeeded, first.whenStopped, first.sendsNames, first.taken) = (true, false, false, true, Date(timeIntervalSince1970: 7))
         let all = Preferences(scratch.defaults), second = all.phone
         #expect(second.isOn && !second.whenNeeded && !second.whenStopped && second.sendsNames && second.taken == Date(timeIntervalSince1970: 7) && !second.isUntouched && !all.isUntouched)
-        for key in ["phoneIsOn", "phoneWhenNeeded", "phoneWhenStopped", "phoneSendsNames", "phoneTaken"] { scratch.defaults.set(["sideways"], forKey: key) }
+        for key in ["phoneIsOn", "phoneWhenNeeded", "phoneWhenStopped", "phoneSendsNames", "phoneTaken", "phoneTold"] { scratch.defaults.set(["sideways"], forKey: key) }
         let third = PhoneChoices(scratch.defaults)
-        #expect(!third.isOn && third.whenNeeded && third.whenStopped && !third.sendsNames && third.taken == nil)
+        #expect(!third.isOn && third.whenNeeded && third.whenStopped && !third.sendsNames && third.taken == nil && third.told.isEmpty)
     }
 
     @Test func eachKindHasItsSwitch() throws {
@@ -106,6 +107,35 @@ struct PhoneDeskTests {
         bench.desk.turn(on: true)
         bench.desk.turn(on: true)
         #expect(bench.hub.audience.count == 1 && bench.presence.onLock != nil)
+    }
+
+    /// Until the user turns it off and on again: then it begins anew.
+    @Test func aWaitIsToldOnceHoweverOftenTheAppIsStarted() async throws {
+        let first = try Bench(), waits = first.waits(since: 1_000)
+        #expect(await first.isReady())
+        #expect(await first.due(waits) && first.line.sent.count == 1 && first.choices.told.count == 1)
+        let second = try Bench(after: first)
+        #expect(await second.isReady() && second.choices.told == first.choices.told)
+        second.presence.isLocked = true
+        second.tell(waits, second.waits("b", since: 1_000), isNew: false)
+        #expect(await eventually { second.clock.sleeping == 1 })
+        second.clock.advance(by: .seconds(30))
+        #expect(await eventually { second.desk.isResting } && second.line.asked == [.send(PhoneFact(.claude, .waits(nil)), 0, .made("k"))] && second.choices.told.count == 2)
+        second.desk.turn(on: false)
+        #expect(second.choices.told.isEmpty && second.scratch.defaults.object(forKey: "phoneTold") == nil)
+        second.desk.turn(on: true)
+        #expect(await second.due(waits) && second.line.sent.count == 2)
+    }
+
+    /// 0 is what an agent's file gives that does not tell the time. All of these would be one wait.
+    @Test(arguments: [nil, 0] as [Double?]) func aWaitWithoutATimeIsToldEachTime(began: Double?) async throws {
+        let bench = try Bench()
+        #expect(await bench.isReady())
+        for count in 1...2 {
+            #expect(await bench.due(bench.waits(since: began)) && bench.line.sent.count == count && bench.choices.told.isEmpty)
+            bench.tell()
+            bench.clock.advance(by: .seconds(10))
+        }
     }
 
     @Test func withoutAConnectionItTurnsItselfOff() async throws {
@@ -353,7 +383,9 @@ struct PhoneDeskTests {
         }
         let window = try window(bench), view = try #require(window.contentView?.superview)
         window.appearance = NSAppearance(named: look)
-        try await Task.sleep(for: .milliseconds(400))
+        // On a busy Mac it takes a while until it is drawn.
+        #expect(await eventually { AccessibleTree(window).words.contains { $0.contains("without end-to-end encryption") } && window.contentLayoutRect.height > 80 })
+        if ProcessInfo.processInfo.environment["NOTCH_PICTURES"] != nil { try await Task.sleep(for: .milliseconds(400)) } // for all that moves
         let words = AccessibleTree(window).words, isStillConnected = isConnected && kind != .stopped
         #expect(window.title == "Notifications" && window.contentLayoutRect.height > 80 && window.contentLayoutRect.height < 720)
         func says(_ text: String) -> Bool { words.contains { $0.contains(text) } }

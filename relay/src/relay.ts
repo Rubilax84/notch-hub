@@ -19,7 +19,9 @@ export interface Parts {
 /** Who answers what. Whatever throws on the way is the store: 503, and not a word of why. */
 export async function answer(request: Request, { links, telegram, newLinks, time, bot, webhookSecret }: Parts): Promise<Response> {
   try {
-    switch (`${request.method} ${new URL(request.url).pathname}`) {
+    const { protocol, pathname } = new URL(request.url);
+    if (protocol !== "https:") return bare(404); // so that nobody gets used to a line on which a secret can be read
+    switch (`${request.method} ${pathname}`) {
       case "POST /phone/link": return await makeLink(request, links, newLinks, bot, time.now());
       case "GET /phone/link": return await showLink(request, links);
       case "DELETE /phone/link": return await removeLink(request, links);
