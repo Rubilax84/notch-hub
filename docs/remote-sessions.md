@@ -19,7 +19,7 @@ Removing takes all of it away and then the server from the list. Where that fail
 - A row says "shop · dev-vm", or "shop · Claude on dev-vm" where the list has several agents; a card says "Claude on dev-vm asks to use Bash". A name of more than 24 letters is cut in the middle there.
 - Such a session cannot be opened from here, so its row is no button and its card offers nothing to open.
 - "Answer Requests from the Notch" and the switch of Sessions count for servers too. With Sessions off, nothing is connected or set up, the line says "Off, as Sessions is.", and the menu can still remove a server.
-- A card of Codex stands 20 s, and for Codex on a server counts what counts for it here: what can be answered, what is a notice only, and that nobody can tell when it waits ([integrations.md](integrations.md)).
+- A card of Codex stands 20 s, and for Codex on a server counts what counts for it here: what can be answered and what is a notice only. While it waits it still says "Working" in the list; only for a session on this Mac is that told ([integrations.md](integrations.md)).
 - Claude's questions and plans come from a server too: [questions.md](questions.md). An earlier helper passes them on as well, but its hook waits only 70 s: such a card stands 60 s, and with "Update Helper" ten minutes, in sessions begun afterwards.
 - Servers do not need the plugin on this Mac.
 

@@ -97,6 +97,12 @@ struct CodexWaitingTests {
         #expect(session()?.activity == .working, "that turn is over")
     }
 
+    @Test mutating func whatIsToldAfterTheTurnIsLookedForNoMore() throws {
+        try home.append(ended, to: file)
+        asks.hear(ask(at: 25))
+        #expect(session()?.activity == .idle && watching.look().parents.isEmpty && asks.open("s1") == nil)
+    }
+
     @Test mutating func onlyTheOneThatAskedWaits() throws {
         programs.start("codex", RunningProgram(id: 8, hasTerminal: true, started: day), holding: [try home.write(".codex/sessions/rollout-b.jsonl", head("s2") + began)])
         asks.hear(ask("s2"))
@@ -115,6 +121,7 @@ struct CodexWaitingTests {
         let task = Task { for await report in source.reports() { id.withLock { $0 = report.sessions.first?.activity } } }
         defer { task.cancel() }
         #expect(await eventually { id.withLock { $0 } == .working })
+        try await Task.sleep(for: .seconds(1)) // what the system still has to tell of the new folder
         asks.hear(ask())
         #expect(await eventually { id.withLock { $0 } == .waiting })
     }
@@ -148,6 +155,10 @@ struct CodexAsksTests {
         #expect(asks.open("s1") == day + 12)
         asks.close("s1", asked: day + 12)
         #expect(asks.open("s1") == nil)
+        asks.hear(ask(at: 14))
+        asks.hear(ask(at: 16))
+        asks.close("s1", asked: day + 16)
+        #expect(asks.open("s1") == nil, "an earlier one does not come back")
     }
 
     @Test func theOldestGoesWhenThereAreTooMany() {
@@ -163,9 +174,9 @@ struct RolloutResultTests {
         rollout.readOn()
         #expect(rollout.lastResult == nil)
         let said = line("response_item", "function_call_output", at: 9).dropLast().replacing("\"", with: "\\\"")
-        try home.append(line("response_item", "message", at: 8, #","text":"\#(said)""#) + line("event_msg", "some_output", at: 9), to: file)
+        try home.append(line("response_item", "message", at: 8, #","text":"\#(said)""#) + line("event_msg", "some_output", at: 9) + line("response_item", "task_started", at: 9), to: file)
         rollout.readOn()
-        #expect(rollout.lastResult == nil)
+        #expect(rollout.lastResult == nil && !rollout.isWorking)
         try home.append(line("response_item", "function_call_output", at: 11), to: file)
         rollout.readOn()
         #expect(rollout.lastResult == day + 11 && !rollout.isWorking)

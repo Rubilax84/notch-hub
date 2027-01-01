@@ -65,7 +65,7 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 | --- | --- | --- |
 | A session is alive | A running `codex` holds its `~/.codex/sessions/<day>/rollout-*.jsonl` open | A running `agy` holds `~/.gemini/antigravity-cli/presence/<id>.lock` open |
 | Works, rests | The last `task_started`, `task_complete` or `turn_aborted` in that file | `status` in `conversation_summaries.db`; a turn that is over with something still running counts as work. The CLI tidies the log of that database (`-wal`) away while it runs, and then SQLite opens it for a reader only as a file that does not change (`immutable`) |
-| Waits for the user | **Not told.** It is shown as working | `has_waiting_steps` |
+| Waits for the user | Not in the file. [Its hook tells](#answering-codex), where it is connected | `has_waiting_steps` |
 | Name | The title in `session_index.jsonl`, or the folder | The title in the list, or the folder |
 | Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent | `agy -p`, and a conversation with a parent |
 | A click | [Its tab in iTerm, Terminal, Ghostty or Warp](open-session.md), or the app the process runs in | The same |
@@ -103,7 +103,20 @@ Tried on 2026-12-28 with Codex 0.180.0 in a folder of its own, with a small prog
 - **Only what Codex tells in full can be answered.** A command can be asked for with more rights, such as the network or a folder to write to. Codex's own question names them; the hook is **not** told. Only `sandbox_permissions: require_escalated`, outside the sandbox altogether, is told. So a command without that is a notice: "Codex does not tell Notch Hub all that this would allow". So is every tool that is not a command, a change to files (`apply_patch`) or a tool of an MCP server.
 - **The folder** is the one the command runs in, also when that is not the session's. A shell that the model asks for is not told, by Codex's own question neither; one at a made-up path was not used.
 - **Used for real on 2026-12-28** with Codex 0.180 and its own model: the card of `echo` outside the sandbox came, and "Allow" ran it. "Deny" was tried only with the small program. A question that the model asks in the conversation is no request for a permission, and does not come to the notch.
-- **"Waiting" in the list:** not shown for Codex. Its file has no trace of the question nor of the answer, so after the card is gone nobody could say when the waiting ends. "May wait for you" was looked into on 2026-12-29 and left: a session file gets a line when a command is over (`item_completed`, `…_output`) and when a turn ends, and none when a question is asked, answered, or a command begins. After a yes in the terminal to a command that runs for ten minutes the file is as silent as before it, and for all that time the hub would have said that Codex waits.
+- **"Waiting" in the list** (`CodexAsks`, `CodexLook`; tried on 2027-01-01 with Codex 0.180.0, the real hook and a stand-in model). The hook tells when a session asks. Nothing tells when it is answered in the terminal, but what follows can be seen:
+
+  | After | What is seen | How soon |
+  | --- | --- | --- |
+  | Yes to a command | A child of the Codex that holds the session, leading a process group of its own. Codex starts each command so, also within its service (`codex app-server`); what it starts for itself, such as `git`, stays in its own group | 0.25 s |
+  | Yes to a change of files, or to a short command | The result in the session file (`…_output`) | at the write |
+  | No, or Esc | The result, or the end of the turn (`turn_aborted`) | at the write |
+
+  The hub hears of the child from the system (`NOTE_FORK`), only while somebody waits; no timer runs. Seen once it holds, since a command may be over before its result is written. Where it is in doubt the session says "Working", as before, and never "Waiting" for nothing:
+  - A tool of an MCP server, and a question about the network alone (`network-access …` in its description, by Codex's own text; not tried), may go on for minutes after a yes without a sign. They are not marked.
+  - When two commands of one session run side by side, the result of the other ends the waiting early. So does the start of another command in the same service.
+  - After the hub has been started anew, what was asked before is not known.
+  - A turn that is over within half a second of the answer goes from "Waiting" to idle without "Done", as one of Claude does: whoever has just answered is there.
+  - On a server it is not told: the helper does not look at the children there.
 
 Not tried: the desktop app and the editors, a request of a subagent, a question about the network alone (it would be a notice).
 
