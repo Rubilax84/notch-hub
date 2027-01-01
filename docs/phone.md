@@ -173,14 +173,14 @@ Nobody else can do these, and no agent should see what is typed in them.
 1. In BotFather: `/newbot`, with a name that does not contain "Telegram"; `/setjoingroups` to Disable; the address of the privacy policy. Two-step verification on that Telegram account.
 2. In Cloudflare: 2FA. Decide the account and the domain: the limits of a day are for the whole account and the one free firewall rule for the whole domain, so if other Workers live there, a separate account with a domain of its own is better.
 3. In `relay/`: `npx wrangler login`, then `npx wrangler d1 create notch-phone --jurisdiction eu`. Put the id of the database, the domain and the name of the bot into `wrangler.jsonc`. Then `npx wrangler d1 execute notch-phone --remote --file schema.sql` and `npx wrangler deploy` (wrangler 4.36 or newer).
-4. `npx wrangler secret put BOT_TOKEN`: paste the token at the prompt. The same with `WEBHOOK_SECRET`, made by `openssl rand -hex 32`. **Never into a chat, a file, a command line or an agent's session.**
-5. `scripts/phone-webhook.sh https://phone.<domain>` in a terminal of one's own. It asks for both without showing them, hands them to curl by its standard input and sets the webhook for messages alone.
+4. Open Workers in the dashboard once: that makes the account's `workers.dev` name, without which Cloudflare takes no schedule, and the hourly cleaning never runs. Then `npx wrangler deploy` again.
+5. `scripts/phone-secrets.sh https://phone.<domain> relay/wrangler.jsonc` in a terminal of one's own. It asks for the bot's token without showing it, makes the secret of the webhook, gives both to the Worker and sets the webhook for messages alone (`scripts/phone-webhook.sh`, which can be run by itself as well). **The token never goes into a chat, a file, a command line or an agent's session.**
 6. In the dashboard, for the domain: "Always Use HTTPS", and one rate limiting rule: path begins with `/phone/`, 30 requests in 10 s for an address, block.
-7. If the token was ever seen: `/token` in BotFather makes a new one, then 4 and 5 again. Links stay.
+7. If the token was ever seen: `/token` in BotFather makes a new one, then 5 again. Links stay.
 8. Put `https://phone.<domain>` into `phone` in `scripts/updates.conf`. From then on apps are built with the tab, and a release is refused while the relay does not answer there.
 9. The page says "There is no account and no tracking": add what is sent when this is turned on. The privacy text names Telegram's cloud (no end-to-end encryption), Cloudflare (the address), what is stored, the 90 and the 7 days.
 
-**If the bot does not answer `/help`:** the secret of the webhook is not the same in 4 and 5, or D1 fails. The relay tells nobody which, so set both anew.
+**If the bot does not answer `/help`:** the secret of the webhook is not what Telegram has, or D1 fails. The relay tells nobody which: run 5 again.
 
 ## Tests
 
@@ -190,6 +190,7 @@ Nobody else can do these, and no agent should see what is typed in them.
 
 ## Known gaps
 
+- **The limit of new links for one address** did not hold on the free plan when it was tried on 2027-01-01: 9 in a minute passed where 5 may. The 500 a day for all together stand behind it.
 - **"Stopped" is known of Claude alone.** What Codex asks in the conversation, and its questions about the network alone and about tools of an MCP server, show as waiting for 20 s at most and so are never sent.
 - Of several requests behind one card only that their sessions wait is known.
 - An agent that waited before the hub was started anew, and was not told of then, is not told of after either.
