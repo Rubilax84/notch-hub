@@ -41,7 +41,7 @@ Claude Code and Codex on a Linux server or another Mac you reach by ssh can stan
 
 ## Give it to somebody
 
-The app for others is one disk image, `notchHubMac_<version>.dmg` ([0.8.8](https://notch.layerflow3d.com/mac/notchHubMac_0.8.8.dmg)), for Macs with Apple silicon and macOS 26. It updates itself: [docs/updates.md](docs/updates.md). It is not notarized, so macOS stops it once, until it is let through under "Privacy & Security" in System Settings. How a version is made: [docs/release.md](docs/release.md).
+The app for others is one disk image, `notchHubMac_<version>.dmg` ([0.9.0](https://notch.layerflow3d.com/mac/notchHubMac_0.9.0.dmg)), for Macs with Apple silicon and macOS 26. It updates itself: [docs/updates.md](docs/updates.md). It is not notarized, so macOS stops it once, until it is let through under "Privacy & Security" in System Settings. How a version is made: [docs/release.md](docs/release.md).
 
 With a recent [envai](https://github.com/Rubilax84/envai), the hub also shows what envai has put in quarantine and why, and puts it back by a click: [docs/envai.md](docs/envai.md).
 

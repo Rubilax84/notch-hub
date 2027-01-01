@@ -150,7 +150,6 @@ The hub is under the GPL 3, and so is espeak-ng (version 3 or later), whose sour
 
 ## Known gaps
 
-- The model is not on the server yet.
 - English only. A Cyrillic word is spelled out as "Cyrillic letter" and a number, so a name in another alphabet is left out.
 - Some words sound odd: "nginx" as "engine x" with the stress elsewhere, and a time such as "17:30" has a pause at the colon, so times are written "5 30 PM" for the voice.
 - `git commit -m "…"` has quotes, so it is "a command", as most commits of an agent are.
