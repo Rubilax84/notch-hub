@@ -220,6 +220,7 @@ flowchart TD
 | `notch-voice` | Turn English text into speech and play it, in a process of its own that ends by itself | the model, a library or the sound of macOS changes | the hub, the network |
 | `VoiceModel` | The file of the model: whether it is there, fetching it, taking it away | where it comes from or lies changes | what is done with it, views |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
+| `relay/` (not in the app: a Cloudflare Worker) | Bring a fixed sentence to the linked chat in Telegram ([phone.md](phone.md)) | a route, a sentence or Telegram changes | the app, requests of agents, anything a user wrote |
 
 The plugins for Claude and Codex that register the hook are packaging, not a module.
 

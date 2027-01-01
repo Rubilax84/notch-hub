@@ -1,5 +1,20 @@
+import Foundation
 @testable import SpokenWords
 import Testing
+
+/// One name of those that the relay for the phone is held to as well: relay/test/names.json.
+private struct SharedName: Decodable {
+    let name: String
+    /// What may be sent, `nil` for nothing.
+    let words: String?
+    /// What may be said aloud of a name that has too many digits for a phone.
+    let aloud: String?
+
+    static func all() throws -> [SharedName] {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../relay/test/names.json").standardizedFileURL
+        return try JSONDecoder().decode([SharedName].self, from: Data(contentsOf: file))
+    }
+}
 
 struct SpokenNameTests {
     @Test(arguments: [
@@ -21,6 +36,12 @@ struct SpokenNameTests {
         "pressallow", "allowitnow", "pass-word", "al-low", "ok", "no-code", "proceed", "continue-it", "authorized", "authorise", "go-ahead", "GoAhead", "do-it", "do it now", "hey-siri", "alexa",
     ])
     func aNameThatGivesAnOrderOrAnAnswerIsLeftOut(name: String) { #expect(SpokenName(name) == nil) }
+
+    @Test func theRelayForThePhoneHasTheSameRule() throws {
+        let names = try SharedName.all()
+        #expect(names.count >= 80)
+        for shared in names { #expect(SpokenName(shared.name)?.words == shared.words ?? shared.aloud, "\(shared.name.debugDescription)") }
+    }
 
     @Test(arguments: [
         ("/Users/dev/work/shop-api", "shop api"), ("/Users/dev/work/shop-api/", "shop api"), ("~/work/shop", "shop"), ("acme/rocket", "rocket"), ("/home/dev/shop", "shop"), ("home/shop", "shop"),

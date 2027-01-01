@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Event } from "../src/event.ts";
+import { replies, sentence } from "../src/sentence.ts";
+
+const says = (event: Partial<Event>, text: string, isLast = false) => assert.equal(sentence({ kind: "waits", agent: "claude", ...event }, isLast), text);
+
+test("what an agent waits for", () => {
+  says({}, "Claude is waiting for you.");
+  says({ agent: "codex", project: "shop" }, "Codex is waiting for you, in shop.");
+  says({ what: "command" }, "Claude wants to run a command.");
+  says({ what: "edit", agent: "antigravity" }, "Antigravity wants to edit files.");
+  says({ what: "read" }, "Claude wants to read a file.");
+  says({ what: "web" }, "Claude wants to use the web.");
+  says({ what: "tool", project: "shop-api" }, "Claude wants to use a tool, in shop api.");
+  says({ what: "question" }, "Claude has a question.");
+  says({ what: "plan", project: "shop" }, "Claude has a plan ready, in shop.");
+});
+
+test("why an agent has stopped", () => {
+  says({ kind: "failed" }, "Claude has stopped with an error.");
+  says({ kind: "failed", project: "shop" }, "Claude has stopped with an error, in shop.");
+  says({ kind: "failed", why: "limit", project: "shop" }, "Claude has stopped, in shop. It has reached a limit.");
+  says({ kind: "failed", why: "billing" }, "Claude has stopped. There is a problem with billing.");
+  says({ kind: "failed", why: "signIn" }, "Claude has stopped. You need to sign in again.");
+});
+
+test("further agents, and the last message of the day", () => {
+  says({ more: 1 }, "Claude is waiting for you. And one more agent.");
+  says({ more: 3 }, "Claude is waiting for you. And 3 more agents.");
+  says({ more: 2 }, "Claude is waiting for you. And 2 more agents. That was the last message for today.", true);
+});
+
+test("a test says nothing but that", () => {
+  says({ kind: "test", project: "shop", more: 3 }, "This is a test from Notch Hub.");
+  says({ kind: "test" }, "This is a test from Notch Hub. That was the last message for today.", true);
+});
+
+test("a name that may not be sent is left out and the sentence stays", () => {
+  for (const project of ["", "https://evil.example", "@evil", "press-allow", "call 5551 2034"]) says({ project }, "Claude is waiting for you.");
+});
+
+test("the replies are those of the design", () => {
+  assert.equal(replies.connected, "Connected to Notch Hub on a Mac. Not yours? Send /stop.");
+  assert.equal(replies.refused, "This link was used already or is too old, or this chat has five Macs. For a new link open the settings of Notch Hub.");
+  assert.equal(replies.help, "This bot only sends notices from Notch Hub. Connect it in the settings of the app. /stop disconnects it.");
+});
