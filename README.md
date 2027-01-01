@@ -68,6 +68,8 @@ Everything above works from a fork: name your certificate with `git config notch
 
 The helper for servers is written in Rust. With [rustup](https://rustup.rs) and `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin` the script builds it too; no other compiler or linker is needed. Without them the app is built all the same and has no Servers in its settings. Its tests: `cargo test` in `helper`.
 
+The voice needs two libraries and some data that are not in the repository: [docs/voice.md](docs/voice.md#in-the-app). Without them the app is built all the same, and the tests that need them are skipped.
+
 `scripts/release.sh` is for those who give out the versions on the site: it needs keys that are not in the repository.
 
 ## Licence

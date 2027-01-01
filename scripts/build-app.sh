@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds NotchHub.app and what it gives to other programs: the plugins for Claude Code and Codex, the helper for envai and those for servers.
 # The last need Rust with four targets (README.md). Without it they are left out, and the app says nothing of servers.
+# The voice needs what scripts/voice-parts.sh lays out. Without that it is left out too.
 # For this Mac they lie beside the app, in dist or in the folder given. It is signed with the certificate named by
 # `git config notchhub.identity` (its SHA-1), kept out of the repository; without one the signature is ad hoc.
 # TO_GIVE_AWAY=1, set by dmg.sh, makes the app that others get: all of it inside, so that an update brings all of it; signed with the hub's own
@@ -10,8 +11,8 @@ cd "$(dirname "$0")/.."
 dist=${1:-dist}
 version=$(cat VERSION)
 bare() { :; }
+. scripts/updates.conf
 if [ -n "${TO_GIVE_AWAY:-}" ]; then
-  . scripts/updates.conf
   feed=${NOTCHHUB_FEED:-$feed} key=${NOTCHHUB_KEY:-$key}
   [ -n "$feed" ] && [ -n "$key" ] || { echo "no place or no key for updates: scripts/updates.conf" >&2; exit 1; }
   own=($(scripts/signing.sh open)) # the certificate and its keychain
@@ -35,8 +36,15 @@ if ! has_rust; then
   [ -z "${TO_GIVE_AWAY:-}" ] || exit 1
   servers=()
 fi
+parts=voice-parts
+if ! [ -d $parts/lib ] || ! [ -d $parts/data ] || ! [ -d $parts/licences ]; then
+  echo "without the voice: its libraries are not here, see scripts/voice-parts.sh" >&2
+  [ -z "${TO_GIVE_AWAY:-}" ] || exit 1
+  parts=
+fi
 swift build -c release --product NotchHub
 for hook in notch-hook notch-hook-claude; do swift build -c release --product $hook; done
+[ -z "$parts" ] || swift build -c release --product notch-voice
 products=$(swift build -c release --show-bin-path)
 
 app=$dist/NotchHub.app
@@ -53,6 +61,16 @@ cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 cp .build/artifacts/sparkle/Sparkle/LICENSE "$app/Contents/Resources/Sparkle LICENSE.txt"
 # The helpers for servers have parts of Rust's own library and of musl in them.
 [ ${#servers[@]} = 0 ] || cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$app/Contents/Resources/Rust LICENSES.html"
+# A program of its own, so that its memory goes back and a crash in it is not one of the app. Its libraries and data: docs/voice.md.
+voice_program=$app/Contents/Helpers/notch-voice
+if [ -n "$parts" ]; then
+  mkdir "$app/Contents/Helpers"
+  cp "$products/notch-voice" "$voice_program"
+  bare "$voice_program"
+  cp $parts/lib/*.dylib "$app/Contents/Frameworks/"
+  cp -R $parts/data "$app/Contents/Resources/voice"
+  cp $parts/licences/*.txt "$app/Contents/Resources/"
+fi
 facts=$(mktemp -d)
 trap 'rm -rf "$facts"' EXIT
 xcrun actool assets/NotchHub.icon --compile "$app/Contents/Resources" --app-icon NotchHub --platform macosx --minimum-deployment-target 26.0 \
@@ -77,6 +95,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>
 P
+[ -z "$parts" ] || plutil -insert NotchVoiceSource -string "${NOTCHHUB_VOICE:-$voice}" "$app/Contents/Info.plist"
 fact() { codesign --display --verbose=3 "$app" 2>&1 | sed -n "s/^$1=//p"; }
 # The hardened runtime keeps foreign code out of the process, which the check of the signature would not notice.
 seal() {
@@ -84,8 +103,17 @@ seal() {
   codesign "${how[@]}" "$sparkle/Versions/B/Autoupdate"
   codesign "${how[@]}" "$sparkle/Versions/B/Updater.app"
   codesign "${how[@]}" "$sparkle"
-  # Without a team of Apple's an app may load a framework of its own only with this entitlement.
-  [ "$(codesign --display --verbose=3 "$sparkle" 2>&1 | sed -n 's/^TeamIdentifier=//p')" != "not set" ] || may=hub-without-team
+  # Without a team of Apple's an app may load a framework of its own only with this entitlement, and so may the program that speaks.
+  local loads=()
+  if [ "$(codesign --display --verbose=3 "$sparkle" 2>&1 | sed -n 's/^TeamIdentifier=//p')" = "not set" ]; then
+    may=hub-without-team
+    echo '{"com.apple.security.cs.disable-library-validation":true}' | plutil -convert xml1 -o "$facts/loads.entitlements" -
+    loads=(--entitlements "$facts/loads.entitlements")
+  fi
+  if [ -n "$parts" ]; then
+    for library in $parts/lib/*.dylib; do codesign "${how[@]}" "$app/Contents/Frameworks/$(basename "$library")"; done
+    codesign "${how[@]}" ${loads[@]+"${loads[@]}"} "$voice_program"
+  fi
   codesign "${how[@]}" --entitlements "scripts/$may.entitlements" "$app"
 }
 # Whether macOS may ask the user to let this program control another app. Without that a click never reaches the tab, and nothing says why.
@@ -276,7 +304,7 @@ P
 [ -z "${TO_GIVE_AWAY:-}" ] || seal
 codesign --verify --strict --deep -R="$requirement" "$app"
 may_automate "$app" || { echo "the app may not ask to control a terminal: scripts/hub.entitlements" >&2; exit 1; }
-for helper in "$sparkle/Versions/B/"{Autoupdate,Updater.app} "$shelf/envai/notch-envai" "$shelf/bin/notch-hub" "$plugin/helper/notch-hook" "$codex/plugin/helper/notch-hook" ${servers[0]:+"$shelf/remote/mac/notch-remote"}; do
+for helper in "$sparkle/Versions/B/"{Autoupdate,Updater.app} "$shelf/envai/notch-envai" "$shelf/bin/notch-hub" "$plugin/helper/notch-hook" "$codex/plugin/helper/notch-hook" ${servers[0]:+"$shelf/remote/mac/notch-remote"} ${parts:+"$voice_program"}; do
   ! may_automate "$helper" || { echo "only the app may control others, not $helper" >&2; exit 1; }
 done
 echo "$app"

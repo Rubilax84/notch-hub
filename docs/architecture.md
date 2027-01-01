@@ -153,6 +153,10 @@ flowchart TD
   Envai --> Transport
   Envai --> VisibleText
   EnvaiHelper[notch-envai] --> Transport
+  VoiceProgram --> Speech
+  VoiceProgram --> VoiceTalk
+  Voice[notch-voice] --> VoiceTalk
+  VoiceModel
 ```
 
 | Target | Its one job | It changes when | Must not know |
@@ -198,6 +202,11 @@ flowchart TD
 | `EnvaiAdapter` | Ask envai, translate its answer, and answer what it asks | envai changes a format | views, requests of agents |
 | `notch-envai` | Carry envai's question to the app and the answer back | almost never | what the bytes mean |
 | `QuarantineFeature` | The card, the tile and the page of the quarantine | that screen changes | envai's formats, programs |
+| `Speech` | The port for saying a sentence aloud ([voice.md](voice.md)). No part of the app uses it yet | what the hub must know of speaking changes | programs, the model, views |
+| `VoiceProgram` | Have `notch-voice` say it, and bear whatever goes wrong there | the lines to it, or how it is started, change | what is said and when, the model |
+| `VoiceTalk` | The lines between the hub and `notch-voice` | a message is added | what is done with them |
+| `notch-voice` | Turn English text into speech and play it, in a process of its own that ends by itself | the model, a library or the sound of macOS changes | the hub, the network |
+| `VoiceModel` | The file of the model: whether it is there, fetching it, taking it away | where it comes from or lies changes | what is done with it, views |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
 
 The plugins for Claude and Codex that register the hook are packaging, not a module.

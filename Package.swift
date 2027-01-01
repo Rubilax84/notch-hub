@@ -10,6 +10,7 @@ let package = Package(
         .executable(name: "notch-hook-claude", targets: ["notch-hook-claude"]),
         .executable(name: "notch-envai", targets: ["notch-envai"]),
         .executable(name: "notch-hub", targets: ["notch-hub"]),
+        .executable(name: "notch-voice", targets: ["notch-voice"]),
     ],
     dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.2")],
     targets: [
@@ -60,6 +61,11 @@ let package = Package(
         .target(name: "ActivitiesFeature", dependencies: ["Activities", "HubKit", "HubStyle", "NotchShell"]),
         .target(name: "Quarantine"),
         .target(name: "EnvaiAdapter", dependencies: ["Quarantine", "Programs", "SystemWatch", "Transport", "VisibleText"]),
+        .target(name: "Speech"),
+        .target(name: "VoiceTalk"),
+        .target(name: "VoiceProgram", dependencies: ["Speech", "VoiceTalk"]),
+        .target(name: "VoiceModel"),
+        .systemLibrary(name: "COnnxRuntime"),
         .target(name: "QuarantineFeature", dependencies: ["Quarantine", "HubKit", "HubStyle", "NotchShell", "VisibleText"]),
         .executableTarget(
             name: "NotchHub",
@@ -80,6 +86,7 @@ let package = Package(
         ),
         .executableTarget(name: "notch-hub", dependencies: ["Transport"], path: "Sources/Client"),
         .executableTarget(name: "notch-envai", dependencies: ["Transport"], path: "Sources/EnvaiHelper"),
+        .executableTarget(name: "notch-voice", dependencies: ["COnnxRuntime", "VoiceTalk"], path: "Sources/Voice"),
         .executableTarget(
             name: "UpdateProbe", dependencies: [.product(name: "Sparkle", package: "Sparkle")],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path"])]
@@ -122,6 +129,9 @@ let package = Package(
         ]),
         .testTarget(name: "CodeFeatureTests", dependencies: ["CodeFeature", "CodeHosts", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "EnvaiAdapterTests", dependencies: ["EnvaiAdapter", "Quarantine", "Programs", "Transport", "notch-envai", "TestSupport"]),
+        .testTarget(name: "VoiceTests", dependencies: ["notch-voice", "Speech", "VoiceProgram", "VoiceTalk", "TestSupport"]),
+        .testTarget(name: "VoiceProgramTests", dependencies: ["VoiceProgram", "Speech", "TestSupport"]),
+        .testTarget(name: "VoiceModelTests", dependencies: ["VoiceModel", "TestSupport"]),
         .testTarget(name: "QuarantineFeatureTests", dependencies: ["QuarantineFeature", "Quarantine", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "ClaudeLinkTests", dependencies: ["AgentLink", "ClaudeLink", "ClaudeProgram", "Programs", "TestSupport"]),
         .testTarget(name: "ServerSetupTests", dependencies: ["ClaudeLink", "CodexLink", "RemoteHosts", "ServerSetup", "SSHLine", "TestSupport"]),
