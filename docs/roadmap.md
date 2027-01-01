@@ -54,3 +54,4 @@ In the order of development. Work after version 1 is a proposal: its order can c
 ## If it is given to others
 
 29. An icon, a disk image and [updates](updates.md) (built, the first version is 0.2.0). An Apple certificate, a Russian interface.
+32. A way to say thanks with money: one quiet line "Support Notch Hub" in the settings beside the version, at the foot of the page and in the README. Never a window or a reminder. Needs an address first.
