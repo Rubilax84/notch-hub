@@ -38,15 +38,16 @@ Away is: the screen is locked, or there was no key, click or movement for 5 minu
 | An agent waits, and the user is away | Once, 30 s after it began or after the screen was locked, whichever is later, if it still waits |
 | An agent waits, and the user is there | Looked at again when the 5 minutes could be full, and 30 s after a lock |
 | The same one goes on waiting | Never again, also after a new start of the app or a lost connection to its server. It is another one once it waits since another time, by 10 s or more: a server's clock is read anew with each connection |
-| The same session waits again | Told again, each time |
+| The same session waits again | Told again, for it may have been answered from afar by the agent's own means. After three without half an hour of calm between them at most once in 10 minutes: what comes sooner is kept back, looked at when they are over, and told if it still waits and the user is still away. No other session is held back by it |
 | An agent waited already when notifications were turned on | As if it had begun then |
 | Claude has stopped while the user was away | Once, after 30 s, if it is still so and they are still away |
+| The same session has stopped again for the same reason, as a loop does at its limit | Not before somebody was at the Mac again: there was input since it was told, and the screen was open. For another reason it is told |
 | Claude has stopped while the user was there | Never |
 | Several are due, or come within 10 s of the last | One message: who waits before who has stopped, and "And 2 more agents." |
 | The relay cannot be reached, refuses it or does not answer in 45 s | Given up. Nobody knows after a timeout whether it went out, so one may be lost and none comes twice |
 | The Mac sleeps | Nothing. The time stands still meanwhile, so whoever opens the lid has the rest of the 30 s to unlock it. Keep Mac Awake ([keep-awake.md](keep-awake.md)) is the answer |
 
-A card of a session and the word of the list that it waits are one thing. What the card said it waits with is kept after the card is gone, for as long as the same session goes on waiting. Who waits is waited for whether `Novelty` calls it new or not, for it forgets after ten minutes and counts as known what the phone was never told: `ToldWaits` remembers of whom the phone was told. What has stopped has to be new by `Novelty`, and so has a wait of which nobody tells when it began.
+A card of a session and the word of the list that it waits are one thing. What the card said it waits with is kept after the card is gone, for as long as the same session goes on waiting. Who waits is waited for whether `Novelty` calls it new or not, for it forgets after ten minutes and counts as known what the phone was never told: `Told` remembers what the phone was told. What has stopped has to be new by `Novelty`, and so has a wait of which nobody tells when it began.
 
 ## How it is built: the Mac
 
@@ -56,7 +57,7 @@ A card of a session and the word of the list that it waits are one thing. What t
 | `AgentsFeature` (`PhoneFacts.swift`) | Fills the facts in, beside what may be said aloud. No other module does |
 | `NotchShell` (`HubAudience`) | Tells whoever listens what is new and how it stands. The voice and this listen side by side, and neither knows of the other |
 | `Presence` | Whether somebody is at the Mac: the lock and the last input. `MacQuiet` takes what a lock looks like from here |
-| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `ToldWaits` of whom was told already, `Reacher` has the one timer |
+| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `Told` what was told already and when it may be told again, `Reacher` has the one timer |
 | `PhoneRelay` | The line to the relay (`PhoneLine`), and the file with the secret (`LinkKeeping`) |
 | `App` (`Phone….swift`) | `PhoneConnection` connects and lets go, `PhoneSender` sends and knows what became of it, `PhoneDesk` turns all of it on and off, `PhoneChoices` has the switches, and the tab |
 
@@ -119,7 +120,7 @@ An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, 
 
 **While it is off or not connected** nobody listens to the hub for it, no notice of macOS is waited for, no timer runs and nothing is asked. In an app without an address not even its parts are made. The facts are there all the same: an agent and a folder, of which the name of a project is found out only when it is sent.
 
-**While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, and with the user there one in 5 minutes. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to for the last 30 s and for the request; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
+**While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, with the user there one in 5 minutes, and one for the rest of the 10 minutes of a session that waits again. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due, when something has stopped, and at a lock while a stop is remembered: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to while it waits 30 s or less and for the request, and what is waited for longer may come somewhat later; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
 
 ### At the relay
 
@@ -144,7 +145,7 @@ No route reads a whole table; the cleaning does, so a day of it costs 48 times a
 
 What is kept: for a link, SHA-256 of its secret and of its unused code, the id of the chat, times and counts; the first name in Telegram until the cleaning after the link is 15 minutes old; two numbers for each day. A link nobody took goes after 15 minutes, one without a message for 90 days goes too. Not kept: what was sent, names of projects, addresses. Nothing is logged: `observability` is off and the code writes no line.
 
-Kept on the Mac: the secret and the first name of the chat in the file above; in the preferences four switches, the time of the last message, and for the last 200 waits that were told of a digest of the session and when it began, until notifications are turned off. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
+Kept on the Mac: the secret and the first name of the chat in the file above; in the preferences four switches, the time of the last message, and, until notifications are turned off, digests of the last 200 sessions whose wait was told, with when it began and was told, and of the last 200 stops that were told, with when. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
 
 - No text of a stranger reaches a chat: an event has fixed values, and a name passes only as letters, digits and spaces.
 - The webhook believes only whoever has `WEBHOOK_SECRET`, compared in constant time, and nobody when it is not set.
@@ -194,7 +195,9 @@ Nobody else can do these, and no agent should see what is typed in them.
 - **"Stopped" is known of Claude alone.** What Codex asks in the conversation, and its questions about the network alone and about tools of an MCP server, show as waiting for 20 s at most and so are never sent.
 - Of several requests behind one card only that their sessions wait is known.
 - What had stopped before the hub was started anew, or before the connection to its server was lost, and was not told of then, is not told of after either.
-- A session that is started again and again, as by a loop, and stops each time by a limit, is told of each time, and can use up the 60 of a day for all others.
+- A session that goes in and out of waiting all the time is told of six times an hour, and can use up the 60 of a day for all others.
+- A question that Claude asks at the end of a turn and a wait for leave are two things, also in one session: one may be told within 10 minutes of the other.
+- Whoever moves the mouse of a locked Mac and goes again has not been there. Whether the time since the last input stands still while the Mac sleeps, as the clock of `Watch` does, was not seen; a lock tells of a person all the same.
 - Another user's session in front is not taken for being away until 5 minutes have gone without input.
 - **Only a locked Mac shows** that macOS tells of the lock as it is expected here. Without that notice the user is looked for when something is due, and then up to 5 minutes later.
 - **Only a real deployment shows:** that D1 takes the schema with its triggers and counts rows as worked out here, whether the rate limiting binding works on the free plan (its page does not say; without it take `ratelimits` out of `wrangler.jsonc`, and the firewall rule and the 5,000 a day stand alone), and that a sentence with a name shows nothing to tap in Telegram.

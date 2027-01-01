@@ -14,11 +14,12 @@ struct ReacherTests {
         var answer: CheckedContinuation<Void, Never>?
         private(set) var reacher: Reacher!
 
-        init() {
-            reacher = Reacher(presence, time: .init(clock) { [weak self] in
+        init(told: (SuspendingClock.Instant) -> Told = { _ in Told() }) {
+            let time = Reacher.Time(clock) { [weak self] in
                 self?.holds += 1
                 return { self?.holds -= 1 }
-            }, isWanted: { [weak self] _ in self?.isWanted == true }) { [weak self] in await self?.send($0, $1) }
+            }
+            reacher = Reacher(presence, time: time, told: told(time.now()), isWanted: { [weak self] _ in self?.isWanted == true }) { [weak self] in await self?.send($0, $1) }
             reacher.start()
             reacher.hear(new: [], all: [])
         }
@@ -128,6 +129,21 @@ struct ReacherTests {
         }
         #expect(bench.clock.tolerances.count == begun)
         bench.reacher.stop()
+    }
+
+    /// Told before the Mac was started anew, by a clock that was further on.
+    @Test(arguments: [true, false]) func whatWasToldBeforeTheMacWasStartedHoldsNobodyBack(isFromBefore: Bool) async {
+        let stopped = Notice(about: "a", PhoneFact(.claude, .failed(.limit)), began: 5)
+        let bench = Bench { now in
+            var told = Told()
+            told.tell(failureOf: "a", .limit, at: isFromBefore ? now + .seconds(9000) : now - .seconds(1))
+            return told
+        }
+        (bench.presence.isLocked, bench.presence.idle) = (true, .seconds(9000))
+        bench.tell(stopped)
+        #expect(await bench.waits())
+        bench.clock.advance(by: .seconds(30))
+        #expect(await bench.rests() && bench.sent == (isFromBefore ? ["claude 0"] : []))
     }
 
     @Test func theRealClockWorks() async {

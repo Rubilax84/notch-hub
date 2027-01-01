@@ -91,6 +91,7 @@ struct PhoneDeskTests {
         #expect(bench.choices.taken == Date(timeIntervalSince1970: 1_800_000_000) && bench.desk.sender.failure == nil)
         bench.choices.sendsNames = true
         bench.tell()
+        bench.clock.advance(by: .seconds(600)) // the same session is not told of again sooner
         #expect(await bench.due())
         #expect(bench.line.sent.last?.project?.words == "shop")
     }
@@ -113,14 +114,14 @@ struct PhoneDeskTests {
     @Test func aWaitIsToldOnceHoweverOftenTheAppIsStarted() async throws {
         let first = try Bench(), waits = first.waits(since: 1_000)
         #expect(await first.isReady())
-        #expect(await first.due(waits) && first.line.sent.count == 1 && first.choices.told.count == 1)
+        #expect(await first.due(waits) && first.line.sent.count == 1 && !first.choices.told.isEmpty)
         let second = try Bench(after: first)
-        #expect(await second.isReady() && second.choices.told == first.choices.told)
+        #expect(await second.isReady() && second.choices.told == first.choices.told && !second.choices.told.isEmpty)
         second.presence.isLocked = true
         second.tell(waits, second.waits("b", since: 1_000), isNew: false)
         #expect(await eventually { second.clock.sleeping == 1 })
         second.clock.advance(by: .seconds(30))
-        #expect(await eventually { second.desk.isResting } && second.line.asked == [.send(PhoneFact(.claude, .waits(nil)), 0, .made("k"))] && second.choices.told.count == 2)
+        #expect(await eventually { second.desk.isResting } && second.line.asked == [.send(PhoneFact(.claude, .waits(nil)), 0, .made("k"))] && second.choices.told != first.choices.told)
         second.desk.turn(on: false)
         #expect(second.choices.told.isEmpty && second.scratch.defaults.object(forKey: "phoneTold") == nil)
         second.desk.turn(on: true)
@@ -132,10 +133,27 @@ struct PhoneDeskTests {
         let bench = try Bench()
         #expect(await bench.isReady())
         for count in 1...2 {
-            #expect(await bench.due(bench.waits(since: began)) && bench.line.sent.count == count && bench.choices.told.isEmpty)
+            #expect(await bench.due(bench.waits(since: began)) && bench.line.sent.count == count)
             bench.tell()
-            bench.clock.advance(by: .seconds(10))
+            bench.clock.advance(by: .seconds(600))
         }
+    }
+
+    /// The lock tells that somebody was there in between, and only then the Mac is asked for it.
+    @Test func whatStopsAgainIsToldOnceSomebodyHasComeAndGone() async throws {
+        let bench = try Bench()
+        #expect(await bench.isReady())
+        func stops(at moment: Double) -> Happening { Happening("stopped a", time: .began(moment), .failure, .red, phone: PhoneFact(.claude, .failed(.limit))) }
+        bench.presence.idle = .seconds(1000)
+        bench.presence.lock()
+        #expect(bench.presence.asked == 0)
+        #expect(await bench.due(stops(at: 1_000)) && bench.line.sent.count == 1)
+        bench.clock.advance(by: .seconds(600))
+        #expect(await bench.due(stops(at: 2_000)) && bench.line.sent.count == 1)
+        bench.presence.idle = .seconds(3)
+        bench.presence.lock()
+        bench.presence.idle = .seconds(1000)
+        #expect(await bench.due(stops(at: 3_000)) && bench.line.sent.count == 2)
     }
 
     @Test func withoutAConnectionItTurnsItselfOff() async throws {
