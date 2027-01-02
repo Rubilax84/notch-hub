@@ -19,6 +19,7 @@ struct OwnHookTests {
         defer { try? input.fileHandleForWriting.write(contentsOf: Data("\n".utf8)) }
         let id = shell.processIdentifier
         #expect(await eventually(tries: 10_000) { system.latestCommand(of: id, besides: CodexLook.hooks) == nil && system.latestCommand(of: id, besides: []) != nil })
-        #expect(SystemPrograms(hub: 1_000_000).running(name).contains { system.parent(of: $0.id) == id }, "the system keeps 16 letters of a name")
+        // Until then it may have been perl, which came between the two looks above.
+        #expect(await eventually { SystemPrograms(hub: 1_000_000).running(name).contains { system.parent(of: $0.id) == id } }, "the system keeps 16 letters of a name")
     }
 }
