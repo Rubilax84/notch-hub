@@ -78,7 +78,7 @@ struct HostProgramTests {
         let hosts = try FakeHosts()
         func ask(_ script: String, signedOutCode: Int32? = 4) async throws -> HostReply {
             try hosts.program("p", script)
-            return await HostProgram(hosts.folder.file("bin/p"), environment: [:], signedOutCode: signedOutCode, limit: .milliseconds(700)).ask(["x", "y"])
+            return await HostProgram(hosts.folder.file("bin/p"), environment: [:], signedOutCode: signedOutCode, limit: script.hasPrefix("sleep") ? .milliseconds(700) : .seconds(30)).ask(["x", "y"]) // macOS looks a new program over before it runs
         }
         #expect(try await ask("exit 4") == .signedOut)
         #expect(try await ask("exit 4", signedOutCode: nil) == .silent)

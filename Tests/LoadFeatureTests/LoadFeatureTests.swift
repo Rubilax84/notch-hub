@@ -8,7 +8,7 @@ import SwiftUI
 import Testing
 import TestSupport
 
-@MainActor
+@MainActor @Suite(.timeLimit(.minutes(1)))
 struct StrainStoreTests {
     private let bench = Bench()
 
@@ -71,7 +71,8 @@ struct StrainStoreTests {
 
     @Test func endsWithItsSource() async {
         let run = await start()
-        #expect(await eventually { bench.use.told.listening == 1 && bench.load.told.listening == 1 })
+        // One that ends before it is listened to would be waited for without end.
+        #expect(await eventually { bench.use.told.listening == 1 && bench.load.told.listening == 1 && bench.power.listening == 1 })
         bench.strain.told.finish()
         bench.use.told.finish()
         bench.load.told.finish()
@@ -81,7 +82,7 @@ struct StrainStoreTests {
     }
 }
 
-@MainActor
+@MainActor @Suite(.timeLimit(.minutes(1)))
 struct LoadStoreTests {
     private let bench = Bench()
 
@@ -200,7 +201,7 @@ struct LoadStoreTests {
     }
 }
 
-@MainActor
+@MainActor @Suite(.timeLimit(.minutes(1)))
 struct LoadModuleTests {
     @Test func keepsTheContractInEachState() async {
         let bench = Bench()

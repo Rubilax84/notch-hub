@@ -188,8 +188,7 @@ struct CodeStoreTests {
         #expect(desk.waited == [3600] && host.asked == 1)
         desk.now += 59
         desk.module.opened()
-        await pause()
-        #expect(host.asked == 1 && desk.waited.last == 3541, "nor later by itself")
+        #expect(await eventually { desk.waited.last == 3541 } && host.asked == 1, "nor later by itself")
         desk.now += 1
         host.say(mine: [CodeDesk.item(1)])
         desk.module.opened()
