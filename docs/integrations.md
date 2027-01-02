@@ -59,19 +59,20 @@ No integrations at all; Claude absent, then installed, then removed while the hu
 
 ## Codex and Antigravity: their sessions
 
-Both are only read, from files of their own. Nothing is installed in them, nothing in their settings changes, and nobody is asked. Tried on 2026-12-28 with Codex 0.180.0 and Antigravity CLI 1.6.4; neither format is documented.
+Both are only read, from files of their own. Nothing is installed in them, nothing in their settings changes, and nobody is asked. Tried on 2026-12-28 with Codex 0.180.0 and Antigravity CLI 1.6.4, and on 2027-01-02 with Antigravity CLI 1.6.7; neither format is documented.
 
 | | Codex | Antigravity |
 | --- | --- | --- |
 | A session is alive | A running `codex` holds its `~/.codex/sessions/<day>/rollout-*.jsonl` open | A running `agy` holds `~/.gemini/antigravity-cli/presence/<id>.lock` open |
 | Works, rests | The last `task_started`, `task_complete` or `turn_aborted` in that file | `status` in `conversation_summaries.db`; a turn that is over with something still running counts as work. The CLI tidies the log of that database (`-wal`) away while it runs, and then SQLite opens it for a reader only as a file that does not change (`immutable`) |
 | Waits for the user | Not in the file. [Its hook tells](#answering-codex), where it is connected | `has_waiting_steps` |
+| Stopped by an error | Not told: such a turn is "Done" | The reason in the conversation's own file, [see below](#a-turn-of-antigravity-that-an-error-has-ended) |
 | Name | The title in `session_index.jsonl`, or the folder | The title in the list, or the folder |
 | Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent | `agy -p`, and a conversation with a parent |
 | A click | [Its tab in iTerm, Terminal, Ghostty or Warp](open-session.md), or the app the process runs in | The same |
 
 - **When it is looked at:** at a write into one of these files, when a process ends, when something changes in the folder; at most every 0.5 s, and never without a reason. macOS tells of a folder's file only when it is closed, and both apps keep theirs open, so the open ones are watched each by itself. A look takes 0.6 to 2.4 ms; a minute with a turn of each cost 0.08 s of processor.
-- **What is not read:** what was said. A rollout holds the conversation, so of each line only the first 256 bytes are looked at, for its kind and time. It is read piece by piece, so that a long session takes no more memory than a short one. Its kind is told by its bytes, and only of the time and kind of a line that matters a text is made: 200 MB take about 0.03 s of the processor. The list of Antigravity is asked for eight columns by the id of the conversation, never for the preview.
+- **What is not read:** what was said. A rollout holds the conversation, so of each line only the first 256 bytes are looked at, for its kind and time. It is read piece by piece, so that a long session takes no more memory than a short one. Its kind is told by its bytes, and only of the time and kind of a line that matters a text is made: 200 MB take about 0.03 s of the processor. The list of Antigravity is asked for eight columns by the id of the conversation, never for the preview. Of a conversation's own file two rows are read when its turn ends, as told below.
 - **The list of Antigravity** is opened to read, asked and closed at once. Held open it would keep the CLI from tidying it up. When it is locked, what was known stays and it is tried again. A row that says "running" with nobody holding its lock was left by a crash and does not count. Nobody here tries the lock.
 - **Never a client of Codex's service** (`codex app-server`, in which its terminals run their sessions). It would tell of approvals too, but the first client to greet it gives it its own name, and the user's sessions then carry the name of the hub. A terminal started with settings of its own does not use the service anyway.
 - **What the service leaves behind:** it holds a session for some time after its terminal has been closed, and does not tell. With no Codex in any terminal, its resting sessions are left out. With another one open, such a session stays in the list until the service lets go of it.
@@ -83,6 +84,17 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 - With sessions of more than one app in the list, each row names its app beside the project.
 
 Not tried: the apps for the desktop and the editors of both, a profile of Codex in another folder (it is found when it runs, but its writes in new files are noticed late).
+
+### A turn of Antigravity that an error has ended
+
+It is "Stopped" in the list, with its reason, spoken and sent to the phone as one of Claude is. Nothing has to be connected for it.
+
+- **Where it stands:** in `conversations/<id>.db`. The first field of the last row of `executor_metadata` is the reason for which the turn ended: 1 by an error, 2 by the user, 4 by itself, and others. The CLI writes it 0.1 to 0.5 s before its list says "idle" (1.6.7), so one look is enough. Seen live on 2027-01-02: ended by itself, by Esc, and with the network cut off, where it gave up after 135 s and nine tries.
+- **A message of an error is no end.** With the network away the CLI tries up to nine times and writes such a message (`step_type` 17) for each, while the turn goes on. Only the reason counts.
+- **Why:** the number that the service has answered with, in that last message: 429 is a limit, 401 a sign-in, 402 billing, anything else an error without a reason. The words of the message are never looked at. It is a message of Protocol Buffers without a description (`WireFields`); what is no such message has no number.
+- **When it is read:** once, when a turn that was seen to work or wait is over, and again only while the file is locked. Two rows by their key, opened and closed like the list. In another format, or without the file, the turn is "Done", as it was before.
+- **Not told:** a turn that ended before the hub looked, unless the hub had it in its marks already; one that the user has broken off.
+- **Why not its `Stop` hook,** which gives a `terminationReason` too: it would need a line in the user's settings, and the agent would wait for it.
 
 ## Answering Codex
 
@@ -123,6 +135,6 @@ Not tried: the desktop app and the editors, a request of a subagent, a question 
 
 ## Antigravity
 
-**Not answered.** Its only gate, `PreToolUse`, runs before every tool call and cannot tell whether a prompt would follow, so answering there would mean a card for each step. It also fails open: a hook that crashes or times out lets the call go on to the normal checks. Its hooks are never used to approve (`auto_approve`) until it has an event for requests. Read in its documentation on 2026-12-27.
+**Not answered.** Its only gate, `PreToolUse`, runs before every tool call and cannot tell whether a prompt would follow, so answering there would mean a card for each step. It also fails open: a hook that crashes or times out lets the call go on to the normal checks. Its hooks are never used to approve (`auto_approve`) until it has an event for requests. Read in its documentation on 2026-12-27 and 2027-01-02.
 
 Sources: [Codex hooks](https://developers.openai.com/codex/hooks), [Antigravity hooks](https://antigravity.google/docs/hooks).

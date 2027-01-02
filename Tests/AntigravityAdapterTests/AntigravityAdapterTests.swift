@@ -7,7 +7,7 @@ import TestSupport
 @testable import AntigravityAdapter
 
 /// The CLI's list as version 1.6.4 makes it, and a hand that writes into it.
-private final class FakeList {
+final class FakeList {
     let file: URL
     private var list: OpaquePointer?
 
@@ -168,9 +168,11 @@ struct AntigravityTests {
         list.put("a")
         try list.close()
         var asked = 0
-        let answer = ConversationList(file: list.file) { asked += 1; return asked > 1 }.read(["a"])
-        #expect(answer == .busy && asked == 2)
-        #expect(ConversationList(file: list.file) { true }.read(["a"]) == .unreadable, "there is a log, and it cannot be opened all the same")
+        #expect(throws: OwnDatabase.Trouble.busy) { try ConversationList(database: OwnDatabase(file: list.file) { asked += 1; return asked > 1 }).read(["a"]) }
+        #expect(asked == 2)
+        #expect(throws: OwnDatabase.Trouble.unreadable, "there is a log, and it cannot be opened all the same") {
+            try ConversationList(database: OwnDatabase(file: list.file) { true }).read(["a"])
+        }
     }
 
     @Test func anotherFormatWithoutALogIsAFailureToo() throws {

@@ -10,10 +10,11 @@ extension AgentSource {
 public struct AntigravitySessionSource: SessionSource {
     private let watched: WatchedSource
 
-    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, programs: any RunningPrograms = SystemPrograms()) {
+    /// `stopped` hears of each turn that ends by an error.
+    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, programs: any RunningPrograms = SystemPrograms(), stopped: @escaping @Sendable (TurnStop) -> Void = { _ in }) {
         let folder = home.withoutLinks.appending(path: ".gemini", directoryHint: .isDirectory).withoutLinks
             .appending(path: "antigravity-cli", directoryHint: .isDirectory).withoutLinks
-        watched = WatchedSource(.antigravity, folders: [folder]) { AntigravityLook(programs: programs) }
+        watched = WatchedSource(.antigravity, folders: [folder]) { AntigravityLook(programs: programs, stopped: stopped) }
     }
 
     public var source: AgentSource { watched.source }
