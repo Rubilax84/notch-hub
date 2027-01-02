@@ -2,6 +2,22 @@
 
 In the order of development. Work after version 1 is a proposal: its order can change, since the parts hardly depend on each other.
 
+## Next (proposed on 2027-01-02)
+
+After a look at similar apps and at what the agents offer today. Each step is a version of its own, and is worth something without the next. What others are blamed for most is memory, processor and breaking with each update of an agent, so the first step adds nothing new.
+
+| Step | What | Why now | First to find out |
+| --- | --- | --- | --- |
+| A. It keeps working | Codex reviews requests by itself in many sessions since 0.180: no card for what it would settle alone, if that can be told. Claude's `/plan` in a sidebar (2.1.346) may bring no card. Codex's new way of keeping threads. `claude agents --json` as the second source of sessions (19) | Agents changed under what is built | Whether the hook of Codex can know who reviews; which plan reaches the hub from the sidebar |
+| B. An honest state | Claude: what still runs after a turn (`Stop.background_tasks`), broken off by Esc (`Interrupt`), waits that no card tells of (`Notification`). Codex: stopped by an error (`PostModelRequest` with the end of the turn) | "Done" that is not done is the worst thing a hub can say | How late `Notification` comes; that a try that fails and is repeated is no stop. A changed hook of Codex has to be trusted once more, so all of Codex goes into one version |
+| C. Every terminal | A click finds the session inside `tmux`, in WezTerm and in Kitty | Asked for most often elsewhere; here such a session is no button | A pane that is shown in one window only, and nothing in doubt |
+| D. A fourth agent | OpenCode: its sessions, and its requests answered by a click, each by its own id | The only other widely used one that lets an onlooker answer a single request | Its second version has another interface than the first; how stable it is |
+| E. Commands and sounds | A build or a test run is over or has failed (22). A short sound in place of the voice, by the same rules of quiet | Results of commands belong beside those of agents | Whether people remember to put a word before a command |
+
+Kept for later: how full the context of a session is and its model (Claude's mods, a young interface), questions of MCP servers answered by a click, limits of Claude on servers, an Apple certificate with an entry in Homebrew, Siri (30).
+
+Not planned, and why: answering Antigravity, Gemini, Copilot, Droid or Amp (their hooks run before every step and do not know whether anybody would be asked); writing to an agent from the phone (the agents' own apps do it); hotkeys, rules or voice that approve (a person presses the button); a history of costs (others have it, and it is often wrong).
+
 ## Done
 
 1. The notch on the MacBook and a glass capsule on external displays.
