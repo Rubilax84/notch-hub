@@ -35,6 +35,8 @@ struct PhoneFactsTests {
 
     @Test func aQuestionAndAPlanAreTold() {
         #expect(card(.questions([.test()]), "AskUserQuestion")?.thing == .agent(.claude, .waits(.question)))
+        let questions = ["First?", "Second?"].map { Question(topic: "", text: $0, options: [], takesSeveral: false) }
+        #expect(card(.questions(questions), "AskUserQuestion")?.asked?.words == "First?" && card(.questions([]), "AskUserQuestion")?.asked == nil)
         #expect(card(.plan(Plan(text: "secret", file: "f")), "ExitPlanMode")?.thing == .agent(.claude, .waits(.plan)))
     }
 
@@ -55,7 +57,7 @@ struct PhoneFactsTests {
     @Test func aSessionTellsOnlyThatSomebodyHasToCome() {
         func fact(_ matter: PhoneFact.Matter) -> PhoneFact { PhoneFact(.claude, matter, in: Self.folder, titled: "Checkout tests") }
         #expect(row(.waiting).phone == fact(.waits(nil)) && row(.waiting).phone?.project?.words == "shop")
-        #expect(row(.idle, isFinished: true, asks: true).phone == fact(.waits(.question)))
+        #expect(row(.idle, isFinished: true, asks: true).phone == PhoneFact(.claude, .waits(.question), in: Self.folder, titled: "Checkout tests", asking: "Secret?"))
         let causes: [(StopCause, PhoneFact.Why?)] = [(.tooManyRequests, .limit), (.billing, .billing), (.signIn, .signIn), (.other, nil)]
         for (cause, why) in causes { #expect(row(.idle, cause: cause).phone == fact(.failed(why)), "\(cause)") }
         for quiet in [row(.working), row(.background), row(.idle), row(.unknown), row(.idle, isFinished: true)] { #expect(quiet.phone == nil) }

@@ -16,7 +16,7 @@ struct PhoneMessageTests {
     @Test func noMoreAreCountedThanTheRelayTakes() { #expect(PhoneMessage(Self.agent, and: Array(repeating: Self.stopped, count: 15)).more == 9) }
 
     @Test func onlyTheNamesChange() {
-        let message = PhoneMessage(Self.agent, and: [.build(in: nil), .build(in: nil)]).naming(session: false, project: true)
+        let message = PhoneMessage(Self.agent, and: [.build(in: nil), .build(in: nil)]).telling(session: false, project: true, question: false)
         #expect(message == PhoneMessage(PhoneFact(.claude, .waits(nil), in: "/work/shop"), and: [.build(in: nil), .build(in: nil)]))
     }
 }

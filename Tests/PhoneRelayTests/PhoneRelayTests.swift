@@ -53,6 +53,7 @@ struct PhoneRelayTests {
             (PhoneFact(.claude, .waits(nil), titled: "Перевірка @кошика"), 0, ["v": 1, "kind": "waits", "agent": "claude", "chat": "Перевірка кошика"]),
             (PhoneFact(.claude, .waits(nil), in: "/work/shop", titled: "Checkout tests"), 0, ["v": 1, "kind": "waits", "agent": "claude", "chat": "Checkout tests"]),
             (PhoneFact(.claude, .waits(nil), in: "/work/shop", titled: "12345"), 0, ["v": 1, "kind": "waits", "agent": "claude", "project": "shop"]),
+            (PhoneFact(.claude, .waits(.question), in: "/work/shop", asking: "Which @one?"), 0, ["v": 1, "kind": "waits", "agent": "claude", "what": "question", "project": "shop", "question": "Which one?"]),
         ]
         for (fact, more, body) in facts {
             let server = try await SmallServer(200)

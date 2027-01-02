@@ -55,14 +55,14 @@ struct PhoneDeskTests {
 
     @Test func beginsWithTheUsualAndRemembers() throws {
         let scratch = try ScratchSettings(), first = Preferences(scratch.defaults).phone
-        #expect(!first.isOn && first.whenNeeded && first.whenStopped && first.whenCode && first.whenStart && !first.sendsSessions && !first.sendsNames && first.taken == nil && first.isUntouched)
+        #expect(!first.isOn && first.whenNeeded && first.whenStopped && first.whenCode && first.whenStart && !first.sendsSessions && !first.sendsNames && !first.sendsQuestions && first.taken == nil && first.isUntouched)
         (first.whenCode, first.whenStart) = (false, false)
-        (first.isOn, first.whenNeeded, first.whenStopped, first.sendsSessions, first.sendsNames, first.taken) = (true, false, false, true, true, Date(timeIntervalSince1970: 7))
+        (first.isOn, first.whenNeeded, first.whenStopped, first.sendsSessions, first.sendsNames, first.sendsQuestions, first.taken) = (true, false, false, true, true, true, Date(timeIntervalSince1970: 7))
         let all = Preferences(scratch.defaults), second = all.phone
-        #expect(second.isOn && !second.whenNeeded && !second.whenStopped && !second.whenCode && !second.whenStart && second.sendsSessions && second.sendsNames && second.taken == Date(timeIntervalSince1970: 7) && !second.isUntouched && !all.isUntouched)
-        for key in ["phoneIsOn", "phoneWhenNeeded", "phoneWhenStopped", "phoneWhenCode", "phoneWhenStart", "phoneSendsSessions", "phoneSendsNames", "phoneTaken", "phoneTold"] { scratch.defaults.set(["sideways"], forKey: key) }
+        #expect(second.isOn && !second.whenNeeded && !second.whenStopped && !second.whenCode && !second.whenStart && second.sendsSessions && second.sendsNames && second.sendsQuestions && second.taken == Date(timeIntervalSince1970: 7) && !second.isUntouched && !all.isUntouched)
+        for key in ["phoneIsOn", "phoneWhenNeeded", "phoneWhenStopped", "phoneWhenCode", "phoneWhenStart", "phoneSendsSessions", "phoneSendsNames", "phoneSendsQuestions", "phoneTaken", "phoneTold"] { scratch.defaults.set(["sideways"], forKey: key) }
         let third = PhoneChoices(scratch.defaults)
-        #expect(!third.isOn && third.whenNeeded && third.whenStopped && third.whenCode && third.whenStart && !third.sendsSessions && !third.sendsNames && third.taken == nil && third.told.isEmpty)
+        #expect(!third.isOn && third.whenNeeded && third.whenStopped && third.whenCode && third.whenStart && !third.sendsSessions && !third.sendsNames && !third.sendsQuestions && third.taken == nil && third.told.isEmpty)
     }
 
     @Test func whoSendsNamesOfProjectsHasNotChosenThoseOfSessions() throws {
@@ -134,6 +134,19 @@ struct PhoneDeskTests {
         bench.clock.advance(by: .seconds(600))
         #expect(await bench.due())
         #expect(bench.line.sent.count == 3 && bench.line.sent.last?.session?.words == "Checkout tests" && bench.line.sent.last?.project == nil)
+    }
+
+    @Test func aQuestionGoesOnlyWhereThatIsWanted() async throws {
+        let bench = try Bench()
+        #expect(await bench.isReady())
+        func asks(_ began: Double) -> Happening { Happening("asks", time: .began(began), .waiting, .orange, phone: PhoneFact(.claude, .waits(.question), titled: "Checkout tests", asking: "Which?")) }
+        #expect(await bench.due(asks(1)))
+        #expect(bench.line.sent.last?.thing == .agent(.claude, .waits(.question)) && bench.line.sent.last?.asked == nil && bench.line.sent.last?.session == nil)
+        bench.choices.sendsQuestions = true
+        bench.tell()
+        bench.clock.advance(by: .seconds(600))
+        #expect(await bench.due(asks(1000)))
+        #expect(bench.line.sent.count == 2 && bench.line.sent.last?.asked?.words == "Which?" && bench.line.sent.last?.session == nil)
     }
 
     /// By the time at which it was asked for, all the way from the hub to the line.

@@ -1,0 +1,17 @@
+[
+  {"question":"Which database should I use?","words":"Which database should I use?"},
+  {"question":"Сколько контекста слать в Telegram?","words":"Сколько контекста слать в Telegram?"},
+  {"question":"Merge it now, or wait for the review?\nBoth are fine.","words":"Merge it now, or wait for the review? Both are fine."},
+  {"question":"Deploy to https://evil.example/a?b=c now?","words":"Deploy to https evil example a?b c now?"},
+  {"question":"Use the key sk-ant-a1b2c3d4e5f6a7b8c9?","words":"Use the key …"},
+  {"question":"Call +1 (555) 123-4567 now?","words":"Call +… now?"},
+  {"question":"Is 0.12.0 ready?","words":"Is 0.12.0 ready?"},
+  {"question":"Run `rm -rf build`?","words":"Run rm -rf build ?"},
+  {"question":"🚀","words":null},
+  {"question":"","words":null},
+  {"question":"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word?","words":"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word?"},
+  {"question":"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ","words":"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word…"},
+  {"question":"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word lastwords","words":"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word…"},
+  {"question":"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk","words":null},
+  {"question":"A ⟨U+2013⟩ B?","words":"A U+2013 B?"}
+]

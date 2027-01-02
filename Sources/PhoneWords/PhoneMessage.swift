@@ -17,8 +17,10 @@ public struct PhoneMessage: Equatable, Sendable {
 
     private init(_ fact: PhoneFact, _ more: Int, _ rest: Rest) { (self.fact, self.more, self.rest) = (fact, more, rest) }
 
-    /// With the names alone that the user wants sent.
-    public func naming(session: Bool, project: Bool) -> PhoneMessage { PhoneMessage(fact.naming(session: session, project: project), more, rest) }
+    /// With that alone that the user wants sent.
+    public func telling(session: Bool, project: Bool, question: Bool) -> PhoneMessage {
+        PhoneMessage(fact.telling(session: session, project: project, question: question), more, rest)
+    }
 }
 
 private extension PhoneFact {

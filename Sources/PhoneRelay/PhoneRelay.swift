@@ -118,6 +118,8 @@ private struct Event: Encodable {
     /// The name of the session. With it that of the project is not told.
     var chat: String?
     var project: String?
+    /// What it asks.
+    var question: String?
 
     init(_ message: PhoneMessage) {
         switch message.fact.thing {
@@ -130,6 +132,7 @@ private struct Event: Encodable {
         }
         chat = message.fact.session?.words
         project = chat == nil ? message.fact.project?.words : nil
+        question = message.fact.asked?.words
         if message.more > 0 { (more, rest) = (message.more, message.rest == .agents ? nil : message.rest.rawValue) }
     }
 }

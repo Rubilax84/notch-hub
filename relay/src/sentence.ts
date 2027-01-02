@@ -1,6 +1,6 @@
 import type { Agent, Event, Rest, What, Why } from "./event.ts";
 import { projectName } from "./projectName.ts";
-import { sessionName } from "./sessionName.ts";
+import { askedQuestion, sessionName } from "./plainWords.ts";
 import type { Words } from "./telegram.ts";
 
 const names: Record<Agent, string> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
@@ -28,11 +28,9 @@ const others: Record<Rest | "agents", [one: string, many: string]> = {
   others: ["", ""],
 };
 
-/** Everything that the relay can write of an event. A name has a line of its own: whoever reads it sees where our own words end. */
+/** Everything that the relay can write of an event. What others have written has a line of its own each, behind a word of ours that says what it is. */
 export function wordsOf(event: Event, isLastToday = false): Words {
-  const lines: string[] = [], name = event.kind === "test" ? null : nameOf(event);
-  if (name !== null) lines.push(name);
-  const after: string[] = [];
+  const lines = event.kind === "test" ? [] : [nameOf(event), questionOf(event)].filter((line) => line !== null), after: string[] = [];
   if (event.kind !== "test" && event.more) after.push(remaining(event.more, event.rest));
   if (isLastToday) after.push("That was the last message for today.");
   if (after.length > 0) lines.push(after.join(" "));
@@ -58,7 +56,14 @@ function title(event: Event): string {
 /** The session, or else the project. Null where neither may be sent. */
 function nameOf(event: Event): string | null {
   const session = "chat" in event && event.chat !== undefined ? sessionName(event.chat) : null;
-  return session ?? (event.project === undefined ? null : projectName(event.project));
+  if (session !== null) return `Chat: ${session}`;
+  const project = event.project === undefined ? null : projectName(event.project);
+  return project === null ? null : `Project: ${project}`;
+}
+
+function questionOf(event: Event): string | null {
+  const question = "question" in event && event.question !== undefined ? askedQuestion(event.question) : null;
+  return question === null ? null : `Question: ${question}`;
 }
 
 /** What the bot answers in the chat. */

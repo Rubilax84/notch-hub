@@ -39,7 +39,7 @@ struct RelayTrialTests {
         #expect(await sending(by: secret) == .soon)
         _ = try await relay.trial("pass", "10")
         try await line.send(PhoneMessage(PhoneFact(.codex, .failed(.limit), in: "/work/call 5551 2034")), by: secret)
-        #expect(try await relay.trial("sent") == #"["Claude wants to run a command\nshop\nAnd 2 more agents.","Codex has stopped. It has reached a limit."]"#)
+        #expect(try await relay.trial("sent") == #"["Claude wants to run a command\nProject: shop\nAnd 2 more agents.","Codex has stopped. It has reached a limit."]"#)
     }
 
     /// The name of a session as it arrives, also one that is as long as it may be and has four bytes for a sign.
@@ -51,7 +51,7 @@ struct RelayTrialTests {
             _ = try await relay.trial("pass", "10")
             said = try JSONDecoder().decode([String].self, from: Data(try await relay.trial("sent").utf8))
         }
-        #expect(said == ["Checkout tests", "Перевірка кошика етап 2", "evil example a evil", long].map { "Claude wants to run a command\n\($0)\nAnd 9 more agents." })
+        #expect(said == ["Checkout tests", "Перевірка кошика етап 2", "evil example a evil", long].map { "Claude wants to run a command\nChat: \($0)\nAnd 9 more agents." })
     }
 
     /// Each fact the Mac can send is one the relay takes.
@@ -67,6 +67,12 @@ struct RelayTrialTests {
         #expect(sent.count == matters.count && Set(sent).count == matters.count)
     }
 
+    @Test func aQuestionArrivesInItsWords() async throws {
+        let secret = try await connect()
+        try await line.send(PhoneMessage(PhoneFact(.claude, .waits(.question), titled: "Checkout tests", asking: "Яку базу взяти: shop.example?")), by: secret)
+        #expect(try await relay.trial("sent") == #"["Claude has a question\nChat: Checkout tests\nQuestion: Яку базу взяти shop example?"]"#)
+    }
+
     @Test func buildsReviewsAndStartsAreUnderstood() async throws {
         let secret = try await connect(), agent = PhoneFact(.claude, .waits(nil))
         for message in [
@@ -77,7 +83,7 @@ struct RelayTrialTests {
             _ = try await relay.trial("pass", "10")
         }
         #expect(try JSONDecoder().decode([String].self, from: Data(try await relay.trial("sent").utf8)) == [
-            "A build has failed\nshop\nAnd 2 more builds.", "A review is waiting for you\nshop\nAnd one more review.", "envai has stopped the start of Claude\nshop\nAnd 2 more.",
+            "A build has failed\nProject: shop\nAnd 2 more builds.", "A review is waiting for you\nProject: shop\nAnd one more review.", "envai has stopped the start of Claude\nProject: shop\nAnd 2 more.",
             "envai has stopped the start of an agent", "Claude is waiting for you\nAnd 2 more agents.",
         ])
     }

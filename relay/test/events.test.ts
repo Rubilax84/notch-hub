@@ -19,7 +19,7 @@ test("an event becomes a notice in the chat of its Mac", async () => {
   assert.deepEqual(await why(answer), [200, ""]);
   assert.equal((await world.event(other.secret, { v: 1, kind: "test", agent: "claude" })).status, 200);
   assert.deepEqual(world.telegram.sent, [
-    { chat: 7, text: "Claude wants to edit files\nshop api\nAnd 2 more agents.", picture: "waiting" },
+    { chat: 7, text: "Claude wants to edit files\nProject: shop api\nAnd 2 more agents.", picture: "waiting" },
     { chat: 8, text: "This is a test from Notch Hub", picture: "test" },
   ]);
 });
@@ -31,28 +31,40 @@ test("the longest name of a session fits into an event, in any script", async ()
     const chat = `${sign.repeat(20)} ${sign.repeat(19)}`, body = JSON.stringify({ v: 1, kind: "failed", agent: "antigravity", why: "billing", more: 9, chat });
     assert.ok(new TextEncoder().encode(body).length <= 300);
     assert.equal((await world.ask("POST", "/phone/event", { secret, body })).status, 200);
-    assert.equal(world.telegram.sent.at(-1)?.text, `Antigravity has stopped. There is a problem with billing.\n${chat}\nAnd 9 more agents.`);
+    assert.equal(world.telegram.sent.at(-1)?.text, `Antigravity has stopped. There is a problem with billing.\nChat: ${chat}\nAnd 9 more agents.`);
     world.now += 10;
   }
 });
 
-test("512 bytes are read and 513 are not, with and without a length", async () => {
+test("the longest name and the longest question fit into an event together, and into what Telegram takes below a picture", async () => {
+  const world = new World();
+  const { secret } = await world.linked();
+  const sign = "\u{10428}", chat = `${sign.repeat(20)} ${sign.repeat(19)}`, question = `${`${sign.repeat(19)} `.repeat(9)}${sign.repeat(20)}`;
+  const body = JSON.stringify({ v: 1, kind: "waits", agent: "antigravity", what: "question", more: 9, rest: "reviews", chat, question });
+  assert.ok([...question].length === 200 && new TextEncoder().encode(body).length <= 1100);
+  assert.equal((await world.ask("POST", "/phone/event", { secret, body })).status, 200);
+  const { text } = world.telegram.sent[0]!;
+  assert.equal(text, `Antigravity has a question\nChat: ${chat}\nQuestion: ${question}\nAnd 9 more reviews.`);
+  assert.ok(text.length < 1024);
+});
+
+test("1,536 bytes are read and 1,537 are not, with and without a length", async () => {
   const world = new World();
   const { secret } = await world.linked();
   const post = (body: BodyInit, headers = {}) => world.ask("POST", "/phone/event", { secret, body, headers });
-  assert.equal((await post(event.padEnd(513))).status, 400);
-  assert.equal((await post(stream(event, " ".repeat(513 - event.length)))).status, 400);
-  assert.equal((await post(event, { "content-length": "513" })).status, 400);
+  assert.equal((await post(event.padEnd(1537))).status, 400);
+  assert.equal((await post(stream(event, " ".repeat(1537 - event.length)))).status, 400);
+  assert.equal((await post(event, { "content-length": "1537" })).status, 400);
   assert.equal(world.telegram.sent.length, 0);
-  assert.equal((await post(event.padEnd(512))).status, 200);
+  assert.equal((await post(event.padEnd(1536))).status, 200);
   world.now += 10;
-  assert.equal((await post(stream(event, " ".repeat(512 - event.length)))).status, 200);
+  assert.equal((await post(stream(event, " ".repeat(1536 - event.length)))).status, 200);
 });
 
 test("a stream without an end is left after the piece that is too much", async () => {
   const world = new World();
   let pulled = 0, isCancelled = false;
-  const endless = new ReadableStream({ pull: (to) => (pulled++, to.enqueue(new Uint8Array(256))), cancel: () => void (isCancelled = true) });
+  const endless = new ReadableStream({ pull: (to) => (pulled++, to.enqueue(new Uint8Array(1024))), cancel: () => void (isCancelled = true) });
   assert.equal((await world.ask("POST", "/phone/event", { body: endless })).status, 400);
   assert.ok(isCancelled && pulled < 8);
 });

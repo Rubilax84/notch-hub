@@ -31,13 +31,14 @@ private struct PhonePane: View {
                 if choices.isOn {
                     Section {
                         SwitchRow("When an Agent Needs You", "It asks for permission, has a question or a plan.", isOn: $choices.whenNeeded)
-                        SwitchRow("When an Agent Has Stopped", "An error or a limit. Only Claude tells of it.", isOn: $choices.whenStopped)
+                        SwitchRow("When an Agent Has Stopped", "An error or a limit. Codex does not tell of it.", isOn: $choices.whenStopped)
                         SwitchRow("When a Build Fails or a Review Is Asked For", "On GitHub and GitLab. At most one message an hour.", isOn: $choices.whenCode)
                         SwitchRow("When envai Stops a Start", "An agent cannot start until you have looked.", isOn: $choices.whenStart)
                     }
                     Section {
                         SwitchRow("Send Names of Sessions", "A name may tell what the conversation is about. It goes through our server and Telegram.", isOn: $choices.sendsSessions)
                         SwitchRow("Send Names of Projects", "Only names of one to three plain words.", isOn: $choices.sendsNames)
+                        SwitchRow("Send Questions", "What an agent asks you, in its own words, whatever is in them. It goes through our server and Telegram.", isOn: $choices.sendsQuestions)
                     }
                 }
                 Section {} footer: { Button("Disconnect") { connection.disconnect() } }

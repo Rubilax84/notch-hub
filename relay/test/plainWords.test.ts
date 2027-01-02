@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { sessionName } from "../src/sessionName.ts";
+import { askedQuestion, sessionName } from "../src/plainWords.ts";
 
 interface SharedName {
   name: string;
   words: string | null;
 }
-const names = JSON.parse(readFileSync(new URL("sessionNames.json", import.meta.url), "utf8")) as SharedName[];
+const shared = <Shared>(file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8")) as Shared[];
+const names = shared<SharedName>("sessionNames.json");
 const passed = names.map(({ name }) => sessionName(name)).filter((words) => words !== null);
 
 test("every shared name is what the file says", () => {
@@ -34,4 +35,13 @@ test("nothing of what has passed can be tapped or is markup, and none is too lon
 
 test("half a sign, which JSON can bring, is none", () => {
   assert.equal(sessionName("\ud83d shop \ude80"), "shop");
+});
+
+test("every shared question is what the file says, and passes again as it is", () => {
+  const questions = shared<{ question: string; words: string | null }>("questions.json");
+  assert.ok(questions.length >= 12);
+  for (const { question, words } of questions) {
+    assert.equal(askedQuestion(question), words, JSON.stringify(question));
+    if (words !== null) assert.ok(askedQuestion(words) === words && [...words].length <= 200, words);
+  }
 });

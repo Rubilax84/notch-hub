@@ -9,8 +9,8 @@ import Reaching
 @MainActor @Observable
 final class PhoneChoices {
     private enum Key {
-        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", code = "phoneWhenCode", start = "phoneWhenStart", sessions = "phoneSendsSessions", names = "phoneSendsNames", taken = "phoneTaken", told = "phoneTold"
-        static let all = [isOn, needed, stopped, code, start, sessions, names, taken, told]
+        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", code = "phoneWhenCode", start = "phoneWhenStart", sessions = "phoneSendsSessions", names = "phoneSendsNames", questions = "phoneSendsQuestions", taken = "phoneTaken", told = "phoneTold"
+        static let all = [isOn, needed, stopped, code, start, sessions, names, questions, taken, told]
     }
 
     var isOn: Bool { didSet { defaults.set(isOn, forKey: Key.isOn) } }
@@ -24,6 +24,8 @@ final class PhoneChoices {
     var sendsSessions: Bool { didSet { defaults.set(sendsSessions, forKey: Key.sessions) } }
     /// Names of projects.
     var sendsNames: Bool { didSet { defaults.set(sendsNames, forKey: Key.names) } }
+    /// What an agent asks, in its words.
+    var sendsQuestions: Bool { didSet { defaults.set(sendsQuestions, forKey: Key.questions) } }
     /// When Telegram last took a message of this connection.
     var taken: Date? { didSet { defaults.set(taken, forKey: Key.taken) } }
     /// So that a new start does not tell it again. No names, only what tells one from another.
@@ -42,6 +44,7 @@ final class PhoneChoices {
         whenStart = defaults.object(forKey: Key.start) as? Bool ?? true
         sendsSessions = defaults.object(forKey: Key.sessions) as? Bool ?? false
         sendsNames = defaults.object(forKey: Key.names) as? Bool ?? false
+        sendsQuestions = defaults.object(forKey: Key.questions) as? Bool ?? false
         taken = defaults.object(forKey: Key.taken) as? Date
         told = defaults.data(forKey: Key.told).flatMap { try? JSONDecoder().decode(Told.self, from: $0) } ?? Told()
     }

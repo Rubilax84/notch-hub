@@ -18,6 +18,7 @@ test("every allowed value is taken", () => {
   assert.equal(readEvent(bytes({ ...waits, kind: "test" }))?.kind, "test");
   assert.equal(readEvent(bytes({ ...waits, project: "https://evil.example" }))?.project, "https://evil.example");
   assert.equal(readEvent(bytes({ ...waits, chat: "Перевірка @evil" }))?.chat, "Перевірка @evil");
+  assert.deepEqual(bare(readEvent(bytes({ ...waits, what: "question", question: "Which @one?" }))), { kind: "waits", agent: "claude", what: "question", question: "Which @one?" });
 });
 
 test("a build, a review and a stopped start are taken", () => {
@@ -46,6 +47,7 @@ test("anything else is refused whole", () => {
     { ...build, agent: "claude" }, { v: 1, kind: "review", agent: "claude" }, { ...start, agent: "other" }, { ...start, agent: null }, { kind: "build" },
     ...[build, { v: 1, kind: "review" }, start].flatMap((event) => [{ ...event, what: "edit" }, { ...event, why: "limit" }, { ...event, chat: "Checkout tests" }, { ...event, more: 10 }]),
     { ...waits, rest: "builds" }, { ...waits, more: 2, rest: "agents" }, { ...waits, more: 2, rest: null }, { ...build, more: 2, rest: "constructor" },
+    { ...waits, question: "Which?" }, { ...waits, what: "plan", question: "Which?" }, { ...waits, what: "question", question: null }, { ...waits, what: "question", question: 5 }, { ...failed, question: "Which?" }, { ...build, question: "Which?" },
     '{"v":1,"kind":"waits","agent":"claude","__proto__":{}}',
   ];
   for (const event of wrong) assert.equal(readEvent(bytes(event)), null, JSON.stringify(event));

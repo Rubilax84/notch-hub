@@ -1,24 +1,33 @@
 /**
- * The name of a session as it may stand in a message, or null if nothing of it can be read.
+ * What a user or an agent has written, as it may stand in a message: a name, or a question. Null if nothing of it can be read.
  *
- * In any language, for a session is named by its user or by the agent. What could be tapped, or be taken for more than words, is taken out: there is
+ * In any language. What could be tapped, or be taken for more than words, is taken out: there is
  * no sign of a link, a mention, a command or markup, a dot joins no two words, and long numbers, long words and what looks like a key become "…".
- * The same rule as `SessionName` in Sources/PhoneWords/SessionName.swift, step by step. Both are held to test/sessionNames.json.
+ * The same rule as `PlainWords` in Sources/PhoneWords/PlainWords.swift, step by step. Both are held to test/sessionNames.json and test/questions.json.
  *
  * Signs are counted as code points. What has been through it once comes out of it the same.
  */
-export function sessionName(name: string): string | null {
-  const signs = [...name];
+function plainWords(text: string, { mostRead, mostSigns }: Most): string | null {
+  const signs = [...text];
   // Of a longer one the last word is left out: cut through, a key would not look like one.
-  const begun = signs.length > mostRead ? signs.slice(0, mostRead).join("").replace(/[^ ]*$/u, "") : name;
+  const begun = signs.length > mostRead ? signs.slice(0, mostRead).join("").replace(/[^ ]*$/u, "") : text;
   const clean = begun.replace(strange, keeping(" ")).replace(looseMark, " ").replace(looseApostrophe, " ");
   const plain = wordsOf(clean).map((word) => (isHidden(word) ? "…" : word)).join(" ");
-  const text = plain.replace(/\.{2,}/gu, "…").replace(dot, keeping(" ")).replace(number, keeping("…")).replace(/…(?: *…)+/gu, "…");
-  const short = cut(wordsOf(text));
+  const whole = plain.replace(/\.{2,}/gu, "…").replace(dot, keeping(" ")).replace(number, keeping("…")).replace(/…(?: *…)+/gu, "…");
+  const short = cut(wordsOf(whole), mostSigns);
   return /\p{L}/u.test(short) ? short : null;
 }
 
-const mostRead = 200, mostSigns = 40, longestWord = 24;
+/** How many signs are read, and how many stay. */
+interface Most {
+  mostRead: number;
+  mostSigns: number;
+}
+
+export const sessionName = (name: string): string | null => plainWords(name, { mostRead: 200, mostSigns: 40 });
+export const askedQuestion = (question: string): string | null => plainWords(question, { mostRead: 600, mostSigns: 200 });
+
+const longestWord = 24;
 
 /** What the brackets of a pattern have found stays as it is, and all else that fits it becomes `filler`. */
 const keeping = (filler: string) => (_: string, kept?: string): string => kept ?? filler;
@@ -51,7 +60,7 @@ function isHidden(word: string): boolean {
 }
 
 /** At the end of a word or at a hyphen, so never inside of a sign that is made of several. */
-function cut(words: string[]): string {
+function cut(words: string[], mostSigns: number): string {
   const whole = words.join(" ");
   if (count(whole) <= mostSigns) return whole;
   let short = "";

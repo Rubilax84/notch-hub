@@ -10,16 +10,16 @@ struct SessionNameTests {
         return try JSONDecoder().decode([SharedName].self, from: Data(contentsOf: file))
     }
 
-    /// The relay sends it through its own rule again, so both have to be one: relay/test/sessionName.test.ts.
+    /// The relay sends it through its own rule again, so both have to be one: relay/test/plainWords.test.ts.
     @Test func everySharedNameIsWhatTheFileSays() throws {
         let names = try Self.shared()
         #expect(names.count >= 100 && names.contains { $0.words == nil } && names.contains { $0.words != nil })
         // By scalars, for to Swift two texts are equal that are written in different ones.
-        for shared in names { #expect((SessionName(shared.name)?.words).map { Array($0.unicodeScalars) } == shared.words.map { Array($0.unicodeScalars) }, "\(shared.name.debugDescription)") }
+        for shared in names { #expect((PlainWords.name.of(shared.name)).map { Array($0.unicodeScalars) } == shared.words.map { Array($0.unicodeScalars) }, "\(shared.name.debugDescription)") }
     }
 
     @Test func whatHasPassedPassesAgainAsItIs() throws {
-        for words in try Self.shared().compactMap(\.words) { #expect(SessionName(words)?.words == words && SessionName(shown: words)?.words == words) }
+        for words in try Self.shared().compactMap(\.words) { #expect(PlainWords.name.of(words) == words && SessionName(shown: words)?.words == words) }
     }
 
     /// The list spells out what is not seen and what passes for another sign. On the phone nobody could read that.
@@ -37,10 +37,10 @@ struct SessionNameTests {
         #expect(SessionName(shown: String(repeating: dash, count: 201) + "shop") == nil)
     }
 
-    /// 512 bytes is all the relay reads, and what stands around the name has less than 100.
+    /// The relay reads 1,536 bytes, a question of up to 800 among them.
     @Test(arguments: ["\u{44F}", "\u{8A66}", "\u{10428}"])
     func theLongestIsShortEnoughToBeSent(sign: Unicode.Scalar) throws {
-        let name = String(repeating: String(sign), count: 20) + " " + String(repeating: String(sign), count: 19), words = try #require(SessionName(name)?.words)
+        let name = String(repeating: String(sign), count: 20) + " " + String(repeating: String(sign), count: 19), words = try #require(PlainWords.name.of(name))
         #expect(words == name && words.unicodeScalars.count == 40 && words.utf8.count <= 160)
     }
 }

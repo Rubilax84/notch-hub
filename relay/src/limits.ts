@@ -1,6 +1,6 @@
 /** Every limit in one place. Times are in seconds. */
 export const limits = {
-  eventBytes: 512,
+  eventBytes: 1_536,
   webhookBytes: 16 * 1024,
   codeLives: 15 * 60,
   nameLives: 15 * 60,

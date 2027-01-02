@@ -25,8 +25,8 @@ struct PhoneWordsTests {
 
     @Test func ofABuildAReviewAndAStartTheProjectAloneIsTold() {
         let facts: [PhoneFact] = [.build(in: "acme/tools/shop-api"), .review(in: "acme/shop-api"), .start(of: nil, in: "~/work/shop-api")]
-        for fact in facts { #expect(fact.project?.words == "shop api" && fact.session == nil && fact.naming(session: true, project: false).project == nil) }
-        #expect(facts.map { $0.naming(session: false, project: true) } == facts && PhoneFact.build(in: "acme/one-two-three-four").project == nil && PhoneFact.start(of: .claude, in: "~").project == nil)
+        for fact in facts { #expect(fact.project?.words == "shop api" && fact.session == nil && fact.telling(session: true, project: false, question: false).project == nil) }
+        #expect(facts.map { $0.telling(session: false, project: true, question: false) } == facts && PhoneFact.build(in: "acme/one-two-three-four").project == nil && PhoneFact.start(of: .claude, in: "~").project == nil)
     }
 
     @Test func ofATitleTheNameThatMayBeSentAloneIsTold() {
@@ -37,7 +37,7 @@ struct PhoneWordsTests {
 
     @Test(arguments: [(true, true), (true, false), (false, true), (false, false)])
     func onlyTheNamesThatAreWantedStay(session: Bool, project: Bool) {
-        let fact = PhoneFact(.codex, .failed(.limit), in: "/work/shop", titled: "Checkout tests").naming(session: session, project: project)
+        let fact = PhoneFact(.codex, .failed(.limit), in: "/work/shop", titled: "Checkout tests").telling(session: session, project: project, question: false)
         #expect(fact == PhoneFact(.codex, .failed(.limit), in: project ? "/work/shop" : nil, titled: session ? "Checkout tests" : nil))
         #expect((fact.session != nil) == session && (fact.project != nil) == project)
     }
