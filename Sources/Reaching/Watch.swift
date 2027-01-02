@@ -16,29 +16,6 @@ struct Watch: Equatable {
     /// Between two. The relay refuses what comes sooner.
     static let pause = Duration.seconds(10)
 
-    private struct Item: Equatable {
-        let about: String
-        let came: Instant
-        var fact: PhoneFact
-        /// `nil` while the list does not tell.
-        var began: Double?
-        /// When to look whether the user is away.
-        var look: Instant
-        /// It was told, or never will be. Kept for as long as it is so, or it would be taken for a new one.
-        var isDone = false
-
-        var why: PhoneFact.Why? { if case .agent(_, .failed(let why)) = fact.thing { why } else { nil } }
-
-        func isOf(_ notice: Notice) -> Bool { about == notice.about && fact.waits == notice.fact.waits }
-
-        /// It is not so any more, or the list tells of another one. A card has come a moment before the list, and says nothing of that.
-        func isOver(in all: [Notice]) -> Bool {
-            let mine = all.filter(isOf), times = mine.compactMap(\.began)
-            guard let began, !times.isEmpty else { return mine.isEmpty }
-            return !times.contains { Told.isSame($0, began) }
-        }
-    }
-
     enum Step: Equatable {
         case send(PhoneMessage)
         case wait(until: Instant)
@@ -56,31 +33,21 @@ struct Watch: Equatable {
     /// start of the app or of a connection. What has gone wrong has to be new, for the user may have seen it, and so has a wait of which nobody tells when
     /// it began.
     mutating func hear(new: [Notice], all: [Notice], at now: Instant, isAway: () -> Bool) {
-        items.removeAll { $0.isOver(in: all) }
+        items = items.compactMap { $0.following(all, new: new, at: now) }
         for notice in all where (notice.isCard || notice.began != nil && notice.fact.waits || new.contains(notice)) && !items.contains(where: { $0.isOf(notice) }) {
-            let waits = notice.fact.waits, soon = now + Self.patience
-            items.append(Item(about: notice.about, came: now, fact: notice.fact, look: waits ? look(notice.about, from: soon) : soon, isDone: !waits && !isAway()))
+            items.append(Item(notice, at: now, look: now + Self.patience, isDone: !notice.fact.waits && !isAway()))
         }
-        for place in items.indices {
-            let heard = all.filter(items[place].isOf)
-            // The card that said what it waits with may be gone before it is told, while the agent still waits with the same.
-            let fact = heard.first { !$0.fact.isBare }?.fact ?? items[place].fact
-            items[place].fact = fact.titled(asIn: heard.map(\.fact) + [items[place].fact])
-            guard items[place].began == nil, let began = heard.compactMap(\.began).first else { continue }
-            items[place].began = began
-            if !items[place].fact.waits { continue }
-            if items[place].isDone { told.learn(items[place].about, began: began) } else { items[place].isDone = told.hasWait(of: items[place].about, began: began) }
+        for place in items.indices where items[place].learn(from: all) && items[place].fact.waits {
+            let about = items[place].about, began = items[place].began!
+            if items[place].isDone { told.learn(about, began: began) } else { items[place].isDone = told.hasWait(of: about, began: began) }
         }
     }
-
-    /// When to look for whoever waits, and not while the session rests.
-    private func look(_ about: String, from moment: Instant) -> Instant { max(moment, told.restEnds(of: about) ?? moment) }
 
     /// The screen was locked: who locks it is going, or is back at once. It was open until now, so whatever input there was before was somebody's who is
     /// at the Mac.
     mutating func lock(at now: Instant, idle: () -> Duration) {
         if !told.isEmpty || items.contains(where: { $0.fact.isOfCode && !$0.isDone }) { heardInput(idle(), before: now) }
-        for place in items.indices where items[place].fact.waits { items[place].look = look(items[place].about, from: now + Self.patience) }
+        for place in items.indices where items[place].fact.waits { items[place].look = max(now + Self.patience, restEnds(for: items[place]) ?? now) }
     }
 
     /// Builds and reviews may be kept for an hour. What came before the last input of whoever was at the Mac, they have seen in the notch.
@@ -91,7 +58,7 @@ struct Watch: Equatable {
 
     /// `nil` when there is nothing to wait for. What it gives to send is not given again. Whether the user is away is asked only when something is due.
     mutating func next(at now: Instant, _ absence: () -> Absence, isWanted: (PhoneFact) -> Bool) -> Step? {
-        func open() -> [Int] { items.indices.filter { !items[$0].isDone && isWanted(items[$0].fact) } }
+        func open() -> [Int] { items.indices.filter { !items[$0].isDone && items[$0].gone == nil && isWanted(items[$0].fact) } }
         let due = open().filter { items[$0].look <= now }
         if !due.isEmpty {
             if let free, now < free { return .wait(until: free) }
@@ -109,13 +76,14 @@ struct Watch: Equatable {
         return open().map { items[$0].look }.min().map { .wait(until: $0) }
     }
 
-    /// What there is to tell of those that are due, in one message. Builds and reviews wait until the hour since the last message of them is over.
+    /// What there is to tell of those that are due, in one message. A session that rests waits until that is over, and so do builds and reviews for the hour
+    /// since the last message of them. Only now, for until now somebody may have been at the Mac, and then there is no rest.
     private mutating func take(_ due: [Int], at now: Instant) -> PhoneMessage? {
         var untold: [Item] = []
         for place in due where !items[place].isDone {
-            if items[place].fact.isOfCode, let ends = told.codeRestEnds, ends > now { items[place].look = ends; continue }
+            if let ends = restEnds(for: items[place]), ends > now { items[place].look = ends; continue }
             items[place].isDone = true
-            if items[place].fact.waits || !told.hasFailure(of: items[place].about, items[place].why) { untold.append(items[place]) }
+            if items[place].fact.waits || !told.hasFailure(of: items[place].about, items[place].why, asked: items[place].asked) { untold.append(items[place]) }
         }
         untold.forEach { tell($0, at: now) }
         guard let first = untold.indices.min(by: { untold[$0].fact.place < untold[$1].fact.place }) else { return nil }
@@ -123,8 +91,10 @@ struct Watch: Equatable {
         return PhoneMessage(fact, and: untold.map(\.fact))
     }
 
+    private func restEnds(for item: Item) -> Instant? { item.fact.waits ? told.restEnds(of: item.about) : item.fact.isOfCode ? told.codeRestEnds : nil }
+
     private mutating func tell(_ item: Item, at now: Instant) {
-        if item.fact.waits { told.tell(waitOf: item.about, began: item.began, at: now) } else { told.tell(failureOf: item.about, item.why, at: now) }
+        if item.fact.waits { told.tell(waitOf: item.about, began: item.began, at: now) } else { told.tell(failureOf: item.about, item.why, asked: item.asked, at: now) }
         if item.fact.isOfCode { told.tellCode(at: now) }
     }
 

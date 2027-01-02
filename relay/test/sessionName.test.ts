@@ -21,8 +21,12 @@ test("what has passed passes again as it is", () => {
 });
 
 test("nothing of what has passed can be tapped or is markup, and none is too long", () => {
-  for (const words of passed) {
-    assert.ok([...words].length <= 40, words);
+  for (const all of passed) {
+    assert.ok([...all].length <= 40, all);
+    // A time, single letters such as "e.g." and two years are all that may look like a part of something else.
+    const words = all
+      .replace(/(?<![\p{L}\p{M}\p{Nd}.:])\d{1,2}:\d\d(?![\p{L}\p{M}\p{Nd}:])/gu, " ")
+      .replace(/(?<![\p{L}\p{M}\p{Nd}.-])\p{L}(?:\.\p{L}){1,2}(?=\.(?:[ )]|$)|…)/gu, " ");
     assert.ok(!/[@#/\\<>:_*`[\]|~$^={}"“”\n\u200b-\u200f\u202a-\u202e\u2060-\u2069]/u.test(words), words);
     assert.ok(!/\p{L}\.[\p{L}\p{Nd}]|\p{Nd}{5}|\p{Nd}\.\p{Nd}+\.\p{Nd}+\.\p{Nd}/u.test(words), words);
   }

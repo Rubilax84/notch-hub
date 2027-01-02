@@ -11,44 +11,52 @@ export function sessionName(name: string): string | null {
   const signs = [...name];
   // Of a longer one the last word is left out: cut through, a key would not look like one.
   const begun = signs.length > mostRead ? signs.slice(0, mostRead).join("").replace(/[^ ]*$/u, "") : name;
-  const clean = begun.replace(strange, " ").replace(looseMark, " ").replace(looseApostrophe, " ");
+  const clean = begun.replace(strange, keeping(" ")).replace(looseMark, " ").replace(looseApostrophe, " ");
   const plain = wordsOf(clean).map((word) => (isHidden(word) ? "…" : word)).join(" ");
-  const text = plain.replace(/\.{2,}/gu, "…").replace(dot, (_, kept?: string) => kept ?? " ").replace(number, "…").replace(/…(?: *…)+/gu, "…");
+  const text = plain.replace(/\.{2,}/gu, "…").replace(dot, keeping(" ")).replace(number, keeping("…")).replace(/…(?: *…)+/gu, "…");
   const short = cut(wordsOf(text));
   return /\p{L}/u.test(short) ? short : null;
 }
 
 const mostRead = 200, mostSigns = 40, longestWord = 24;
 
-/** All but letters, marks, digits, spaces and a few signs; of those too what encloses others or is not seen. */
-const strange = /[^\p{L}\p{M}\p{Nd} .,;!?'’()\-–—&%+…]|[\p{Me}\p{DI}]/gu;
+/** What the brackets of a pattern have found stays as it is, and all else that fits it becomes `filler`. */
+const keeping = (filler: string) => (_: string, kept?: string): string => kept ?? filler;
+
+/** All but letters, marks, digits, spaces and a few signs; of those too what encloses others or is not seen. The colon of a time such as 10:30 is kept. */
+const strange = /((?<![\p{L}\p{M}\p{Nd}.:])(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?![\p{L}\p{M}\p{Nd}:]|\.[\p{L}\p{M}\p{Nd}]))|[^\p{L}\p{M}\p{Nd} .,;!?'’()\-–—&%+…]|[\p{Me}\p{DI}]/gu;
 /** One that stands on nothing, or is more than the fourth on a letter. Burmese needs four. */
 const looseMark = /(?<![\p{L}\p{Nd}]\p{M}{0,3})\p{M}/gu;
 /** One that is not inside of a word: it would be a quote. */
 const looseApostrophe = /(?<!\p{L}\p{M}{0,4})['’]|['’](?!\p{L})/gu;
-/** Kept in a short number of a version, of which an address has more parts, and at the end of a word. */
-const dot = /((?<![\p{L}\p{M}\p{Nd}.])[vV]?[0-9]{1,2}\.[0-9]{1,2}(?:\.[0-9]{1,3})?(?![\p{L}\p{M}\p{Nd}]|\.[\p{L}\p{M}\p{Nd}])|(?<=[\p{L}\p{M}\p{Nd})])\.(?=[ )]|$))|\./gu;
-/** Five digits, or seven with no more between them than a telephone number has. */
-const number = /\p{Nd}(?:[ .()\-–—+\p{M}]*\p{Nd}){6,}|\p{Nd}{5,}/gu;
+/**
+ * Kept in a short number of a version, of which an address has more parts, in two or three single letters such as "e.g.", for no domain ends with one
+ * letter, and at the end of a word.
+ */
+const dot = /((?<![\p{L}\p{M}\p{Nd}.])[vV]?[0-9]{1,2}\.[0-9]{1,2}(?:\.[0-9]{1,3})?(?![\p{L}\p{M}\p{Nd}]|\.[\p{L}\p{M}\p{Nd}])|(?<![\p{L}\p{M}\p{Nd}.-])[\p{Script=Latin}\p{Script=Cyrillic}](?:\.[\p{Script=Latin}\p{Script=Cyrillic}]){1,2}(?:\.(?=[ )]|$)|(?=…))|(?<=[\p{L}\p{M}\p{Nd})])\.(?=[ )]|$))|\./gu;
+/** Five digits, or seven with no more between them than a telephone number has, or a time. Two years such as 2026-2027 are kept, if they stand alone. */
+const number = /((?<![\p{L}\p{M}\p{Nd}.:\-–—]|\+[ (]{0,4})(?:19|20)[0-9]{2}[\-–—](?:19|20)[0-9]{2}(?![\p{L}\p{M}]|[ .:()\-–—+\p{M}]*\p{Nd}))|\p{Nd}(?:[ .:()\-–—+\p{M}]*\p{Nd}){6,}|\p{Nd}{5,}/gu;
 
 const count = (text: string): number => [...text].length;
 const wordsOf = (text: string): string[] => text.split(" ").filter(Boolean);
+/** Words that hyphens join count one by one, but not with a digit among them, as in a key. */
+const partsOf = (word: string): string[] => (/\p{Nd}/u.test(word) ? [word] : word.split("-"));
 
 /** Too long for a word, or like a key: letters and digits by turns. "k8s" and "mp4box" are none, as in `projectName`. */
 function isHidden(word: string): boolean {
-  return count(word.replaceAll("…", "")) > longestWord || (word.match(/[\p{L}\p{M}\p{Nd}]+/gu) ?? []).some((part) => {
+  return partsOf(word).some((part) => count(part.replaceAll("…", "")) > longestWord) || (word.match(/[\p{L}\p{M}\p{Nd}]+/gu) ?? []).some((part) => {
     const runs = part.match(/\p{Nd}+|[^\p{Nd}]+/gu)!.length;
     return runs > 3 || (runs === 3 && count(part) > 12);
   });
 }
 
-/** At the end of a word, so never inside of a sign that is made of several. */
+/** At the end of a word or at a hyphen, so never inside of a sign that is made of several. */
 function cut(words: string[]): string {
   const whole = words.join(" ");
   if (count(whole) <= mostSigns) return whole;
   let short = "";
-  for (const word of words) {
-    const longer = short === "" ? word : `${short} ${word}`;
+  for (const [join, part] of words.flatMap((word, place) => partsOf(word).map((part, of) => [of > 0 ? "-" : place > 0 ? " " : "", part]))) {
+    const longer = short + join + part;
     if (count(longer) >= mostSigns) break;
     short = longer;
   }

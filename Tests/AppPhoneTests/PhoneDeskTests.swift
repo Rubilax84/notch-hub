@@ -136,6 +136,19 @@ struct PhoneDeskTests {
         #expect(bench.line.sent.count == 3 && bench.line.sent.last?.session?.words == "Checkout tests" && bench.line.sent.last?.project == nil)
     }
 
+    /// By the time at which it was asked for, all the way from the hub to the line.
+    @Test func aReviewThatIsAskedForAgainIsToldAgain() async throws {
+        let bench = try Bench()
+        #expect(await bench.isReady())
+        func review(_ began: Double) -> Happening { Happening("review", time: .began(began), .news, .purple, phone: .review(in: "acme/shop")) }
+        #expect(await bench.due(review(1000)))
+        bench.tell()
+        bench.clock.advance(by: .seconds(7200))
+        #expect(await bench.due(review(1000)) && bench.line.sent.count == 1)
+        bench.tell()
+        #expect(await bench.due(review(8000)) && bench.line.sent == [.review(in: nil), .review(in: nil)])
+    }
+
     @Test func turnedOffNothingIsObserved() async throws {
         let bench = try Bench()
         #expect(await bench.isReady())

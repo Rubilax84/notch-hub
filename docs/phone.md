@@ -42,15 +42,15 @@ Away is: the screen is locked, or there was no key, click or movement for 5 minu
 | An agent waits, and the user is away | Once, 30 s after it began or after the screen was locked, whichever is later, if it still waits |
 | An agent waits, and the user is there | Looked at again when the 5 minutes could be full, and 30 s after a lock |
 | The same one goes on waiting | Never again, also after a new start of the app or a lost connection to its server. It is another one once it waits since another time, by 10 s or more: a server's clock is read anew with each connection |
-| The same session waits again | Told again, for it may have been answered from afar by the agent's own means. After three the session rests for 10 minutes, after the next for 20, and from then on for 30: what comes sooner is kept back, looked at when the rest is over, and told if it still waits and the user is still away. So a session that waits again and again all day takes about 50 of the 60 messages that the relay allows a Mac. It begins anew once somebody was at the Mac, or after 20 minutes of calm beyond its last rest, and half an hour at least. No other session is held back by it |
+| The same session waits again | Told again, for it may have been answered from afar by the agent's own means. After three the session rests for 10 minutes, after the next for 20, and from then on for 30: what comes sooner is looked at after its 30 s, kept back if nobody was at the Mac since, looked at again when the rest is over, and told if it still waits and the user is still away. So a session that waits again and again all day takes about 50 of the 60 messages that the relay allows a Mac. It begins anew once somebody was at the Mac, or after 20 minutes of calm beyond its last rest, and half an hour at least. No other session is held back by it |
 | An agent waited already when notifications were turned on | As if it had begun then |
 | Claude has stopped while the user was away | Once, after 30 s, if it is still so and they are still away |
 | The same session has stopped again for the same reason, as a loop does at its limit | Not before somebody was at the Mac again: there was input since it was told, and the screen was open. For another reason it is told |
 | Claude has stopped while the user was there | Never |
 | envai has stopped a start | Like an agent that waits. envai gives it up after 70 s, and then there is nothing more to tell |
-| A build has failed, or a review was asked for, while the user was away | After 30 s, if it is still so and they are still away. The same one not again before somebody was at the Mac. Another commit that fails is another one |
+| A build has failed, or a review was asked for, while the user was away | After 30 s, if it is still so and they are still away. The same one not again before somebody was at the Mac. Another commit that fails is another one, and so is a review that is asked for again, where the host tells when: GitHub does, GitLab does not |
 | The same while the user was there | Never |
-| There was a message of builds or reviews within the last hour | Kept, and told together with what else has come when the hour is over, if it is still so. Once somebody was at the Mac the hour is over, and what was kept until then is not told: they had it in the notch. So, while nobody comes to the Mac, these take about 24 of the 60 messages of a day at most. No agent and no start is held back, and their messages do not take along what is kept |
+| There was a message of builds or reviews within the last hour | Kept, and told together with what else has come when the hour is over, if it is still so. Once somebody was at the Mac the hour is over, and what was kept until then is not told: they had it in the notch. So, while nobody comes to the Mac, these take about 24 of the 60 messages of a day at most. No agent and no start is held back, and their messages do not take along what is kept. What is kept and missing in an answer of its host is not told meanwhile, but it is not forgotten for 10 minutes: for so long the hub would not call it new |
 | Several are due, or come within 10 s of the last | One message, about the first of these: an agent that waits, a start, an agent that has stopped, a build, a review. The others are counted: "And 2 more agents.", "And 2 more builds.", "And 2 more reviews.", and of different kinds "And 2 more." |
 | The relay cannot be reached, refuses it or does not answer in 45 s | Given up. Nobody knows after a timeout whether it went out, so one may be lost and none comes twice |
 | The Mac sleeps | Nothing. The time stands still meanwhile, so whoever opens the lid has the rest of the 30 s to unlock it. Keep Mac Awake ([keep-awake.md](keep-awake.md)) is the answer |
@@ -65,7 +65,7 @@ A card of a session and the word of the list that it waits are one thing. What t
 | `AgentsFeature` (`PhoneFacts.swift`), `CodeFeature` (`PhoneRow.swift`), `QuarantineFeature` (`PhoneStart.swift`) | Fill the facts in, beside what may be said aloud. No other module does |
 | `NotchShell` (`HubAudience`) | Tells whoever listens what is new and how it stands. The voice and this listen side by side, and neither knows of the other |
 | `Presence` | Whether somebody is at the Mac: the lock and the last input. `MacQuiet` takes what a lock looks like from here |
-| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `Manner` which kind of thing is told how, `Told` what was told already and when it may be told again, `Reacher` has the one timer |
+| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `Item` whether one thing is still the same, missing or over, `Manner` which kind of thing is told how, `Told` what was told already and when it may be told again, `Reacher` has the one timer |
 | `PhoneRelay` | The line to the relay (`PhoneLine`), and the file with the secret (`LinkKeeping`) |
 | `App` (`Phone….swift`) | `PhoneConnection` connects and lets go, `PhoneSender` sends and knows what became of it, `PhoneDesk` turns all of it on and off, `PhoneChoices` has the switches, and the tab |
 
@@ -118,11 +118,11 @@ An event: `v` is 1; `kind` is `waits`, `failed` or `test` of an agent, or `build
 One after the other, the same on the Mac and at the relay. Signs are counted as Unicode scalars, which are the code points of JavaScript, and what has been through it once comes out of it the same.
 
 1. Of more than 200 signs the first 200 are read, without the word that is cut through there.
-2. Letters, marks and digits of any script, spaces and `. , ; ! ? ' ’ ( ) - – — & % + …` stay. All else becomes a space: line breaks, what is not seen or turns the direction, quotes, emoji, `@ # / : _ *` and so on. So does an apostrophe that is not inside of a word, a mark on nothing, and the fifth mark on one letter.
-3. A word of more than 24 signs, or one in which letters and digits take turns as in a key, becomes "…".
-4. A dot stays at the end of a word and in the number of a version of two or three parts, such as 0.10.1. So there is no domain, and no address, which has four.
-5. Five digits in a row become "…", and seven with nothing but spaces, dots, dashes, brackets or a plus between them, for a phone may take those for a telephone number. A whole date, 2026-12-24, goes with them.
-6. What is longer than 40 signs ends at a word, with "…". Without a letter in it there is no name.
+2. Letters, marks and digits of any script, spaces and `. , ; ! ? ' ’ ( ) - – — & % + …` stay, and the colon of a time such as 10:30. All else becomes a space: line breaks, what is not seen or turns the direction, quotes, emoji, `@ # / : _ *` and so on. So does an apostrophe that is not inside of a word, a mark on nothing, and the fifth mark on one letter.
+3. A word of more than 24 signs, or one in which letters and digits take turns as in a key, becomes "…". Words that hyphens join count one by one, as in fix-login-redirect-on-safari, but not with a digit among them.
+4. A dot stays at the end of a word and in the number of a version of two or three parts, such as 0.10.1, and in two or three single letters, Latin or Cyrillic, such as "e.g." and "т.д.". So there is no domain, for none ends with one letter, and no address, which has four.
+5. Five digits in a row become "…", and seven with nothing but spaces, dots, colons, dashes, brackets or a plus between them, for a phone may take those for a telephone number. A whole date, 2026-12-24, goes with them. Two years from 1900 to 2099 that a dash joins, 2026-2027, stay if no other digit and no plus is near.
+6. What is longer than 40 signs ends at a word or at one of its hyphens, with "…". Without a letter in it there is no name.
 
 The list spells out what is not seen, or passes for another sign, by its number (`⟨U+2013⟩`). Before the rule the Mac takes each for the sign it is.
 
@@ -146,7 +146,7 @@ The list spells out what is not seen, or passes for another sign, by its number 
 
 **No other questions are put to GitHub, GitLab or envai for it:** it tells what the hub shows anyhow. But while it tells of builds, GitHub and GitLab go on being asked with the display asleep: one program for each login every 5 minutes, or every minute while a build of the user runs.
 
-**While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, with the user there one in 5 minutes, and one for what is left of the rest of a session that waits again. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due, when something has stopped, and at a lock while anything told is remembered: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to while it waits 30 s or less and for the request, and what is waited for longer may come somewhat later; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
+**While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, with the user there one in 5 minutes, and one for what is left of the rest of a session that waits again. For what is missing in an answer of its host none runs. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due, when something has stopped, and at a lock while anything told is remembered: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to while it waits 30 s or less and for the request, and what is waited for longer may come somewhat later; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
 
 ### At the relay
 
@@ -224,6 +224,9 @@ Nobody else can do these, and no agent should see what is typed in them.
 - **A failed build is known up to 5 minutes late,** or one while a build of the user runs, for the hub asks GitHub and GitLab no more often ([code-hosts.md](code-hosts.md)). While notifications of builds are on it asks with the display asleep too. A Mac that sleeps asks nobody.
 - **A stopped start is told only in a narrow time:** 30 s after it came, and envai gives up after 70 s. Whoever gets the message can seldom be back in time, and learns why the agent did not start.
 - Of several requests behind one card only that their sessions wait is known.
+- A build or a review that is kept for the hour is lost when the app is started anew meanwhile: what is kept is in memory alone, and the hub does not call it new again.
+- A visit to an open screen that is not locked after it ends the rest of a session only if something is due during it, or the session waits again after it. Otherwise it is found out when the rest is over, half an hour later at most.
+- Two years such as 2026-2027 in the name of a session could be a telephone number of eight digits.
 - What had stopped before the hub was started anew, or before the connection to its server was lost, and was not told of then, is not told of after either.
 - A session that goes in and out of waiting all the time is told of six times an hour, and can use up the 60 of a day for all others.
 - A question that Claude asks at the end of a turn and a wait for leave are two things, also in one session: one may be told while the other rests.

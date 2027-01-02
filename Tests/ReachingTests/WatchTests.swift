@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import PhoneWords
 import Presence
@@ -183,10 +184,13 @@ struct WatchTests {
         func delay() -> Double {
             count += 1
             bench.tell(Self.again(Self.waits, after: 100 * count))
-            guard case .wait(let moment)? = bench.next() else { return -1 }
-            let delay = (moment - bench.now) / .seconds(1)
-            bench.pass(delay)
-            #expect(bench.next() == .send(Self.shop, more: 0))
+            var delay = 0.0, step = bench.next()
+            while case .wait(let moment)? = step, moment > bench.now { // half a minute, and then what is left of the rest
+                delay += (moment - bench.now) / .seconds(1)
+                bench.now = moment
+                step = bench.next()
+            }
+            #expect(step == .send(Self.shop, more: 0))
             bench.watch.sent(at: bench.now)
             bench.tell()
             return delay
@@ -251,10 +255,32 @@ struct WatchTests {
         bench.tell()
         bench.pass(begins - 30)
         bench.tell(second)
-        #expect(bench.next() == bench.at(told))
-        bench.pass(told - begins - 0.001)
+        #expect(bench.next() == bench.at(begins + 30))
+        bench.pass(30)
+        if told > begins + 30 { #expect(bench.next() == bench.at(told)) }
+        bench.now = Self.start + .milliseconds(Int(told * 1000) - 1)
         #expect(bench.next() == bench.at(told))
         bench.pass(0.001)
+        #expect(bench.next() == .send(Self.shop, more: 0))
+    }
+
+    /// Somebody was at the open screen during the rest, and nothing else was due that would have told of it.
+    @Test(arguments: [true, false]) func aVisitWithoutALockEndsTheRest(isBeforeTheWait: Bool) {
+        var bench = Bench(isTired: true)
+        bench.isLocked = true
+        bench.tell(Self.waits)
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.shop, more: 0))
+        bench.watch.sent(at: bench.now)
+        bench.pass(30)
+        if !isBeforeTheWait { bench.tell(Self.again(Self.waits)) }
+        bench.pass(20)
+        (bench.isLocked, bench.touched) = (false, bench.now) // at 80 s
+        bench.pass(1)
+        if isBeforeTheWait { bench.tell(Self.again(Self.waits)) }
+        bench.pass(30)
+        #expect(bench.next() == bench.at(380), "they may go")
+        bench.pass(269)
         #expect(bench.next() == .send(Self.shop, more: 0))
     }
 
@@ -390,8 +416,10 @@ struct WatchTests {
         bench.tell(Self.card, Self.waits, new: [])
         #expect(bench.next() == nil)
         bench.tell(Self.card, Self.again(Self.waits), new: [])
+        #expect(bench.next() == bench.at(60))
+        bench.pass(30)
         #expect(bench.next() == bench.at(630))
-        bench.pass(600)
+        bench.pass(570)
         #expect(bench.next() == .send(Self.command, more: 0))
     }
 
@@ -808,6 +836,79 @@ struct WatchTests {
         #expect(bench.next() == .send(PhoneMessage(Self.build.fact)))
     }
 
+    /// GitHub tells when the review was asked for, and another time is another one. GitLab tells nothing, so there it is the same.
+    @Test(arguments: [(1000, 20_000, true), (1000, 1000, false), (nil, nil, false)] as [(Double?, Double?, Bool)], [true, false])
+    func aReviewThatIsAskedForAgainIsAnotherOne(times: (first: Double?, second: Double?, isOther: Bool), wasGone: Bool) {
+        var bench = Bench()
+        bench.isLocked = true
+        func review(_ began: Double?) -> Notice { Notice(about: "review", Self.review.fact, began: began) }
+        bench.tell(review(times.first))
+        bench.pass(30)
+        #expect(bench.next() == .send(PhoneMessage(Self.review.fact)))
+        bench.watch.sent(at: bench.now)
+        if wasGone { bench.tell() } // given, from the phone
+        bench.pass(4 * 3600)
+        bench.tell(review(times.second), new: [review(times.second)])
+        bench.pass(30)
+        #expect(bench.next() == (times.isOther ? .send(PhoneMessage(Self.review.fact)) : nil))
+    }
+
+    /// A host may leave something out of one answer. The hub does not call it new when it is back within ten minutes.
+    @Test(arguments: [build2, review], [(599.0, 1, false), (599, 3000, false), (600, 1, true)] as [(Double, Double, Bool)])
+    func whatIsKeptAndMissingForAWhileIsToldOnceItIsBack(notice: Notice, gap: (lasts: Double, toTheEnd: Double, isLost: Bool)) {
+        var bench = Self.afterABuild()
+        bench.pass(3600 - gap.lasts - gap.toTheEnd)
+        bench.tell(Self.build, notice)
+        bench.tell(Self.build)
+        #expect(bench.next() == nil, "nothing is waited for")
+        bench.pass(gap.lasts - 1)
+        bench.tell(Self.build) // another answer without it
+        bench.pass(1)
+        bench.tell(Self.build, notice, new: [])
+        bench.pass(max(gap.toTheEnd, 30))
+        if !gap.isLost, gap.toTheEnd > 30 { #expect(bench.next() == .send(PhoneMessage(notice.fact))) }
+        else { #expect(bench.next() == (gap.isLost ? nil : .send(PhoneMessage(notice.fact)))) }
+        #expect(bench.next() == nil)
+    }
+
+    @Test func whatIsMissingWhenTheHourIsOverIsToldWhenItIsBack() {
+        var bench = Self.afterABuild()
+        bench.tell(Self.build, Self.build2)
+        bench.pass(3500)
+        bench.tell(Self.build)
+        bench.pass(200)
+        #expect(bench.next() == nil)
+        bench.tell(Self.build, Self.build2, new: [])
+        #expect(bench.next() == .send(PhoneMessage(Self.build2.fact)))
+    }
+
+    /// It failed again meanwhile, or there was somebody who has seen it: then it counts from there, or not at all.
+    @Test(arguments: [true, false], [true, false]) func whatIsBackIsNewOnlyIfTheHubSaysSo(isNew: Bool, isAway: Bool) {
+        var bench = Self.afterABuild()
+        bench.tell(Self.build, Self.build2)
+        bench.pass(100)
+        bench.tell(Self.build)
+        (bench.isLocked, bench.touched) = (false, bench.now)
+        bench.pass(100)
+        bench.lock()
+        bench.isLocked = isAway
+        bench.pass(1)
+        bench.tell(Self.build, Self.build2, new: isNew ? [Self.build2] : [])
+        bench.pass(30)
+        #expect(bench.next() == (isNew && isAway ? .send(PhoneMessage(Self.build2.fact)) : nil))
+    }
+
+    /// Whoever waits is not kept: their time tells whether it is the same, and the hub need not call it new.
+    @Test func onlyBuildsAndReviewsAreHeldWhileTheyAreMissing() {
+        var bench = Bench()
+        bench.isLocked = true
+        bench.tell(Self.failed)
+        bench.tell()
+        bench.tell(Self.failed, new: [])
+        bench.pass(30)
+        #expect(bench.next() == nil)
+    }
+
     /// The clock of a Mac that was started anew is behind what was told.
     @Test(arguments: [true, false]) func afterANewStartTheHourGoesOn(isOfTheMac: Bool) throws {
         let told = Self.afterABuild().watch.told, now = isOfTheMac ? Self.start - .seconds(1000) : Self.start + .seconds(40)
@@ -823,6 +924,11 @@ struct WatchTests {
         let text = String(decoding: try JSONEncoder().encode(told), as: UTF8.self)
         #expect(!text.contains("code"), "as it was written before")
         #expect(try JSONDecoder().decode(Told.self, from: Data(text.utf8)).hasFailure(of: "a", nil))
+        // As 0.11.0 has written it: one wait, one build and a message of builds.
+        let kept = #"{"waits":{"f8de0fc8ccd6fd3b9a8fbd9a":{"began":1000,"at":AT,"count":3}},"failures":{"BUILD":AT},"code":AT}"#
+        let at = String(decoding: try JSONEncoder().encode(Self.start), as: UTF8.self), build = SHA256.hash(data: Data("build ".utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+        let read = try JSONDecoder().decode(Told.self, from: Data(kept.replacing("AT", with: at).replacing("BUILD", with: build).utf8))
+        #expect(read.hasFailure(of: "build", nil) && read.codeRestEnds == Self.start + .seconds(3600) && !read.hasFailure(of: "review", nil, asked: 1000))
     }
 
     // MARK: Several

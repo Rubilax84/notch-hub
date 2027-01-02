@@ -65,10 +65,11 @@ public struct Told: Codable, Equatable, Sendable {
 
     // MARK: What has stopped
 
-    func hasFailure(of about: String, _ why: PhoneFact.Why?) -> Bool { failures[Self.mark(about, why)] != nil }
+    /// `asked` is when a review was asked for, where that is known: another time is another one.
+    func hasFailure(of about: String, _ why: PhoneFact.Why?, asked: Double? = nil) -> Bool { failures[Self.mark(about, why, asked)] != nil }
 
-    mutating func tell(failureOf about: String, _ why: PhoneFact.Why?, at now: Instant) {
-        failures[Self.mark(about, why)] = now
+    mutating func tell(failureOf about: String, _ why: PhoneFact.Why?, asked: Double? = nil, at now: Instant) {
+        failures[Self.mark(about, why, asked)] = now
         if failures.count > Self.most, let first = failures.min(by: { $0.value < $1.value })?.key { failures[first] = nil }
     }
 
@@ -98,6 +99,7 @@ public struct Told: Codable, Equatable, Sendable {
         return told
     }
 
-    private static func mark(_ about: String, _ why: PhoneFact.Why?) -> String { mark("\(about) \(why?.rawValue ?? "")") }
+    /// Without a time it is the mark that 0.11.0 has kept.
+    private static func mark(_ about: String, _ why: PhoneFact.Why?, _ asked: Double?) -> String { mark("\(about) \(why?.rawValue ?? "")\(asked.map { " \($0)" } ?? "")") }
     private static func mark(_ about: String) -> String { SHA256.hash(data: Data(about.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined() }
 }
