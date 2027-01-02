@@ -65,7 +65,8 @@ struct Watch: Equatable {
         for place in items.indices {
             let heard = all.filter(items[place].isOf)
             // The card that said what it waits with may be gone before it is told, while the agent still waits with the same.
-            if let fact = heard.first(where: { $0.fact.matter != .waits(nil) })?.fact { items[place].fact = fact }
+            let fact = heard.first { $0.fact.matter != .waits(nil) }?.fact ?? items[place].fact
+            items[place].fact = fact.titled(asIn: heard.map(\.fact) + [items[place].fact])
             guard items[place].began == nil, let began = heard.compactMap(\.began).first else { continue }
             items[place].began = began
             if items[place].hasFailed { continue }

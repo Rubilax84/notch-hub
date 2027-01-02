@@ -23,8 +23,22 @@ struct PhoneWordsTests {
         #expect(PhoneFact(.claude, .waits(nil)).project == nil)
     }
 
-    @Test func withoutItsNameAllElseIsTheSame() {
-        let fact = PhoneFact(.codex, .failed(.limit), in: "/work/shop")
-        #expect(fact.withoutName == PhoneFact(.codex, .failed(.limit)) && fact.withoutName.project == nil)
+    @Test func ofATitleTheNameThatMayBeSentAloneIsTold() {
+        #expect(PhoneFact(.claude, .waits(nil), titled: "Checkout @tests").session?.words == "Checkout tests")
+        #expect(PhoneFact(.claude, .waits(nil), titled: "Shop \u{27E8}U+2013\u{27E9} api").session?.words == "Shop \u{2013} api", "as the list shows it")
+        #expect(PhoneFact(.claude, .waits(nil), titled: "12345").session == nil && PhoneFact(.claude, .waits(nil), in: "/work/shop").session == nil)
+    }
+
+    @Test(arguments: [(true, true), (true, false), (false, true), (false, false)])
+    func onlyTheNamesThatAreWantedStay(session: Bool, project: Bool) {
+        let fact = PhoneFact(.codex, .failed(.limit), in: "/work/shop", titled: "Checkout tests").naming(session: session, project: project)
+        #expect(fact == PhoneFact(.codex, .failed(.limit), in: project ? "/work/shop" : nil, titled: session ? "Checkout tests" : nil))
+        #expect((fact.session != nil) == session && (fact.project != nil) == project)
+    }
+
+    @Test func theFirstNameThatIsKnownIsTaken() {
+        let fact = PhoneFact(.claude, .waits(.edit), in: "/work/shop", titled: "Old"), bare = PhoneFact(.codex, .waits(nil), in: "/work/other")
+        #expect(fact.titled(asIn: [bare, PhoneFact(.codex, .waits(nil), titled: "New"), fact]) == PhoneFact(.claude, .waits(.edit), in: "/work/shop", titled: "New"), "and nothing else")
+        #expect(fact.titled(asIn: [bare]) == fact && fact.titled(asIn: []) == fact)
     }
 }

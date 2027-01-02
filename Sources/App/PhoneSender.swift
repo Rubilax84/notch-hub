@@ -34,7 +34,7 @@ final class PhoneSender {
         guard let secret = connection.secret else { return }
         let failure: PhoneFailure?
         do throws(PhoneFailure) {
-            try await line.send(choices.sendsNames ? fact : fact.withoutName, more: more, by: secret)
+            try await line.send(fact.naming(session: choices.sendsSessions, project: choices.sendsNames), more: more, by: secret)
             failure = nil
         } catch { failure = error }
         guard connection.secret == secret else { return } // the user has disconnected meanwhile

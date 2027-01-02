@@ -8,6 +8,8 @@ extension Session {
     /// The folder it works in, by its name and in full. On a disk any character may be in them.
     var project: String { folder.lastPathComponent.visibleInLine }
     var path: String { folder.path(percentEncoded: false).visibleInLine }
+    /// Its own name, where it has one: one without is called after its folder by whoever reads it.
+    var title: String? { name == project ? nil : name }
     /// Since when it does what it does. `nil` where nobody knows: that is told as the beginning of 1970, or as no time at all.
     var knownSince: Date? { since.timeIntervalSince1970 > 0 ? since : nil }
 }

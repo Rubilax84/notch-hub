@@ -22,7 +22,7 @@ const post = (path: string, headers: Record<string, string>, body?: object) =>
   new Request(`https://phone.example.com${path}`, { method: "POST", headers, body: body && JSON.stringify(body) });
 
 /** From a new link to a message, with every answer as text. */
-async function wholeWay(env: Env, project?: string): Promise<{ secret: string; code: string; answers: string[] }> {
+async function wholeWay(env: Env, names: { project?: string; chat?: string } = {}): Promise<{ secret: string; code: string; answers: string[] }> {
   const made = await (await relay.fetch(post("/phone/link", {}), env)).json() as { secret: string; url: string };
   const code = made.url.split("start=")[1]!, answers: string[] = [];
   const headers = { "x-telegram-bot-api-secret-token": webhookSecret };
@@ -30,9 +30,9 @@ async function wholeWay(env: Env, project?: string): Promise<{ secret: string; c
   const mac = { authorization: `Bearer ${made.secret}` };
   for (const request of [
     post("/phone/telegram", headers, { message: { chat, text: `/start ${code}` } }),
-    post("/phone/event", mac, { v: 1, kind: "waits", agent: "claude", project }),
-    post("/phone/event", mac, { v: 1, kind: "waits", agent: "claude", project }),
-    post("/phone/event", mac, { v: 1, kind: "waits", agent: "claude", project, text: "hi" }),
+    post("/phone/event", mac, { v: 1, kind: "waits", agent: "claude", ...names }),
+    post("/phone/event", mac, { v: 1, kind: "waits", agent: "claude", ...names }),
+    post("/phone/event", mac, { v: 1, kind: "waits", agent: "claude", ...names, text: "hi" }),
     post("/phone/telegram", headers, { message: { chat, text: "words of a stranger" } }),
   ]) {
     const answer = await relay.fetch(request, env);
@@ -72,14 +72,14 @@ test("nothing is logged, and no answer holds a secret, a code, a name or what so
   const real = methods.map((method) => console[method]);
   for (const method of methods) console[method] = (...words: unknown[]) => void logged.push(words);
   try {
-    const { secret, code, answers } = await wholeWay(env, "shop-api");
+    const { secret, code, answers } = await wholeWay(env, { project: "shop-api", chat: "Checkout tests" });
     env.DB.failsAfter = 0;
     answers.push(...(await Promise.all([post("/phone/link", {}), post("/phone/event", { authorization: `Bearer ${secret}` }, { v: 1, kind: "test", agent: "codex" })].map(async (request) => (await relay.fetch(request, env)).text()))));
-    for (const word of [secret, code, token, webhookSecret, "Anna", "stranger", "shop", "D1_ERROR"]) assert.ok(!answers.join("\n").includes(word), word);
+    for (const word of [secret, code, token, webhookSecret, "Anna", "stranger", "shop", "Checkout", "D1_ERROR"]) assert.ok(!answers.join("\n").includes(word), word);
     // The chat stands only in the reply to Telegram, which has to know where to.
     assert.deepEqual(answers.map((answer) => answer.includes("70707")), [true, false, false, false, true, false, false]);
     const kept = JSON.stringify(env.DB.rows("links"));
-    for (const word of [secret, code, "shop", "stranger"]) assert.ok(!kept.includes(word), word);
+    for (const word of [secret, code, "shop", "Checkout", "stranger"]) assert.ok(!kept.includes(word), word);
   } finally {
     methods.forEach((method, place) => (console[method] = real[place]!));
   }

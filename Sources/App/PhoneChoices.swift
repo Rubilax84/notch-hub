@@ -9,13 +9,16 @@ import Reaching
 @MainActor @Observable
 final class PhoneChoices {
     private enum Key {
-        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", names = "phoneSendsNames", taken = "phoneTaken", told = "phoneTold"
-        static let all = [isOn, needed, stopped, names, taken, told]
+        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", sessions = "phoneSendsSessions", names = "phoneSendsNames", taken = "phoneTaken", told = "phoneTold"
+        static let all = [isOn, needed, stopped, sessions, names, taken, told]
     }
 
     var isOn: Bool { didSet { defaults.set(isOn, forKey: Key.isOn) } }
     var whenNeeded: Bool { didSet { defaults.set(whenNeeded, forKey: Key.needed) } }
     var whenStopped: Bool { didSet { defaults.set(whenStopped, forKey: Key.stopped) } }
+    /// Names of sessions. One that is told goes in place of the project's.
+    var sendsSessions: Bool { didSet { defaults.set(sendsSessions, forKey: Key.sessions) } }
+    /// Names of projects.
     var sendsNames: Bool { didSet { defaults.set(sendsNames, forKey: Key.names) } }
     /// When Telegram last took a message of this connection.
     var taken: Date? { didSet { defaults.set(taken, forKey: Key.taken) } }
@@ -31,6 +34,7 @@ final class PhoneChoices {
         isOn = defaults.object(forKey: Key.isOn) as? Bool ?? false
         whenNeeded = defaults.object(forKey: Key.needed) as? Bool ?? true
         whenStopped = defaults.object(forKey: Key.stopped) as? Bool ?? true
+        sendsSessions = defaults.object(forKey: Key.sessions) as? Bool ?? false
         sendsNames = defaults.object(forKey: Key.names) as? Bool ?? false
         taken = defaults.object(forKey: Key.taken) as? Date
         told = defaults.data(forKey: Key.told).flatMap { try? JSONDecoder().decode(Told.self, from: $0) } ?? Told()

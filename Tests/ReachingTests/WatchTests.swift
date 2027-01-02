@@ -428,6 +428,57 @@ struct WatchTests {
         #expect(bench.next() == .send(Self.shop, more: 0), "of another wait the old card says nothing")
     }
 
+    private static func titled(_ notice: Notice, _ title: String?) -> Notice {
+        Notice(about: notice.about, PhoneFact(notice.fact.agent, notice.fact.matter, in: "/work/shop", titled: title), began: notice.began, isCard: notice.isCard)
+    }
+
+    /// An agent gives its session a name, and another one, when it likes.
+    @Test func whoWaitsIsToldUnderTheNewestNameAndOnce() {
+        var bench = Bench()
+        bench.isLocked = true
+        bench.tell(Self.titled(Self.waits, nil))
+        bench.pass(10)
+        bench.tell(Self.titled(Self.waits, "Shop"))
+        bench.pass(10)
+        bench.tell(Self.titled(Self.waits, "Checkout tests"))
+        #expect(bench.next() == bench.at(30), "it waits no longer for that")
+        bench.pass(10)
+        #expect(bench.next() == .send(Self.titled(Self.waits, "Checkout tests").fact, more: 0))
+        bench.pass(3600)
+        bench.tell(Self.titled(Self.waits, "Refunds"))
+        #expect(bench.next() == nil)
+        bench.pass(3600)
+        #expect(bench.next() == nil, "under another name it is the same wait")
+    }
+
+    @Test func whatTheCardSaidStaysAndTheNameIsTheNewest() {
+        var bench = Bench()
+        bench.isLocked = true
+        bench.tell(Self.titled(Self.card, "Shop"), Self.titled(Self.waits, "Shop"))
+        bench.tell(Self.titled(Self.waits, "Checkout tests"))
+        bench.tell(Self.titled(Self.waits, nil))
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.titled(Self.card, "Checkout tests").fact, more: 0), "a name that is not told for a moment is not lost")
+        bench = Bench()
+        bench.isLocked = true
+        bench.tell(Self.titled(Self.waits, "Shop"))
+        bench.tell(Self.titled(Self.card, nil))
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.titled(Self.card, "Shop").fact, more: 0), "nor by a card whose session has gone from the list")
+    }
+
+    @Test func whatHasGoneWrongIsToldUnderTheNewestNameAndOnce() {
+        var bench = Bench()
+        bench.isLocked = true
+        bench.tell(Self.titled(Self.failed, "Shop"))
+        bench.tell(Self.titled(Self.failed, "Checkout tests"), new: [])
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.titled(Self.failed, "Checkout tests").fact, more: 0))
+        bench.tell(Self.titled(Self.failed, "Refunds"))
+        bench.pass(60)
+        #expect(bench.next() == nil)
+    }
+
     /// Where nobody tells since when it waits, nobody can say whether it was told of in the last run.
     @Test(arguments: [true, false]) func withoutATimeItHasToBeNew(isNew: Bool) {
         var bench = Bench()

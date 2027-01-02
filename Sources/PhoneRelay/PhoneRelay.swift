@@ -113,10 +113,13 @@ private struct Event: Encodable {
     var what: String?
     var why: String?
     var more: Int?
+    /// The name of the session. With it that of the project is not told.
+    var chat: String?
     var project: String?
 
     init(_ fact: PhoneFact, more: Int) {
-        (agent, project) = (fact.agent.rawValue, fact.project?.words)
+        (agent, chat) = (fact.agent.rawValue, fact.session?.words)
+        project = chat == nil ? fact.project?.words : nil
         self.more = more > 0 ? more : nil
         switch fact.matter {
         case .waits(let what): (kind, self.what) = ("waits", what?.rawValue)

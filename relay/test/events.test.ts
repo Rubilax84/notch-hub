@@ -24,6 +24,18 @@ test("an event becomes a sentence in the chat of its Mac", async () => {
   ]);
 });
 
+test("the longest name of a session fits into an event, in any script", async () => {
+  const world = new World();
+  const { secret } = await world.linked();
+  for (const sign of ["я", "試", "\u{10428}"]) {
+    const chat = `${sign.repeat(20)} ${sign.repeat(19)}`, body = JSON.stringify({ v: 1, kind: "failed", agent: "antigravity", why: "billing", more: 9, chat });
+    assert.ok(new TextEncoder().encode(body).length <= 300);
+    assert.equal((await world.ask("POST", "/phone/event", { secret, body })).status, 200);
+    assert.equal(world.telegram.sent.at(-1)?.text, `Antigravity has stopped, in “${chat}”. There is a problem with billing. And 9 more agents.`);
+    world.now += 10;
+  }
+});
+
 test("512 bytes are read and 513 are not, with and without a length", async () => {
   const world = new World();
   const { secret } = await world.linked();

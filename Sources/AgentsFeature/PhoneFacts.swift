@@ -2,20 +2,21 @@ import Core
 import Foundation
 import PhoneWords
 
-/// What the phone is told of agents: which one, what kind of thing, and where. Never what the agent has written.
+/// What the phone is told of agents: which one, what kind of thing, in which session and where. Of what the agent has written at most the name of the
+/// session.
 extension AgentSource {
     /// `nil` for one that the relay has no name for. Of the computer it works on nothing is told.
     private var phoneAgent: PhoneFact.Agent? { PhoneFact.Agent(rawValue: name.lowercased()) }
 
-    func phoneFact(_ matter: PhoneFact.Matter, in folder: String?) -> PhoneFact? { phoneAgent.map { PhoneFact($0, matter, in: folder) } }
+    func phoneFact(_ matter: PhoneFact.Matter, in folder: String?, titled title: String?) -> PhoneFact? { phoneAgent.map { PhoneFact($0, matter, in: folder, titled: title) } }
 }
 
 extension CardFace {
-    /// `nil` for a card that only tells what became of a request.
-    var phone: PhoneFact? {
+    /// `nil` for a card that only tells what became of a request. `session` is the one that asks, if the list has it: a request does not tell its name.
+    func phone(of session: Session?) -> PhoneFact? {
         switch kind {
         case .request, .sending, .notice(.needsMoreThanYesOrNo), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient), .notice(.notAllTold):
-            request.source.phoneFact(.waits(phoneWhat), in: request.folder)
+            request.source.phoneFact(.waits(phoneWhat), in: request.folder, titled: session?.title)
         case .notice(.checkInAgent), .notice(.timeIsUp), .unconfirmed: nil
         }
     }
@@ -54,7 +55,7 @@ extension SessionRow {
         }
     }
 
-    private func fact(_ matter: PhoneFact.Matter) -> PhoneFact? { session.id.source.phoneFact(matter, in: session.folder.path(percentEncoded: false)) }
+    private func fact(_ matter: PhoneFact.Matter) -> PhoneFact? { session.id.source.phoneFact(matter, in: session.folder.path(percentEncoded: false), titled: session.title) }
 }
 
 private extension StopCause {

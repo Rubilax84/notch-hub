@@ -1,5 +1,6 @@
 import type { Agent, Event, What, Why } from "./event.ts";
 import { projectName } from "./projectName.ts";
+import { sessionName } from "./sessionName.ts";
 
 const names: Record<Agent, string> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
 
@@ -27,12 +28,19 @@ export function sentence(event: Event, isLastToday = false): string {
   return said.join(" ");
 }
 
-function main({ kind, agent, what, why, project }: Event): string {
+function main({ kind, agent, what, why, chat, project }: Event): string {
   if (kind === "test") return "This is a test from Notch Hub.";
-  const name = project === undefined ? null : projectName(project);
-  const place = name === null ? "" : `, in ${name}`;
+  const place = placeOf(chat, project);
   if (kind === "waits") return `${names[agent]} ${what ? waits[what] : "is waiting for you"}${place}.`;
   return why ? `${names[agent]} has stopped${place}. ${reasons[why]}` : `${names[agent]} has stopped with an error${place}.`;
+}
+
+/** The session, or else the project. A session may be called anything, so it stands in quotes: whoever reads it sees where our own words end. */
+function placeOf(chat?: string, project?: string): string {
+  const session = chat === undefined ? null : sessionName(chat);
+  if (session !== null) return `, in “${session}”`;
+  const name = project === undefined ? null : projectName(project);
+  return name === null ? "" : `, in ${name}`;
 }
 
 /** What the bot answers in the chat. */

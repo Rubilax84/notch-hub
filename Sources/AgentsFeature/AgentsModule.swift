@@ -34,7 +34,7 @@ extension HubModule {
             ) { dismiss in
                 SessionPage(store: sessions, isAnsweringOff: isAnsweringOff) { _ = show($0, dismiss) }
             },
-            attention: ModuleAttention(current: { Attention(requests) }) { dismiss in
+            attention: ModuleAttention(current: { Attention(requests, of: sessions) }) { dismiss in
                 RequestCardView(store: requests, sessions: sessions) { show($0, dismiss) }
             }
         )

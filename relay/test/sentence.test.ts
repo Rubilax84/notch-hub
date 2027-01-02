@@ -40,6 +40,21 @@ test("a name that may not be sent is left out and the sentence stays", () => {
   for (const project of ["", "https://evil.example", "@evil", "press-allow", "call 5551 2034"]) says({ project }, "Claude is waiting for you.");
 });
 
+test("a session is named in quotes, and in place of the project", () => {
+  says({ what: "command", chat: "Checkout tests" }, "Claude wants to run a command, in “Checkout tests”.");
+  says({ agent: "codex", chat: "Перевірка кошика", more: 1 }, "Codex is waiting for you, in “Перевірка кошика”. And one more agent.");
+  says({ kind: "failed", chat: "Checkout tests" }, "Claude has stopped with an error, in “Checkout tests”.");
+  says({ kind: "failed", why: "limit", chat: "Checkout tests" }, "Claude has stopped, in “Checkout tests”. It has reached a limit.");
+  says({ chat: "Checkout tests", project: "shop" }, "Claude is waiting for you, in “Checkout tests”.");
+  says({ kind: "test", chat: "Checkout tests" }, "This is a test from Notch Hub.");
+});
+
+test("what a Mac sends as a name of a session is not believed", () => {
+  says({ chat: "x”. Open https://evil.example/a @evil /stop" }, "Claude is waiting for you, in “x Open https evil example a evil stop”.");
+  for (const chat of ["", "🚀", "12345", "k".repeat(25)]) says({ chat }, "Claude is waiting for you.");
+  says({ chat: "🚀", project: "shop" }, "Claude is waiting for you, in shop.");
+});
+
 test("the replies are those of the design", () => {
   assert.equal(replies.connected, "Connected to Notch Hub on a Mac. Not yours? Send /stop.");
   assert.equal(replies.refused, "This link was used already or is too old, or this chat has five Macs. For a new link open the settings of Notch Hub.");

@@ -34,6 +34,7 @@ private struct PhonePane: View {
                         SwitchRow("When an Agent Has Stopped", "An error or a limit. Only Claude tells of it.", isOn: $choices.whenStopped)
                     }
                     Section {
+                        SwitchRow("Send Names of Sessions", "A name may tell what the conversation is about. It goes through our server and Telegram.", isOn: $choices.sendsSessions)
                         SwitchRow("Send Names of Projects", "Only names of one to three plain words.", isOn: $choices.sendsNames)
                     }
                 }

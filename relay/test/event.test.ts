@@ -13,6 +13,7 @@ test("every allowed value is taken", () => {
   for (const more of [1, 9]) assert.equal(readEvent(bytes({ ...waits, more }))?.more, more);
   assert.equal(readEvent(bytes({ ...waits, kind: "test" }))?.kind, "test");
   assert.equal(readEvent(bytes({ ...waits, project: "https://evil.example" }))?.project, "https://evil.example");
+  assert.equal(readEvent(bytes({ ...waits, chat: "Перевірка @evil" }))?.chat, "Перевірка @evil");
 });
 
 test("anything else is refused whole", () => {
@@ -24,7 +25,7 @@ test("anything else is refused whole", () => {
     { ...waits, what: "rm" }, { ...waits, what: null }, { ...failed, what: "edit" }, { ...waits, kind: "test", what: "edit" },
     { ...failed, why: "other" }, { ...waits, why: "limit" }, { ...waits, kind: "test", why: "limit" },
     { ...waits, more: 0 }, { ...waits, more: 10 }, { ...waits, more: 1.5 }, { ...waits, more: "2" }, { ...waits, more: null },
-    { ...waits, project: 5 }, { ...waits, project: null }, { ...waits, text: "hello" }, { ...waits, V: 1 },
+    { ...waits, project: 5 }, { ...waits, project: null }, { ...waits, chat: 5 }, { ...waits, chat: null }, { ...waits, chat: ["shop"] }, { ...waits, text: "hello" }, { ...waits, V: 1 },
     '{"v":1,"kind":"waits","agent":"claude","__proto__":{}}',
   ];
   for (const event of wrong) assert.equal(readEvent(bytes(event)), null, JSON.stringify(event));

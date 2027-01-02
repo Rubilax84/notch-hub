@@ -40,6 +40,18 @@ struct RelayTrialTests {
         #expect(try await relay.trial("sent") == #"["Claude wants to run a command, in shop. And 2 more agents.","Codex has stopped. It has reached a limit."]"#)
     }
 
+    /// The name of a session as it arrives, also one that is as long as it may be and has four bytes for a sign.
+    @Test func aSessionIsNamedInQuotes() async throws {
+        let secret = try await connect(), long = String(repeating: "\u{10428}", count: 20) + " " + String(repeating: "\u{10428}", count: 19)
+        var said: [String] = []
+        for title in ["Checkout tests", "Перевірка кошика: 🚀 етап 2", "evil.example/a @evil", long] {
+            try await line.send(PhoneFact(.claude, .waits(.command), in: "/work/shop", titled: title), more: 9, by: secret)
+            _ = try await relay.trial("pass", "10")
+            said = try JSONDecoder().decode([String].self, from: Data(try await relay.trial("sent").utf8))
+        }
+        #expect(said == ["Checkout tests", "Перевірка кошика етап 2", "evil example a evil", long].map { "Claude wants to run a command, in “\($0)”. And 9 more agents." })
+    }
+
     /// Each fact the Mac can send is one the relay takes.
     @Test func everyFactIsUnderstood() async throws {
         let secret = try await connect()

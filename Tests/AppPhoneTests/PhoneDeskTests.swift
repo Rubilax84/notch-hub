@@ -33,8 +33,8 @@ struct PhoneDeskTests {
 
         func isReady() async -> Bool { await eventually { desk.connection.secret != nil && desk.isResting } }
 
-        func waits(_ name: String = "a", _ agent: PhoneFact.Agent = .claude, since began: Double? = nil) -> Happening {
-            Happening("waiting \(name)", time: began.map { .began($0) }, .waiting, .orange, spoken: Spoken(.needed, of: name) { nil }, phone: PhoneFact(agent, .waits(nil), in: "/work/shop"))
+        func waits(_ name: String = "a", _ agent: PhoneFact.Agent = .claude, since began: Double? = nil, titled title: String? = "Checkout tests") -> Happening {
+            Happening("waiting \(name)", time: began.map { .began($0) }, .waiting, .orange, spoken: Spoken(.needed, of: name) { nil }, phone: PhoneFact(agent, .waits(nil), in: "/work/shop", titled: title))
         }
 
         func tell(_ all: Happening..., card: Attention? = nil, isNew: Bool = true) {
@@ -55,13 +55,23 @@ struct PhoneDeskTests {
 
     @Test func beginsWithTheUsualAndRemembers() throws {
         let scratch = try ScratchSettings(), first = Preferences(scratch.defaults).phone
-        #expect(!first.isOn && first.whenNeeded && first.whenStopped && !first.sendsNames && first.taken == nil && first.isUntouched)
-        (first.isOn, first.whenNeeded, first.whenStopped, first.sendsNames, first.taken) = (true, false, false, true, Date(timeIntervalSince1970: 7))
+        #expect(!first.isOn && first.whenNeeded && first.whenStopped && !first.sendsSessions && !first.sendsNames && first.taken == nil && first.isUntouched)
+        (first.isOn, first.whenNeeded, first.whenStopped, first.sendsSessions, first.sendsNames, first.taken) = (true, false, false, true, true, Date(timeIntervalSince1970: 7))
         let all = Preferences(scratch.defaults), second = all.phone
-        #expect(second.isOn && !second.whenNeeded && !second.whenStopped && second.sendsNames && second.taken == Date(timeIntervalSince1970: 7) && !second.isUntouched && !all.isUntouched)
-        for key in ["phoneIsOn", "phoneWhenNeeded", "phoneWhenStopped", "phoneSendsNames", "phoneTaken", "phoneTold"] { scratch.defaults.set(["sideways"], forKey: key) }
+        #expect(second.isOn && !second.whenNeeded && !second.whenStopped && second.sendsSessions && second.sendsNames && second.taken == Date(timeIntervalSince1970: 7) && !second.isUntouched && !all.isUntouched)
+        for key in ["phoneIsOn", "phoneWhenNeeded", "phoneWhenStopped", "phoneSendsSessions", "phoneSendsNames", "phoneTaken", "phoneTold"] { scratch.defaults.set(["sideways"], forKey: key) }
         let third = PhoneChoices(scratch.defaults)
-        #expect(!third.isOn && third.whenNeeded && third.whenStopped && !third.sendsNames && third.taken == nil && third.told.isEmpty)
+        #expect(!third.isOn && third.whenNeeded && third.whenStopped && !third.sendsSessions && !third.sendsNames && third.taken == nil && third.told.isEmpty)
+    }
+
+    @Test func whoSendsNamesOfProjectsHasNotChosenThoseOfSessions() throws {
+        let scratch = try ScratchSettings()
+        scratch.defaults.set(true, forKey: "phoneSendsNames")
+        let choices = PhoneChoices(scratch.defaults)
+        #expect(choices.sendsNames && !choices.sendsSessions)
+        (choices.sendsNames, choices.sendsSessions) = (false, true)
+        let next = PhoneChoices(scratch.defaults)
+        #expect(!next.sendsNames && next.sendsSessions)
     }
 
     @Test func eachKindHasItsSwitch() throws {
@@ -87,13 +97,18 @@ struct PhoneDeskTests {
         #expect(bench.hub.audience.count == 1 && bench.presence.onLock != nil, "before the file is read, or something would be lost")
         #expect(await bench.isReady())
         #expect(await bench.due())
-        #expect(bench.line.asked == [.send(PhoneFact(.claude, .waits(nil)), 0, .made("k"))], "without the name of the project")
+        #expect(bench.line.asked == [.send(PhoneFact(.claude, .waits(nil)), 0, .made("k"))], "without a name")
         #expect(bench.choices.taken == Date(timeIntervalSince1970: 1_800_000_000) && bench.desk.sender.failure == nil)
         bench.choices.sendsNames = true
         bench.tell()
         bench.clock.advance(by: .seconds(600)) // the same session is not told of again sooner
         #expect(await bench.due())
-        #expect(bench.line.sent.last?.project?.words == "shop")
+        #expect(bench.line.sent.last?.project?.words == "shop" && bench.line.sent.last?.session == nil)
+        (bench.choices.sendsNames, bench.choices.sendsSessions) = (false, true)
+        bench.tell()
+        bench.clock.advance(by: .seconds(600))
+        #expect(await bench.due())
+        #expect(bench.line.sent.count == 3 && bench.line.sent.last?.session?.words == "Checkout tests" && bench.line.sent.last?.project == nil)
     }
 
     @Test func turnedOffNothingIsObserved() async throws {
@@ -302,8 +317,8 @@ struct PhoneDeskTests {
         hub.start { [shell] in shell.show($0) }
         #expect(await bench.isReady() && shell.audience.count == 2)
         bench.presence.isLocked = true
-        func tell(_ activity: Session.Activity, since: Double) async {
-            await sessions.follow(ListSource(lists: [[Session(id: .init(source: .test, value: "s"), name: "Secret title", folder: URL(filePath: "/work/shop"), activity: activity, since: Date(timeIntervalSince1970: since), processID: 1)]]))
+        func tell(_ activity: Session.Activity, since: Double, name: String = "Secret title") async {
+            await sessions.follow(ListSource(lists: [[Session(id: .init(source: .test, value: "s"), name: name, folder: URL(filePath: "/work/shop"), activity: activity, since: Date(timeIntervalSince1970: since), processID: 1)]]))
         }
         await tell(.waiting, since: 1)
         #expect(await eventually { bench.clock.sleeping == 1 })
@@ -312,6 +327,16 @@ struct PhoneDeskTests {
         bench.clock.advance(by: .seconds(30))
         #expect(await eventually { bench.desk.isResting } && bench.line.asked == [.send(PhoneFact(.claude, .waits(.edit)), 0, .made("k"))])
         #expect(other.news >= 3, "who listened before hears on")
+        bench.choices.sendsSessions = true
+        await tell(.waiting, since: 1, name: "Another title")
+        #expect(await eventually { hub.signal.attention?.phone?.session?.words == "Another title" } && bench.desk.isResting && bench.line.sent.count == 1, "the same wait under another name")
+        bench.clock.advance(by: .seconds(600))
+        await tell(.waiting, since: 1000, name: "shop")
+        #expect(await eventually { bench.clock.sleeping == 1 })
+        await tell(.waiting, since: 1000, name: "Checkout tests")
+        #expect(await eventually { hub.signal.attention?.phone?.session?.words == "Checkout tests" })
+        bench.clock.advance(by: .seconds(30))
+        #expect(await eventually { bench.desk.isResting } && bench.line.sent.count == 2 && bench.line.sent.last?.session?.words == "Checkout tests", "the name it has when it is told")
     }
 
     // MARK: The settings
@@ -409,7 +434,7 @@ struct PhoneDeskTests {
         func says(_ text: String) -> Bool { words.contains { $0.contains(text) } }
         #expect(says("without end-to-end encryption") && says("asleep sends nothing"))
         #expect(says("Connect Telegram") == (!isStillConnected && kind != .offered) && says("Press Start in Telegram") == (kind == .offered) && says("QR code") == (kind == .offered))
-        #expect(says("Disconnect") == (isStillConnected || kind == .stopped) && says("Send Names of Projects") == (isStillConnected && kind != .off) && says("Connected to Anna") == isStillConnected)
+        #expect(says("Disconnect") == (isStillConnected || kind == .stopped) && says("Send Names of Projects") == (isStillConnected && kind != .off) && says("Send Names of Sessions") == (isStillConnected && kind != .off) && says("Connected to Anna") == isStillConnected)
         #expect(!words.contains { $0.contains("\u{202E}") || $0.contains("Messages") })
         guard let folder = ProcessInfo.processInfo.environment["NOTCH_PICTURES"] else { return }
         let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))

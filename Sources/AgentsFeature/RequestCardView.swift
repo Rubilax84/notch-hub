@@ -123,9 +123,9 @@ private struct CardTitle: View {
 
     /// Whose request it is: the session, its login and its helper, as far as they are worth a word.
     @ViewBuilder private var asker: some View {
-        if name != nil || face.request.profile != nil || face.request.agentID != nil {
+        if session?.title != nil || face.request.profile != nil || face.request.agentID != nil {
             HStack(spacing: 10) {
-                if let name { Text(verbatim: name) }
+                if let name = session?.title { Text(verbatim: name) }
                 if let profile = face.request.profile {
                     Label { Text(verbatim: profile).truncationMode(.middle) } icon: { Image(systemName: "person.crop.circle") }
                         .accessibilityLabel("Profile \(profile)")
@@ -140,9 +140,6 @@ private struct CardTitle: View {
             .lineLimit(1)
         }
     }
-
-    /// Of the session, where it says more than the folder.
-    private var name: String? { session.flatMap { $0.name == $0.project ? nil : $0.name } }
 }
 
 private struct TagStyle: LabelStyle {

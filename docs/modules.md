@@ -114,5 +114,5 @@ Two things these will ask of the frame that it does not have, to be built when t
 - [ ] `Contrast.least` is at least `Contrast.enough` for each colour of words on each of its tints.
 - [ ] Without its app or its permission it is not there, and nothing complains.
 - [ ] No repeating timer while the hub is closed, unless its document says why and what it costs. One wait for a known moment is fine. What it costs is measured and written in its document.
-- [ ] Nothing private in `label` or `announcement`, in logs or on disk. No word of somebody else in `spoken`, but for a `SpokenName`, and none in `phone`: it takes a folder, and gives away a `PhoneName` alone.
+- [ ] Nothing private in `label` or `announcement`, in logs or on disk. No word of somebody else in `spoken`, but for a `SpokenName`, and none in `phone`: it takes a folder and the name of a session, and gives away a `PhoneName` and a `SessionName` alone.
 - [ ] VoiceOver, Reduce Motion and Increase Contrast; the rules of [design.md](design.md).

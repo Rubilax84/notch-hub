@@ -234,7 +234,7 @@ flowchart TD
 | `Reaching` | When something is sent to the phone, and several as one | these rules change | the hub, the relay, macOS, any module |
 | `PhoneRelay` | The line to the relay, and the file with the secret | the routes of the relay change | what is sent and when, views |
 | `App` | Create the objects and connect them | a part is added | any rule of its own |
-| `relay/` (not in the app: a Cloudflare Worker) | Bring a fixed sentence to the linked chat in Telegram ([phone.md](phone.md)) | a route, a sentence or Telegram changes | the app, requests of agents, anything a user wrote |
+| `relay/` (not in the app: a Cloudflare Worker) | Bring a fixed sentence to the linked chat in Telegram ([phone.md](phone.md)) | a route, a sentence or Telegram changes | the app, requests of agents, anything somebody else wrote but for one name |
 
 The plugins for Claude and Codex that register the hook are packaging, not a module.
 
@@ -289,8 +289,8 @@ struct Attention { var id: UUID; var title: String; var detail: String?; var ann
 protocol HubAudience: AnyObject { func hear(_ news: HubNews); func opened(); func clicked() }
 /// What may be said of it. Two are the same when topic, subject and crowd are: another sentence is no change of the signal. docs/voice.md
 struct Spoken { let topic: Topic; var subject: String?; let crowd: Crowd?; let gather: () -> Void; let phrase: () -> SpokenPhrase? }
-/// What may be told of it on the phone. The name of the project is found out when it is sent. docs/phone.md
-struct PhoneFact { let agent: Agent; let matter: Matter; var project: PhoneName? }   // Matter: waits(What?), failed(Why?), test
+/// What may be told of it on the phone. The names of the session and of the project are found out when it is sent. docs/phone.md
+struct PhoneFact { let agent: Agent; let matter: Matter; var session: SessionName?; var project: PhoneName? }   // Matter: waits(What?), failed(Why?), test
 enum HubPage { case overview, attention }
 /// The content names itself in the top row and may offer a way back, as in a navigation stack. Attention keeps its own title.
 extension View { func hubTitle(_ text: String?, back: (() -> Void)?) -> some View }

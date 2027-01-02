@@ -42,7 +42,7 @@ a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.1
 
 <h2>Notifications in Telegram</h2>
 <p>They are off until you connect them in the settings. Then, while you are away from your Mac, it tells our server that an agent waits for you or has stopped, and also when you send a test. Our server writes one sentence of its own, and the bot @NotchHubBot sends it to you.</p>
-<p><b>What your Mac sends:</b> which agent, what kind of thing it wants, such as to run a command, or why it has stopped, and how many more agents wait or have stopped. The name of the project goes with it only if you turn that on. Commands, questions, plans, files and code are never sent.</p>
+<p><b>What your Mac sends:</b> which agent, what kind of thing it wants, such as to run a command, or why it has stopped, and how many more agents wait or have stopped. The name of the session, or else of the project, goes with it only if you turn that on, each with a switch of its own. The name of a session may tell what the conversation is about, for the agent may have made it from what was said in it. Commands, questions, plans, files and code are never sent.</p>
 <p><b>What our server keeps:</b></p>
 <ul>
 <li>the number of your chat in Telegram, to know where to write;</li>
@@ -50,7 +50,7 @@ a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.1
 <li>when you connected, when the last notification went out, and how many went out that day;</li>
 <li>your first name in Telegram, for about an hour, so that the app can show whom it is connected to.</li>
 </ul>
-<p>It does not keep the sentences, names of projects, what you write to the bot, or your IP address. When you connect, it is counted for a minute how many links your address has asked for, so that nobody takes all of them.</p>
+<p>It does not keep the sentences, names of sessions or projects, what you write to the bot, or your IP address. When you connect, it is counted for a minute how many links your address has asked for, so that nobody takes all of them.</p>
 <p><b>How long:</b> until you press Disconnect in the app or send /stop to the bot. A connection that is not used for 90 days is deleted by itself. What was deleted can be brought back from the backups of the database for 7 more days, and is then gone. If you press Disconnect without a network, /stop deletes it at once.</p>
 <p><b>Who else sees it:</b> Telegram carries the messages and keeps them in its cloud, without end-to-end encryption, under <a href="https://telegram.org/privacy">its own privacy policy</a>. Our server and its database run at <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, the database in the European Union. We give nothing to anybody else and sell nothing.</p>
 <p>The bot only tells. Nothing in the chat can answer an agent or reach your Mac.</p>
@@ -60,7 +60,7 @@ a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 0.1
 
 <h2>Questions and requests</h2>
 <p>To have something deleted, or to know what is kept of you, disconnect as above, or <a href="https://github.com/Rubilax84/notch-hub/issues">write to us on GitHub</a>. Do not put anything private there, for everybody can read it. What could harm others belongs into <a href="https://github.com/Rubilax84/notch-hub/security">a private report</a>. The source of the app and of the server is open: <a href="https://github.com/Rubilax84/notch-hub/blob/main/docs/phone.md">how the notifications work</a>.</p>
-<p>Last changed on 1 January 2027.</p>
+<p>Last changed on 2 January 2027.</p>
 </main>
 </body>
 </html>

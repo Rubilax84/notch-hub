@@ -7,7 +7,8 @@
 An agent that waits for the user, or has stopped, is told on the phone while the user is away from the Mac. There is one Telegram bot for all users of Notch Hub. A Mac tells a relay of ours that an agent waits or has stopped; the relay writes one of its own sentences to the chat that was linked with this Mac. One way only: nothing in the chat can answer a request, and the relay has no way to reach a Mac.
 
 - **Connect.** The Mac asks for a link and shows it; it opens the bot with a code in it. Whoever presses Start there has connected the chat: "Connected to Notch Hub on a Mac. Not yours? Send /stop." A code works once and for 15 minutes. A chat can have 5 Macs; a sixth is refused, as a code that was used or is too old: "This link was used already or is too old, or this chat has five Macs."
-- **Notifications.** "Claude wants to run a command, in shop." "Codex has a question." Never the command, the question or a file.
+- **Notifications.** "Claude wants to run a command, in “Checkout tests”." "Codex has stopped with an error, in shop." "Claude has a question." Never the command, the question or a file.
+- **The name of a session** is sent only if the user wants it, for it may tell what the conversation is about: the agent may have made it from what was said, or have taken the first message. It tells several agents in one project apart, which the folder does not, so it goes in place of the project. It stands in quotes, for a session may be called anything, and nothing of it can be tapped ([the rule](#the-rule-for-the-name-of-a-session)). A session without a name of its own is called after its folder in the list; then the project is named, if that is wanted.
 - **The name of a project** is sent only if the user wants it, and only if it is one to three plain words: the rule of the voice ([voice.md](voice.md)), and at most 4 digits altogether, for a phone may make a number of more. Otherwise the sentence goes without it.
 - **/stop** in the chat deletes all its links. Anything else that is written there gets a short help. Groups, edited messages and everything without a text get no answer.
 - **Limits:** 10 s between two messages of a Mac, 60 a day, and the 60th says that it is the last. For all users together 20,000 messages and 5,000 new links a day, in UTC.
@@ -24,7 +25,8 @@ The tab "Notifications":
 | The line below it | When Telegram last took one, or what went wrong with the last. Never "delivered": nobody tells us that |
 | Send Test Notification | Also while it is switched off |
 | When an Agent Needs You, When an Agent Has Stopped | On |
-| Send Names of Projects | Off |
+| Send Names of Sessions | Off |
+| Send Names of Projects | Off. Where the session is named the project is not |
 | Disconnect | The hub forgets the chat at once, also offline |
 
 If the chat was ended in Telegram, by `/stop` or by blocking the bot, the hub learns it with the next notification. It is then not connected and says why.
@@ -53,7 +55,7 @@ A card of a session and the word of the list that it waits are one thing. What t
 
 | Part | Its one job |
 | --- | --- |
-| `PhoneWords` | What may be told: `PhoneFact` (agent, what kind of thing, the project), and which name of a project (`PhoneName`) |
+| `PhoneWords` | What may be told: `PhoneFact` (agent, what kind of thing, the session, the project), and which name of a session (`SessionName`) and of a project (`PhoneName`) |
 | `AgentsFeature` (`PhoneFacts.swift`) | Fills the facts in, beside what may be said aloud. No other module does |
 | `NotchShell` (`HubAudience`) | Tells whoever listens what is new and how it stands. The voice and this listen side by side, and neither knows of the other |
 | `Presence` | Whether somebody is at the Mac: the lock and the last input. `MacQuiet` takes what a lock looks like from here |
@@ -61,7 +63,9 @@ A card of a session and the word of the list that it waits are one thing. What t
 | `PhoneRelay` | The line to the relay (`PhoneLine`), and the file with the secret (`LinkKeeping`) |
 | `App` (`Phone….swift`) | `PhoneConnection` connects and lets go, `PhoneSender` sends and knows what became of it, `PhoneDesk` turns all of it on and off, `PhoneChoices` has the switches, and the tab |
 
-**From a session to the phone.** A module gives its `Happening` or `Attention` a `PhoneFact`. `NotchShell` tells its audience, `PhoneAudience` makes `Notice`s of it, `Watch` keeps them with the moment at which to look. When one is due `Reacher` asks `Presence`, and `PhoneSender` takes the name of the project out, unless it is wanted, and sends. Nothing here knows how requests are answered.
+**From a session to the phone.** A module gives its `Happening` or `Attention` a `PhoneFact`. `NotchShell` tells its audience, `PhoneAudience` makes `Notice`s of it, `Watch` keeps them with the moment at which to look. When one is due `Reacher` asks `Presence`, and `PhoneSender` takes the names out that are not wanted, and sends. Nothing here knows how requests are answered.
+
+**The name of a session** is the one in the list (`Session.title`). Each adapter gives the name of the folder where there is none, so a name that is the folder's is not one. A request does not tell it, so a card looks for its session in the list. It may change while the session waits: `Watch` keeps the newest that is known, and by another name it is still the same wait.
 
 **The secret** comes with the link and stays in memory. It is written down only once the relay says that somebody has taken the link, so a hub that quits before leaves nothing on the Mac. It lies with the first name of that chat in `~/Library/Application Support/NotchHub/phone/link.json` (0600, in a folder of its own with 0700 that is left out of backups), and goes when the user disconnects. A file that makes no sense counts as none.
 
@@ -80,7 +84,7 @@ A card of a session and the word of the list that it waits are one thing. What t
 | `linkRoutes.ts`, `eventRoute.ts`, `chatRoute.ts` | The routes |
 | `event.ts` | What a Mac may tell, and refusing everything else |
 | `sentence.ts` | Every sentence the relay can write |
-| `projectName.ts` | Which name may stand in one |
+| `sessionName.ts`, `projectName.ts` | Which name of a session or of a project may stand in one |
 | `links.ts`, `d1Links.ts` | The store: small interfaces for each route, and D1 behind them |
 | `telegram.ts`, `botTelegram.ts` | Sending: the interface, and Telegram's Bot API behind it |
 | `newLinkLimit.ts` | New links of one address, by Cloudflare's rate limiting, if it is there |
@@ -101,14 +105,28 @@ JSON over HTTPS. `secret` is 43 signs of base64url (32 random bytes) in `Authori
 
 503 is a failure of D1, 404 everything else, and whatever is asked over http. The webhook answers 200 even then, without a reply: Telegram would bring the same message again and again.
 
-An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, `codex` or `antigravity`, needed for a test as well. Optional: `what` for `waits` (`command`, `edit`, `read`, `web`, `tool`, `question`, `plan`), `why` for `failed` (`limit`, `billing`, `signIn`), `more` (1 to 9 further agents), `project`. An unknown field or value is 400.
+An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, `codex` or `antigravity`, needed for a test as well. Optional: `what` for `waits` (`command`, `edit`, `read`, `web`, `tool`, `question`, `plan`), `why` for `failed` (`limit`, `billing`, `signIn`), `more` (1 to 9 further agents), `chat` (the name of the session), `project`. Of both the relay names the session. An unknown field or value is 400, so **a relay has to know a field before an app is given out that sends it**. Apps 0.10.0 and 0.10.1 do not know `chat`.
+
+### The rule for the name of a session
+
+One after the other, the same on the Mac and at the relay. Signs are counted as Unicode scalars, which are the code points of JavaScript, and what has been through it once comes out of it the same.
+
+1. Of more than 200 signs the first 200 are read, without the word that is cut through there.
+2. Letters, marks and digits of any script, spaces and `. , ; ! ? ' ’ ( ) - – — & % + …` stay. All else becomes a space: line breaks, what is not seen or turns the direction, quotes, emoji, `@ # / : _ *` and so on. So does an apostrophe that is not inside of a word, a mark on nothing, and the fifth mark on one letter.
+3. A word of more than 24 signs, or one in which letters and digits take turns as in a key, becomes "…".
+4. A dot stays at the end of a word and in the number of a version of two or three parts, such as 0.10.1. So there is no domain, and no address, which has four.
+5. Five digits in a row become "…", and seven with nothing but spaces, dots, dashes, brackets or a plus between them, for a phone may take those for a telephone number. A whole date, 2026-12-24, goes with them.
+6. What is longer than 40 signs ends at a word, with "…". Without a letter in it there is no name.
+
+The list spells out what is not seen, or passes for another sign, by its number (`⟨U+2013⟩`). Before the rule the Mac takes each for the sign it is.
 
 ### What must stay so
 
 - **A limit is checked and counted by one statement**, so two at once cannot both pass. The triggers in `schema.sql` count the day for all users inside of that same statement.
 - **Counted before it is sent.** A message that Telegram did not take is counted all the same.
 - **Never sent twice.** Only when Telegram itself says "later" (429), in at most 30 s, it is tried once more, and only if the link is still there: `/stop` may have come meanwhile. Up to 10 s more are waited, by chance, for Telegram takes about 30 messages a second of all Macs together, and those it has sent away at one moment would be back at one moment. With the 10 s it is 30 s at most. The Mac does not repeat anything. Two tries of 7 s and the 30 s stay under the 45 s the Mac waits.
-- **The rule for names is in two places**, `SpokenName` and `projectName.ts`. Both are held to `relay/test/names.json`. There `words` is what may be sent and `aloud` what the voice may say of a name that only has too many digits.
+- **The rule for the name of a session is in two places**, `SessionName` and `sessionName.ts`. Both are held to `relay/test/sessionNames.json`. The relay never trusts the Mac with it.
+- **The rule for names of projects is in two places**, `SpokenName` and `projectName.ts`. Both are held to `relay/test/names.json`. There `words` is what may be sent and `aloud` what the voice may say of a name that only has too many digits.
 
 - **On the Mac the secret is in no log, error, description, command line or preference.** `PhoneSecret` describes itself as "a secret", and failures carry no text.
 - **Whatever the relay answers that is not in the table above is a failure.** The link it gives is opened on the Mac, so only `https://t.me/<name>?start=<code>` is taken for one.
@@ -118,7 +136,7 @@ An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, 
 
 ### On the Mac
 
-**While it is off or not connected** nobody listens to the hub for it, no notice of macOS is waited for, no timer runs and nothing is asked. In an app without an address not even its parts are made. The facts are there all the same: an agent and a folder, of which the name of a project is found out only when it is sent.
+**While it is off or not connected** nobody listens to the hub for it, no notice of macOS is waited for, no timer runs and nothing is asked. In an app without an address not even its parts are made. The facts are there all the same: an agent, a folder and the name of the session as the list has it. What may be sent of those is found out only when it is sent.
 
 **While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, with the user there one in 5 minutes, and one for what is left of the rest of a session that waits again. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due, when something has stopped, and at a lock while anything told is remembered: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to while it waits 30 s or less and for the request, and what is waited for longer may come somewhat later; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
 
@@ -143,11 +161,12 @@ No route reads a whole table; the cleaning does, so a day of it costs 48 times a
 
 ## Security
 
-What is kept: for a link, SHA-256 of its secret and of its unused code, the id of the chat, times and counts; the first name in Telegram until the cleaning after the link is 15 minutes old; two numbers for each day. A link nobody took goes after 15 minutes, one without a message for 90 days goes too. Not kept: what was sent, names of projects, addresses. Nothing is logged: `observability` is off and the code writes no line.
+What is kept: for a link, SHA-256 of its secret and of its unused code, the id of the chat, times and counts; the first name in Telegram until the cleaning after the link is 15 minutes old; two numbers for each day. A link nobody took goes after 15 minutes, one without a message for 90 days goes too. Not kept: what was sent, names of sessions and projects, addresses. Nothing is logged: `observability` is off and the code writes no line.
 
-Kept on the Mac: the secret and the first name of the chat in the file above; in the preferences four switches, the time of the last message, and, until notifications are turned off, digests of the last 200 sessions whose wait was told, with when it began and was told, and of the last 200 stops that were told, with when. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
+Kept on the Mac: the secret and the first name of the chat in the file above; in the preferences five switches, the time of the last message, and, until notifications are turned off, digests of the last 200 sessions whose wait was told, with when it began and was told, and of the last 200 stops that were told, with when. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
 
-- No text of a stranger reaches a chat: an event has fixed values, and a name passes only as letters, digits and spaces.
+- No text of a stranger reaches a chat but for a name: an event has fixed values, the name of a project passes only as letters, digits and spaces, and that of a session by [its rule](#the-rule-for-the-name-of-a-session), in quotes.
+- No name of a session is in a log, an error or a preference, here or at the relay.
 - The webhook believes only whoever has `WEBHOOK_SECRET`, compared in constant time, and nobody when it is not set.
 - The bot's token is a part of Telegram's address. So errors of that request are never passed on, and redirects are not followed.
 - The Mac follows no redirection, so the secret goes to the one address and nowhere else, and keeps no cookie and no cache. The first name of a chat is a stranger's text: it is cut at 64 signs and shown with everything hidden in it spelled out.
@@ -160,6 +179,7 @@ Kept on the Mac: the secret and the first name of the chat in the file above; in
 - **Whoever reads the secret's file on the Mac** can send our fixed sentences to that chat, 60 a day. They learn nothing but the first name, in the first hour.
 - **A replayed request** would repeat a sentence. Only TLS stands against it.
 - **Somebody may send their own link to another person**, who then gets fixed sentences and three words until `/stop`. Three harmless words can still mislead: "urgent login lost" passes. They always stand after ", in".
+- **The name of a session may say anything in up to 40 signs,** also what is nobody's business or is made to mislead. Whoever turns it on is told so, and the quotes show where the relay's own words end. Telegram keeps it, as it keeps every message.
 - **Whoever takes the bot's token** can write anything to chats they know the id of, and read what is written to the bot. **Whoever takes the Cloudflare account** has the chats too. Neither can answer a request of an agent.
 - **Chat ids are not encrypted by us.** D1 encrypts at rest with keys that Cloudflare manages. Telegram's terms (4.4) ask for data encrypted at rest and kept apart from the key; we take this to be met, which is our reading.
 - **Deleted is not gone at once:** D1 can be set back 7 days on the free plan.
@@ -188,7 +208,7 @@ Nobody else can do these, and no agent should see what is typed in them.
 
 `swift test --filter 'PhoneWordsTests|PresenceTests|ReachingTests|PhoneRelayTests|AppPhoneTests|PhoneFactsTests'` for the Mac, with time in the hand of the test. `PhoneRelayTests` asks a small server on 127.0.0.1, and in `RelayTrialTests` the relay's own code, which Node 24 or newer runs there with a Telegram that is none (`relay/test/support/server.ts`); without Node these are skipped. `NOTCH_PICTURES=<folder> swift test --filter PhoneDeskTests` draws the tab in each state.
 
-`node --test "relay/test/*.test.ts"` from the root, with Node 26, without a download. D1 is played by `node:sqlite` with the real `schema.sql`, Telegram by a stand-in; `phone-webhook.sh` runs against one on 127.0.0.1. `SpokenWordsTests` and `PhoneWordsTests` hold the Mac's rules to the shared names.
+`node --test "relay/test/*.test.ts"` from the root, with Node 26, without a download. D1 is played by `node:sqlite` with the real `schema.sql`, Telegram by a stand-in; `phone-webhook.sh` runs against one on 127.0.0.1. `SpokenWordsTests` and `PhoneWordsTests` hold the Mac's rules to the shared names of projects, and `PhoneWordsTests` to those of sessions.
 
 ## Known gaps
 
@@ -198,6 +218,8 @@ Nobody else can do these, and no agent should see what is typed in them.
 - A session that goes in and out of waiting all the time is told of six times an hour, and can use up the 60 of a day for all others.
 - A question that Claude asks at the end of a turn and a wait for leave are two things, also in one session: one may be told while the other rests.
 - Whoever moves the mouse of a locked Mac and goes again has not been there. Whether the time since the last input stands still while the Mac sleeps, as the clock of `Watch` does, was not seen; a lock tells of a person all the same.
+- A name of a session in a script without spaces, such as Chinese, counts as one word: with more than 24 signs it is left out.
+- A session that is called just as its folder counts as one without a name. What an agent makes up by itself, such as the folder's name with something added, counts as a name.
 - Another user's session in front is not taken for being away until 5 minutes have gone without input.
 - **Only a locked Mac shows** that macOS tells of the lock as it is expected here. Without that notice the user is looked for when something is due, and then up to 5 minutes later.
-- **Only a real deployment shows:** that D1 takes the schema with its triggers and counts rows as worked out here, whether the rate limiting binding works on the free plan (its page does not say; without it take `ratelimits` out of `wrangler.jsonc`, and the firewall rule and the 5,000 a day stand alone), and that a sentence with a name shows nothing to tap in Telegram.
+- **Only a real deployment shows:** that D1 takes the schema with its triggers and counts rows as worked out here, whether the rate limiting binding works on the free plan (its page does not say; without it take `ratelimits` out of `wrangler.jsonc`, and the firewall rule and the 5,000 a day stand alone), and that a sentence with a name, of a project or of a session, shows nothing to tap in Telegram.

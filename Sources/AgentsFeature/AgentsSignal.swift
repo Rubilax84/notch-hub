@@ -53,11 +53,11 @@ extension SessionRow {
 extension Attention {
     /// The front card, if there is one.
     @MainActor
-    init?(_ requests: RequestStore) {
+    init?(_ requests: RequestStore, of sessions: AgentsStore) {
         guard let front = requests.front else { return nil }
         self.init(
             id: front.id.value, title: front.heading, detail: requests.count > 1 ? "1 of \(requests.count)" : nil,
-            announcement: front.announcement, spoken: front.spoken, phone: front.phone
+            announcement: front.announcement, spoken: front.spoken, phone: front.phone(of: sessions.session(front.request.session))
         )
     }
 }
