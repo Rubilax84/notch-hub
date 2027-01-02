@@ -13,6 +13,7 @@ final class FakeLine: PhoneLine {
     enum Ask: Equatable { case offer, state(PhoneSecret), remove(PhoneSecret), send(PhoneFact, Int, PhoneSecret) }
 
     private(set) var asked: [Ask] = []
+    private(set) var messages: [PhoneMessage] = []
     var failsToOffer: PhoneFailure?, failsToSend: PhoneFailure?
     var state: Result<PhoneState, PhoneFailure> = .success(.waiting)
     var isHeld = false
@@ -49,8 +50,9 @@ final class FakeLine: PhoneLine {
 
     func remove(_ secret: PhoneSecret) async throws(PhoneFailure) { await ask(.remove(secret)) }
 
-    func send(_ fact: PhoneFact, more: Int, by secret: PhoneSecret) async throws(PhoneFailure) {
-        await ask(.send(fact, more, secret))
+    func send(_ message: PhoneMessage, by secret: PhoneSecret) async throws(PhoneFailure) {
+        messages.append(message)
+        await ask(.send(message.fact, message.more, secret))
         if let failsToSend { throw failsToSend }
     }
 }

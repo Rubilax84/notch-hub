@@ -5,7 +5,7 @@ import PhoneRelay
 import Presence
 import Reaching
 
-/// Has the phone told of agents, if the user wants it and a chat is connected. Otherwise nobody tells it anything, and nothing of it runs.
+/// Has the phone told of what happens, if the user wants it and a chat is connected. Otherwise nobody tells it anything, and nothing of it runs.
 @MainActor @Observable
 final class PhoneDesk {
     let choices: PhoneChoices
@@ -23,13 +23,16 @@ final class PhoneDesk {
     ) {
         let connection = PhoneConnection(line, keeper, pace: pace), sender = PhoneSender(line, connection, choices, now: now)
         (self.choices, self.connection, self.sender) = (choices, connection, sender)
-        reacher = Reacher(presence, time: time, told: choices.told, keep: { choices.told = $0 }, isWanted: choices.wants) { await sender.send($0, more: $1) }
+        reacher = Reacher(presence, time: time, told: choices.told, keep: { choices.told = $0 }, isWanted: choices.wants) { await sender.send($0) }
         audience = PhoneAudience(reacher)
         connection.onChange = { [weak self] in self?.changed($0) }
     }
 
     /// Nothing waits to be sent.
     var isResting: Bool { reacher.isResting }
+
+    /// Whoever is away hears of builds and reviews.
+    var tellsOfCode: Bool { isListening && choices.whenCode }
 
     /// From now on it tells of the hub, if it is on. It listens before it knows whether a chat is connected, or what happens meanwhile would be lost.
     func start(_ hub: some HubToJoin) {

@@ -11,7 +11,7 @@ import UpdateFeature
 extension [Plugin] {
     /// The order here is the order in the open hub. A new module is one more entry.
     @MainActor
-    static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ clients: KnownClients, _ servers: Servers?, _ running: RunningSessions) -> [Plugin] {
+    static func all(engine: RequestEngine, isAnsweringOff: Bool, _ preferences: Preferences, _ clients: KnownClients, _ servers: Servers?, _ running: RunningSessions, tellsOfCode: @escaping @MainActor @Sendable () -> Bool = { false }) -> [Plugin] {
         let limits = KnownLimits()
         return [
             Plugin(
@@ -26,7 +26,7 @@ extension [Plugin] {
             Plugin(id: "envai", name: "envai", symbol: "shield.lefthalf.filled", color: Palette.yellow, summary: "What envai keeps away from your agents.") {
                 .envai(preferences.putAway(for: "envai")) { [gate = engine.gate] in gate.has(.shown) }
             },
-            Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code(preferences.putAway(for: "code")) },
+            Plugin(id: "code", name: "Code", symbol: "chevron.left.forwardslash.chevron.right", color: Palette.green, summary: "Requests and builds on GitHub and GitLab.") { .code(preferences.putAway(for: "code"), isHeardElsewhere: tellsOfCode) },
             Plugin(id: "programs", name: "Programs", symbol: "square.stack.3d.up", color: Palette.pink, summary: "What other programs and scripts show.") { .programs(clients) },
         ]
     }

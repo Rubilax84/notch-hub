@@ -19,13 +19,14 @@ struct ReacherTests {
                 self?.holds += 1
                 return { self?.holds -= 1 }
             }
-            reacher = Reacher(presence, time: time, told: told(time.now()), isWanted: { [weak self] _ in self?.isWanted == true }) { [weak self] in await self?.send($0, $1) }
+            reacher = Reacher(presence, time: time, told: told(time.now()), isWanted: { [weak self] _ in self?.isWanted == true }) { [weak self] in await self?.send($0) }
             reacher.start()
             reacher.hear(new: [], all: [])
         }
 
-        private func send(_ fact: PhoneFact, _ more: Int) async {
-            sent.append("\(fact.agent) \(more)")
+        private func send(_ message: PhoneMessage) async {
+            guard case .agent(let agent, _) = message.fact.thing else { return }
+            sent.append("\(agent) \(message.more)")
             if isSlow { await withCheckedContinuation { answer = $0 } }
         }
 

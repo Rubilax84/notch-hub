@@ -55,7 +55,7 @@ private extension CodeList {
 
 private extension CodeRow {
     var happening: Happening {
-        Happening(noteID, time: front.want.since.map { .began($0.timeIntervalSince1970) } ?? front.began.map { .moved($0.timeIntervalSince1970) }, kind == .broken ? .failure : .news, kind == .broken ? Palette.red : Palette.purple, spoken: spoken)
+        Happening(noteID, time: front.want.since.map { .began($0.timeIntervalSince1970) } ?? front.began.map { .moved($0.timeIntervalSince1970) }, kind == .broken ? .failure : .news, kind == .broken ? Palette.red : Palette.purple, spoken: spoken, phone: phone)
     }
 
     var noteID: String { [id.host, id.project, id.name, front.want.what].joined(separator: " ") }

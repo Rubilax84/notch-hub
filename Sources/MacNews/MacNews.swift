@@ -2,21 +2,27 @@ import AppKit
 import CodeHosts
 import Network
 
-/// What the Mac itself tells: whether its display is on and whether it has a network. Without either there is no use in asking.
+/// What the Mac itself tells: whether its display is on and whether it has a network. Without a network there is no use in asking, and with the display
+/// off only if somebody hears of it elsewhere.
 public struct MacNews: CodeNews {
     enum Fact: Equatable, Sendable { case display(isOn: Bool), network(isThere: Bool) }
 
     private let facts: @Sendable () -> AsyncStream<Fact>
+    private let isHeardElsewhere: @MainActor @Sendable () -> Bool
 
-    public init() { self.init(facts: Self.ofThisMac) }
+    /// `isHeardElsewhere` is asked each time the display goes off: whether what is new reaches the user without it.
+    public init(isHeardElsewhere: @escaping @MainActor @Sendable () -> Bool) { self.init(facts: Self.ofThisMac, isHeardElsewhere: isHeardElsewhere) }
 
-    init(facts: @escaping @Sendable () -> AsyncStream<Fact>) { self.facts = facts }
+    init(facts: @escaping @Sendable () -> AsyncStream<Fact>, isHeardElsewhere: @escaping @MainActor @Sendable () -> Bool = { false }) {
+        (self.facts, self.isHeardElsewhere) = (facts, isHeardElsewhere)
+    }
 
     public func signals() -> AsyncStream<CodeSignal> {
         AsyncStream { continuation in
             let following = Task {
                 var state = Presence()
                 for await fact in facts() {
+                    if fact == .display(isOn: false), await isHeardElsewhere() { continue }
                     if let signal = state.hear(fact) { continuation.yield(signal) }
                 }
                 continuation.finish()

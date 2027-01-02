@@ -29,17 +29,21 @@ public struct Told: Codable, Equatable, Sendable {
     static let rests: [Duration] = [.seconds(600), .seconds(1200), .seconds(1800)]
     /// After so much at least a session begins anew.
     static let calm = Duration.seconds(1800)
+    /// Of builds and reviews there is one message in so long a time.
+    static let codeRests = Duration.seconds(3600)
     /// More of each are not kept. Those go first that were told first.
     static let most = 200
 
     /// The last one of each session.
     private var waits: [String: Wait] = [:]
-    /// Of each session and reason when it was told, until somebody was at the Mac.
+    /// Of each session and reason when it was told, until somebody was at the Mac. Builds and reviews are among them.
     private var failures: [String: Instant] = [:]
+    /// When there was a message of builds or reviews last, until somebody was at the Mac.
+    private var code: Instant?
 
     public init() {}
 
-    public var isEmpty: Bool { waits.isEmpty && failures.isEmpty }
+    public var isEmpty: Bool { waits.isEmpty && failures.isEmpty && code == nil }
 
     static func isSame(_ one: Double, _ other: Double) -> Bool { abs(one - other) < wobble }
 
@@ -68,17 +72,28 @@ public struct Told: Codable, Equatable, Sendable {
         if failures.count > Self.most, let first = failures.min(by: { $0.value < $1.value })?.key { failures[first] = nil }
     }
 
-    /// What had stopped and was told before the last input is news again when it happens again, and whoever waits again need not rest: somebody has been
-    /// at the Mac since. The same wait is still the same.
+    // MARK: Builds and reviews
+
+    /// When there may be another message of them, if not at once.
+    var codeRestEnds: Instant? { code.map { $0 + Self.codeRests } }
+
+    mutating func tellCode(at now: Instant) { code = now }
+
+    // MARK: Somebody was there
+
+    /// What had stopped and was told before the last input is news again when it happens again, and neither whoever waits again nor builds and reviews need
+    /// rest: somebody has been at the Mac since. The same wait is still the same.
     mutating func heardInput(_ idle: Duration, before now: Instant) {
         failures = failures.filter { now - $0.value <= idle }
         for (about, wait) in waits where now - wait.at > idle { waits[about]?.count = 0 }
+        if let code, now - code > idle { self.code = nil }
     }
 
     /// The clock begins anew when the Mac is started, and then somebody has signed in. What was told is still told.
     func afterAStart(at now: Instant) -> Told {
         var told = self
         told.failures = failures.filter { $0.value <= now }
+        told.code = code.flatMap { $0 <= now ? $0 : nil }
         told.waits = waits.mapValues { $0.at <= now ? $0 : Wait(began: $0.began, at: now, count: 0) }
         return told
     }

@@ -13,6 +13,8 @@ struct PhoneRelayTests {
         do throws(PhoneFailure) { try await act(); return nil } catch { return error }
     }
 
+    private static func others(_ count: Int) -> [PhoneFact] { Array(repeating: PhoneFact(.claude, .waits(nil)), count: count) }
+
     // MARK: Where it is
 
     @Test(arguments: [("https://phone.example.com", true), ("https://phone.example.com/", true), ("http://phone.example.com", false), ("http://127.0.0.1:80", false), ("phone.example.com", false), ("https://", false), ("", false), (nil, false)] as [(String?, Bool)])
@@ -31,7 +33,7 @@ struct PhoneRelayTests {
     @Test func itAsksAsTheRelayWantsAndSaysNothingMore() async throws {
         let server = try await SmallServer(200, #"{"state":"waiting"}"#), relay = PhoneRelay(at: server.address)
         #expect(try await relay.state(of: secret) == .waiting)
-        try await relay.send(PhoneFact(.codex, .waits(.command), in: "/work/shop-api"), more: 2, by: secret)
+        try await relay.send(PhoneMessage(PhoneFact(.codex, .waits(.command), in: "/work/shop-api"), and: Self.others(2)), by: secret)
         _ = try? await relay.offer()
         try? await relay.remove(secret)
         let asked = server.asked
@@ -54,9 +56,21 @@ struct PhoneRelayTests {
         ]
         for (fact, more, body) in facts {
             let server = try await SmallServer(200)
-            try await PhoneRelay(at: server.address).send(fact, more: more, by: secret)
+            try await PhoneRelay(at: server.address).send(PhoneMessage(fact, and: Self.others(more)), by: secret)
             #expect(event(server.asked[0]) == body)
         }
+    }
+
+    @Test(arguments: [
+        (PhoneMessage(.build(in: "acme/shop-api"), and: [.build(in: nil), .build(in: nil)]), #"{"v":1,"kind":"build","project":"shop api","more":2,"rest":"builds"}"#),
+        (PhoneMessage(.review(in: "acme/one-two-three-four"), and: [.review(in: nil)]), #"{"v":1,"kind":"review","more":1,"rest":"reviews"}"#),
+        (PhoneMessage(.start(of: .codex, in: "~/shop"), and: [.build(in: nil), .review(in: nil)]), #"{"v":1,"kind":"start","agent":"codex","project":"shop","more":2,"rest":"others"}"#),
+        (PhoneMessage(.start(of: nil, in: nil)), #"{"v":1,"kind":"start"}"#),
+    ])
+    func aBuildAReviewAndAStartAreTold(message: PhoneMessage, body: String) async throws {
+        let server = try await SmallServer(200)
+        try await PhoneRelay(at: server.address).send(message, by: secret)
+        #expect(event(server.asked[0]) == event("\r\n\r\n" + body))
     }
 
     private func event(_ asked: String) -> NSDictionary? {
@@ -109,7 +123,7 @@ struct PhoneRelayTests {
     ] as [(Int, String, PhoneFailure?)])
     func whatBecameOfAMessage(status: Int, body: String, expected: PhoneFailure?) async throws {
         let server = try await SmallServer(status, body), relay = PhoneRelay(at: server.address)
-        #expect(await failure { () async throws(PhoneFailure) in try await relay.send(PhoneFact(.claude, .test), more: 0, by: secret) } == expected)
+        #expect(await failure { () async throws(PhoneFailure) in try await relay.send(PhoneMessage(PhoneFact(.claude, .test)), by: secret) } == expected)
         #expect(server.asked.count == 1, "never a second time")
     }
 
@@ -118,7 +132,7 @@ struct PhoneRelayTests {
         let patience = end == .never ? 3.0 : 45
         let json = ["Content-Type": "application/json"] // else the system waits for more of it, to find out what it is
         let sent = try await SmallServer(200, " ", headers: json, end: end), relay = PhoneRelay(at: sent.address, patience: patience)
-        #expect(await failure { () async throws(PhoneFailure) in try await relay.send(PhoneFact(.claude, .test), more: 0, by: secret) } == nil)
+        #expect(await failure { () async throws(PhoneFailure) in try await relay.send(PhoneMessage(PhoneFact(.claude, .test)), by: secret) } == nil)
         let state = try await SmallServer(200, #"{"state":"waiting"}"#, headers: json, end: end)
         #expect(await failure { () async throws(PhoneFailure) in _ = try await PhoneRelay(at: state.address, patience: patience).state(of: secret) } == .refused)
         #expect(max(sent.given, state.given) < 16 << 20, "\(sent.given) and \(state.given) bytes")
@@ -140,16 +154,16 @@ struct PhoneRelayTests {
     @Test(arguments: [301, 302, 303, 307, 308]) func nobodyIsFollowedElsewhere(status: Int) async throws {
         let elsewhere = try await SmallServer(200), server = try await SmallServer(status, headers: ["Location": "\(elsewhere.address)/phone/event"])
         let relay = PhoneRelay(at: server.address)
-        #expect(await failure { () async throws(PhoneFailure) in try await relay.send(PhoneFact(.claude, .test), more: 0, by: secret) } == .refused)
+        #expect(await failure { () async throws(PhoneFailure) in try await relay.send(PhoneMessage(PhoneFact(.claude, .test)), by: secret) } == .refused)
         #expect(server.asked.count == 1 && elsewhere.asked == [], "the secret goes to nobody else")
     }
 
     @Test func withoutAnAnswerOrANetworkItIsUnreachable() async throws {
         let silent = try await SmallServer(nil), slow = PhoneRelay(at: silent.address, patience: 3)
-        #expect(await failure { () async throws(PhoneFailure) in try await slow.send(PhoneFact(.claude, .test), more: 0, by: secret) } == .unreachable)
+        #expect(await failure { () async throws(PhoneFailure) in try await slow.send(PhoneMessage(PhoneFact(.claude, .test)), by: secret) } == .unreachable)
         #expect(silent.asked.count == 1, "never a second time")
         let nobody = PhoneRelay(at: URL(string: "http://127.0.0.1:1")!)
-        #expect(await failure { () async throws(PhoneFailure) in try await nobody.send(PhoneFact(.claude, .test), more: 0, by: secret) } == .unreachable)
+        #expect(await failure { () async throws(PhoneFailure) in try await nobody.send(PhoneMessage(PhoneFact(.claude, .test)), by: secret) } == .unreachable)
         let settings = PhoneRelay.settings(PhoneRelay.patience)
         #expect(settings.timeoutIntervalForRequest == 45 && settings.timeoutIntervalForResource == 45, "the relay itself may try for 44 s")
         #expect(!settings.httpShouldSetCookies && settings.urlCache == nil && settings.urlCredentialStorage == nil && !settings.waitsForConnectivity)

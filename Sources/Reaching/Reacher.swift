@@ -30,7 +30,7 @@ public final class Reacher {
     private let presence: any PresenceSource
     private let time: Time
     private let isWanted: (PhoneFact) -> Bool
-    private let send: (PhoneFact, _ more: Int) async -> Void
+    private let send: (PhoneMessage) async -> Void
     private let keep: (Told) -> Void
     private var watch: Watch { didSet { if watch.told != oldValue.told { keep(watch.told) } } }
     private var work: Task<Void, Never>?
@@ -42,7 +42,7 @@ public final class Reacher {
     /// `send` is over when it is known what became of it. Nothing is sent a second time. `told` is what `keep` was given last, also in the last run.
     public init(
         _ presence: any PresenceSource, time: Time = Time(), told: Told = Told(), keep: @escaping (Told) -> Void = { _ in },
-        isWanted: @escaping (PhoneFact) -> Bool, send: @escaping (PhoneFact, _ more: Int) async -> Void
+        isWanted: @escaping (PhoneFact) -> Bool, send: @escaping (PhoneMessage) async -> Void
     ) {
         (self.presence, self.time, self.keep, self.isWanted, self.send) = (presence, time, keep, isWanted, send)
         watch = Watch(told: told.afterAStart(at: time.now()))
@@ -82,9 +82,9 @@ public final class Reacher {
     private func run() async {
         while let step = watch.next(at: time.now(), presence.absence, isWanted: isWanted) {
             switch step {
-            case .send(let fact, let more):
+            case .send(let message):
                 let release = time.hold()
-                await send(fact, more)
+                await send(message)
                 release()
                 watch.sent(at: time.now())
             case .wait(let moment):

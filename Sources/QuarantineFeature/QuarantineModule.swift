@@ -71,7 +71,7 @@ extension Happening {
     @MainActor
     init?(_ store: StartStore) {
         guard let start = store.start else { return nil }
-        self.init("start \(start.id)", .waiting, Palette.orange, spoken: start.spoken)
+        self.init("start \(start.id)", .waiting, Palette.orange, spoken: start.spoken, phone: start.phone)
     }
 }
 
@@ -82,7 +82,7 @@ private extension QuarantineStore {
 extension Attention {
     init?(_ start: StoppedStart?) {
         guard let start else { return nil }
-        self.init(id: start.id, title: "Trust This?", announcement: "An agent waits for you to let it start", spoken: start.spoken)
+        self.init(id: start.id, title: "Trust This?", announcement: "An agent waits for you to let it start", spoken: start.spoken, phone: start.phone)
     }
 
     init?(_ card: QuarantineCards.Card?) {

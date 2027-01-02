@@ -4,10 +4,10 @@
 
 ## What it does
 
-An agent that waits for the user, or has stopped, is told on the phone while the user is away from the Mac. There is one Telegram bot for all users of Notch Hub. A Mac tells a relay of ours that an agent waits or has stopped; the relay writes one of its own sentences to the chat that was linked with this Mac. One way only: nothing in the chat can answer a request, and the relay has no way to reach a Mac.
+An agent that waits for the user, or has stopped, is told on the phone while the user is away from the Mac. So are a build that has failed, a review that is asked of the user, and the start of an agent that envai has stopped. There is one Telegram bot for all users of Notch Hub. A Mac tells a relay of ours what kind of thing it is; the relay writes one of its own sentences to the chat that was linked with this Mac. One way only: nothing in the chat can answer a request, and the relay has no way to reach a Mac.
 
 - **Connect.** The Mac asks for a link and shows it; it opens the bot with a code in it. Whoever presses Start there has connected the chat: "Connected to Notch Hub on a Mac. Not yours? Send /stop." A code works once and for 15 minutes. A chat can have 5 Macs; a sixth is refused, as a code that was used or is too old: "This link was used already or is too old, or this chat has five Macs."
-- **Notifications.** "Claude wants to run a command, in “Checkout tests”." "Codex has stopped with an error, in shop." "Claude has a question." Never the command, the question or a file.
+- **Notifications.** "Claude wants to run a command, in “Checkout tests”." "Codex has stopped with an error, in shop." "Claude has a question." "A build has failed, in shop." "A review is waiting for you, in shop." "envai has stopped the start of Claude, in shop." Never the command, the question, a file, the title of a request, a branch, or what envai has found.
 - **The name of a session** is sent only if the user wants it, for it may tell what the conversation is about: the agent may have made it from what was said, or have taken the first message. It tells several agents in one project apart, which the folder does not, so it goes in place of the project. It stands in quotes, for a session may be called anything, and nothing of it can be tapped ([the rule](#the-rule-for-the-name-of-a-session)). A session without a name of its own is called after its folder in the list; then the project is named, if that is wanted.
 - **The name of a project** is sent only if the user wants it, and only if it is one to three plain words: the rule of the voice ([voice.md](voice.md)), and at most 4 digits altogether, for a phone may make a number of more. Otherwise the sentence goes without it.
 - **/stop** in the chat deletes all its links. Anything else that is written there gets a short help. Groups, edited messages and everything without a text get no answer.
@@ -25,6 +25,8 @@ The tab "Notifications":
 | The line below it | When Telegram last took one, or what went wrong with the last. Never "delivered": nobody tells us that |
 | Send Test Notification | Also while it is switched off |
 | When an Agent Needs You, When an Agent Has Stopped | On |
+| When a Build Fails or a Review Is Asked For | On. What is ready to merge, a conflict, changes requested and builds that pass are not told |
+| When envai Stops a Start | On |
 | Send Names of Sessions | Off |
 | Send Names of Projects | Off. Where the session is named the project is not |
 | Disconnect | The hub forgets the chat at once, also offline |
@@ -45,7 +47,11 @@ Away is: the screen is locked, or there was no key, click or movement for 5 minu
 | Claude has stopped while the user was away | Once, after 30 s, if it is still so and they are still away |
 | The same session has stopped again for the same reason, as a loop does at its limit | Not before somebody was at the Mac again: there was input since it was told, and the screen was open. For another reason it is told |
 | Claude has stopped while the user was there | Never |
-| Several are due, or come within 10 s of the last | One message: who waits before who has stopped, and "And 2 more agents." |
+| envai has stopped a start | Like an agent that waits. envai gives it up after 70 s, and then there is nothing more to tell |
+| A build has failed, or a review was asked for, while the user was away | After 30 s, if it is still so and they are still away. The same one not again before somebody was at the Mac. Another commit that fails is another one |
+| The same while the user was there | Never |
+| There was a message of builds or reviews within the last hour | Kept, and told together with what else has come when the hour is over, if it is still so. Once somebody was at the Mac the hour is over, and what was kept until then is not told: they had it in the notch. So, while nobody comes to the Mac, these take about 24 of the 60 messages of a day at most. No agent and no start is held back, and their messages do not take along what is kept |
+| Several are due, or come within 10 s of the last | One message, about the first of these: an agent that waits, a start, an agent that has stopped, a build, a review. The others are counted: "And 2 more agents.", "And 2 more builds.", "And 2 more reviews.", and of different kinds "And 2 more." |
 | The relay cannot be reached, refuses it or does not answer in 45 s | Given up. Nobody knows after a timeout whether it went out, so one may be lost and none comes twice |
 | The Mac sleeps | Nothing. The time stands still meanwhile, so whoever opens the lid has the rest of the 30 s to unlock it. Keep Mac Awake ([keep-awake.md](keep-awake.md)) is the answer |
 
@@ -55,11 +61,11 @@ A card of a session and the word of the list that it waits are one thing. What t
 
 | Part | Its one job |
 | --- | --- |
-| `PhoneWords` | What may be told: `PhoneFact` (agent, what kind of thing, the session, the project), and which name of a session (`SessionName`) and of a project (`PhoneName`) |
-| `AgentsFeature` (`PhoneFacts.swift`) | Fills the facts in, beside what may be said aloud. No other module does |
+| `PhoneWords` | What may be told: `PhoneFact` (what kind of thing, and as it has them the agent, the session, the project), `PhoneMessage` (one of them, and how many others), and which name of a session (`SessionName`) and of a project (`PhoneName`) |
+| `AgentsFeature` (`PhoneFacts.swift`), `CodeFeature` (`PhoneRow.swift`), `QuarantineFeature` (`PhoneStart.swift`) | Fill the facts in, beside what may be said aloud. No other module does |
 | `NotchShell` (`HubAudience`) | Tells whoever listens what is new and how it stands. The voice and this listen side by side, and neither knows of the other |
 | `Presence` | Whether somebody is at the Mac: the lock and the last input. `MacQuiet` takes what a lock looks like from here |
-| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `Told` what was told already and when it may be told again, `Reacher` has the one timer |
+| `Reaching` | When something is sent: `Watch` has the table above and knows no clock, `Manner` which kind of thing is told how, `Told` what was told already and when it may be told again, `Reacher` has the one timer |
 | `PhoneRelay` | The line to the relay (`PhoneLine`), and the file with the secret (`LinkKeeping`) |
 | `App` (`Phone….swift`) | `PhoneConnection` connects and lets go, `PhoneSender` sends and knows what became of it, `PhoneDesk` turns all of it on and off, `PhoneChoices` has the switches, and the tab |
 
@@ -105,7 +111,7 @@ JSON over HTTPS. `secret` is 43 signs of base64url (32 random bytes) in `Authori
 
 503 is a failure of D1, 404 everything else, and whatever is asked over http. The webhook answers 200 even then, without a reply: Telegram would bring the same message again and again.
 
-An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, `codex` or `antigravity`, needed for a test as well. Optional: `what` for `waits` (`command`, `edit`, `read`, `web`, `tool`, `question`, `plan`), `why` for `failed` (`limit`, `billing`, `signIn`), `more` (1 to 9 further agents), `chat` (the name of the session), `project`. Of both the relay names the session. An unknown field or value is 400, so **a relay has to know a field before an app is given out that sends it**. Apps 0.10.0 and 0.10.1 do not know `chat`.
+An event: `v` is 1; `kind` is `waits`, `failed` or `test` of an agent, or `build`, `review` or `start`; `agent` is `claude`, `codex` or `antigravity`, needed for the first three, optional for `start` and refused for `build` and `review`. Optional: `what` for `waits` (`command`, `edit`, `read`, `web`, `tool`, `question`, `plan`), `why` for `failed` (`limit`, `billing`, `signIn`), `more` (1 to 9 others), `rest` beside it (`builds`, `reviews`, or `others` for a mixture; without it they are agents), `chat` (the name of the session, for the first three alone), `project`. Of both the relay names the session. An unknown field or value is 400, so **a relay has to know a field before an app is given out that sends it**. Apps 0.10.0 and 0.10.1 know neither `chat` nor `rest` nor the last three kinds.
 
 ### The rule for the name of a session
 
@@ -136,7 +142,9 @@ The list spells out what is not seen, or passes for another sign, by its number 
 
 ### On the Mac
 
-**While it is off or not connected** nobody listens to the hub for it, no notice of macOS is waited for, no timer runs and nothing is asked. In an app without an address not even its parts are made. The facts are there all the same: an agent, a folder and the name of the session as the list has it. What may be sent of those is found out only when it is sent.
+**While it is off or not connected** nobody listens to the hub for it, no notice of macOS is waited for, no timer runs and nothing is asked. In an app without an address not even its parts are made. The facts are there all the same: an agent, a folder or the path of a project, and the name of the session as the list has it. What may be sent of those is found out only when it is sent.
+
+**No other questions are put to GitHub, GitLab or envai for it:** it tells what the hub shows anyhow. But while it tells of builds, GitHub and GitLab go on being asked with the display asleep: one program for each login every 5 minutes, or every minute while a build of the user runs.
 
 **While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, with the user there one in 5 minutes, and one for what is left of the rest of a session that waits again. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due, when something has stopped, and at a lock while anything told is remembered: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to while it waits 30 s or less and for the request, and what is waited for longer may come somewhat later; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
 
@@ -163,7 +171,7 @@ No route reads a whole table; the cleaning does, so a day of it costs 48 times a
 
 What is kept: for a link, SHA-256 of its secret and of its unused code, the id of the chat, times and counts; the first name in Telegram until the cleaning after the link is 15 minutes old; two numbers for each day. A link nobody took goes after 15 minutes, one without a message for 90 days goes too. Not kept: what was sent, names of sessions and projects, addresses. Nothing is logged: `observability` is off and the code writes no line.
 
-Kept on the Mac: the secret and the first name of the chat in the file above; in the preferences five switches, the time of the last message, and, until notifications are turned off, digests of the last 200 sessions whose wait was told, with when it began and was told, and of the last 200 stops that were told, with when. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
+Kept on the Mac: the secret and the first name of the chat in the file above; in the preferences seven switches, the time of the last message, and, until notifications are turned off, digests of the last 200 sessions whose wait was told, with when it began and was told, of the last 200 stops, builds and reviews that were told, with when, and when there was a message of builds or reviews last. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
 
 - No text of a stranger reaches a chat but for a name: an event has fixed values, the name of a project passes only as letters, digits and spaces, and that of a session by [its rule](#the-rule-for-the-name-of-a-session), in quotes.
 - No name of a session is in a log, an error or a preference, here or at the relay.
@@ -206,13 +214,15 @@ Nobody else can do these, and no agent should see what is typed in them.
 
 ## Tests
 
-`swift test --filter 'PhoneWordsTests|PresenceTests|ReachingTests|PhoneRelayTests|AppPhoneTests|PhoneFactsTests'` for the Mac, with time in the hand of the test. `PhoneRelayTests` asks a small server on 127.0.0.1, and in `RelayTrialTests` the relay's own code, which Node 24 or newer runs there with a Telegram that is none (`relay/test/support/server.ts`); without Node these are skipped. `NOTCH_PICTURES=<folder> swift test --filter PhoneDeskTests` draws the tab in each state.
+`swift test --filter 'PhoneWordsTests|PresenceTests|ReachingTests|PhoneRelayTests|AppPhoneTests|PhoneFactsTests|PhoneRowTests|QuarantineFeatureTests'` for the Mac, with time in the hand of the test. `PhoneRelayTests` asks a small server on 127.0.0.1, and in `RelayTrialTests` the relay's own code, which Node 24 or newer runs there with a Telegram that is none (`relay/test/support/server.ts`); without Node these are skipped. `NOTCH_PICTURES=<folder> swift test --filter PhoneDeskTests` draws the tab in each state.
 
 `node --test "relay/test/*.test.ts"` from the root, with Node 26, without a download. D1 is played by `node:sqlite` with the real `schema.sql`, Telegram by a stand-in; `phone-webhook.sh` runs against one on 127.0.0.1. `SpokenWordsTests` and `PhoneWordsTests` hold the Mac's rules to the shared names of projects, and `PhoneWordsTests` to those of sessions.
 
 ## Known gaps
 
 - **"Stopped" is known of Claude alone.** What Codex asks in the conversation, and its questions about the network alone and about tools of an MCP server, show as waiting for 20 s at most and so are never sent.
+- **A failed build is known up to 5 minutes late,** or one while a build of the user runs, for the hub asks GitHub and GitLab no more often ([code-hosts.md](code-hosts.md)). While notifications of builds are on it asks with the display asleep too. A Mac that sleeps asks nobody.
+- **A stopped start is told only in a narrow time:** 30 s after it came, and envai gives up after 70 s. Whoever gets the message can seldom be back in time, and learns why the agent did not start.
 - Of several requests behind one card only that their sessions wait is known.
 - What had stopped before the hub was started anew, or before the connection to its server was lost, and was not told of then, is not told of after either.
 - A session that goes in and out of waiting all the time is told of six times an hour, and can use up the 60 of a day for all others.

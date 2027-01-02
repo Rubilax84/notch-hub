@@ -32,6 +32,8 @@ private struct PhonePane: View {
                     Section {
                         SwitchRow("When an Agent Needs You", "It asks for permission, has a question or a plan.", isOn: $choices.whenNeeded)
                         SwitchRow("When an Agent Has Stopped", "An error or a limit. Only Claude tells of it.", isOn: $choices.whenStopped)
+                        SwitchRow("When a Build Fails or a Review Is Asked For", "On GitHub and GitLab. At most one message an hour.", isOn: $choices.whenCode)
+                        SwitchRow("When envai Stops a Start", "An agent cannot start until you have looked.", isOn: $choices.whenStart)
                     }
                     Section {
                         SwitchRow("Send Names of Sessions", "A name may tell what the conversation is about. It goes through our server and Telegram.", isOn: $choices.sendsSessions)
@@ -41,7 +43,7 @@ private struct PhonePane: View {
                 Section {} footer: { Button("Disconnect") { connection.disconnect() } }
             }
         }
-        .onChange(of: [choices.whenNeeded, choices.whenStopped]) { desk.chosen() }
+        .onChange(of: [choices.whenNeeded, choices.whenStopped, choices.whenCode, choices.whenStart]) { desk.chosen() }
         .task { await desk.look() }
         .onDisappear { desk.leave() }
     }
@@ -54,7 +56,7 @@ private struct ConnectRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Notifications in Telegram")
-                Text("A bot writes to you when an agent needs you or has stopped.").font(.subheadline).foregroundStyle(.secondary)
+                Text("A bot writes to you when an agent, a build or a review needs you.").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
             switch connection.state {

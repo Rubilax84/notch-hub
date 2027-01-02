@@ -20,6 +20,17 @@ test('a name of a session is sent only if that is turned on, and is not kept: bo
   assert.ok(!/chat TEXT|session|project/i.test(read('../relay/schema.sql')), 'the database has no place for a name of either');
 });
 
+test('both pages name all that is told, by the kinds the server knows', () => {
+  const said = { waits: 'an agent waits for you', failed: 'has stopped', test: 'you send a test', build: 'a build of yours has failed', review: 'you are asked for a review', start: 'envai has stopped the start of an agent' };
+  const kinds = [...read('../relay/src/event.ts').matchAll(/Kinds = \[(.*?)\]/g)].flatMap(([, list]) => [...list.matchAll(/"(\w+)"/g)].map(([, kind]) => kind));
+  assert.deepEqual([...kinds, 'start'].sort(), Object.keys(said).sort());
+  for (const words of Object.values(said)) assert.ok(page.includes(words), words);
+  assert.match(page, /never sent, nor the title of a pull request, a branch, or what envai has found/);
+  const index = read('index.html');
+  assert.match(index, /which agent waits or has stopped, that a build has failed, a review is asked of you or envai has stopped a start, never what was said or what a pull request is called/);
+  assert.match(index, /<dt>In Telegram, when you are away<\/dt><dd>An agent waits or has stopped, a build failed, a review is asked<\/dd>/);
+});
+
 test('it loads nothing of others, runs nothing, and is found from the page', () => {
   assert.ok(!/<script/.test(page));
   for (const [, address] of page.matchAll(/<(?:link|img)[^>]+(?:href|src)="([^"]+)"/g)) {

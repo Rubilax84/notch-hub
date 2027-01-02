@@ -23,6 +23,12 @@ struct PhoneWordsTests {
         #expect(PhoneFact(.claude, .waits(nil)).project == nil)
     }
 
+    @Test func ofABuildAReviewAndAStartTheProjectAloneIsTold() {
+        let facts: [PhoneFact] = [.build(in: "acme/tools/shop-api"), .review(in: "acme/shop-api"), .start(of: nil, in: "~/work/shop-api")]
+        for fact in facts { #expect(fact.project?.words == "shop api" && fact.session == nil && fact.naming(session: true, project: false).project == nil) }
+        #expect(facts.map { $0.naming(session: false, project: true) } == facts && PhoneFact.build(in: "acme/one-two-three-four").project == nil && PhoneFact.start(of: .claude, in: "~").project == nil)
+    }
+
     @Test func ofATitleTheNameThatMayBeSentAloneIsTold() {
         #expect(PhoneFact(.claude, .waits(nil), titled: "Checkout @tests").session?.words == "Checkout tests")
         #expect(PhoneFact(.claude, .waits(nil), titled: "Shop \u{27E8}U+2013\u{27E9} api").session?.words == "Shop \u{2013} api", "as the list shows it")

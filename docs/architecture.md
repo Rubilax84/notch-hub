@@ -290,7 +290,7 @@ protocol HubAudience: AnyObject { func hear(_ news: HubNews); func opened(); fun
 /// What may be said of it. Two are the same when topic, subject and crowd are: another sentence is no change of the signal. docs/voice.md
 struct Spoken { let topic: Topic; var subject: String?; let crowd: Crowd?; let gather: () -> Void; let phrase: () -> SpokenPhrase? }
 /// What may be told of it on the phone. The names of the session and of the project are found out when it is sent. docs/phone.md
-struct PhoneFact { let agent: Agent; let matter: Matter; var session: SessionName?; var project: PhoneName? }   // Matter: waits(What?), failed(Why?), test
+struct PhoneFact { let thing: Thing; var session: SessionName?; var project: PhoneName? }   // Thing: agent(Agent, Matter), build, review, start(Agent?); Matter: waits(What?), failed(Why?), test
 enum HubPage { case overview, attention }
 /// The content names itself in the top row and may offer a way back, as in a navigation stack. Attention keeps its own title.
 extension View { func hubTitle(_ text: String?, back: (() -> Void)?) -> some View }

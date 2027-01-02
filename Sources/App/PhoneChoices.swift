@@ -9,13 +9,17 @@ import Reaching
 @MainActor @Observable
 final class PhoneChoices {
     private enum Key {
-        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", sessions = "phoneSendsSessions", names = "phoneSendsNames", taken = "phoneTaken", told = "phoneTold"
-        static let all = [isOn, needed, stopped, sessions, names, taken, told]
+        static let isOn = "phoneIsOn", needed = "phoneWhenNeeded", stopped = "phoneWhenStopped", code = "phoneWhenCode", start = "phoneWhenStart", sessions = "phoneSendsSessions", names = "phoneSendsNames", taken = "phoneTaken", told = "phoneTold"
+        static let all = [isOn, needed, stopped, code, start, sessions, names, taken, told]
     }
 
     var isOn: Bool { didSet { defaults.set(isOn, forKey: Key.isOn) } }
     var whenNeeded: Bool { didSet { defaults.set(whenNeeded, forKey: Key.needed) } }
     var whenStopped: Bool { didSet { defaults.set(whenStopped, forKey: Key.stopped) } }
+    /// A failed build, or a review that is asked for.
+    var whenCode: Bool { didSet { defaults.set(whenCode, forKey: Key.code) } }
+    /// envai has stopped the start of an agent.
+    var whenStart: Bool { didSet { defaults.set(whenStart, forKey: Key.start) } }
     /// Names of sessions. One that is told goes in place of the project's.
     var sendsSessions: Bool { didSet { defaults.set(sendsSessions, forKey: Key.sessions) } }
     /// Names of projects.
@@ -34,6 +38,8 @@ final class PhoneChoices {
         isOn = defaults.object(forKey: Key.isOn) as? Bool ?? false
         whenNeeded = defaults.object(forKey: Key.needed) as? Bool ?? true
         whenStopped = defaults.object(forKey: Key.stopped) as? Bool ?? true
+        whenCode = defaults.object(forKey: Key.code) as? Bool ?? true
+        whenStart = defaults.object(forKey: Key.start) as? Bool ?? true
         sendsSessions = defaults.object(forKey: Key.sessions) as? Bool ?? false
         sendsNames = defaults.object(forKey: Key.names) as? Bool ?? false
         taken = defaults.object(forKey: Key.taken) as? Date
@@ -41,10 +47,12 @@ final class PhoneChoices {
     }
 
     func wants(_ fact: PhoneFact) -> Bool {
-        switch fact.matter {
-        case .waits: whenNeeded
-        case .failed: whenStopped
-        case .test: true
+        switch fact.thing {
+        case .agent(_, .waits): whenNeeded
+        case .agent(_, .failed): whenStopped
+        case .agent(_, .test): true
+        case .build, .review: whenCode
+        case .start: whenStart
         }
     }
 }

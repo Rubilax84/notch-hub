@@ -114,7 +114,7 @@ flowchart TD
 
 - **While the tile or the page is on the screen:** asked once the figures are a minute old, and every minute as long as it is open.
 - **While closed**, unlike other modules, it has to ask, or it could not tell of a failure: every 5 minutes, and every minute while a build of mine from the last two hours runs. Between askings there is one wait and no timer.
-- **Not while the display sleeps or there is no network.** On waking it asks at once, but never twice within a minute.
+- **Not without a network, and not while the display sleeps,** unless [the phone](phone.md) is told of builds and reviews: then it goes on as with the display on, or nobody who is away would hear of them. On waking it asks at once, but never twice within a minute.
 - After a refusal that login waits as long as the host says, a day at most, 15 minutes if it does not say, whoever looks. The others go on. Where nobody is signed in, it asks once an hour.
 - **To open the hub** asks each login that was asked a minute ago or more, also where there is no tile to look at: so whoever signs in again sees it at the next opening. That costs one program for each login, and a minute at least lies between two.
 - One asking at a time, the logins side by side; each program has 15 seconds.
@@ -146,7 +146,7 @@ So the first version asks. What tells it that asking is worth it is a port of it
 ## Security
 
 - **It only asks.** No call changes anything at a host, and nothing is marked as read.
-- **Titles are private:** shown on the screen only, never logged, stored or spoken aloud by themselves. The closed notch names the most urgent for five seconds, also on a shared screen (the owner's decision, 2026-12-29); all that stays says how many, not what.
+- **Titles are private:** shown on the screen only, never logged, stored or spoken aloud by themselves. [The phone](phone.md) is told that a build has failed or a review was asked for, and the project if the user wants that, never a title, a branch or a number. The closed notch names the most urgent for five seconds, also on a shared screen (the owner's decision, 2026-12-29); all that stays says how many, not what.
 - **A title comes from anyone:** control characters and those that turn text around are left out.
 - **A link comes from outside:** only `https`, without a user or a port, and only the host it was asked from can become one (`CodeLink`).
 - A program gets little of the hub's environment and none of its keys, such as `GH_TOKEN`; what it complains of is not read.

@@ -23,18 +23,18 @@ final class PhoneSender {
         guard !isTesting else { return }
         isTesting = true
         Task {
-            await send(PhoneFact(.claude, .test), more: 0)
+            await send(PhoneMessage(PhoneFact(.claude, .test)))
             isTesting = false
         }
     }
 
     /// Once, whatever becomes of it. Without a chat to nobody.
-    func send(_ fact: PhoneFact, more: Int) async {
+    func send(_ message: PhoneMessage) async {
         await connection.load(isExpected: true) // at the start of the app it may not be known yet
         guard let secret = connection.secret else { return }
         let failure: PhoneFailure?
         do throws(PhoneFailure) {
-            try await line.send(fact.naming(session: choices.sendsSessions, project: choices.sendsNames), more: more, by: secret)
+            try await line.send(message.naming(session: choices.sendsSessions, project: choices.sendsNames), by: secret)
             failure = nil
         } catch { failure = error }
         guard connection.secret == secret else { return } // the user has disconnected meanwhile

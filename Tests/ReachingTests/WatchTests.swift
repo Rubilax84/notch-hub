@@ -4,6 +4,10 @@ import Presence
 @testable import Reaching
 import Testing
 
+extension Watch.Step {
+    static func send(_ fact: PhoneFact, more: Int) -> Self { .send(PhoneMessage(fact, and: Array(repeating: PhoneFact(.claude, .waits(nil)), count: more))) }
+}
+
 /// When something is told on the phone: .lead/phone has the table, docs/phone.md says it.
 struct WatchTests {
     private static let start = SuspendingClock.now
@@ -429,7 +433,7 @@ struct WatchTests {
     }
 
     private static func titled(_ notice: Notice, _ title: String?) -> Notice {
-        Notice(about: notice.about, PhoneFact(notice.fact.agent, notice.fact.matter, in: "/work/shop", titled: title), began: notice.began, isCard: notice.isCard)
+        Notice(about: notice.about, notice.fact.titled(asIn: [PhoneFact(.claude, .waits(nil), titled: title)]), began: notice.began, isCard: notice.isCard)
     }
 
     /// An agent gives its session a name, and another one, when it likes.
@@ -657,6 +661,170 @@ struct WatchTests {
         #expect(bench.next() == .send(Self.stop, more: 0))
     }
 
+    // MARK: A start, builds and reviews
+
+    private static let start1 = Notice(about: "start", .start(of: .claude, in: "/work/shop"), isCard: true)
+    private static let build = Notice(about: "build", .build(in: "acme/shop")), build2 = Notice(about: "build 2", .build(in: "acme/moon")), review = Notice(about: "review", .review(in: "acme/shop"), began: 1000)
+
+    /// Away, and told of a build just now, at 30 s.
+    private static func afterABuild() -> Bench {
+        var bench = Bench()
+        bench.isLocked = true
+        bench.tell(build)
+        bench.pass(30)
+        #expect(bench.next() == .send(PhoneMessage(build.fact)))
+        bench.watch.sent(at: bench.now)
+        return bench
+    }
+
+    @Test func aStoppedStartIsWaitedForLikeAnAgent() {
+        var bench = Bench()
+        bench.pass(10)
+        bench.tell(Self.start1)
+        bench.pass(30)
+        #expect(bench.next() == bench.at(300), "the user is there, and may go")
+        bench.lock()
+        bench.pass(30)
+        #expect(bench.next() == .send(PhoneMessage(Self.start1.fact)))
+        bench.pass(3600)
+        bench.tell(Self.start1)
+        #expect(bench.next() == nil)
+    }
+
+    @Test(arguments: [build, review], [true, false]) func buildsAndReviewsAreToldOnlyToWhoWasAway(notice: Notice, isAway: Bool) {
+        var bench = Bench()
+        bench.isLocked = isAway
+        bench.tell(notice)
+        #expect(bench.next() == (isAway ? bench.at(30) : nil))
+        bench.pass(10)
+        bench.lock()
+        bench.pass(20)
+        #expect(bench.next() == (isAway ? .send(PhoneMessage(notice.fact)) : nil))
+        bench = Bench()
+        bench.isLocked = true
+        bench.tell(notice, new: [])
+        #expect(bench.next() == nil, "it was there before")
+    }
+
+    @Test func whoWasThereMeanwhileHasSeenABuild() {
+        var bench = Bench()
+        bench.pass(400)
+        bench.tell(Self.build)
+        bench.pass(10)
+        bench.touched = bench.now
+        bench.pass(5)
+        bench.lock()
+        bench.pass(600)
+        #expect(bench.next() == nil)
+    }
+
+    @Test func whatMattersMostIsToldFirst() {
+        let all = [Self.start1, Self.failed, Self.build, Self.review], waits = Notice(about: "w", Self.shop, began: 1000)
+        for count in 0..<all.count {
+            var bench = Bench()
+            bench.isLocked = true
+            let left = Array(all.dropFirst(count)), told = [left.reversed(), [waits]].flatMap { $0 }
+            bench.watch.hear(new: told, all: told, at: bench.now) { true }
+            bench.pass(30)
+            #expect(bench.next() == .send(PhoneMessage(Self.shop, and: left.map(\.fact))))
+            bench = Bench()
+            bench.isLocked = true
+            bench.watch.hear(new: left.reversed(), all: left.reversed(), at: bench.now) { true }
+            bench.pass(30)
+            #expect(bench.next() == .send(PhoneMessage(left[0].fact, and: left.dropFirst().map(\.fact))))
+        }
+    }
+
+    @Test func ofBuildsAndReviewsThereIsOneMessageAnHour() {
+        var bench = Self.afterABuild()
+        bench.pass(600)
+        bench.tell(Self.build, Self.build2, Self.waits, Self.start1)
+        bench.pass(30)
+        #expect(bench.next() == .send(PhoneMessage(Self.shop, and: [Self.start1.fact])), "no agent is held back, and none takes a build along")
+        bench.watch.sent(at: bench.now)
+        #expect(bench.next() == bench.at(3630))
+        bench.pass(1000)
+        bench.tell(Self.build, Self.build2, Self.review, Self.waits, Self.start1)
+        bench.pass(1969.999)
+        #expect(bench.next() == bench.at(3630))
+        bench.pass(0.001)
+        #expect(bench.next() == .send(PhoneMessage(Self.build2.fact, and: [Self.review.fact])))
+        #expect(bench.next() == nil)
+    }
+
+    @Test func whatIsOverWithinTheHourIsNotTold() {
+        var bench = Self.afterABuild()
+        bench.tell(Self.build, Self.build2)
+        bench.pass(1000)
+        #expect(bench.next() == bench.at(3630))
+        bench.tell(Self.build)
+        bench.pass(3000)
+        #expect(bench.next() == nil)
+    }
+
+    /// With a lock at the end of it or not.
+    @Test(arguments: [true, false]) func somebodyAtTheMacEndsTheHourAndHasSeenWhatWasKept(locks: Bool) {
+        var bench = Self.afterABuild()
+        bench.tell(Self.build, Self.build2)
+        bench.pass(1000)
+        #expect(bench.next() == bench.at(3630))
+        (bench.isLocked, bench.touched) = (false, bench.now)
+        bench.pass(400)
+        if locks { bench.lock() }
+        bench.tell(Self.build, Self.build2, Self.review)
+        bench.pass(30)
+        #expect(bench.next() == .send(PhoneMessage(Self.review.fact)), "the hour is over, and the other one was there to be seen")
+        bench.watch.sent(at: bench.now)
+        bench.pass(3600)
+        #expect(bench.next() == nil)
+    }
+
+    /// Nothing else tells of the visit: it is found out only when the hour is over.
+    @Test func aVisitThatNobodyToldOfCountsToo() {
+        var bench = Self.afterABuild()
+        bench.tell(Self.build, Self.build2)
+        bench.pass(1000)
+        (bench.isLocked, bench.touched) = (false, bench.now)
+        bench.pass(2600)
+        #expect(bench.next() == nil && bench.asked == 2)
+    }
+
+    @Test func theSameBuildIsToldOnceUntilSomebodyIsAtTheMac() {
+        var bench = Self.afterABuild()
+        bench.pass(3600)
+        bench.tell()
+        bench.tell(Self.build)
+        bench.pass(30)
+        #expect(bench.next() == nil)
+        bench.tell(Self.build, Self.build2)
+        bench.pass(30)
+        #expect(bench.next() == .send(PhoneMessage(Self.build2.fact)), "what is not told begins no hour")
+        (bench.isLocked, bench.touched) = (false, bench.now + .seconds(1))
+        bench.pass(1)
+        bench.lock()
+        bench.tell()
+        bench.tell(Self.build)
+        bench.pass(30)
+        #expect(bench.next() == .send(PhoneMessage(Self.build.fact)))
+    }
+
+    /// The clock of a Mac that was started anew is behind what was told.
+    @Test(arguments: [true, false]) func afterANewStartTheHourGoesOn(isOfTheMac: Bool) throws {
+        let told = Self.afterABuild().watch.told, now = isOfTheMac ? Self.start - .seconds(1000) : Self.start + .seconds(40)
+        #expect(try JSONDecoder().decode(Told.self, from: JSONEncoder().encode(told)) == told && !told.isEmpty)
+        var watch = Watch(told: told.afterAStart(at: now))
+        watch.hear(new: [Self.build2], all: [Self.build2], at: now) { true }
+        #expect(watch.next(at: now + .seconds(30), { Absence(isLocked: true, idle: .zero) }, isWanted: { _ in true }) == (isOfTheMac ? .send(PhoneMessage(Self.build2.fact)) : .wait(until: Self.start + .seconds(3630))))
+    }
+
+    @Test func whatAnEarlierVersionHasKeptIsRead() throws {
+        var told = Told()
+        told.tell(failureOf: "a", nil, at: Self.start)
+        let text = String(decoding: try JSONEncoder().encode(told), as: UTF8.self)
+        #expect(!text.contains("code"), "as it was written before")
+        #expect(try JSONDecoder().decode(Told.self, from: Data(text.utf8)).hasFailure(of: "a", nil))
+    }
+
     // MARK: Several
 
     @Test func severalAtOnceAreOneMessage() {
@@ -710,7 +878,7 @@ struct WatchTests {
     @Test func whatIsNotWantedWaitsForNothing() {
         var bench = Bench()
         bench.isLocked = true
-        bench.wanted = { $0.matter == Self.stop.matter }
+        bench.wanted = { $0 == Self.stop }
         bench.tell(Self.waits, Self.failed)
         #expect(bench.next() == bench.at(30))
         bench.pass(30)

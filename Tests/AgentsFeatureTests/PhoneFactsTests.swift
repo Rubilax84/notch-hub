@@ -34,20 +34,20 @@ struct PhoneFactsTests {
     func aCardTellsTheKindOfTool(tool: String?, what: PhoneFact.What?) { #expect(card(.leave([]), tool) == PhoneFact(.claude, .waits(what), in: Self.folder)) }
 
     @Test func aQuestionAndAPlanAreTold() {
-        #expect(card(.questions([.test()]), "AskUserQuestion")?.matter == .waits(.question))
-        #expect(card(.plan(Plan(text: "secret", file: "f")), "ExitPlanMode")?.matter == .waits(.plan))
+        #expect(card(.questions([.test()]), "AskUserQuestion")?.thing == .agent(.claude, .waits(.question)))
+        #expect(card(.plan(Plan(text: "secret", file: "f")), "ExitPlanMode")?.thing == .agent(.claude, .waits(.plan)))
     }
 
     @Test func onlyACardThatWaitsIsTold() {
-        for kind in [CardFace.Kind.sending(deadline: .now), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient), .notice(.notAllTold)] { #expect(card(kind)?.matter == .waits(.command), "\(kind)") }
-        #expect(card(.notice(.needsMoreThanYesOrNo))?.matter == .waits(.question))
+        for kind in [CardFace.Kind.sending(deadline: .now), .notice(.unreadable), .notice(.tooLong), .notice(.unprovenClient), .notice(.notAllTold)] { #expect(card(kind)?.thing == .agent(.claude, .waits(.command)), "\(kind)") }
+        #expect(card(.notice(.needsMoreThanYesOrNo))?.thing == .agent(.claude, .waits(.question)))
         for kind in [CardFace.Kind.notice(.checkInAgent), .notice(.timeIsUp), .unconfirmed(isCertain: true), .unconfirmed(isCertain: false)] { #expect(card(kind) == nil, "\(kind)") }
     }
 
     private func card(_ kind: CardFace.Kind) -> PhoneFact? { card(.leave([]), "Bash", "Claude", on: nil, folder: Self.folder, kind) }
 
     @Test func onlyAgentsThatTheRelayKnowsAreTold() {
-        #expect(card(.leave([]), "Bash", "Codex")?.agent == .codex && card(.leave([]), "Bash", "Antigravity")?.agent == .antigravity && card(.leave([]), "Bash", "Other") == nil)
+        #expect(card(.leave([]), "Bash", "Codex")?.thing == .agent(.codex, .waits(.command)) && card(.leave([]), "Bash", "Antigravity")?.thing == .agent(.antigravity, .waits(.command)) && card(.leave([]), "Bash", "Other") == nil)
         #expect(card(.leave([]), "Bash", "Claude", on: "build-vm") == PhoneFact(.claude, .waits(.command), in: Self.folder), "nothing is told of the computer")
         #expect(card(.leave([]), "Bash", folder: nil)?.project == nil && row(.waiting, "Other").phone == nil)
     }

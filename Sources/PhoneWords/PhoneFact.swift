@@ -10,6 +10,7 @@ public struct PhoneFact: Equatable, Sendable {
     /// Why it has stopped.
     public enum Why: String, CaseIterable, Sendable { case limit, billing, signIn }
 
+    /// How it is with an agent.
     public enum Matter: Equatable, Sendable {
         /// `nil` where all that is known is that it waits.
         case waits(What?)
@@ -18,24 +19,39 @@ public struct PhoneFact: Equatable, Sendable {
         case test
     }
 
-    public let agent: Agent
-    public let matter: Matter
+    /// What it is of. Of a build and of a review nobody is named, so no agent can stand beside them.
+    public enum Thing: Equatable, Sendable {
+        case agent(Agent, Matter)
+        /// It has failed.
+        case build
+        /// The user is asked for it.
+        case review
+        /// envai has stopped it. `nil` for an agent that the relay has no name for.
+        case start(Agent?)
+    }
+
+    public let thing: Thing
     private let folder: String?
     private let title: String?
 
     /// `folder` is where it works, and `title` what the session is called in the list, `nil` for one without a name of its own. Nobody gets them from
     /// here, only what may be told of them.
-    public init(_ agent: Agent, _ matter: Matter, in folder: String? = nil, titled title: String? = nil) {
-        (self.agent, self.matter, self.folder, self.title) = (agent, matter, folder, title)
-    }
+    public init(_ agent: Agent, _ matter: Matter, in folder: String? = nil, titled title: String? = nil) { self.init(.agent(agent, matter), folder, title) }
+
+    /// `project` is a path as its host has it, or a folder: its last part is the name.
+    public static func build(in project: String?) -> PhoneFact { PhoneFact(.build, project, nil) }
+    public static func review(in project: String?) -> PhoneFact { PhoneFact(.review, project, nil) }
+    public static func start(of agent: Agent?, in folder: String?) -> PhoneFact { PhoneFact(.start(agent), folder, nil) }
+
+    private init(_ thing: Thing, _ folder: String?, _ title: String?) { (self.thing, self.folder, self.title) = (thing, folder, title) }
 
     /// Both names are found out when it is to be told: facts are made with each change in the hub, and most are never told.
     public var session: SessionName? { title.flatMap(SessionName.init(shown:)) }
     public var project: PhoneName? { folder.flatMap(PhoneName.init(projectIn:)) }
 
     /// With the names alone that the user wants sent.
-    public func naming(session: Bool, project: Bool) -> PhoneFact { PhoneFact(agent, matter, in: project ? folder : nil, titled: session ? title : nil) }
+    public func naming(session: Bool, project: Bool) -> PhoneFact { PhoneFact(thing, project ? folder : nil, session ? title : nil) }
 
     /// The same of a session that is called as the first of `facts` tells that knows it: a session gets its name, and another one, while it waits.
-    public func titled(asIn facts: [PhoneFact]) -> PhoneFact { PhoneFact(agent, matter, in: folder, titled: facts.lazy.compactMap(\.title).first ?? title) }
+    public func titled(asIn facts: [PhoneFact]) -> PhoneFact { PhoneFact(thing, folder, facts.lazy.compactMap(\.title).first ?? title) }
 }

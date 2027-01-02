@@ -31,6 +31,26 @@ test("further agents, and the last message of the day", () => {
   says({ more: 2 }, "Claude is waiting for you. And 2 more agents. That was the last message for today.", true);
 });
 
+test("a build, a review and a stopped start", () => {
+  const tells = (event: object, text: string) => assert.equal(sentence(event as Event), text);
+  tells({ kind: "build" }, "A build has failed.");
+  tells({ kind: "build", project: "shop" }, "A build has failed, in shop.");
+  tells({ kind: "review" }, "A review is waiting for you.");
+  tells({ kind: "review", project: "shop-api" }, "A review is waiting for you, in shop api.");
+  tells({ kind: "start", agent: "claude", project: "shop" }, "envai has stopped the start of Claude, in shop.");
+  tells({ kind: "start" }, "envai has stopped the start of an agent.");
+  for (const kind of ["build", "review", "start"]) assert.ok(!sentence({ kind, project: "https://evil.example" } as Event).includes("evil"), kind);
+});
+
+test("what the others are", () => {
+  says({ more: 1, rest: "builds" }, "Claude is waiting for you. And one more build.");
+  says({ more: 2, rest: "builds" }, "Claude is waiting for you. And 2 more builds.");
+  says({ more: 1, rest: "reviews" }, "Claude is waiting for you. And one more review.");
+  says({ more: 2, rest: "reviews" }, "Claude is waiting for you. And 2 more reviews.");
+  says({ more: 1, rest: "others" }, "Claude is waiting for you. And one more.");
+  says({ more: 9, rest: "others" }, "Claude is waiting for you. And 9 more.");
+});
+
 test("a test says nothing but that", () => {
   says({ kind: "test", project: "shop", more: 3 }, "This is a test from Notch Hub.");
   says({ kind: "test" }, "This is a test from Notch Hub. That was the last message for today.", true);

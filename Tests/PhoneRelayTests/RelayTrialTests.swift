@@ -20,8 +20,10 @@ struct RelayTrialTests {
     }
 
     private func sending(_ fact: PhoneFact = PhoneFact(.claude, .test), by secret: PhoneSecret) async -> PhoneFailure? {
-        await failure { () async throws(PhoneFailure) in try await line.send(fact, more: 0, by: secret) }
+        await failure { () async throws(PhoneFailure) in try await line.send(PhoneMessage(fact), by: secret) }
     }
+
+    private static func others(_ count: Int) -> [PhoneFact] { Array(repeating: PhoneFact(.codex, .waits(nil)), count: count) }
 
     private func connect() async throws -> PhoneSecret {
         let offer = try await line.offer(), code = try #require(offer.address.absoluteString.split(separator: "=").last)
@@ -33,10 +35,10 @@ struct RelayTrialTests {
 
     @Test func fromTheLinkToTheMessage() async throws {
         let secret = try await connect()
-        try await line.send(PhoneFact(.claude, .waits(.command), in: "/work/shop"), more: 2, by: secret)
+        try await line.send(PhoneMessage(PhoneFact(.claude, .waits(.command), in: "/work/shop"), and: Self.others(2)), by: secret)
         #expect(await sending(by: secret) == .soon)
         _ = try await relay.trial("pass", "10")
-        try await line.send(PhoneFact(.codex, .failed(.limit), in: "/work/call 5551 2034"), more: 0, by: secret)
+        try await line.send(PhoneMessage(PhoneFact(.codex, .failed(.limit), in: "/work/call 5551 2034")), by: secret)
         #expect(try await relay.trial("sent") == #"["Claude wants to run a command, in shop. And 2 more agents.","Codex has stopped. It has reached a limit."]"#)
     }
 
@@ -45,7 +47,7 @@ struct RelayTrialTests {
         let secret = try await connect(), long = String(repeating: "\u{10428}", count: 20) + " " + String(repeating: "\u{10428}", count: 19)
         var said: [String] = []
         for title in ["Checkout tests", "Перевірка кошика: 🚀 етап 2", "evil.example/a @evil", long] {
-            try await line.send(PhoneFact(.claude, .waits(.command), in: "/work/shop", titled: title), more: 9, by: secret)
+            try await line.send(PhoneMessage(PhoneFact(.claude, .waits(.command), in: "/work/shop", titled: title), and: Self.others(9)), by: secret)
             _ = try await relay.trial("pass", "10")
             said = try JSONDecoder().decode([String].self, from: Data(try await relay.trial("sent").utf8))
         }
@@ -63,6 +65,21 @@ struct RelayTrialTests {
         }
         let sent = try JSONDecoder().decode([String].self, from: Data(try await relay.trial("sent").utf8))
         #expect(sent.count == matters.count && Set(sent).count == matters.count)
+    }
+
+    @Test func buildsReviewsAndStartsAreUnderstood() async throws {
+        let secret = try await connect(), agent = PhoneFact(.claude, .waits(nil))
+        for message in [
+            PhoneMessage(.build(in: "acme/shop"), and: [.build(in: nil), .build(in: nil)]), PhoneMessage(.review(in: "acme/shop"), and: [.review(in: nil)]), PhoneMessage(.start(of: .claude, in: "~/shop"), and: [.review(in: nil), .build(in: nil)]),
+            PhoneMessage(.start(of: nil, in: nil)), PhoneMessage(agent, and: [agent, agent]),
+        ] {
+            try await line.send(message, by: secret)
+            _ = try await relay.trial("pass", "10")
+        }
+        #expect(try JSONDecoder().decode([String].self, from: Data(try await relay.trial("sent").utf8)) == [
+            "A build has failed, in shop. And 2 more builds.", "A review is waiting for you, in shop. And one more review.", "envai has stopped the start of Claude, in shop. And 2 more.",
+            "envai has stopped the start of an agent.", "Claude is waiting for you. And 2 more agents.",
+        ])
     }
 
     @Test func sixtyADay() async throws {

@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let voice = VoiceDesk(preferences.voice), phone = PhoneDesk(preferences.phone), clients = KnownClients(), servers = Servers(preferences), running = RunningSessions()
-        let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences, clients, servers, running), preferences)
+        let plugins = Plugins(.all(engine: engine, isAnsweringOff: start == .off, preferences, clients, servers, running, tellsOfCode: { phone?.tellsOfCode ?? false }), preferences)
         let connections = AgentConnection.all(), offers = connections.map { $0.offer(plugins, preferences) }
         let updates = SparkleUpdater().map { UpdateStore($0) }, always = (updates.map { [.update($0)] } ?? []) + offers
         let hub = ModuleHub(always + plugins.modules)

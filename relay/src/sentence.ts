@@ -1,4 +1,4 @@
-import type { Agent, Event, What, Why } from "./event.ts";
+import type { Agent, Event, Rest, What, Why } from "./event.ts";
 import { projectName } from "./projectName.ts";
 import { sessionName } from "./sessionName.ts";
 
@@ -20,23 +20,43 @@ const reasons: Record<Why, string> = {
   signIn: "You need to sign in again.",
 };
 
+const others: Record<Rest | "agents", [one: string, many: string]> = {
+  agents: [" agent", " agents"],
+  builds: [" build", " builds"],
+  reviews: [" review", " reviews"],
+  others: ["", ""],
+};
+
 /** Everything that the relay can write of an event. */
 export function sentence(event: Event, isLastToday = false): string {
   const said = [main(event)];
-  if (event.kind !== "test" && event.more) said.push(event.more === 1 ? "And one more agent." : `And ${event.more} more agents.`);
+  if (event.kind !== "test" && event.more) said.push(remaining(event.more, event.rest));
   if (isLastToday) said.push("That was the last message for today.");
   return said.join(" ");
 }
 
-function main({ kind, agent, what, why, chat, project }: Event): string {
-  if (kind === "test") return "This is a test from Notch Hub.";
-  const place = placeOf(chat, project);
-  if (kind === "waits") return `${names[agent]} ${what ? waits[what] : "is waiting for you"}${place}.`;
-  return why ? `${names[agent]} has stopped${place}. ${reasons[why]}` : `${names[agent]} has stopped with an error${place}.`;
+function remaining(more: number, rest: Rest | "agents" = "agents"): string {
+  const [one, many] = others[rest];
+  return more === 1 ? `And one more${one}.` : `And ${more} more${many}.`;
+}
+
+function main(event: Event): string {
+  const project = placeOf(event.project);
+  switch (event.kind) {
+    case "test": return "This is a test from Notch Hub.";
+    case "build": return `A build has failed${project}.`;
+    case "review": return `A review is waiting for you${project}.`;
+    case "start": return `envai has stopped the start of ${event.agent ? names[event.agent] : "an agent"}${project}.`;
+    case "waits": return `${names[event.agent]} ${event.what ? waits[event.what] : "is waiting for you"}${placeOf(event.project, event.chat)}.`;
+    case "failed": {
+      const name = names[event.agent], place = placeOf(event.project, event.chat);
+      return event.why ? `${name} has stopped${place}. ${reasons[event.why]}` : `${name} has stopped with an error${place}.`;
+    }
+  }
 }
 
 /** The session, or else the project. A session may be called anything, so it stands in quotes: whoever reads it sees where our own words end. */
-function placeOf(chat?: string, project?: string): string {
+function placeOf(project?: string, chat?: string): string {
   const session = chat === undefined ? null : sessionName(chat);
   if (session !== null) return `, in “${session}”`;
   const name = project === undefined ? null : projectName(project);

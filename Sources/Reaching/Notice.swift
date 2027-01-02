@@ -11,6 +11,4 @@ public struct Notice: Equatable, Sendable {
     public let isCard: Bool
 
     public init(about: String, _ fact: PhoneFact, began: Double? = nil, isCard: Bool = false) { (self.about, self.fact, self.began, self.isCard) = (about, fact, began, isCard) }
-
-    var hasFailed: Bool { if case .failed = fact.matter { true } else { false } }
 }

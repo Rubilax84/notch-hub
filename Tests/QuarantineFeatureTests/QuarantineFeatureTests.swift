@@ -2,6 +2,7 @@ import Foundation
 @testable import HubKit
 import HubStyle
 @testable import NotchShell
+import PhoneWords
 import Quarantine
 import SwiftUI
 import Synchronization
@@ -354,12 +355,26 @@ struct StartStoreTests {
         return desk
     }
 
+    @Test(arguments: [("Claude", .claude), ("codex", .codex), ("Antigravity", .antigravity), ("other", nil)] as [(String, PhoneFact.Agent?)])
+    func thePhoneIsToldWhoseStartItIsAndNothingOfWhatWasFound(agent: String, known: PhoneFact.Agent?) async {
+        let start = StoppedStart(id: UUID(), agent: agent, folder: "~/work/shop-api", files: stopped().files), desk = await desk(asking: start)
+        #expect(desk.attention?.phone == .start(of: known, in: "~/work/shop-api") && desk.attention?.phone?.project?.words == "shop api")
+        #expect(desk.module.happenings().map(\.phone) == [desk.attention?.phone] && desk.module.happenings()[0].spoken?.subject == desk.attention?.spoken?.subject, "one thing")
+    }
+
+    @Test func ofTheQuarantineThePhoneIsToldNothing() async {
+        let desk = await Desk(QuarantineShelf())
+        await desk.moves([thing("a")])
+        #expect(await eventually { desk.attention != nil && !desk.module.happenings().isEmpty })
+        #expect(desk.attention?.phone == nil && desk.module.happenings().allSatisfy { $0.phone == nil })
+    }
+
     @Test(arguments: [true, false]) func theAnswerGoesToTheStartThatWasShown(isTrusted: Bool) async {
         let start = stopped(), desk = await desk(asking: start)
         #expect(desk.attention?.id == start.id && desk.glance?.urgency == .waiting)
         #expect(desk.attention?.announcement.contains("shop") == false, "said aloud to the whole room")
         #expect(desk.glance?.note == .init(id: start.id.uuidString, title: "Start of \(start.agent)", state: "Waiting", color: Palette.orange, stays: true))
-        #expect(desk.module.happenings() == [Happening("start \(start.id)", .waiting, Palette.orange, spoken: start.spoken)] && !desk.module.openNote(start.id.uuidString), "a click on the words trusts nothing")
+        #expect(desk.module.happenings() == [Happening("start \(start.id)", .waiting, Palette.orange, spoken: start.spoken, phone: .start(of: .claude, in: "~/shop"))] && !desk.module.openNote(start.id.uuidString), "a click on the words trusts nothing")
         #expect(ModuleContract.breaches(of: desk.module) == [])
         desk.starts.answer(start, isTrusted: isTrusted)
         #expect(desk.attention != nil, "it has only just come")

@@ -59,9 +59,9 @@ public struct PhoneRelay: PhoneLine {
         guard try await ask("DELETE", "link", secret).status == 204 else { throw .refused }
     }
 
-    public func send(_ fact: PhoneFact, more: Int, by secret: PhoneSecret) async throws(PhoneFailure) {
+    public func send(_ message: PhoneMessage, by secret: PhoneSecret) async throws(PhoneFailure) {
         struct Refusal: Decodable { let why: String }
-        guard let event = try? JSONEncoder().encode(Event(fact, more: more)) else { throw .refused }
+        guard let event = try? JSONEncoder().encode(Event(message)) else { throw .refused }
         let (status, body) = try await ask("POST", "event", secret, event)
         switch status {
         case 200: return
@@ -105,26 +105,31 @@ private final class NoRedirection: NSObject, URLSessionTaskDelegate {
     func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest) async -> URLRequest? { nil }
 }
 
-/// A fact as it goes over the line: relay/src/event.ts. What is not known is left out.
+/// A message as it goes over the line: relay/src/event.ts. What is not known is left out.
 private struct Event: Encodable {
     let v = 1
     let kind: String
-    let agent: String
+    var agent: String?
     var what: String?
     var why: String?
     var more: Int?
+    /// What the others are. Without it they are agents.
+    var rest: String?
     /// The name of the session. With it that of the project is not told.
     var chat: String?
     var project: String?
 
-    init(_ fact: PhoneFact, more: Int) {
-        (agent, chat) = (fact.agent.rawValue, fact.session?.words)
-        project = chat == nil ? fact.project?.words : nil
-        self.more = more > 0 ? more : nil
-        switch fact.matter {
-        case .waits(let what): (kind, self.what) = ("waits", what?.rawValue)
-        case .failed(let why): (kind, self.why) = ("failed", why?.rawValue)
-        case .test: kind = "test"
+    init(_ message: PhoneMessage) {
+        switch message.fact.thing {
+        case .agent(let agent, .waits(let what)): (kind, self.agent, self.what) = ("waits", agent.rawValue, what?.rawValue)
+        case .agent(let agent, .failed(let why)): (kind, self.agent, self.why) = ("failed", agent.rawValue, why?.rawValue)
+        case .agent(let agent, .test): (kind, self.agent) = ("test", agent.rawValue)
+        case .build: kind = "build"
+        case .review: kind = "review"
+        case .start(let agent): (kind, self.agent) = ("start", agent?.rawValue)
         }
+        chat = message.fact.session?.words
+        project = chat == nil ? message.fact.project?.words : nil
+        if message.more > 0 { (more, rest) = (message.more, message.rest == .agents ? nil : message.rest.rawValue) }
     }
 }

@@ -40,5 +40,5 @@ public protocol PhoneLine: Sendable {
     /// Also right when there was none.
     func remove(_ secret: PhoneSecret) async throws(PhoneFailure)
     /// Over once Telegram has taken it. Whether it is delivered nobody tells.
-    func send(_ fact: PhoneFact, more: Int, by secret: PhoneSecret) async throws(PhoneFailure)
+    func send(_ message: PhoneMessage, by secret: PhoneSecret) async throws(PhoneFailure)
 }

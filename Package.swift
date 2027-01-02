@@ -57,7 +57,7 @@ let package = Package(
         .target(name: "GitHubCode", dependencies: ["CodeHosts", "HostPrograms", "Programs"]),
         .target(name: "GitLabCode", dependencies: ["CodeHosts", "HostPrograms", "Programs"]),
         .target(name: "MacNews", dependencies: ["CodeHosts"]),
-        .target(name: "CodeFeature", dependencies: ["CodeHosts", "HubKit", "HubStyle", "NotchShell", "SpokenWords"]),
+        .target(name: "CodeFeature", dependencies: ["PhoneWords", "CodeHosts", "HubKit", "HubStyle", "NotchShell", "SpokenWords"]),
         .target(name: "Activities", dependencies: ["VisibleText"]),
         .target(name: "ClientGateway", dependencies: ["Activities", "Transport"]),
         .target(name: "ActivitiesFeature", dependencies: ["Activities", "HubKit", "HubStyle", "NotchShell", "SpokenWords"]),
@@ -73,7 +73,7 @@ let package = Package(
         .target(name: "Reaching", dependencies: ["PhoneWords", "Presence"]),
         .target(name: "PhoneRelay", dependencies: ["PhoneWords"]),
         .systemLibrary(name: "COnnxRuntime"),
-        .target(name: "QuarantineFeature", dependencies: ["Quarantine", "HubKit", "HubStyle", "NotchShell", "SpokenWords", "VisibleText"]),
+        .target(name: "QuarantineFeature", dependencies: ["PhoneWords", "Quarantine", "HubKit", "HubStyle", "NotchShell", "SpokenWords", "VisibleText"]),
         .executableTarget(
             name: "NotchHub",
             dependencies: [
@@ -148,12 +148,12 @@ let package = Package(
         .testTarget(name: "CodeSourcesTests", dependencies: [
             "CodeHosts", "HostPrograms", "Programs", "GitHubCode", "GitLabCode", "MacNews", "TestSupport",
         ]),
-        .testTarget(name: "CodeFeatureTests", dependencies: ["SpokenWords", "CodeFeature", "CodeHosts", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
+        .testTarget(name: "CodeFeatureTests", dependencies: ["PhoneWords", "SpokenWords", "CodeFeature", "CodeHosts", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "EnvaiAdapterTests", dependencies: ["EnvaiAdapter", "Quarantine", "Programs", "Transport", "notch-envai", "TestSupport"]),
         .testTarget(name: "VoiceTests", dependencies: ["notch-voice", "Announcing", "SpokenWords", "Speech", "SystemWatch", "VoiceProgram", "VoiceTalk", "TestSupport"]),
         .testTarget(name: "VoiceProgramTests", dependencies: ["VoiceProgram", "Speech", "TestSupport"]),
         .testTarget(name: "VoiceModelTests", dependencies: ["VoiceModel", "TestSupport"]),
-        .testTarget(name: "QuarantineFeatureTests", dependencies: ["SpokenWords", "QuarantineFeature", "Quarantine", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
+        .testTarget(name: "QuarantineFeatureTests", dependencies: ["PhoneWords", "SpokenWords", "QuarantineFeature", "Quarantine", "HubKit", "HubStyle", "NotchShell", "TestSupport"]),
         .testTarget(name: "ClaudeLinkTests", dependencies: ["AgentLink", "ClaudeLink", "ClaudeProgram", "Programs", "TestSupport"]),
         .testTarget(name: "ServerSetupTests", dependencies: ["ClaudeLink", "CodexLink", "RemoteHosts", "ServerSetup", "SSHLine", "TestSupport"]),
         .testTarget(name: "CodexLinkTests", dependencies: ["AgentLink", "CodexLink", "Programs", "TestSupport"]),
