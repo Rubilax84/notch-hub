@@ -136,6 +136,7 @@ Nothing is asked for or polled. The time that is left is drawn anew once a minut
 
 ## Known gaps
 
+- **A plan in Claude's sidebar brings no card.** By Claude's documentation `/plan` can open the plan beside the conversation since 2.1.346 (fullscreen, 110 columns or more), and then goes on without the tool `ExitPlanMode` that a card comes from. No event tells that such a plan waits. Plan mode itself brings its card as before, also in fullscreen and by Shift+Tab where there is no sidebar: tried on 2027-01-02 with 2.1.358 in a folder of its own. The sidebar did not come up in that trial. A hook whose matcher names `ExitPlanMode` would bring plan mode back, by the documentation, and take the sidebar and its comments from the user: so the hub's plugin does not.
 - While a plan stands in front, a permission of another session waits behind it, with only the count to tell of it. One of Codex is then back in its terminal after 20 s, before anybody has seen it here.
 - Whoever types in Claude's dialog while the notch answers goes on typing into Claude's prompt, and Return sends that.
 - Claude approves the text that is in the plan's file at that moment. If the file is changed while the card stands, the card shows the text from before, and so does Claude's own dialog.

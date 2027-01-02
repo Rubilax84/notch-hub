@@ -8,8 +8,8 @@ After a look at similar apps and at what the agents offer today. Each step is a 
 
 | Step | What | Why now | First to find out |
 | --- | --- | --- | --- |
-| A. It keeps working | Codex reviews requests by itself in many sessions since 0.180: no card for what it would settle alone, if that can be told. Claude's `/plan` in a sidebar (2.1.346) may bring no card. Codex's new way of keeping threads. `claude agents --json` as the second source of sessions (19) | Agents changed under what is built | Whether the hook of Codex can know who reviews; which plan reaches the hub from the sidebar |
-| B. An honest state | Claude: what still runs after a turn (`Stop.background_tasks`), broken off by Esc (`Interrupt`), waits that no card tells of (`Notification`). Codex: stopped by an error (`PostModelRequest` with the end of the turn) | "Done" that is not done is the worst thing a hub can say | How late `Notification` comes; that a try that fails and is repeated is no stop. A changed hook of Codex has to be trusted once more, so all of Codex goes into one version |
+| A. It keeps working | Codex reviews requests by itself in many sessions since 0.180: no card for what it settles alone, here and on servers. Stopped by an error, told of Codex too: it stands in its own file | Agents changed under what is built | Found on 2027-01-02: Codex's new way of keeping threads breaks nothing; plans in Claude's sidebar cannot be told of ([questions.md](questions.md#known-gaps)) |
+| B. An honest state | Claude: what still runs after a turn (`Stop.background_tasks`), broken off by Esc (`Interrupt`, which looks like "Done" today), waits that no card tells of (`Notification`, about 6 s late) | "Done" that is not done is the worst thing a hub can say | All three seen with 2.1.358. Each needs one "Update Claude Connection" of the user, so they go into one version |
 | C. Every terminal | A click finds the session inside `tmux`, in WezTerm and in Kitty | Asked for most often elsewhere; here such a session is no button | A pane that is shown in one window only, and nothing in doubt |
 | D. A fourth agent | OpenCode: its sessions, and its requests answered by a click, each by its own id | The only other widely used one that lets an onlooker answer a single request | Its second version has another interface than the first; how stable it is |
 | E. Commands and sounds | A build or a test run is over or has failed (22). A short sound in place of the voice, by the same rules of quiet | Results of commands belong beside those of agents | Whether people remember to put a word before a command |
@@ -44,7 +44,7 @@ Not planned, and why: answering Antigravity, Gemini, Copilot, Droid or Amp (thei
 16. [Built-in integrations](integrations.md): sessions of Codex and Antigravity in the same list, and answers to Codex (built).
 17. [envai](envai.md): its quarantine, why each thing is there, putting it back by a click, and trusting a file that stopped a start (built). envai asks the hub when it is there and the terminal when it is not.
 18. [Settings](settings.md) (built): plugins on and off, answering on and off, background sessions, when external displays get the capsule.
-19. A fallback for reading sessions, in case Claude changes its file format.
+19. A fallback for reading sessions, in case Claude changes its file format. `claude agents --json --all` would do: no login, no network, nothing left behind. It knows less than the files (no times, no command that still runs) and has to be asked again and again, so only once the files fail.
 
 ## Version 1.2: tools for developers
 
