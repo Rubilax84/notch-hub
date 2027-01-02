@@ -11,8 +11,13 @@ public struct Told: Codable, Equatable, Sendable {
         /// In seconds since 1970. `nil` while nobody tells.
         var began: Double?
         var at: Instant
-        /// How many were told of with no calm between them, this one too.
+        /// How many were told of with no calm between them and nobody at the Mac, this one too.
         var count: Int
+
+        /// Each rest is longer than the last, or a session that waits again and again all night would use up what the relay takes of this Mac in a day.
+        var rest: Duration? { count < Told.atOnce ? nil : Told.rests[min(count - Told.atOnce, Told.rests.count - 1)] }
+        /// Longer than the rest, or one that never stops would begin anew after each.
+        var calm: Duration { max(Told.calm, (rest ?? .zero) + .seconds(1200)) }
     }
 
     /// In seconds. The clock of a server is read anew with each connection, so the same moment is a little other then. Nobody is told of before half a
@@ -20,9 +25,9 @@ public struct Told: Codable, Equatable, Sendable {
     static let wobble = 10.0
     /// So many waits of one session are told of without a rest between them: they may be real questions, answered from afar by the agent's own means.
     static let atOnce = 3
-    /// Of a session that goes on like that no more is told before it is over.
-    static let rest = Duration.seconds(600)
-    /// After it a session begins anew. Longer than the rest, or one that never stops would.
+    /// Of a session that goes on like that no more is told before the first is over, then the next, and from then on the last.
+    static let rests: [Duration] = [.seconds(600), .seconds(1200), .seconds(1800)]
+    /// After so much at least a session begins anew.
     static let calm = Duration.seconds(1800)
     /// More of each are not kept. Those go first that were told first.
     static let most = 200
@@ -35,7 +40,6 @@ public struct Told: Codable, Equatable, Sendable {
     public init() {}
 
     public var isEmpty: Bool { waits.isEmpty && failures.isEmpty }
-    var hasFailures: Bool { !failures.isEmpty }
 
     static func isSame(_ one: Double, _ other: Double) -> Bool { abs(one - other) < wobble }
 
@@ -44,10 +48,10 @@ public struct Told: Codable, Equatable, Sendable {
     func hasWait(of about: String, began: Double) -> Bool { waits[Self.mark(about)]?.began.map { Self.isSame($0, began) } ?? false }
 
     /// When the session may be told of again at the earliest.
-    func restEnds(of about: String) -> Instant? { waits[Self.mark(about)].flatMap { $0.count < Self.atOnce ? nil : $0.at + Self.rest } }
+    func restEnds(of about: String) -> Instant? { waits[Self.mark(about)].flatMap { wait in wait.rest.map { wait.at + $0 } } }
 
     mutating func tell(waitOf about: String, began: Double?, at now: Instant) {
-        let last = waits[Self.mark(about)], isCalm = last.map { now - $0.at >= Self.calm } ?? true
+        let last = waits[Self.mark(about)], isCalm = last.map { now - $0.at >= $0.calm } ?? true
         waits[Self.mark(about)] = Wait(began: began, at: now, count: isCalm ? 1 : last!.count + 1)
         if waits.count > Self.most, let first = waits.min(by: { $0.value.at < $1.value.at })?.key { waits[first] = nil }
     }
@@ -64,14 +68,18 @@ public struct Told: Codable, Equatable, Sendable {
         if failures.count > Self.most, let first = failures.min(by: { $0.value < $1.value })?.key { failures[first] = nil }
     }
 
-    /// What was told before the last input is news again when it happens again: somebody has been at the Mac since.
-    mutating func heardInput(_ idle: Duration, before now: Instant) { failures = failures.filter { now - $0.value <= idle } }
+    /// What had stopped and was told before the last input is news again when it happens again, and whoever waits again need not rest: somebody has been
+    /// at the Mac since. The same wait is still the same.
+    mutating func heardInput(_ idle: Duration, before now: Instant) {
+        failures = failures.filter { now - $0.value <= idle }
+        for (about, wait) in waits where now - wait.at > idle { waits[about]?.count = 0 }
+    }
 
     /// The clock begins anew when the Mac is started, and then somebody has signed in. What was told is still told.
     func afterAStart(at now: Instant) -> Told {
         var told = self
         told.failures = failures.filter { $0.value <= now }
-        told.waits = waits.mapValues { $0.at <= now ? $0 : Wait(began: $0.began, at: now - Self.calm, count: $0.count) }
+        told.waits = waits.mapValues { $0.at <= now ? $0 : Wait(began: $0.began, at: now, count: 0) }
         return told
     }
 

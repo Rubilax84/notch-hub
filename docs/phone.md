@@ -38,7 +38,7 @@ Away is: the screen is locked, or there was no key, click or movement for 5 minu
 | An agent waits, and the user is away | Once, 30 s after it began or after the screen was locked, whichever is later, if it still waits |
 | An agent waits, and the user is there | Looked at again when the 5 minutes could be full, and 30 s after a lock |
 | The same one goes on waiting | Never again, also after a new start of the app or a lost connection to its server. It is another one once it waits since another time, by 10 s or more: a server's clock is read anew with each connection |
-| The same session waits again | Told again, for it may have been answered from afar by the agent's own means. After three without half an hour of calm between them at most once in 10 minutes: what comes sooner is kept back, looked at when they are over, and told if it still waits and the user is still away. No other session is held back by it |
+| The same session waits again | Told again, for it may have been answered from afar by the agent's own means. After three the session rests for 10 minutes, after the next for 20, and from then on for 30: what comes sooner is kept back, looked at when the rest is over, and told if it still waits and the user is still away. So a session that waits again and again all day takes about 50 of the 60 messages that the relay allows a Mac. It begins anew once somebody was at the Mac, or after 20 minutes of calm beyond its last rest, and half an hour at least. No other session is held back by it |
 | An agent waited already when notifications were turned on | As if it had begun then |
 | Claude has stopped while the user was away | Once, after 30 s, if it is still so and they are still away |
 | The same session has stopped again for the same reason, as a loop does at its limit | Not before somebody was at the Mac again: there was input since it was told, and the screen was open. For another reason it is told |
@@ -120,7 +120,7 @@ An event: `v` is 1; `kind` is `waits`, `failed` or `test`; `agent` is `claude`, 
 
 **While it is off or not connected** nobody listens to the hub for it, no notice of macOS is waited for, no timer runs and nothing is asked. In an app without an address not even its parts are made. The facts are there all the same: an agent and a folder, of which the name of a project is found out only when it is sent.
 
-**While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, with the user there one in 5 minutes, and one for the rest of the 10 minutes of a session that waits again. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due, when something has stopped, and at a lock while a stop is remembered: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to while it waits 30 s or less and for the request, and what is waited for longer may come somewhat later; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
+**While it is on** it hears each change of the hub and one notice of macOS, the lock. A timer runs only while an agent waits that was not told yet: 30 s, with the user there one in 5 minutes, and one for what is left of the rest of a session that waits again. Changes that say nothing of who waits do not touch it. The Mac is asked only when something is due, when something has stopped, and at a lock while anything told is remembered: input takes 0.1 µs, the lock 0.07 ms. macOS makes the timers of an app late that nobody sees (App Nap), so it is asked not to while it waits 30 s or less and for the request, and what is waited for longer may come somewhat later; the Mac may go to sleep all the same. A notification is one request of some hundred bytes.
 
 ### At the relay
 
@@ -196,7 +196,7 @@ Nobody else can do these, and no agent should see what is typed in them.
 - Of several requests behind one card only that their sessions wait is known.
 - What had stopped before the hub was started anew, or before the connection to its server was lost, and was not told of then, is not told of after either.
 - A session that goes in and out of waiting all the time is told of six times an hour, and can use up the 60 of a day for all others.
-- A question that Claude asks at the end of a turn and a wait for leave are two things, also in one session: one may be told within 10 minutes of the other.
+- A question that Claude asks at the end of a turn and a wait for leave are two things, also in one session: one may be told while the other rests.
 - Whoever moves the mouse of a locked Mac and goes again has not been there. Whether the time since the last input stands still while the Mac sleeps, as the clock of `Watch` does, was not seen; a lock tells of a person all the same.
 - Another user's session in front is not taken for being away until 5 minutes have gone without input.
 - **Only a locked Mac shows** that macOS tells of the lock as it is expected here. Without that notice the user is looked for when something is due, and then up to 5 minutes later.

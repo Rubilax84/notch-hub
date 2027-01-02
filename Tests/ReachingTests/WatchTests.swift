@@ -170,8 +170,9 @@ struct WatchTests {
 
     // MARK: How often
 
-    /// Three at once, for they may be answered from afar. Then one in ten minutes, until it was calm for half an hour.
-    @Test(arguments: [(1799, false), (1800, true)] as [(Double, Bool)]) func theFirstThreeOfASessionAreToldAtOnce(calm: (lasts: Double, isCalm: Bool)) {
+    /// Three at once, for they may be answered from afar. Then ever more seldom, until it was calm for longer than the last rest.
+    @Test(arguments: [(2, 1799, false), (2, 1800, true), (3, 1799, false), (3, 1800, true), (4, 2399, false), (4, 2400, true), (6, 2999, false), (6, 3000, true)] as [(Int, Double, Bool)])
+    func aSessionThatNeverStopsIsToldOfEverMoreSeldom(calm: (after: Int, lasts: Double, isCalm: Bool)) {
         var bench = Bench(), count = 0.0
         bench.isLocked = true
         /// How long after its beginning the next wait is told of.
@@ -186,15 +187,55 @@ struct WatchTests {
             bench.tell()
             return delay
         }
-        #expect([delay(), delay(), delay()] == [30, 30, 30])
-        #expect([delay(), delay()] == [600, 600])
+        let delays: [Double] = [30, 30, 30, 600, 1200, 1800, 1800, 1800]
+        #expect((0..<calm.after).map { _ in delay() } == Array(delays.prefix(calm.after)))
         bench.pass(calm.lasts - 30)
         #expect(delay() == 30)
-        #expect(delay() == (calm.isCalm ? 30 : 600))
+        #expect(delay() == (calm.isCalm ? 30 : delays[calm.after + 1]))
+    }
+
+    /// What the relay takes of one Mac in a day is 60: one session that waits again every minute leaves room for the others.
+    @Test func aDayOfOneRestlessSessionLeavesRoomForTheOthers() {
+        var bench = Bench(), sent = 0, minute = 0.0
+        bench.isLocked = true
+        while minute < 24 * 60 {
+            minute += 1
+            bench.tell(Self.again(Self.waits, after: 60 * minute))
+            bench.pass(40)
+            if case .send? = bench.next() { sent += 1; bench.watch.sent(at: bench.now) }
+            bench.tell()
+            bench.pass(20)
+        }
+        #expect((3...55).contains(sent), "\(sent)")
+    }
+
+    @Test(arguments: Visit.allCases) func somebodyAtTheMacEndsTheRest(visit: Visit) {
+        var bench = Bench(isTired: true)
+        bench.pass(1000)
+        bench.isLocked = visit != .lockedByItself
+        bench.tell(Self.waits)
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.shop, more: 0))
+        bench.watch.sent(at: bench.now)
+        bench.pass(100)
+        make(visit, &bench)
+        let isSameTold = bench.watch.told.hasWait(of: "a", began: 1000)
+        #expect(isSameTold, "the same wait is still known")
+        // The screen that stayed open is heard of when something is due.
+        if visit == .stillOpen {
+            bench.tell(Self.other)
+            bench.pass(30)
+            _ = bench.next()
+            bench.isLocked = true
+        }
+        let now = bench.now
+        bench.tell(Self.again(Self.waits))
+        bench.pass(30)
+        #expect(bench.next() == (visit.counts ? .send(Self.shop, more: 0) : .wait(until: now - .seconds(visit == .lockedAgain ? 105 : 100) + .seconds(600))))
     }
 
     /// Half a minute after it began, or ten minutes after the last one was told of, whichever is later.
-    @Test(arguments: [(60, 630), (599, 630), (601, 631)] as [(Double, Double)], [true, false]) func aSessionThatWaitsAgainIsToldOnceInTenMinutes(moments: (Double, Double), hasTime: Bool) {
+    @Test(arguments: [(60, 630), (599, 630), (601, 631)] as [(Double, Double)], [true, false]) func theFirstRestIsTenMinutes(moments: (Double, Double), hasTime: Bool) {
         let (begins, told) = moments
         var bench = Bench(isTired: true)
         bench.isLocked = true
@@ -491,15 +532,7 @@ struct WatchTests {
         var counts: Bool { self == .stillOpen || self == .lockedAgain }
     }
 
-    @Test(arguments: Visit.allCases) func somebodyAtTheMacMakesItNewsAgain(visit: Visit) {
-        var bench = Bench()
-        bench.pass(1000)
-        bench.isLocked = visit != .lockedByItself
-        bench.tell(Self.failed)
-        bench.pass(30)
-        #expect(bench.next() == .send(Self.stop, more: 0))
-        bench.watch.sent(at: bench.now)
-        bench.pass(100)
+    private func make(_ visit: Visit, _ bench: inout Bench) {
         switch visit {
         case .nobody: break
         case .mouseOnALockedScreen: bench.touched = bench.now
@@ -510,6 +543,18 @@ struct WatchTests {
             bench.pass(5)
             bench.lock()
         }
+    }
+
+    @Test(arguments: Visit.allCases) func somebodyAtTheMacMakesItNewsAgain(visit: Visit) {
+        var bench = Bench()
+        bench.pass(1000)
+        bench.isLocked = visit != .lockedByItself
+        bench.tell(Self.failed)
+        bench.pass(30)
+        #expect(bench.next() == .send(Self.stop, more: 0))
+        bench.watch.sent(at: bench.now)
+        bench.pass(100)
+        make(visit, &bench)
         bench.pass(1000)
         bench.tell(Self.failed(at: 5000))
         bench.pass(30)
@@ -534,6 +579,9 @@ struct WatchTests {
         #expect(step(Self.waits, after: 30) == nil)
         #expect(step(Self.again(Self.waits), after: 30) == (isOfTheMac ? .send(Self.shop, more: 0) : .wait(until: now + .seconds(600))))
         #expect(step(Self.failed(at: 2000), after: 30) == (isOfTheMac ? .send(Self.stop, more: 0) : nil), "somebody has signed in")
+        var rested = told.afterAStart(at: now)
+        rested.tell(waitOf: "a", began: 9000, at: now)
+        #expect((rested.restEnds(of: "a") == nil) == isOfTheMac)
     }
 
     @Test func onlyTheLastTwoHundredAreKept() {

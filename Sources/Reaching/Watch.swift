@@ -79,7 +79,7 @@ struct Watch: Equatable {
     /// The screen was locked: who locks it is going, or is back at once. It was open until now, so whatever input there was before was somebody's who is
     /// at the Mac.
     mutating func lock(at now: Instant, idle: () -> Duration) {
-        if told.hasFailures { told.heardInput(idle(), before: now) }
+        if !told.isEmpty { told.heardInput(idle(), before: now) }
         for place in items.indices where !items[place].hasFailed { items[place].look = look(items[place].about, from: now + Self.patience) }
     }
 
