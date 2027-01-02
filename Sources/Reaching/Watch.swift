@@ -91,10 +91,10 @@ struct Watch: Equatable {
         return PhoneMessage(fact, and: untold.map(\.fact))
     }
 
-    private func restEnds(for item: Item) -> Instant? { item.fact.waits ? told.restEnds(of: item.about) : item.fact.isOfCode ? told.codeRestEnds : nil }
+    private func restEnds(for item: Item) -> Instant? { item.fact.waits ? told.restEnds(of: item.about, asking: item.fact.asked) : item.fact.isOfCode ? told.codeRestEnds : nil }
 
     private mutating func tell(_ item: Item, at now: Instant) {
-        if item.fact.waits { told.tell(waitOf: item.about, began: item.began, at: now) } else { told.tell(failureOf: item.about, item.why, asked: item.asked, at: now) }
+        if item.fact.waits { told.tell(waitOf: item.about, asking: item.fact.asked, began: item.began, at: now) } else { told.tell(failureOf: item.about, item.why, asked: item.asked, at: now) }
         if item.fact.isOfCode { told.tellCode(at: now) }
     }
 

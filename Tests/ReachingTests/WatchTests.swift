@@ -30,7 +30,7 @@ struct WatchTests {
         /// Session "a" has been told of twice just now where it is to be `tired`: with the next one it rests.
         init(isTired: Bool = false) {
             var told = Told()
-            if isTired { for _ in 1..<Told.atOnce { told.tell(waitOf: "a", began: nil, at: now) } }
+            if isTired { for _ in 1..<Told.atOnce { told.tell(waitOf: "a", asking: nil, began: nil, at: now) } }
             watch = Watch(told: told)
             watch.hear(new: [], all: [], at: now) { false }
         }
@@ -663,19 +663,19 @@ struct WatchTests {
         #expect(step(Self.again(Self.waits), after: 30) == (isOfTheMac ? .send(Self.shop, more: 0) : .wait(until: now + .seconds(600))))
         #expect(step(Self.failed(at: 2000), after: 30) == (isOfTheMac ? .send(Self.stop, more: 0) : nil), "somebody has signed in")
         var rested = told.afterAStart(at: now)
-        rested.tell(waitOf: "a", began: 9000, at: now)
-        #expect((rested.restEnds(of: "a") == nil) == isOfTheMac)
+        rested.tell(waitOf: "a", asking: nil, began: 9000, at: now)
+        #expect((rested.restEnds(of: "a", asking: nil) == nil) == isOfTheMac)
     }
 
     @Test func onlyTheLastTwoHundredAreKept() {
         var told = Told()
         for place in 0..<201 {
-            told.tell(waitOf: "\(place)", began: 1000, at: Self.start + .seconds(place))
+            told.tell(waitOf: "\(place)", asking: nil, began: 1000, at: Self.start + .seconds(place))
             told.tell(failureOf: "\(place)", nil, at: Self.start + .seconds(place))
         }
         #expect(!told.hasWait(of: "0", began: 1000) && told.hasWait(of: "1", began: 1000) && told.hasWait(of: "200", began: 1000))
         #expect(!told.hasFailure(of: "0", nil) && told.hasFailure(of: "1", nil) && told.hasFailure(of: "200", nil) && !told.hasFailure(of: "200", .limit))
-        told.tell(waitOf: "200", began: 9000, at: Self.start + .seconds(900))
+        told.tell(waitOf: "200", asking: nil, began: 9000, at: Self.start + .seconds(900))
         #expect(told.hasWait(of: "1", began: 1000) && !told.hasWait(of: "200", began: 1000) && told.hasWait(of: "200", began: 9000))
     }
 
