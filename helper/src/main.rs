@@ -16,7 +16,7 @@ use std::process::ExitCode;
 
 /// Counts the helpers that have been given out. Whoever changes what one does raises it here and in `Sources/RemoteHosts/HelperStart.swift`:
 /// then the hub offers to put the new one in the place of the old.
-const NUMBER: u32 = 7;
+const NUMBER: u32 = 8;
 
 /// The hub reads these.
 const WRONG_WORDS: u8 = 2;

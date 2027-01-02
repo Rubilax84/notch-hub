@@ -44,7 +44,7 @@ struct Servers {
 extension RequestEngine {
     /// The agents on one server: their sessions, and their requests, which wait behind the same gate as those from here.
     func serve(_ host: RemoteHost, over lines: any RemoteLines, nudge: Nudge = Nudge(), _ sessions: AgentsStore, tell: @escaping @Sendable (RemoteState) -> Void) async {
-        let claude = RemoteClaudeSessions(of: .claude.on(host)), codex = RemoteCodexSessions(of: .codex.on(host), asks: asks)
+        let claude = RemoteClaudeSessions(of: .claude.on(host)), codex = RemoteCodexSessions(of: .codex.on(host), asks: asks, stopped: stops.tell)
         // Codex's past the broker, as on this Mac.
         let showing = [Task { await sessions.follow(watching(claude)) }, Task { await sessions.follow(codex) }]
         await RemoteServer(host, over: lines, nudge: nudge, tell: tell).run { [broker, stops, modes, asks] link in

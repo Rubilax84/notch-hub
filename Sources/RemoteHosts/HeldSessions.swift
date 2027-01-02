@@ -41,11 +41,14 @@ public struct HeldSessionList: Equatable, Sendable {
     public let sessions: [HeldSession]
     /// By how many seconds the clock of this Mac is ahead of that of the server, with the way of the message.
     public let lag: Double
+    /// When it was made, by the clock there.
+    public let made: Date
 
-    public init(_ processes: [RemoteProcess], _ sessions: [HeldSession], lag: Double = 0) {
+    public init(_ processes: [RemoteProcess], _ sessions: [HeldSession], lag: Double = 0, made: Date = .distantFuture) {
         self.processes = processes
         self.sessions = sessions
         self.lag = lag
+        self.made = made
     }
 
     /// `now` is the time here. `nil` when it is not to the last byte what the helper sends.
@@ -60,7 +63,7 @@ public struct HeldSessionList: Equatable, Sendable {
             guard sessions.count < Self.most, let session = rest.takeHeldSession() else { return nil }
             sessions.append(session)
         }
-        self.init(processes, sessions, lag: lag)
+        self.init(processes, sessions, lag: lag, made: now - lag)
     }
 }
 

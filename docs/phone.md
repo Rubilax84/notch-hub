@@ -233,7 +233,7 @@ Nobody else can do these, and no agent should see what is typed in them.
 
 ## Known gaps
 
-- **"Stopped" is not known of Codex on a server.** What Codex asks in the conversation, and its questions about the network alone and about tools of an MCP server, show as waiting for 20 s at most and so are never sent.
+- **"Stopped" is known of Codex on a server only from helper 8 on.** What Codex asks in the conversation, and its questions about the network alone and about tools of an MCP server, show as waiting for 20 s at most and so are never sent.
 - **A failed build is known up to 5 minutes late,** or one while a build of the user runs, for the hub asks GitHub and GitLab no more often ([code-hosts.md](code-hosts.md)). While notifications of builds are on it asks with the display asleep too. A Mac that sleeps asks nobody.
 - **A stopped start is told only in a narrow time:** 30 s after it came, and envai gives up after 70 s. Whoever gets the message can seldom be back in time, and learns why the agent did not start.
 - Of several requests behind one card only that their sessions wait is known.

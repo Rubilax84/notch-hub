@@ -53,26 +53,31 @@ impl Codex {
         Ok(list)
     }
 
-    /// `None` for one that has just begun.
+    /// `None` for one that has just begun, and for the one in which Codex reviews requests itself.
     fn tell(&mut self, file: &Path, holder: &Program, folder: &Path) -> Option<Vec<u8>> {
         let rollout = self.rollouts.entry(file.to_owned()).or_default();
         let _ = rollout.read_on(file); // what is known of it stays, until it can be read again
         let Some(head) = &rollout.head else {
             return (!rollout.is_just_begun).then(|| session_entry(holder.id, false, ""));
         };
+        // Codex's own part in the session that is reviewed, and no work of its own.
+        if head.is_reviewer {
+            return None;
+        }
         let title = self.names.name(&head.id, folder);
         let mut fields = vec![format!("\"id\":{},\"cwd\":{}", head.id, head.folder)];
         for (name, value) in [
             ("source", head.source.as_deref()),
-            ("since", rollout.since.as_deref()),
+            ("since", rollout.turns.since.as_deref()),
             ("title", title),
-            ("result", rollout.result.as_deref()),
+            ("result", rollout.turns.result.as_deref()),
         ] {
             fields.extend(value.map(|value| format!("\"{name}\":{value}")));
         }
+        fields.extend(rollout.stopped.map(|word| format!("\"stopped\":\"{word}\"")));
         // Always there, so that the hub knows that somebody looks.
         fields.push(format!("\"command\":{}", holder.command.unwrap_or(0)));
-        Some(session_entry(holder.id, rollout.is_working, &format!("{{{}}}", fields.join(","))))
+        Some(session_entry(holder.id, rollout.turns.is_working, &format!("{{{}}}", fields.join(","))))
     }
 }
 
@@ -83,7 +88,7 @@ fn process_entry(program: &Program) -> Vec<u8> {
 
 /// `text` is empty where nothing could be made out.
 fn session_entry(holder: u32, is_working: bool, text: &str) -> Vec<u8> {
-    let length = text.len() as u32; // of five short texts
+    let length = text.len() as u32; // of a few short texts
     [&holder.to_be_bytes()[..], &[u8::from(is_working)], &length.to_be_bytes(), text.as_bytes()].concat()
 }
 

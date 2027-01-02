@@ -122,7 +122,7 @@ struct StoppedTurnTests {
         watching = CodexLook(programs: programs, asks: asks, stopped: { [told] in told.stops.append($0) })
     }
 
-    private mutating func see(_ text: String = "") throws -> Session? {
+    @discardableResult private mutating func see(_ text: String = "") throws -> Session? {
         try home.append(text, to: file)
         return watching.look().report.sessions.first
     }
@@ -157,6 +157,16 @@ struct StoppedTurnTests {
     }
 
     /// One from before is in the marks of the app.
+    @Test mutating func oneThatBeginsAndEndsBetweenTwoLooksIsToldOnce() throws {
+        try see(event("task_started", at: 1) + over(nil, at: 2))
+        try see(event("task_started", at: 5) + over(tooMany, at: 6))
+        #expect(told.stops.map(\.cause) == [.tooManyRequests])
+        try see()
+        #expect(told.stops.count == 1)
+        try see(event("task_started", at: 8) + over(nil, at: 9))
+        #expect(told.stops.count == 1)
+    }
+
     @Test mutating func oneThatWasOverBeforeAnybodyLookedIsNotTold() throws {
         #expect(try see(event("task_started", at: 5) + over(tooMany))?.activity == .idle)
         _ = try see()

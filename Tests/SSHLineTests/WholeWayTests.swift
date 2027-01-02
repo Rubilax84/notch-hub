@@ -122,7 +122,8 @@ struct WholeWayTests {
 
     /// The session is known by the file that its process holds, and its question goes the same way as those of Claude.
     @Test func codexIsListedAndAnswered() async throws {
-        let codex = AgentSource(name: "Codex", computer: "dev-vm"), sessions = RemoteCodexSessions(of: codex), files = FileManager.default
+        let stops = Mutex<[StopCause]>([]), files = FileManager.default
+        let codex = AgentSource(name: "Codex", computer: "dev-vm"), sessions = RemoteCodexSessions(of: codex) { stop in stops.withLock { $0.append(stop.cause) } }
         let rollout = folder.file(".codex/sessions/rollout-a.jsonl")
         try files.createDirectory(at: folder.file("proc/7/fd"), withIntermediateDirectories: true)
         try files.createDirectory(at: folder.file(".codex/sessions"), withIntermediateDirectories: true)
@@ -145,11 +146,23 @@ struct WholeWayTests {
         #expect(await waits { reports.withLock { $0.last?.sessions.map(\.activity) } == [.working] })
         #expect(reports.withLock { $0.last?.sessions.map(\.id) } == [SessionID(source: codex, value: "c")])
 
+        // What Codex reviews itself is over before it comes here, and the next one is the only card.
+        try Data((#"{"type":"turn_context","payload":{"turn_id":"t","approvals_reviewer":"auto_review"}}"# + "\n").utf8).write(to: folder.file("record.jsonl"))
+        let reviewed = #","sandbox_permissions":"require_escalated"},"turn_id":"t","transcript_path":"\#(folder.file("record.jsonl").path)""#
+        #expect(await printed(try self.hook(["codex"], asks: #""Bash","tool_input":{"command":"rm"\#(reviewed)"#)) == "")
         let hook = try hook("codex", sandbox: #","sandbox_permissions":"require_escalated""#), card = try #require(await cards(1).first)
         #expect(card.request.source == codex && card.request.folder == "~/shop" && card.request.parts.first?.text == "ls")
         #expect(await broker.decide(card.id, .deny) == .sent)
         #expect(await printed(hook).contains(#""behavior":"deny""#))
         #expect(await broker.decide(card.id, .allow) == .gone)
+
+        let over = #"{"timestamp":"2026-12-28T09:00:09.000Z","type":"event_msg","payload":{"type":"task_complete","last_agent_message":null,"error":{"message":"m","codex_error_info":"unauthorized"}}}"#
+        let writing = try FileHandle(forWritingTo: rollout)
+        try writing.seekToEnd()
+        try writing.write(contentsOf: Data((over + "\n").utf8))
+        try writing.close()
+        #expect(await waits { reports.withLock { $0.last?.sessions.map(\.activity) } == [.idle] })
+        #expect(stops.withLock { $0 } == [.signIn])
         running.cancel()
         await running.value
         #expect(await waits { reports.withLock { $0.last } == .nothing })

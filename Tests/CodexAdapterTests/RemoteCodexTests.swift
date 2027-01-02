@@ -8,8 +8,8 @@ import TestSupport
 
 private let server = AgentSource(name: "Codex", computer: "dev-vm")
 
-private func json(_ id: String = "s", cwd: String = "/home/dev/shop", source: String? = "cli", since: String? = "2026-12-28T09:00:07.000Z", title: String? = nil, result: String? = nil, command: Double? = nil) -> String {
-    let more = [("source", source), ("since", since), ("title", title), ("result", result)].map { name, value in value.map { #","\#(name)":"\#($0)""# } ?? "" }
+private func json(_ id: String = "s", cwd: String = "/home/dev/shop", source: String? = "cli", since: String? = "2026-12-28T09:00:07.000Z", title: String? = nil, result: String? = nil, command: Double? = nil, stopped: String? = nil) -> String {
+    let more = [("source", source), ("since", since), ("title", title), ("result", result), ("stopped", stopped)].map { name, value in value.map { #","\#(name)":"\#($0)""# } ?? "" }
     let last = command.map { #","command":\#(UInt64($0 * 1000))"# } ?? ""
     return #"{"id":"\#(id)","cwd":"\#(cwd)"\#(more.joined())\#(last)}"#
 }
@@ -184,8 +184,97 @@ struct RemoteWaitingTests {
     }
 }
 
+/// What is told of turns there that an error has ended, by one list after the other. The clock there is 100 s behind.
+struct RemoteStopTests {
+    private final class Told { var stops: [TurnStop] = [] }
+
+    private let told = Told()
+    private var reader: RemoteRolloutReader
+    init() { reader = RemoteRolloutReader(source: server, stopped: { [told] in told.stops.append($0) }) }
+
+    /// `made` is the second of the list, and the others are those at which the sessions have changed.
+    private mutating func see(_ sessions: [HeldSession], at made: Double) -> [Session] {
+        reader.read(HeldSessionList([terminal(7)], sessions, lag: 100, made: Date(timeIntervalSince1970: nine + made))).sessions
+    }
+    private func begun(_ second: Int, _ id: String = "s") -> HeldSession { held(json(id, since: time(second), command: 0)) }
+    private func over(_ second: Int, _ stopped: String?, _ id: String = "s") -> HeldSession { held(json(id, since: time(second), command: 0, stopped: stopped), isWorking: false) }
+    private func time(_ second: Int) -> String { "2026-12-28T09:00:\(String(format: "%02d", second)).000Z" }
+    private func stop(_ second: Double, _ cause: StopCause, _ id: String = "s") -> TurnStop {
+        TurnStop(session: SessionID(source: server, value: id), moment: Date(timeIntervalSince1970: nine + 100 + second), cause: cause)
+    }
+
+    @Test mutating func aTurnThatAnErrorEndsIsToldOnce() {
+        #expect(see([begun(5)], at: 6).map(\.activity) == [.working] && told.stops.isEmpty)
+        let ended = see([over(8, "tooManyRequests")], at: 9)
+        #expect(told.stops == [stop(8, .tooManyRequests)] && ended.map(\.since) == told.stops.map(\.moment), "at the time that the list has here")
+        _ = see([over(8, "tooManyRequests")], at: 9)
+        _ = see([over(8, "tooManyRequests")], at: 30)
+        #expect(told.stops.count == 1)
+        _ = see([begun(31)], at: 32)
+        _ = see([over(33, "signIn")], at: 34)
+        #expect(told.stops.dropFirst() == [stop(33, .signIn)])
+    }
+
+    /// The same words stand in the tests of the helper. One of a later helper is an error all the same.
+    @Test(arguments: [("tooManyRequests", .tooManyRequests), ("signIn", .signIn), ("billing", .billing), ("other", .other), ("a later one", .other)] as [(String, StopCause)])
+    mutating func eachWordHasItsCause(word: String, cause: StopCause) {
+        _ = see([begun(5)], at: 6)
+        _ = see([over(8, word)], at: 9)
+        #expect(told.stops.map(\.cause) == [cause])
+    }
+
+    /// The helper looks every 2 s, and a limit ends a turn at once.
+    @Test mutating func oneThatBeganAndEndedBetweenTwoListsIsToldToo() {
+        _ = see([over(5, nil)], at: 6)
+        _ = see([over(8, "tooManyRequests")], at: 9)
+        #expect(told.stops == [stop(8, .tooManyRequests)])
+        _ = see([over(8, "tooManyRequests"), over(11, "billing", "new")], at: 12)
+        #expect(told.stops.dropFirst() == [stop(11, .billing, "new")], "the first turn of a session that was not there")
+    }
+
+    @Test mutating func oneFromBeforeIsNotTold() {
+        _ = see([over(5, "tooManyRequests")], at: 6)
+        _ = see([over(5, "tooManyRequests"), over(4, "tooManyRequests", "opened again")], at: 9)
+        #expect(told.stops.isEmpty)
+        _ = see([], at: 12)
+        _ = see([over(5, "tooManyRequests")], at: 15)
+        #expect(told.stops.isEmpty, "nor when it is there again")
+    }
+
+    @Test mutating func othersAreNotTold() {
+        _ = see([begun(5)], at: 6)
+        #expect(see([over(8, nil)], at: 9).map(\.activity) == [.idle])
+        _ = see([held(json(since: time(10), command: 0, stopped: "other"))], at: 11)
+        #expect(told.stops.isEmpty, "one that works was not stopped, whatever is said of it")
+        _ = see([held(json(since: time(12), command: 0, stopped: "other"), by: 9, isWorking: false)], at: 13)
+        #expect(told.stops.isEmpty, "nobody holds it, so it is not in the list")
+    }
+
+    /// The later one tells how it is, in whatever order they come, and when it is gone the other has ended nothing.
+    @Test mutating func ofTwoFilesOfASessionTheLaterTells() {
+        _ = see([begun(5), over(3, "billing")], at: 6)
+        for made in [9.0, 10] { _ = see([over(8, "tooManyRequests"), over(3, "billing")], at: made) }
+        #expect(told.stops == [stop(8, .tooManyRequests)])
+        _ = see([over(3, "billing")], at: 12)
+        #expect(told.stops.count == 1)
+    }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct RemoteCodexSessionsTests {
+    @Test func aStoppedTurnIsToldByTheSource() async {
+        let told = Mutex<[StopCause]>([]), sessions = RemoteCodexSessions(of: server) { stop in told.withLock { $0.append(stop.cause) } }
+        let (lists, tell) = AsyncStream.makeStream(of: HeldSessionList.self), following = Task { await sessions.follow(lists) }
+        var reports = sessions.reports().makeAsyncIterator()
+        tell.yield(HeldSessionList([terminal(7)], [held(json())], made: Date(timeIntervalSince1970: nine + 8)))
+        #expect(await reports.next()?.sessions.map(\.activity) == [.working])
+        tell.yield(HeldSessionList([terminal(7)], [held(json(since: "2026-12-28T09:00:09.000Z", stopped: "signIn"), isWorking: false)], made: Date(timeIntervalSince1970: nine + 10)))
+        #expect(await reports.next()?.sessions.map(\.activity) == [.idle])
+        #expect(told.withLock { $0 } == [.signIn])
+        tell.finish()
+        await following.value
+    }
+
     @Test func theListIsToldAgainWhenOneAsks() async {
         let asks = CodexAsks(), sessions = RemoteCodexSessions(of: server, asks: asks), (lists, tell) = AsyncStream.makeStream(of: HeldSessionList.self)
         let following = Task { await sessions.follow(lists) }

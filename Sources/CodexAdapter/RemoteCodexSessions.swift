@@ -9,8 +9,12 @@ import SystemWatch
 public struct RemoteCodexSessions: SessionSource {
     private let relay: RelayedSessionSource
     private let asks: CodexAsks
+    private let stopped: @Sendable (TurnStop) -> Void
 
-    public init(of source: AgentSource, asks: CodexAsks = CodexAsks()) { (relay, self.asks) = (RelayedSessionSource(source), asks) }
+    /// `stopped` hears of each turn that ends there by an error. An earlier helper does not tell of them.
+    public init(of source: AgentSource, asks: CodexAsks = CodexAsks(), stopped: @escaping @Sendable (TurnStop) -> Void = { _ in }) {
+        (relay, self.asks, self.stopped) = (RelayedSessionSource(source), asks, stopped)
+    }
 
     public var source: AgentSource { relay.source }
     /// For one reader.
@@ -18,7 +22,7 @@ public struct RemoteCodexSessions: SessionSource {
 
     /// Runs for as long as one connection brings lists.
     public func follow(_ lists: AsyncStream<HeldSessionList>) async {
-        var reader = RemoteRolloutReader(source: source, asks: asks)
+        var reader = RemoteRolloutReader(source: source, asks: asks, stopped: stopped)
         await relay.follow(lists.again(at: asks.news())) { reader.news($0) }
     }
 }
@@ -40,8 +44,12 @@ struct RemoteRolloutReader {
     /// The smallest lag so far. Each has the way of its message in it, and this one the shortest.
     private var leastLag = Double.infinity
     private var told: SourceReport?
+    private var ends: EndsBetweenLists
 
-    init(source: AgentSource, asks: CodexAsks = CodexAsks()) { (self.source, self.asks) = (source, asks) }
+    init(source: AgentSource, asks: CodexAsks = CodexAsks(), stopped: @escaping (TurnStop) -> Void = { _ in }) {
+        (self.source, self.asks) = (source, asks)
+        ends = EndsBetweenLists(stopped: stopped)
+    }
 
     /// `nil` where all is as it was told last: a list comes with each command, and mostly nothing of that is shown.
     mutating func news(_ list: HeldSessionList) -> SourceReport? {
@@ -53,7 +61,7 @@ struct RemoteRolloutReader {
     mutating func read(_ list: HeldSessionList) -> SourceReport {
         leastLag = min(leastLag, list.lag)
         let holders = Dictionary(list.processes.map { ($0.id, RunningProgram($0)) }) { first, _ in first }
-        var known: [String: Known] = [:]
+        var known: [String: Known] = [:], changes: [String: LastChange] = [:]
         let rollouts = list.sessions.compactMap { session -> HeldRollout? in
             guard let holder = holders[session.holder] else { return nil }
             guard let fields = Fields(session.contents) else {
@@ -62,7 +70,11 @@ struct RemoteRolloutReader {
             let since = fields.changedAt
             // No two messages take the same time. What has not changed there does not change here either.
             let lag = last[fields.id].flatMap { $0.since == since ? $0.lag : nil } ?? list.lag
-            known[fields.id] = Known(since: since, lag: lag)
+            // One session may be in two files: the later one tells how it is, as in `HeldRollouts`.
+            if known[fields.id].map({ $0.since < since }) ?? true {
+                known[fields.id] = Known(since: since, lag: lag)
+                changes[fields.id] = LastChange(at: since, stopped: fields.stopped)
+            }
             return HeldRollout(
                 holder: holder, head: Rollout.Head(id: fields.id, folder: fields.cwd, source: fields.source),
                 title: (fields.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines), isJustBegun: false, isWorking: session.isWorking, since: since,
@@ -70,7 +82,9 @@ struct RemoteRolloutReader {
             )
         }
         last = known
-        return HeldRollouts(source: source, terminals: holders.values.filter(\.hasTerminal)).report(of: rollouts)
+        let report = HeldRollouts(source: source, terminals: holders.values.filter(\.hasTerminal)).report(of: rollouts)
+        ends.follow(report.sessions, changes, made: list.made)
+        return report
     }
 
     /// By the clock of this Mac. A list with a greater lag than another was long on its way, and may have an older sign than it seems, or the clock
@@ -79,6 +93,32 @@ struct RemoteRolloutReader {
         let signs = [fields.changedAt, RolloutTurns.time(fields.result), fields.commandBegan.map { $0 + Self.coarseness }]
         func here(_ lag: Double) -> [Date?] { signs.map { $0.map { $0 + lag } } }
         return asks.waiting(SessionID(source: source, value: fields.id), signs: here(leastLag), doubtful: here(lag), seesAnswers: fields.command != nil)
+    }
+}
+
+/// When a session there began or ended its last turn, by the clock there, and why that was stopped, if it was.
+private struct LastChange {
+    let at: Date
+    let stopped: StopCause?
+}
+
+/// Finds the turns that have ended between two lists of a connection, and tells of those that an error has ended. The helper looks every 2 s, and a turn
+/// may begin and end in between: so what counts is when it has ended, not whether it was seen at work. What was so in the first list is from before.
+private struct EndsBetweenLists {
+    private var changes: [String: LastChange] = [:]
+    private var made: Date?
+    private let stopped: (TurnStop) -> Void
+
+    init(stopped: @escaping (TurnStop) -> Void) { self.stopped = stopped }
+
+    /// `made` is when the list was made that these are from, by the clock there.
+    mutating func follow(_ sessions: [Session], _ changes: [String: LastChange], made: Date) {
+        defer { (self.changes, self.made) = (changes, made) }
+        guard let before = self.made else { return }
+        for session in sessions where session.activity == .idle {
+            guard let last = changes[session.id.value], let cause = last.stopped, last.at > self.changes[session.id.value]?.at ?? before else { continue }
+            stopped(TurnStop(session: session.id, moment: session.since, cause: cause))
+        }
     }
 }
 
@@ -96,6 +136,8 @@ private struct Fields: Decodable {
     let result: String?
     /// When the latest command of its process began that still runs, in milliseconds since 1970, and 0 for none. `nil` from a helper that does not look.
     let command: UInt64?
+    /// Why an error has ended the last turn, by our own name for it. `nil` also from a helper that does not tell.
+    let stopped: StopCause?
 
     init?(_ contents: Data) {
         guard JSONValue.isShallow(contents), let fields = try? JSONDecoder().decode(Self.self, from: contents),

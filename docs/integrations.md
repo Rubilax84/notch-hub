@@ -68,7 +68,7 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 | Waits for the user | Not in the file. [Its hook tells](#answering-codex), where it is connected | `has_waiting_steps` |
 | Stopped by an error | The line `task_complete` has the kind of the error, [see below](#a-turn-of-codex-that-an-error-has-ended) | The reason in the conversation's own file, [see below](#a-turn-of-antigravity-that-an-error-has-ended) |
 | Name | The title in `session_index.jsonl`, or the folder | The title in the list, or the folder |
-| Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent. Codex's own reviewer has a session too (`{"subagent":{"other":"guardian"}}`): it is left out altogether, also where the background is shown. On a server it is in the background still | `agy -p`, and a conversation with a parent |
+| Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent. Codex's own reviewer has a session too (`{"subagent":{"other":"guardian"}}`): it is left out altogether, also where the background is shown. A helper before the eighth on a server still tells of it | `agy -p`, and a conversation with a parent |
 | A click | [Its tab in iTerm, Terminal, Ghostty or Warp](open-session.md), or the app the process runs in | The same |
 
 - **When it is looked at:** at a write into one of these files, when a process ends, when something changes in the folder; at most every 0.5 s, and never without a reason. macOS tells of a folder's file only when it is closed, and both apps keep theirs open, so the open ones are watched each by itself. A look takes 0.6 to 2.4 ms; a minute with a turn of each cost 0.08 s of processor.
@@ -87,12 +87,12 @@ Not tried: the apps for the desktop and the editors of both, a profile of Codex 
 
 ### A turn of Codex that an error has ended
 
-It is "Stopped" in the list, with its reason, spoken and sent to the phone as one of Claude is. Nothing has to be connected for it. On this Mac only: the helper on a server does not tell of it, and there such a turn is "Done".
+It is "Stopped" in the list, with its reason, spoken and sent to the phone as one of Claude is. Nothing has to be connected for it. On a server it is told from helper 8 on ([remote-sessions.md](remote-sessions.md#the-sessions-of-codex)); with an earlier one such a turn is "Done".
 
 - **Where it stands:** in the line that says that the turn is over (`task_complete`), as `codex_error_info`. A turn that came to its end has none, and one that the user has broken off has another line (`turn_aborted`). Seen on 2027-01-02 with Codex 0.180.0 and a stand-in model that answered with 429, 500 and 401.
 - **Why:** `usage_limit_exceeded`, `rate_limit_exceeded` or the number 429 is a limit, `unauthorized` or 401 a sign-in, 402 billing, anything else an error without a reason. The words of the error are never looked at.
 - **What is read of it:** its last 512 bytes, by the place that is known from reading the file. The last words of the agent and those of the error stand before the kind, as long as they may be. A part of them may fall within those bytes: nothing of it is kept, and it cannot be taken for the kind, since within a text every quotation mark has a backslash before it.
-- **When it is read:** once, when a turn that was seen to work or wait is over. When it cannot be read, the turn is "Done", as it was before.
+- **When it is read:** once for each end that comes after the first look at the session, also of a turn that fits between two looks. When it cannot be read, the turn is "Done", as it was before.
 - **Not told:** a turn that was over before the hub looked, unless the hub had it in its marks already. The hub looks at the first write of a turn, and then at most every 0.5 s.
 
 ### A turn of Antigravity that an error has ended
@@ -125,7 +125,7 @@ Tried on 2026-12-28 with Codex 0.180.0 in a folder of its own, with a small prog
   - **How it is known** (`TurnReviewer`): the hook is not told, but the record of the session, whose path the hook brings, has a line `turn_context` for each turn with the reviewer in it. Only when the last such line is of the turn that asks and says exactly `auto_review` is nobody asked. With any doubt there is a card: no such line, one of another turn or that cannot be read, another word, or more than 16 MB since. What is chosen in `/permissions` while a turn runs holds from the next turn on, for Codex and here.
   - **What it costs:** 2.4 ms for each request, 9 ms where 16 MB are looked through.
   - **A tool of an MCP server** has its card as before: an app may have a reviewer of its own, of which that line says nothing.
-  - **On a server** there is a card as before: the record is there, and the helper does not look into it.
+  - **On a server** the hook looks by the same rule, from helper 8 on ([remote-sessions.md](remote-sessions.md#the-sessions-of-codex)). With an earlier one there is a card as before.
   - **Tried** on 2027-01-02 with Codex 0.180.0, the real hook and a stand-in model: Codex asked its reviewer at once, and with the user as the reviewer the card came and "Allow" ran the command. Not tried: the default with OpenAI's own models, where Codex reviews by itself unless it is told otherwise.
   - Where a rule of an organization wants a person all the same, Codex asks in its own window, and the hub does not tell of it. Read in its source, not tried.
 - **The card stands 20 s**, not 60: until it is gone the terminal says nothing. So does a card that can only be answered in Codex. "Leave to Codex" ends it at once. Should the hub hang, Codex goes on after 30 s.

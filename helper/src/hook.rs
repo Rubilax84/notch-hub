@@ -5,6 +5,7 @@ use crate::folder::Folder;
 use crate::frame::{Frame, Kind, NOBODY};
 use crate::links;
 use crate::process::Processes;
+use crate::review;
 use std::ffi::OsString;
 use std::io::Read;
 use std::os::unix::ffi::OsStrExt;
@@ -25,6 +26,8 @@ pub struct Agent {
     pub patience: Duration,
     /// Whether the hub is told of that. Without a word it takes the hook for one of before, whose cards stand a minute.
     pub says_patience: bool,
+    /// Whether the agent answers by itself what it has told its hook, here with the number of this user: then nobody is asked.
+    pub answers_itself: fn(&[u8], u32) -> bool,
 }
 
 pub const CLAUDE: Agent = Agent {
@@ -32,10 +35,16 @@ pub const CLAUDE: Agent = Agent {
     passed_on: &["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT"],
     patience: Duration::from_secs(70),
     says_patience: false,
+    answers_itself: |_, _| false,
 };
 /// Asks by itself only once the hook has ended.
-pub const CODEX: Agent =
-    Agent { label: Some("NOTCH_AGENT=codex"), passed_on: &[], patience: Duration::from_secs(25), says_patience: false };
+pub const CODEX: Agent = Agent {
+    label: Some("NOTCH_AGENT=codex"),
+    passed_on: &[],
+    patience: Duration::from_secs(25),
+    says_patience: false,
+    answers_itself: review::is_codex,
+};
 
 /// Claude, where the line in its plugin says how many seconds to wait. The time belongs to that line and not to this program: a session that began
 /// before the helper was replaced goes on with the old line, and Claude ends its hook by the old limit.
@@ -66,10 +75,13 @@ pub fn without_patience(request: Vec<u8>) -> Vec<u8> {
 
 /// With where the files lead that it names, before all other labels: `without_links`.
 fn with_links(request: Vec<u8>, home: &Path) -> Vec<u8> {
-    // The labels end with an empty one.
-    let said = request.windows(2).position(|pair| pair == b"\0\0").map_or(1, |end| end + 2);
-    let told = links::told(&request[said..], home);
+    let told = links::told(said(&request), home);
     if told.is_empty() { request } else { [links::LABEL, told.as_bytes(), b"\0", &request].concat() }
+}
+
+/// What the agent has said: behind the labels, which end with an empty one.
+fn said(request: &[u8]) -> &[u8] {
+    &request[request.windows(2).position(|pair| pair == b"\0\0").map_or(1, |end| end + 2)..]
 }
 
 pub fn ask(
@@ -80,11 +92,14 @@ pub fn ask(
     variable: impl Fn(&str) -> Option<OsString>,
 ) -> Option<Vec<u8>> {
     let (request, home) = (request(input, agent, variable)?, home.to_owned());
-    let folder = Folder::open(&home, processes).ok()?;
+    let (folder, user, answers_itself) = (Folder::open(&home, processes).ok()?, processes.user().ok()?, agent.answers_itself);
     let (tell, told) = channel();
     // On a thread of its own: neither connecting nor writing to one that does not listen ends by itself, nor a look at a disk that is gone.
     thread::spawn(move || {
         let answer = || {
+            if answers_itself(said(&request), user) {
+                return None;
+            }
             let request = Frame::new(Kind::Request, NOBODY, with_links(request, &home))?;
             let mut stream = folder.connect().ok()?;
             request.write(&mut stream).ok()?;

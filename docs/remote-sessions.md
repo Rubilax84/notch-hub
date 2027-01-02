@@ -19,7 +19,7 @@ Removing takes all of it away and then the server from the list. Where that fail
 - A row says "shop · dev-vm", or "shop · Claude on dev-vm" where the list has several agents; a card says "Claude on dev-vm asks to use Bash". A name of more than 24 letters is cut in the middle there.
 - Such a session cannot be opened from here, so its row is no button and its card offers nothing to open.
 - "Answer Requests from the Notch" and the switch of Sessions count for servers too. With Sessions off, nothing is connected or set up, the line says "Off, as Sessions is.", and the menu can still remove a server.
-- A card of Codex stands 20 s, and for Codex on a server counts what counts for it here: what can be answered and what is a notice only. While it waits the list says so, from helper 7 on also in the terminal ([integrations.md](integrations.md)).
+- A card of Codex stands 20 s, and for Codex on a server counts what counts for it here: what can be answered and what is a notice only. While it waits the list says so, from helper 7 on also in the terminal ([integrations.md](integrations.md)). From helper 8 on there is none for what Codex reviews itself, and a turn of Codex that an error has ended is "Stopped", as on this Mac.
 - Claude's questions and plans come from a server too: [questions.md](questions.md). An earlier helper passes them on as well, but its hook waits only 70 s: such a card stands 60 s, and with "Update Helper" ten minutes, in sessions begun afterwards.
 - Servers do not need the plugin on this Mac.
 
@@ -53,11 +53,17 @@ The helper is tested by `cargo test` in `helper`, also on a Mac: what stands for
 
 ### The sessions of Codex
 
-Which there are is known by the files that a running `codex` of this user holds open, as on this Mac: by `/proc/<pid>/fd` on Linux, by `libproc` on macOS. A rollout may have hundreds of megabytes and holds the conversation, so it stays where it is. The helper reads on from where it was, looks at the first 256 bytes of each line, and tells of each session its id, folder and title, who has started it, whether it works and since when, and which process holds it. Of the processes it tells whether they have a terminal, whether they serve on their own and when they began. What follows from that is decided on the Mac.
+Which there are is known by the files that a running `codex` of this user holds open, as on this Mac: by `/proc/<pid>/fd` on Linux, by `libproc` on macOS. A rollout may have hundreds of megabytes and holds the conversation, so it stays where it is. The helper reads on from where it was, looks at the first 256 bytes of each line, and tells of each session its id, folder and title, who has started it, whether it works and since when, why an error has ended its last turn, and which process holds it. The session in which Codex reviews requests itself is left out, from helper 8 on. Of the processes it tells whether they have a terminal, whether they serve on their own and when they began. What follows from that is decided on the Mac.
 
 Where the system does not let the helper see what a `codex` holds, it says that something cannot be read, and the list has its quiet line for that. A program can close itself to others of the same user (`PR_SET_DUMPABLE` on Linux), and then this is what happens. By its source Codex 0.180 does that only in its sandbox, its proxy and its voice, not in the program that holds the sessions.
 
 It looks every 2 s, on a thread of its own, so that a long rollout holds up nothing of Claude.
+
+**A turn that an error has ended** (from helper 8 on) has one word of ours in the list: `tooManyRequests`, `signIn`, `billing` or `other`. The helper finds it as the hub does here ([integrations.md](integrations.md#a-turn-of-codex-that-an-error-has-ended)), in the last 512 bytes of the line that ends the turn. It stands there until the next turn, so the hub tells of it only when the turn has ended since the last list of this connection, by the clock there (`EndsBetweenLists`). Whether it was seen at work does not count: a limit ends a turn within a tenth of a second, and the helper looks every 2 s. A turn that has ended while nobody was connected is "Done", when it was seen at work before.
+
+**What Codex reviews itself** (from helper 8 on) is not asked of the hub. `notch-remote hook codex` looks into the record of the session before it says a word to the helper, by the same rule as on this Mac ([integrations.md](integrations.md#answering-codex), `review.rs` and `TurnReviewer`), and then ends at once: nothing printed, and 0, as where no hub is connected. With any doubt it asks.
+
+**Nobody has to trust the hook anew for that.** Codex 0.180 keeps two digests of a hook that its user has trusted: of what `hooks.json` says of it, and of all files in the folder of the plugin (its source, `plugin_fingerprint.rs` and `plugin_trust.rs`). `~/.notch-hub/notch-remote` is not in that folder, so another helper in its place changes neither.
 
 ### Setting up
 
@@ -103,7 +109,7 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 | `T` | another helper has taken over | | |
 | `P` | sign of life, every 5 s | | |
 
-In `X` stand, after the time, the number of processes (2 bytes), each with its id (4), whether it has a terminal (1) and serves on its own (2) in one byte, and its start (8, as the time, 0 when it is not known); then each session with the id of its process (4), whether it works (1), and a length (4) with a few fields as JSON, each as Codex wrote it: `id`, `cwd`, `source`, `since`, `title`, and from helper 7 on `result`, when something that was to be done was last over or refused, and `command`, a number: when the latest command of that process began that still runs, in milliseconds since 1970, and 0 for none. By these the hub sees that a question was answered in the terminal ([integrations.md](integrations.md#answering-codex)). A command is a child that leads a process group of its own; our own hook is none. Linux tells its start only from the second in which the computer was started, so the hub allows for one second. An earlier hub passes the two fields over, and to an earlier helper they are missing: no other messages were needed. Nothing stands there for a file that could not be made out. A request of Codex has the label `NOTCH_AGENT=codex`, which the command line of the hook says and no variable can; no other name is taken.
+In `X` stand, after the time, the number of processes (2 bytes), each with its id (4), whether it has a terminal (1) and serves on its own (2) in one byte, and its start (8, as the time, 0 when it is not known); then each session with the id of its process (4), whether it works (1), and a length (4) with a few fields as JSON, each as Codex wrote it: `id`, `cwd`, `source`, `since`, `title`, and from helper 7 on `result`, when something that was to be done was last over or refused, `command`, a number: when the latest command of that process began that still runs, in milliseconds since 1970, and 0 for none, and from helper 8 on `stopped`, one word of ours, where an error has ended the last turn. By these the hub sees that a question was answered in the terminal ([integrations.md](integrations.md#answering-codex)). A command is a child that leads a process group of its own; our own hook is none. Linux tells its start only from the second in which the computer was started, so the hub allows for one second. An earlier hub passes these three fields over, and from an earlier helper they are missing: no other messages were needed. Nothing stands there for a file that could not be made out. A request of Codex has the label `NOTCH_AGENT=codex`, which the command line of the hook says and no variable can; no other name is taken.
 
 An answer is written at once or not at all; only where a pipe (64 KiB) has no room for the end of a long one, `ssh` gets 250 ms to take the rest.
 
@@ -141,7 +147,8 @@ Connecting, connected, connected to an earlier helper, unreachable, needs settin
 - **A server in the local network** needs the consent that macOS asks for at the first try. `ssh` counts as a part of the app there, so the same name may work in a terminal and not here. Until the user has said yes the try fails with "No route to host", as with a server that is off; the line of the server names both. After the yes "Set Up Again" goes on. On 2026-12-29 a first try failed in this way while the server answered in a terminal; the very words of `ssh` were not kept, "No route to host" is what is expected of it.
 - **The folder on the server** has to be a real one, ours, with mode 0700, or neither the hook nor the helper uses it. The socket has 0600.
 - **What was said when a turn was stopped stays on the server:** the hook leaves only the session and [one word](connect.md#a-turn-that-was-stopped). Whose session it was is told by the connection, so a server can say that of its own alone.
-- **What was said to Codex stays on the server.** Of a rollout only the fields named above go to the Mac.
+- **What was said to Codex stays on the server.** Of a rollout only the fields named above go to the Mac. Of an error neither its words nor those of Codex for its kind do, only one of four words of ours.
+- **The hook of Codex opens one file by a path it is given,** to see who reviews the turn: an ordinary one of this user, no link, whose name ends in `.jsonl`. Nothing of it goes out, and whatever stands in it allows or denies nothing: a forged one only keeps its own request from the notch.
 - Whoever runs as the same user on the server can ask in the name of an agent, as on the Mac.
 - "Always allow" is not offered there either.
 - **Nothing is put anywhere without a click** on "Set Up" below the words that say what. The settings of an agent are changed by its own commands alone, and to trust the hook is left to the user.
@@ -151,7 +158,7 @@ Connecting, connected, connected to an earlier helper, unreachable, needs settin
 
 ## Performance
 
-One `ssh` for each server, one short process for each request and for each turn that was stopped, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, those of Claude four times a second while somebody waits for an answer, and at its socket every second; a list is sent only when it differs from the last. For Codex it goes through the names of all processes, and of a rollout reads only what is new; the first time it reads the whole of each that is open, in pieces of 256 KB. The program has about 0.5 MB, that for Macs 0.8, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
+One `ssh` for each server, one short process for each request and for each turn that was stopped, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, those of Claude four times a second while somebody waits for an answer, and at its socket every second; a list is sent only when it differs from the last. For Codex it goes through the names of all processes, and of a rollout reads only what is new; the first time it reads the whole of each that is open, in pieces of 256 KB: 200 MB in 0.02 to 0.05 s of the processor. Each request of Codex takes the hook 2 ms, and 12 ms where it has to look through 16 MB. The program has about 0.5 MB, that for Macs 0.8, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
 
 ## What was proved
 
@@ -212,7 +219,17 @@ On Debian 12 (arm64) in a container, with the published Codex 0.180.0 and a smal
 | A plan of 64 KB, approved | The whole answer reached the hook, also on the slow connection |
 | The server stands still for 45 s | Told after 20 s, connected again within 3 s after it was back; no helper was left there |
 
-**Not tried with Codex:** its background service on a server (it ran with `--no-daemon`, which one that was only unpacked asks for), a real Codex on a Mac server, and a server with x86_64.
+2027-01-02, helper 8 and Codex 0.180.0 on this Mac, in a home folder of its own, with the plugin's own `hooks.json`, a small program in the place of the model and another in the place of the hub; `/proc` was laid out by hand:
+
+| Case | What happened |
+| --- | --- |
+| Codex reviews itself | The hub was asked nothing, Codex asked its reviewer at once, the command ran. Of the two sessions that were open one was told |
+| The user reviews | The hub was asked, and its "allow" ran the command |
+| The model answers 429, 401 | Told as `tooManyRequests` and `signIn`. The first was over before the helper had seen it at work |
+
+The helper for Linux, in a container with Debian, said the same of the files that Codex had written in 24 earlier trials, and its tests passed there.
+
+**Not tried with Codex:** helper 8 beside a Codex that runs on Linux, its background service on a server (it ran with `--no-daemon`, which one that was only unpacked asks for), a real Codex on a Mac server, and a server with x86_64.
 
 ## Known gaps
 

@@ -239,7 +239,7 @@ struct RemoteLinkTests {
     @Test func passesOnTheSessionsThatAreHeld() async {
         var lists = link.sessions.makeAsyncIterator(), held = link.heldSessions.makeAsyncIterator()
         line.bring(RemoteFrame(kind: .heldSessions, payload: Data(count: 10)).bytes!)
-        #expect(await held.next() == HeldSessionList([], [], lag: 1000))
+        #expect(await held.next() == HeldSessionList([], [], lag: 1000, made: Date(timeIntervalSince1970: 0)))
         bringList()
         #expect(await lists.next()?.records == [])
         line.stop()

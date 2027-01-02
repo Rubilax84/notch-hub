@@ -155,9 +155,9 @@ struct HeldSessionListTests {
     @Test func looksLikeThis() {
         #expect(read(time + [0, 1] + process + session) == HeldSessionList(
             [RemoteProcess(id: 7, hasTerminal: true, isOnItsOwn: false, started: Date(timeIntervalSince1970: 1050))],
-            [HeldSession(holder: 7, isWorking: false, contents: Data(#"{"id":"s","cwd":"/w","command":0}"#.utf8))], lag: 99
+            [HeldSession(holder: 7, isWorking: false, contents: Data(#"{"id":"s","cwd":"/w","command":0}"#.utf8))], lag: 99, made: Date(timeIntervalSince1970: 1)
         ))
-        #expect(read(time + [0, 0]) == HeldSessionList([], [], lag: 99))
+        #expect(read(time + [0, 0]) == HeldSessionList([], [], lag: 99, made: Date(timeIntervalSince1970: 1)))
     }
 
     @Test func readsEachMark() {

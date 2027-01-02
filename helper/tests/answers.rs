@@ -74,6 +74,36 @@ fn codex_asks_in_its_own_name() {
     }
 }
 
+/// "Approve for me": the hook is over without a word, and Codex goes on to its reviewer. The hub hears nothing of it.
+#[test]
+fn what_codex_reviews_itself_is_asked_of_nobody() {
+    let server = Server::new();
+    let mut bridge = Bridge::of(&server, server.helper(&["bridge", "4"]));
+    let record = server.home().join("rollout-a.jsonl");
+    let mut ask = |reviewer: &str, words: &[&str], is_asked: bool| {
+        let line = format!(r#"{{"type":"turn_context","payload":{{"turn_id":"t","approvals_reviewer":"{reviewer}"}}}}"#);
+        server.write("rollout-a.jsonl", line + "\n");
+        let said = format!(
+            r#"{{"turn_id":"t","transcript_path":"{}","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{{"command":"{reviewer}"}}}}"#,
+            record.display()
+        );
+        let mut hook = server.helper(words).spawn().unwrap();
+        hook.stdin.take().unwrap().write_all(said.as_bytes()).unwrap();
+        if is_asked {
+            let (id, body) = bridge.hub.expect(Kind::Request); // of the one before nothing was told
+            assert!(body.ends_with(said.as_bytes()));
+            bridge.hub.say(Kind::Answer, id, b"yes");
+            assert_eq!(printed(hook), "yes");
+            assert_eq!(bridge.hub.expect(Kind::Delivered).0, id);
+        } else {
+            assert_eq!(printed(hook), "");
+        }
+    };
+    ask("auto_review", &["hook", "codex"], false);
+    ask("user", &["hook", "codex"], true);
+    ask("auto_review", &["hook"], true); // Claude has no such reviewer
+}
+
 /// As when the user says no in Claude's own window: the answer that comes afterwards is for nobody.
 #[test]
 fn the_hub_is_told_who_has_left() {

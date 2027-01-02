@@ -4,7 +4,7 @@ import Foundation
 /// that says which helper follows.
 struct HelperStart {
     /// The number of the helper that comes with this hub: `NUMBER` in `helper/src/main.rs`.
-    static let newest = 7
+    static let newest = 8
     /// Longer than any greeting.
     static let most = 65_536
     private static let mark = Data("\nnotch-hub:helper=".utf8), end = UInt8(ascii: "\n")

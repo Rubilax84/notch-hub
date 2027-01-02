@@ -445,9 +445,9 @@ struct ServedServerTests {
     }
 
     /// One session of a process in a terminal, or none.
-    private func held(_ session: String?) -> RemoteFrame {
+    private func held(_ session: String?, works: Bool = true) -> RemoteFrame {
         let process = Data([0, 1, 0, 0, 0, 9, 1] + [UInt8](repeating: 0, count: 8))
-        return RemoteFrame(kind: .heldSessions, payload: Data(count: 8) + process + (session.map { Data([0, 0, 0, 9, 1, 0, 0, 0, UInt8($0.utf8.count)]) + Data($0.utf8) } ?? Data()))
+        return RemoteFrame(kind: .heldSessions, payload: Data(count: 8) + process + (session.map { Data([0, 0, 0, 9, works ? 1 : 0, 0, 0, 0, UInt8($0.utf8.count)]) + Data($0.utf8) } ?? Data()))
     }
 
     /// The broker looks on, as it does at the sessions of this Mac: answered in the terminal there, the card says so.
@@ -469,6 +469,23 @@ struct ServedServerTests {
         let running = start(try ssh([frames[0], list(idle), RemoteFrame(kind: .notice, payload: Data(#"{"session_id":"s","error":"billing_error"}"#.utf8))]))
         #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.stopped] })
         #expect(sessions.rows.first?.reason == "Billing" && sessions.rows.first?.session.id.source == there)
+        for task in [running, listening] {
+            task.cancel()
+            await task.value
+        }
+    }
+
+    /// Codex has no such hook: its own file says it, and the helper tells it with the list.
+    @Test func aTurnOfCodexThatWasStoppedThereIsShownSo() async throws {
+        let listening = Task { [engine, sessions] in await sessions.follow(engine.stops.stream()) }
+        func codex(_ since: String, _ more: String, works: Bool) -> RemoteFrame {
+            held(#"{"id":"c","cwd":"/home/dev/site","source":"cli","since":"1970-01-01T00:00:\#(since).000Z"\#(more),"command":0}"#, works: works)
+        }
+        let running = start(try ssh([frames[0], codex("00", "", works: true)]))
+        #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.working] })
+        try codex("05", #","stopped":"billing""#, works: false).bytes?.write(to: folder.file("more"), options: .atomic)
+        #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.stopped] })
+        #expect(sessions.rows.first?.reason == "Billing" && sessions.rows.first?.session.id.source == AgentSource(name: "Codex", computer: "dev-vm"))
         for task in [running, listening] {
             task.cancel()
             await task.value

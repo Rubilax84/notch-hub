@@ -215,6 +215,139 @@ fn who_started_it_is_told_where_it_is_a_word() {
     }
 }
 
+/// "Approve for me": Codex holds a session of its own beside the one it reviews. To the hub it is none, whatever version it has.
+#[test]
+fn the_reviewers_own_session_is_not_told() {
+    let server = Server::new();
+    server.runs(Running::codex(7));
+    server.holds(7, &[A, B]);
+    server.write(B, head("s2", "\"cli\""));
+    for (source, is_told) in [
+        ("{\"subagent\":{\"other\":\"guardian\"}}", false),
+        ("{\"subagent\":{\"other\":\"Guardian\"}}", true),
+        ("{\"subagent\":\"guardian\"}", true),
+        ("{\"other\":\"guardian\"}", true),
+        ("\"guardian\"", true),
+    ] {
+        server.write(A, head("s1", source) + &event("task_started", 5));
+        let (programs, sessions) = list(&server);
+        assert_eq!((programs.len(), sessions.len()), (1, if is_told { 2 } else { 1 }), "{source}");
+        assert_eq!(sessions.last().unwrap().2, told("s2", "00.500", ""));
+    }
+}
+
+/// As Codex 0.180 was seen to write it on 2027-01-02. `cause` is what stands for the kind of the error, `None` for a turn that came to its end.
+fn over(cause: Option<&str>, second: u32, said: &str, words: &str) -> String {
+    let error = cause.map(|cause| format!(",\"error\":{{\"message\":\"{words}\",\"codex_error_info\":{cause}}}")).unwrap_or_default();
+    let times = ",\"started_at\":1798913997,\"completed_at\":1798913997,\"duration_ms\":123,\"time_to_first_token_ms\":21";
+    event("task_complete", second).replace("}}", &format!(",\"turn_id\":\"t\",\"last_agent_message\":\"{said}\"{error}{times}}}}}"))
+}
+
+const TOO_MANY: &str = "{\"response_too_many_failed_attempts\":{\"http_status_code\":429}}";
+
+/// The word that is told of this rollout. Of what was said nothing is.
+fn stopped(server: &Server, text: &str) -> Option<String> {
+    server.write(A, head("s1", "\"cli\"") + text);
+    stopped_as_told(&list(server).1[0].2)
+}
+
+fn stopped_as_told(told: &str) -> Option<String> {
+    assert!(!told.contains("SECRET"), "{told}");
+    Some(told.split_once("\"stopped\":\"")?.1.split_once('"').unwrap().0.to_owned())
+}
+
+/// The words are those of the hub (`StopCause`): the same stand in its tests.
+#[test]
+fn an_error_that_has_ended_a_turn_has_its_word() {
+    let server = Server::new();
+    server.runs(Running::codex(7));
+    server.holds(7, &[A]);
+    for (cause, word) in [
+        (TOO_MANY, "tooManyRequests"),
+        ("\"usage_limit_exceeded\"", "tooManyRequests"),
+        ("\"rate_limit_exceeded\"", "tooManyRequests"),
+        ("{\"http_connection_failed\":{\"http_status_code\":429,\"more\":1}}", "tooManyRequests"),
+        ("\"unauthorized\"", "signIn"),
+        ("{\"http_connection_failed\":{\"http_status_code\":401}}", "signIn"),
+        ("{\"http_connection_failed\":{\"http_status_code\":402}}", "billing"),
+        ("\"internal_server_error\"", "other"),
+        ("{\"http_connection_failed\":{\"http_status_code\":500}}", "other"),
+        ("{\"response_stream_disconnected\":{\"http_status_code\":null}}", "other"),
+        ("\"SECRET\"", "other"),
+        ("null", "other"),
+        ("", "other"),
+        ("7", "other"),
+    ] {
+        assert_eq!(stopped(&server, &over(Some(cause), 20, "SECRET", "SECRET")).as_deref(), Some(word), "{cause}");
+    }
+    server.write(A, head("s1", "\"cli\"") + &over(Some(TOO_MANY), 20, "", ""));
+    assert_eq!(list(&server).1, [(7, false, told("s1", "20.250", ",\"stopped\":\"tooManyRequests\""))]);
+}
+
+#[test]
+fn a_turn_that_no_error_has_ended_has_none() {
+    let server = Server::new();
+    server.runs(Running::codex(7));
+    server.holds(7, &[A]);
+    let bad = over(Some(TOO_MANY), 20, "", "");
+    let limit = event("error", 19).replace("}}", ",\"codex_error_info\":\"usage_limit_exceeded\"}}");
+    for text in [
+        "",
+        &over(None, 20, "", ""),
+        &event("turn_complete", 20),
+        &(bad.clone() + &event("turn_aborted", 30)),
+        &event("turn_aborted", 30).replace("}}", ",\"codex_error_info\":\"other\"}}"), // the user has ended it, whatever it says
+        &(bad.clone() + &event("task_started", 30)),
+        &(bad.clone() + &event("task_started", 30) + &over(None, 40, "", "")),
+        &(limit + &event("task_complete", 20)), // Codex writes an error also where it goes on
+    ] {
+        assert_eq!(stopped(&server, text), None, "{text}");
+    }
+    assert!(stopped(&server, &(bad + &event("token_count", 30))).is_some());
+    let behind = over(Some("null"), 20, "", "").replace(",\"started_at\"", ",\"after\":{\"http_status_code\":429},\"started_at\"");
+    assert_eq!(stopped(&server, &behind).unwrap(), "other", "what stands behind the error is no part of it");
+}
+
+/// Wherever in what was said the part begins that is read, and however long it is.
+#[test]
+fn what_was_said_is_no_error() {
+    let server = Server::new();
+    server.runs(Running::codex(7));
+    server.holds(7, &[A]);
+    let said = ",\"codex_error_info\":\"usage_limit_exceeded\",\"http_status_code\":429}".replace('"', "\\\"");
+    for size in 180..420 {
+        assert_eq!(stopped(&server, &over(None, 20, &format!("{said}{}", "x".repeat(size)), "")), None, "{size}");
+    }
+    assert_eq!(stopped(&server, &over(Some("\"unauthorized\""), 20, &said, &said)).unwrap(), "signIn");
+    let long = "y".repeat(700_000);
+    assert_eq!(stopped(&server, &(over(None, 10, "", "") + &over(Some(TOO_MANY), 20, &long, &long))).unwrap(), "tooManyRequests");
+}
+
+/// Where a line stands is known however it has come: in parts, after others, in a file written anew.
+#[test]
+fn the_end_is_found_however_it_was_written() {
+    let server = Server::new();
+    server.runs(Running::codex(7));
+    server.holds(7, &[A]);
+    server.write(A, head("s1", "\"cli\""));
+    let mut codex = Codex::default();
+    let mut told = || read(&codex.list(&*server.system()).unwrap()).1.remove(0).2;
+    let line = over(Some(TOO_MANY), 20, "", "");
+    assert_eq!(stopped_as_told(&told()), None);
+    for part in [&(event("token_count", 3) + &line[..300]), line[300..].trim_end()] {
+        append(&server, A, part);
+        assert_eq!(stopped_as_told(&told()), None, "the line is not finished");
+    }
+    append(&server, A, "\n");
+    assert_eq!(stopped_as_told(&told()).unwrap(), "tooManyRequests");
+    assert_eq!(stopped_as_told(&told()).unwrap(), "tooManyRequests", "for as long as nothing else is written");
+    server.write(A, head("s1", "\"cli\""));
+    assert_eq!(stopped_as_told(&told()), None);
+    assert!(told().contains("09:00:20.250Z"), "until a line tells of another time");
+    append(&server, A, &over(Some("\"unauthorized\""), 30, "", ""));
+    assert_eq!(stopped_as_told(&told()).unwrap(), "signIn");
+}
+
 #[test]
 fn another_format_is_told_as_unreadable_and_one_just_begun_not_at_all() {
     let server = Server::new();
