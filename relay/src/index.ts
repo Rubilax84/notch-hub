@@ -25,7 +25,7 @@ export default {
   fetch(request: Request, env: Env): Promise<Response> {
     return answer(request, {
       links: new D1Links(env.DB),
-      telegram: new BotTelegram(env.BOT_TOKEN),
+      telegram: new BotTelegram(env.BOT_TOKEN, new URL("/phone/picture/", request.url)),
       newLinks: new AddressLimit(env.NEW_LINKS),
       time,
       bot: env.BOT_NAME,

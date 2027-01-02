@@ -1,6 +1,7 @@
 import type { Agent, Event, Rest, What, Why } from "./event.ts";
 import { projectName } from "./projectName.ts";
 import { sessionName } from "./sessionName.ts";
+import type { Words } from "./telegram.ts";
 
 const names: Record<Agent, string> = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
 
@@ -27,12 +28,15 @@ const others: Record<Rest | "agents", [one: string, many: string]> = {
   others: ["", ""],
 };
 
-/** Everything that the relay can write of an event. */
-export function sentence(event: Event, isLastToday = false): string {
-  const said = [main(event)];
-  if (event.kind !== "test" && event.more) said.push(remaining(event.more, event.rest));
-  if (isLastToday) said.push("That was the last message for today.");
-  return said.join(" ");
+/** Everything that the relay can write of an event. A name has a line of its own: whoever reads it sees where our own words end. */
+export function wordsOf(event: Event, isLastToday = false): Words {
+  const lines: string[] = [], name = event.kind === "test" ? null : nameOf(event);
+  if (name !== null) lines.push(name);
+  const after: string[] = [];
+  if (event.kind !== "test" && event.more) after.push(remaining(event.more, event.rest));
+  if (isLastToday) after.push("That was the last message for today.");
+  if (after.length > 0) lines.push(after.join(" "));
+  return { title: title(event), lines };
 }
 
 function remaining(more: number, rest: Rest | "agents" = "agents"): string {
@@ -40,27 +44,21 @@ function remaining(more: number, rest: Rest | "agents" = "agents"): string {
   return more === 1 ? `And one more${one}.` : `And ${more} more${many}.`;
 }
 
-function main(event: Event): string {
-  const project = placeOf(event.project);
+function title(event: Event): string {
   switch (event.kind) {
-    case "test": return "This is a test from Notch Hub.";
-    case "build": return `A build has failed${project}.`;
-    case "review": return `A review is waiting for you${project}.`;
-    case "start": return `envai has stopped the start of ${event.agent ? names[event.agent] : "an agent"}${project}.`;
-    case "waits": return `${names[event.agent]} ${event.what ? waits[event.what] : "is waiting for you"}${placeOf(event.project, event.chat)}.`;
-    case "failed": {
-      const name = names[event.agent], place = placeOf(event.project, event.chat);
-      return event.why ? `${name} has stopped${place}. ${reasons[event.why]}` : `${name} has stopped with an error${place}.`;
-    }
+    case "test": return "This is a test from Notch Hub";
+    case "build": return "A build has failed";
+    case "review": return "A review is waiting for you";
+    case "start": return `envai has stopped the start of ${event.agent ? names[event.agent] : "an agent"}`;
+    case "waits": return `${names[event.agent]} ${event.what ? waits[event.what] : "is waiting for you"}`;
+    case "failed": return event.why ? `${names[event.agent]} has stopped. ${reasons[event.why]}` : `${names[event.agent]} has stopped with an error`;
   }
 }
 
-/** The session, or else the project. A session may be called anything, so it stands in quotes: whoever reads it sees where our own words end. */
-function placeOf(project?: string, chat?: string): string {
-  const session = chat === undefined ? null : sessionName(chat);
-  if (session !== null) return `, in “${session}”`;
-  const name = project === undefined ? null : projectName(project);
-  return name === null ? "" : `, in ${name}`;
+/** The session, or else the project. Null where neither may be sent. */
+function nameOf(event: Event): string | null {
+  const session = "chat" in event && event.chat !== undefined ? sessionName(event.chat) : null;
+  return session ?? (event.project === undefined ? null : projectName(event.project));
 }
 
 /** What the bot answers in the chat. */

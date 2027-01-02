@@ -12,15 +12,15 @@ const stream = (...pieces: string[]): ReadableStream =>
 /** Two that come at once: which of them is first is not said. */
 const atOnce = async (...answers: Promise<Response>[]): Promise<unknown> => (await Promise.all((await Promise.all(answers)).map(why))).sort();
 
-test("an event becomes a sentence in the chat of its Mac", async () => {
+test("an event becomes a notice in the chat of its Mac", async () => {
   const world = new World();
   const one = await world.linked(7), other = await world.linked(8);
   const answer = await world.event(one.secret, { v: 1, kind: "waits", agent: "claude", what: "edit", project: "shop-api", more: 2 });
   assert.deepEqual(await why(answer), [200, ""]);
   assert.equal((await world.event(other.secret, { v: 1, kind: "test", agent: "claude" })).status, 200);
   assert.deepEqual(world.telegram.sent, [
-    { chat: 7, text: "Claude wants to edit files, in shop api. And 2 more agents." },
-    { chat: 8, text: "This is a test from Notch Hub." },
+    { chat: 7, text: "Claude wants to edit files\nshop api\nAnd 2 more agents.", picture: "waiting" },
+    { chat: 8, text: "This is a test from Notch Hub", picture: "test" },
   ]);
 });
 
@@ -31,7 +31,7 @@ test("the longest name of a session fits into an event, in any script", async ()
     const chat = `${sign.repeat(20)} ${sign.repeat(19)}`, body = JSON.stringify({ v: 1, kind: "failed", agent: "antigravity", why: "billing", more: 9, chat });
     assert.ok(new TextEncoder().encode(body).length <= 300);
     assert.equal((await world.ask("POST", "/phone/event", { secret, body })).status, 200);
-    assert.equal(world.telegram.sent.at(-1)?.text, `Antigravity has stopped, in “${chat}”. There is a problem with billing. And 9 more agents.`);
+    assert.equal(world.telegram.sent.at(-1)?.text, `Antigravity has stopped. There is a problem with billing.\n${chat}\nAnd 9 more agents.`);
     world.now += 10;
   }
 });
@@ -98,7 +98,7 @@ test("60 a day for a link: the last says so, the next is refused, and midnight b
   }
   assert.deepEqual(statuses, [...Array(60).fill(200), 429]);
   assert.deepEqual(await why(await world.event(secret)), [429, '{"why":"day"}']);
-  const isLast = world.telegram.sent.map(({ text }) => text.endsWith(" That was the last message for today."));
+  const isLast = world.telegram.sent.map(({ text }) => text.endsWith("\nThat was the last message for today."));
   assert.deepEqual([isLast.indexOf(true), isLast.length], [59, 60]);
   world.now = noon + 43_200;
   assert.equal((await world.event(secret)).status, 200);

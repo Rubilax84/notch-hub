@@ -2,7 +2,7 @@ import { D1Links } from "../../src/d1Links.ts";
 import { AddressLimit } from "../../src/newLinkLimit.ts";
 import type { RateLimit } from "../../src/newLinkLimit.ts";
 import { answer } from "../../src/relay.ts";
-import type { Delivery, Telegram } from "../../src/telegram.ts";
+import type { Delivery, Notice, Telegram } from "../../src/telegram.ts";
 import { FakeD1 } from "./database.ts";
 
 /** Noon, so that no test crosses midnight without meaning to. */
@@ -11,11 +11,11 @@ export const webhookSecret = "invented-webhook-secret";
 
 /** Takes every message, unless other deliveries are laid out for the next ones. */
 export class FakeTelegram implements Telegram {
-  sent: { chat: number; text: string }[] = [];
+  sent: { chat: number; text: string; picture: string }[] = [];
   next: Delivery[] = [];
 
-  async send(chat: number, text: string): Promise<Delivery> {
-    this.sent.push({ chat, text });
+  async send(chat: number, { title, lines, picture }: Notice): Promise<Delivery> {
+    this.sent.push({ chat, text: [title, ...lines].join("\n"), picture });
     return this.next.shift() ?? { is: "sent" };
   }
 }

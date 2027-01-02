@@ -4,12 +4,13 @@
 
 ## What it does
 
-An agent that waits for the user, or has stopped, is told on the phone while the user is away from the Mac. So are a build that has failed, a review that is asked of the user, and the start of an agent that envai has stopped. There is one Telegram bot for all users of Notch Hub. A Mac tells a relay of ours what kind of thing it is; the relay writes one of its own sentences to the chat that was linked with this Mac. One way only: nothing in the chat can answer a request, and the relay has no way to reach a Mac.
+An agent that waits for the user, or has stopped, is told on the phone while the user is away from the Mac. So are a build that has failed, a review that is asked of the user, and the start of an agent that envai has stopped. There is one Telegram bot for all users of Notch Hub. A Mac tells a relay of ours what kind of thing it is; the relay writes one of its own sentences, under a picture, to the chat that was linked with this Mac. One way only: nothing in the chat can answer a request, and the relay has no way to reach a Mac.
 
 - **Connect.** The Mac asks for a link and shows it; it opens the bot with a code in it. Whoever presses Start there has connected the chat: "Connected to Notch Hub on a Mac. Not yours? Send /stop." A code works once and for 15 minutes. A chat can have 5 Macs; a sixth is refused, as a code that was used or is too old: "This link was used already or is too old, or this chat has five Macs."
-- **Notifications.** "Claude wants to run a command, in “Checkout tests”." "Codex has stopped with an error, in shop." "Claude has a question." "A build has failed, in shop." "A review is waiting for you, in shop." "envai has stopped the start of Claude, in shop." Never the command, the question, a file, the title of a request, a branch, or what envai has found.
-- **The name of a session** is sent only if the user wants it, for it may tell what the conversation is about: the agent may have made it from what was said, or have taken the first message. It tells several agents in one project apart, which the folder does not, so it goes in place of the project. It stands in quotes, for a session may be called anything, and nothing of it can be tapped ([the rule](#the-rule-for-the-name-of-a-session)). A session without a name of its own is called after its folder in the list; then the project is named, if that is wanted.
-- **The name of a project** is sent only if the user wants it, and only if it is one to three plain words: the rule of the voice ([voice.md](voice.md)), and at most 4 digits altogether, for a phone may make a number of more. Otherwise the sentence goes without it.
+- **Notifications.** A picture, and below it in bold what has happened: "Claude wants to run a command", "Claude has a question", "Codex has stopped with an error", "A build has failed", "A review is waiting for you", "envai has stopped the start of Claude". On a line of its own the name, if it may be sent, and on the last how many others there are. Never the command, the question, a file, the title of a request, a branch, or what envai has found.
+- **The picture** tells one kind from another before anything is read: a strip of a painting by Winslow Homer from the page ([site.md](site.md)), with the notch in it and "Waiting", "Question", "Plan ready", "Stopped", "Build failed", "Review", "Start stopped" or "Test" in the notch. There are eight, the same for everybody, and no name is ever in one. No emoji. If Telegram cannot get the picture, the words come without it.
+- **The name of a session** is sent only if the user wants it, for it may tell what the conversation is about: the agent may have made it from what was said, or have taken the first message. It tells several agents in one project apart, which the folder does not, so it goes in place of the project. It stands on a line of its own, below our words in bold, for a session may be called anything, and nothing of it can be tapped ([the rule](#the-rule-for-the-name-of-a-session)). A session without a name of its own is called after its folder in the list; then the project is named, if that is wanted.
+- **The name of a project** is sent only if the user wants it, and only if it is one to three plain words: the rule of the voice ([voice.md](voice.md)), and at most 4 digits altogether, for a phone may make a number of more. Otherwise the notice goes without it.
 - **/stop** in the chat deletes all its links. Anything else that is written there gets a short help. Groups, edited messages and everything without a text get no answer.
 - **Limits:** 10 s between two messages of a Mac, 60 a day, and the 60th says that it is the last. For all users together 20,000 messages and 5,000 new links a day, in UTC.
 
@@ -89,8 +90,9 @@ A card of a session and the word of the list that it waits are one thing. What t
 | `relay.ts` | Which route answers; 503 when the store fails |
 | `linkRoutes.ts`, `eventRoute.ts`, `chatRoute.ts` | The routes |
 | `event.ts` | What a Mac may tell, and refusing everything else |
-| `sentence.ts` | Every sentence the relay can write |
-| `sessionName.ts`, `projectName.ts` | Which name of a session or of a project may stand in one |
+| `sentence.ts` | Everything the relay can write |
+| `picture.ts` | Which picture stands above what. They are in `relay/public/phone/picture`, drawn by `scripts/phone-pictures.py` |
+| `sessionName.ts`, `projectName.ts` | Which name of a session or of a project may stand in a notice |
 | `links.ts`, `d1Links.ts` | The store: small interfaces for each route, and D1 behind them |
 | `telegram.ts`, `botTelegram.ts` | Sending: the interface, and Telegram's Bot API behind it |
 | `newLinkLimit.ts` | New links of one address, by Cloudflare's rate limiting, if it is there |
@@ -109,7 +111,7 @@ JSON over HTTPS. `secret` is 43 signs of base64url (32 random bytes) in `Authori
 | `POST /phone/event` | 512 bytes, shape, form of the secret; then all messages today, the link, 10 s, 60 a day | 200 sent; 400; 401 not linked; 410 the chat blocked the bot and the link is deleted; 429 `{"why":"soon"\|"day"\|"busy"}`; 502 Telegram did not take it |
 | `POST /phone/telegram` | the secret of the webhook, 16 KB, private chat with a text | always 200; the reply stands in the body |
 
-503 is a failure of D1, 404 everything else, and whatever is asked over http. The webhook answers 200 even then, without a reply: Telegram would bring the same message again and again.
+`GET /phone/picture/<name>.jpg` is answered by Cloudflare itself from `relay/public` (`assets` in `wrangler.jsonc`), for anybody and without the Worker, so it is no request of the plan. 503 is a failure of D1, 404 everything else, and whatever is asked over http. The webhook answers 200 even then, without a reply: Telegram would bring the same message again and again.
 
 An event: `v` is 1; `kind` is `waits`, `failed` or `test` of an agent, or `build`, `review` or `start`; `agent` is `claude`, `codex` or `antigravity`, needed for the first three, optional for `start` and refused for `build` and `review`. Optional: `what` for `waits` (`command`, `edit`, `read`, `web`, `tool`, `question`, `plan`), `why` for `failed` (`limit`, `billing`, `signIn`), `more` (1 to 9 others), `rest` beside it (`builds`, `reviews`, or `others` for a mixture; without it they are agents), `chat` (the name of the session, for the first three alone), `project`. Of both the relay names the session. An unknown field or value is 400, so **a relay has to know a field before an app is given out that sends it**. Apps 0.10.0 and 0.10.1 know neither `chat` nor `rest` nor the last three kinds.
 
@@ -130,6 +132,9 @@ The list spells out what is not seen, or passes for another sign, by its number 
 
 - **A limit is checked and counted by one statement**, so two at once cannot both pass. The triggers in `schema.sql` count the day for all users inside of that same statement.
 - **Counted before it is sent.** A message that Telegram did not take is counted all the same.
+- **Words without a picture only after a 400.** Telegram takes a picture by its address on the relay (`sendPhoto`), once, and remembers it. 400 says that nothing was sent, as when it could not get the picture: then the same words go as a message. After anything else, no answer among it, nobody knows, and nothing is sent again. Both have the 7 s of one try between them.
+- **A picture that is changed gets another name,** in `picture.ts` and in the script: Telegram keeps what it has under the old one.
+- **Bold is told by its length** (`entities`), never by signs in the text (`parse_mode`), so a name cannot bring any form with it.
 - **Never sent twice.** Only when Telegram itself says "later" (429), in at most 30 s, it is tried once more, and only if the link is still there: `/stop` may have come meanwhile. Up to 10 s more are waited, by chance, for Telegram takes about 30 messages a second of all Macs together, and those it has sent away at one moment would be back at one moment. With the 10 s it is 30 s at most. The Mac does not repeat anything. Two tries of 7 s and the 30 s stay under the 45 s the Mac waits.
 - **The rule for the name of a session is in two places**, `SessionName` and `sessionName.ts`. Both are held to `relay/test/sessionNames.json`. The relay never trusts the Mac with it.
 - **The rule for names of projects is in two places**, `SpokenName` and `projectName.ts`. Both are held to `relay/test/names.json`. There `words` is what may be sent and `aloud` what the voice may say of a name that only has too many digits.
@@ -169,11 +174,13 @@ No route reads a whole table; the cleaning does, so a day of it costs 48 times a
 
 ## Security
 
+What Telegram takes from the relay for a notice is a picture that is the same for everybody, by an address with nothing in it about the user.
+
 What is kept: for a link, SHA-256 of its secret and of its unused code, the id of the chat, times and counts; the first name in Telegram until the cleaning after the link is 15 minutes old; two numbers for each day. A link nobody took goes after 15 minutes, one without a message for 90 days goes too. Not kept: what was sent, names of sessions and projects, addresses. Nothing is logged: `observability` is off and the code writes no line.
 
 Kept on the Mac: the secret and the first name of the chat in the file above; in the preferences seven switches, the time of the last message, and, until notifications are turned off, digests of the last 200 sessions whose wait was told, with when it began and was told, of the last 200 stops, builds and reviews that were told, with when, and when there was a message of builds or reviews last. The relay learns the address of the Mac with each request, as any server does, and nothing of macOS or the user's languages: both headers are fixed.
 
-- No text of a stranger reaches a chat but for a name: an event has fixed values, the name of a project passes only as letters, digits and spaces, and that of a session by [its rule](#the-rule-for-the-name-of-a-session), in quotes.
+- No text of a stranger reaches a chat but for a name: an event has fixed values, the name of a project passes only as letters, digits and spaces, and that of a session by [its rule](#the-rule-for-the-name-of-a-session), each on a line of its own.
 - No name of a session is in a log, an error or a preference, here or at the relay.
 - The webhook believes only whoever has `WEBHOOK_SECRET`, compared in constant time, and nobody when it is not set.
 - The bot's token is a part of Telegram's address. So errors of that request are never passed on, and redirects are not followed.
@@ -186,8 +193,8 @@ Kept on the Mac: the secret and the first name of the chat in the file above; in
 - **Whoever has the code first within 15 minutes gets the notices.** The user sees the name and disconnects. There is no second proof.
 - **Whoever reads the secret's file on the Mac** can send our fixed sentences to that chat, 60 a day. They learn nothing but the first name, in the first hour.
 - **A replayed request** would repeat a sentence. Only TLS stands against it.
-- **Somebody may send their own link to another person**, who then gets fixed sentences and three words until `/stop`. Three harmless words can still mislead: "urgent login lost" passes. They always stand after ", in".
-- **The name of a session may say anything in up to 40 signs,** also what is nobody's business or is made to mislead. Whoever turns it on is told so, and the quotes show where the relay's own words end. Telegram keeps it, as it keeps every message.
+- **Somebody may send their own link to another person**, who then gets fixed sentences and three words until `/stop`. Three harmless words can still mislead: "urgent login lost" passes. They always stand below a line of ours in bold.
+- **The name of a session may say anything in up to 40 signs,** also what is nobody's business or is made to mislead. Whoever turns it on is told so, and the line in bold shows what the relay itself says. Telegram keeps it, as it keeps every message.
 - **Whoever takes the bot's token** can write anything to chats they know the id of, and read what is written to the bot. **Whoever takes the Cloudflare account** has the chats too. Neither can answer a request of an agent.
 - **Chat ids are not encrypted by us.** D1 encrypts at rest with keys that Cloudflare manages. Telegram's terms (4.4) ask for data encrypted at rest and kept apart from the key; we take this to be met, which is our reading.
 - **Deleted is not gone at once:** D1 can be set back 7 days on the free plan.
@@ -235,4 +242,4 @@ Nobody else can do these, and no agent should see what is typed in them.
 - A session that is called just as its folder counts as one without a name. What an agent makes up by itself, such as the folder's name with something added, counts as a name.
 - Another user's session in front is not taken for being away until 5 minutes have gone without input.
 - **Only a locked Mac shows** that macOS tells of the lock as it is expected here. Without that notice the user is looked for when something is due, and then up to 5 minutes later.
-- **Only a real deployment shows:** that D1 takes the schema with its triggers and counts rows as worked out here, whether the rate limiting binding works on the free plan (its page does not say; without it take `ratelimits` out of `wrangler.jsonc`, and the firewall rule and the 5,000 a day stand alone), and that a sentence with a name, of a project or of a session, shows nothing to tap in Telegram.
+- **Only a real deployment shows:** that D1 takes the schema with its triggers and counts rows as worked out here, whether the rate limiting binding works on the free plan (its page does not say; without it take `ratelimits` out of `wrangler.jsonc`, and the firewall rule and the 5,000 a day stand alone), that a notice with a name, of a project or of a session, shows nothing to tap in Telegram, and how a picture looks there.

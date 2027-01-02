@@ -8,11 +8,11 @@ import { FakeD1 } from "./support/database.ts";
 const token = "123456:invented-token", webhookSecret = "invented-webhook-secret";
 
 /** The whole entry as Cloudflare calls it; only `fetch` and D1 are made up. */
-async function inWorld(act: (env: Env & { DB: FakeD1 }, answers: Response[]) => Promise<void>): Promise<void> {
-  const real = globalThis.fetch, answers: Response[] = [];
-  globalThis.fetch = (async () => answers.shift() ?? new Response("{}")) as typeof fetch;
+async function inWorld(act: (env: Env & { DB: FakeD1 }, answers: Response[], sent: string[]) => Promise<void>): Promise<void> {
+  const real = globalThis.fetch, answers: Response[] = [], sent: string[] = [];
+  globalThis.fetch = (async (_url: string, request: RequestInit) => (sent.push(String(request.body)), answers.shift() ?? new Response("{}"))) as typeof fetch;
   try {
-    await act({ DB: new FakeD1(), BOT_NAME: "invented_bot", BOT_TOKEN: token, WEBHOOK_SECRET: webhookSecret }, answers);
+    await act({ DB: new FakeD1(), BOT_NAME: "invented_bot", BOT_TOKEN: token, WEBHOOK_SECRET: webhookSecret }, answers, sent);
   } finally {
     globalThis.fetch = real;
   }
@@ -46,6 +46,11 @@ test("the entry puts the parts together, with and without the limit of addresses
   assert.deepEqual(answers.map((answer) => answer.slice(0, 3)), ["200", "200", "429", "400", "200"]);
   env.NEW_LINKS = { limit: async () => ({ success: false }) };
   assert.equal((await relay.fetch(post("/phone/link", {}), env)).status, 429);
+}));
+
+test("the pictures are asked for where the relay itself is", () => inWorld(async (env, _answers, sent) => {
+  await wholeWay(env);
+  assert.deepEqual(sent.map((body) => JSON.parse(body).photo), ["https://phone.example.com/phone/picture/waiting.jpg"]);
 }));
 
 test("the entry really waits as long as Telegram says, and a part of 10 s more", (run) => inWorld(async (env, answers) => {
@@ -92,5 +97,6 @@ test("the configuration: no logs, no second address, every hour, and no secret i
   assert.deepEqual([config.observability, config.workers_dev, config.preview_urls], [{ enabled: false }, false, false]);
   assert.deepEqual(config.triggers.crons, ["17 * * * *"]);
   assert.deepEqual([config.d1_databases[0].binding, config.ratelimits[0].name, Object.keys(config.vars)], ["DB", "NEW_LINKS", ["BOT_NAME"]]);
+  assert.deepEqual(config.assets, { directory: "public", html_handling: "none", not_found_handling: "none" });
   assert.deepEqual(config.ratelimits[0].simple, { limit: 5, period: 60 });
 });

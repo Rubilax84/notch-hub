@@ -39,11 +39,11 @@ struct RelayTrialTests {
         #expect(await sending(by: secret) == .soon)
         _ = try await relay.trial("pass", "10")
         try await line.send(PhoneMessage(PhoneFact(.codex, .failed(.limit), in: "/work/call 5551 2034")), by: secret)
-        #expect(try await relay.trial("sent") == #"["Claude wants to run a command, in shop. And 2 more agents.","Codex has stopped. It has reached a limit."]"#)
+        #expect(try await relay.trial("sent") == #"["Claude wants to run a command\nshop\nAnd 2 more agents.","Codex has stopped. It has reached a limit."]"#)
     }
 
     /// The name of a session as it arrives, also one that is as long as it may be and has four bytes for a sign.
-    @Test func aSessionIsNamedInQuotes() async throws {
+    @Test func aSessionIsNamedOnItsOwnLine() async throws {
         let secret = try await connect(), long = String(repeating: "\u{10428}", count: 20) + " " + String(repeating: "\u{10428}", count: 19)
         var said: [String] = []
         for title in ["Checkout tests", "Перевірка кошика: 🚀 етап 2", "evil.example/a @evil", long] {
@@ -51,7 +51,7 @@ struct RelayTrialTests {
             _ = try await relay.trial("pass", "10")
             said = try JSONDecoder().decode([String].self, from: Data(try await relay.trial("sent").utf8))
         }
-        #expect(said == ["Checkout tests", "Перевірка кошика етап 2", "evil example a evil", long].map { "Claude wants to run a command, in “\($0)”. And 9 more agents." })
+        #expect(said == ["Checkout tests", "Перевірка кошика етап 2", "evil example a evil", long].map { "Claude wants to run a command\n\($0)\nAnd 9 more agents." })
     }
 
     /// Each fact the Mac can send is one the relay takes.
@@ -77,8 +77,8 @@ struct RelayTrialTests {
             _ = try await relay.trial("pass", "10")
         }
         #expect(try JSONDecoder().decode([String].self, from: Data(try await relay.trial("sent").utf8)) == [
-            "A build has failed, in shop. And 2 more builds.", "A review is waiting for you, in shop. And one more review.", "envai has stopped the start of Claude, in shop. And 2 more.",
-            "envai has stopped the start of an agent.", "Claude is waiting for you. And 2 more agents.",
+            "A build has failed\nshop\nAnd 2 more builds.", "A review is waiting for you\nshop\nAnd one more review.", "envai has stopped the start of Claude\nshop\nAnd 2 more.",
+            "envai has stopped the start of an agent", "Claude is waiting for you\nAnd 2 more agents.",
         ])
     }
 

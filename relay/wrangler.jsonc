@@ -6,6 +6,9 @@
   "compatibility_date": "2026-12-01",
   // "account_id": "<account>", // only if the login has several
 
+  // The pictures above the notices. What is none of them comes to the Worker.
+  "assets": { "directory": "public", "html_handling": "none", "not_found_handling": "none" },
+
   // The custom domain is the only way in.
   "routes": [{ "pattern": "phone.example.com", "custom_domain": true }],
   "workers_dev": false,
