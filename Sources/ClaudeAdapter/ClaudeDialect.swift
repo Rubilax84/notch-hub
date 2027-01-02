@@ -20,7 +20,7 @@ public struct ClaudeDialect: HookDialect {
         self.modes = modes
     }
 
-    public func read(_ envelope: Envelope) -> HookRequest {
+    public func read(_ envelope: Envelope) -> HookRequest? {
         ClaudeHookInput(
             envelope.body, client: envelope.labels["CLAUDE_CODE_ENTRYPOINT"], configFolder: envelope.labels["CLAUDE_CONFIG_DIR"], source: source, home: home, links: links.told(by: envelope.labels), modes: modes
         ).read

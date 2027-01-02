@@ -61,7 +61,7 @@ struct ModeBeforePlanTests {
         func before(_ links: Links) -> Plan? {
             let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/work","transcript_path":"\#(folder.file("s.jsonl").path)","tool_name":"ExitPlanMode","tool_input":{"plan":"a","planFilePath":"/p.md"}}"#
             let read = ClaudeDialect(links: links).read(Envelope(body: Data(json.utf8), labels: ["CLAUDE_CODE_ENTRYPOINT": "cli"]))
-            if case .plan(let plan) = read.request.ask { return plan } else { return nil }
+            if case .plan(let plan) = read?.request.ask { return plan } else { return nil }
         }
         #expect(before(.ofThisMac())?.before == .auto)
         #expect(before(.ofServer(home: URL(filePath: "/home/dev"))) == Plan(text: "a", file: "/p.md"), "a file of that name here is none of there")

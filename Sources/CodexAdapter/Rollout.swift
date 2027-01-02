@@ -9,36 +9,35 @@ struct Rollout {
         let folder: String
         /// The user talks to it, in a terminal or an editor. Others were started by a program or by another session.
         let isForTheUser: Bool
+        /// Codex looks through the requests of another session in it ("Approve for me").
+        let isReviewer: Bool
 
-        /// `source` is the word that tells who has started it, where there is one.
-        init(id: String, folder: String, source: String?) {
+        /// `source` is the word that tells who has started it, where there is one, and `helper` the name of what another session has started.
+        init(id: String, folder: String, source: String?, helper: String? = nil) {
             self.id = id
             self.folder = folder
             isForTheUser = ["cli", "vscode"].contains(source)
+            isReviewer = helper == "guardian"
         }
     }
 
     private static let headLimit = 1_048_576
-    private static let chunk = 262_144
-    /// The time and the kind of a line stand well within this.
-    private static let beginning = 256
 
     private(set) var head: Head?
     /// The first line is still being written.
     private(set) var isJustBegun = false
-    private(set) var isWorking = false
-    /// Since when it works or rests.
-    private(set) var since = Date.distantPast
-
-    /// When something that the agent had asked to be done was last over, or refused.
-    var lastResult: Date? { Self.time(resultTime) }
 
     private let file: URL
-    /// As it was written: most are never asked for.
-    private var resultTime: String?
-    private var offset: UInt64 = 0
-    /// The beginning of the line that is not finished yet.
-    private var line: [UInt8] = []
+    private var lines = LineBeginnings()
+    private var turns = RolloutTurns()
+
+    var isWorking: Bool { turns.isWorking }
+    /// Since when it works or rests.
+    var since: Date { turns.since }
+    /// When something that the agent had asked to be done was last over, or refused.
+    var lastResult: Date? { turns.lastResult }
+    /// How the last turn ended, `nil` while one goes on.
+    var ending: TurnEnding? { turns.end.map { TurnEnding(file: file, line: $0) } }
 
     init(_ file: URL) { self.file = file }
 
@@ -48,18 +47,11 @@ struct Rollout {
         defer { try? handle.close() }
         if head == nil { readHead(handle) }
         guard let end = try? handle.seekToEnd() else { return }
-        if end < offset { (offset, line, isWorking, resultTime) = (0, [], false, nil) } // written anew
-        guard end > offset, (try? handle.seek(toOffset: offset)) != nil else { return }
-        // Each piece is given back before the next: a long session has hundreds of megabytes.
-        while autoreleasepool(invoking: { takeNext(handle) }) {}
-    }
-
-    /// `false` at the end of the file.
-    private mutating func takeNext(_ handle: FileHandle) -> Bool {
-        guard let data = try? handle.read(upToCount: Self.chunk), !data.isEmpty else { return false }
-        offset += UInt64(data.count)
-        take(data)
-        return true
+        if end < lines.offset { // written anew
+            lines = LineBeginnings()
+            turns.startOver()
+        }
+        if end > lines.offset { lines.readOn(handle) { turns.take($0, at: $1) } }
     }
 
     private mutating func readHead(_ handle: FileHandle) {
@@ -68,79 +60,9 @@ struct Rollout {
         let end = data.firstIndex(of: 0x0A)
         isJustBegun = end == nil && data.count < Self.headLimit
         guard let end, let first = try? JSONDecoder().decode(FirstLine.self, from: data[..<end]), first.type == "session_meta" else { return }
-        head = Head(id: first.payload.id, folder: first.payload.cwd, source: first.payload.source?.word)
-        since = Self.time(first.timestamp) ?? since
+        head = Head(id: first.payload.id, folder: first.payload.cwd, source: first.payload.source?.word, helper: first.payload.source?.helper)
+        turns.begin(first.timestamp)
     }
-
-    private mutating func take(_ data: Data) {
-        data.withUnsafeBytes { bytes in
-            var rest = bytes[...]
-            while let end = rest.firstNewline {
-                line += rest[..<end].prefix(Self.beginning - line.count)
-                finishLine()
-                rest = rest[(end + 1)...]
-            }
-            line += rest.prefix(Self.beginning - line.count)
-        }
-    }
-
-    /// Within a text every quotation mark has a backslash before it, so nothing that was said can look like this.
-    /// It is told by the bytes: a long session has very many lines, and hardly any is worth making a text of.
-    private mutating func finishLine() {
-        defer { line.removeAll(keepingCapacity: true) }
-        guard let mark = line.place(of: Mark.payload) else { return }
-        let type = line[..<mark.lowerBound], kind = line[mark.upperBound...].prefix { $0 != Mark.quote }
-        if type.ends(in: Mark.item), kind.ends(in: Mark.output) { resultTime = timeWritten ?? resultTime }
-        guard type.ends(in: Mark.event) else { return }
-        switch String(decoding: kind, as: UTF8.self) {
-        case "task_started", "turn_started": isWorking = true
-        case "task_complete", "turn_complete", "turn_aborted": isWorking = false
-        default: return
-        }
-        since = Self.time(timeWritten) ?? since
-    }
-
-    /// Of the line: what stands between its mark and the next quotation mark.
-    private var timeWritten: String? {
-        guard let start = line.place(of: Mark.time)?.upperBound, let end = line[start...].firstIndex(of: Mark.quote) else { return nil }
-        return String(decoding: line[start..<end], as: UTF8.self)
-    }
-
-    /// As it writes the time of each line.
-    static func time(_ text: String?) -> Date? {
-        text.flatMap { try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }
-    }
-}
-
-private extension Slice<UnsafeRawBufferPointer> {
-    /// `firstIndex(of:)` looks at one byte after the other, and a session has millions of them.
-    var firstNewline: Int? {
-        let bytes = UnsafeRawBufferPointer(rebasing: self)
-        guard let start = bytes.baseAddress, let found = memchr(start, 0x0A, bytes.count) else { return nil }
-        return startIndex + (UnsafeRawPointer(found) - start)
-    }
-}
-
-/// What a line is known by.
-private enum Mark {
-    static let payload = Array(#"","payload":{"type":""#.utf8), item = Array(#""type":"response_item"#.utf8), event = Array(#""type":"event_msg"#.utf8)
-    static let output = Array("_output".utf8), time = Array(#"{"timestamp":""#.utf8)
-    static let quote = UInt8(ascii: "\"")
-}
-
-private extension [UInt8] {
-    /// The first one.
-    func place(of mark: [UInt8]) -> Range<Int>? {
-        withUnsafeBytes { bytes in
-            guard let start = bytes.baseAddress, let found = memmem(start, bytes.count, mark, mark.count) else { return nil }
-            let place = UnsafeRawPointer(found) - start
-            return place..<place + mark.count
-        }
-    }
-}
-
-private extension ArraySlice<UInt8> {
-    func ends(in mark: [UInt8]) -> Bool { suffix(mark.count).elementsEqual(mark) }
 }
 
 private struct FirstLine: Decodable {
@@ -152,8 +74,18 @@ private struct FirstLine: Decodable {
 
     /// A word, or for a session that another one has started an object.
     struct Source: Decodable {
+        private struct Started: Decodable {
+            struct Helper: Decodable { let other: String }
+            let subagent: Helper
+        }
+
         let word: String?
-        init(from decoder: any Decoder) throws { word = try? decoder.singleValueContainer().decode(String.self) }
+        let helper: String?
+
+        init(from decoder: any Decoder) throws {
+            word = try? decoder.singleValueContainer().decode(String.self)
+            helper = (try? Started(from: decoder))?.subagent.other
+        }
     }
 
     let timestamp: String?

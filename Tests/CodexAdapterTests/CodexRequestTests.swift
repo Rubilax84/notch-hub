@@ -35,23 +35,23 @@ struct CodexRequestTests {
     }
 
     /// `NOTES.md` in a repository may be a link to a file that the shell runs.
-    @Test func aPatchTellsWhichOfItsFilesLeadElsewhere() {
+    @Test func aPatchTellsWhichOfItsFilesLeadElsewhere() throws {
         let links = Links(home: URL(filePath: "/Users/me")) { ["/Users/me/shop/NOTES.md": "../.zshrc", "/Users/me/shop/out": "/srv"][$0] }
-        func ends(_ lines: String...) -> [String] {
+        func ends(_ lines: String...) throws -> [String] {
             let patch = (["*** Begin Patch"] + lines + ["*** End Patch"]).joined(separator: "\\n")
             let json = #"{"session_id":"s","cwd":"/Users/me/shop","hook_event_name":"PermissionRequest","tool_name":"apply_patch","tool_input":{"command":"\#(patch)"}}"#
-            let read = CodexDialect(home: URL(filePath: "/Users/me"), links: links).read(Envelope(body: Data(json.utf8), labels: [:]))
+            let read = try #require(CodexDialect(home: URL(filePath: "/Users/me"), links: links).read(Envelope(body: Data(json.utf8), labels: [:])))
             #expect(read.obstacle == nil && read.request.parts.first?.label == "changes")
             return read.request.parts.dropFirst().map { "\($0.label): \($0.text)" }
         }
-        #expect(ends("*** Add File: a.md", "+x").isEmpty)
-        #expect(ends("*** Update File: NOTES.md", "+x") == ["leads to: NOTES.md → ~/.zshrc"])
-        #expect(ends("*** Update File: a.md", "*** Move to: out/a.md", "+x", "*** Delete File:  NOTES.md", "*** Add File: out/a.md") == ["leads to: out/a.md → /srv/a.md\nNOTES.md → ~/.zshrc"])
+        #expect(try ends("*** Add File: a.md", "+x").isEmpty)
+        #expect(try ends("*** Update File: NOTES.md", "+x") == ["leads to: NOTES.md → ~/.zshrc"])
+        #expect(try ends("*** Update File: a.md", "*** Move to: out/a.md", "+x", "*** Delete File:  NOTES.md", "*** Add File: out/a.md") == ["leads to: out/a.md → /srv/a.md\nNOTES.md → ~/.zshrc"])
         let long = CodexDialect(links: Links(home: URL(filePath: "/h")) { _ in Issue.record("nobody has to look"); return nil })
         let many = String(repeating: "*** Add File: a\\n", count: HookRequest.textLimit / 16 + 1)
         let json = #"{"session_id":"s","cwd":"/w","hook_event_name":"PermissionRequest","tool_name":"apply_patch","tool_input":{"command":"\#(many)"}}"#
-        #expect(long.read(Envelope(body: Data(json.utf8), labels: [:])).obstacle == .tooLong)
-        #expect(ends("+*** Add File: NOTES.md").isEmpty, "a line that is written, not a file")
+        #expect(long.read(Envelope(body: Data(json.utf8), labels: [:]))?.obstacle == .tooLong)
+        #expect(try ends("+*** Add File: NOTES.md").isEmpty, "a line that is written, not a file")
     }
 
     @Test func changesToFilesAndToolsOfServersCanBeAnswered() {
@@ -99,19 +99,19 @@ struct CodexRequestTests {
         #expect(!texts(read("Bash", #"{"command":"ls \u202e x","sandbox_permissions":"require_escalated"}"#))[0].contains("\u{202E}"))
     }
 
-    @Test func codexIsNotKeptWaitingForLong() {
+    @Test func codexIsNotKeptWaitingForLong() throws {
         let dialect = CodexDialect()
         #expect(dialect.agent == "codex" && dialect.patience == .seconds(20))
-        #expect(dialect.read(Envelope(body: Data("{}".utf8), labels: [:])).obstacle == .unreadable)
-        let wording = dialect.read(Envelope(body: Data("{}".utf8), labels: [:])).wording
+        let read = try #require(dialect.read(Envelope(body: Data("{}".utf8), labels: [:]))), wording = read.wording
+        #expect(read.obstacle == .unreadable)
         #expect(wording.bytes(for: .approvePlan(.manual)) == nil && wording.bytes(for: .keepPlanning) == nil, "it knows a yes and a no")
         #expect(wording.bytes(for: .allow).map { String(decoding: $0, as: UTF8.self) } == #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#)
     }
 
-    @Test func readsARequestAsOneOfItsComputer() {
+    @Test func readsARequestAsOneOfItsComputer() throws {
         let body = Data(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"ls","sandbox_permissions":"require_escalated"}}"#.utf8)
         let server = AgentSource(name: "Codex", computer: "dev-vm"), dialect = CodexDialect(source: server, home: URL(filePath: "/home/dev", directoryHint: .isDirectory))
-        let there = dialect.read(Envelope(body: body, labels: ["NOTCH_AGENT": "codex"])), here = CodexDialect().read(Envelope(body: body, labels: [:]))
+        let there = try #require(dialect.read(Envelope(body: body, labels: ["NOTCH_AGENT": "codex"]))), here = try #require(CodexDialect().read(Envelope(body: body, labels: [:])))
         #expect(there.obstacle == nil && there.request.source == server && there.request.folder == "~/shop")
         #expect(here.request.source == .codex && here.request.folder == "/home/dev/shop")
         #expect(dialect.agent == "codex" && dialect.patience == .seconds(20))

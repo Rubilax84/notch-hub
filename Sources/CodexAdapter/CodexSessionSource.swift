@@ -13,9 +13,13 @@ extension AgentSource {
 public struct CodexSessionSource: SessionSource {
     private let watched: WatchedSource
 
-    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, programs: any RunningPrograms = SystemPrograms(), asks: CodexAsks = CodexAsks()) {
+    /// `stopped` hears of each turn that ends by an error.
+    public init(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser, programs: any RunningPrograms = SystemPrograms(), asks: CodexAsks = CodexAsks(),
+        stopped: @escaping @Sendable (TurnStop) -> Void = { _ in }
+    ) {
         let folder = home.withoutLinks.appending(path: ".codex", directoryHint: .isDirectory).withoutLinks.appending(path: "sessions", directoryHint: .isDirectory)
-        watched = WatchedSource(.codex, folders: [folder.withoutLinks], news: { asks.news() }) { CodexLook(programs: programs, asks: asks) }
+        watched = WatchedSource(.codex, folders: [folder.withoutLinks], news: { asks.news() }) { CodexLook(programs: programs, asks: asks, stopped: stopped) }
     }
 
     public var source: AgentSource { watched.source }

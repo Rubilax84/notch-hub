@@ -49,7 +49,10 @@ public struct HookRequestSource: RequestSource {
                 connection.close()
                 return nil
             }
-            let input = dialect.read(envelope)
+            guard let input = dialect.read(envelope) else {
+                connection.close()
+                return nil
+            }
             return .arrived(IncomingRequest(
                 id: RequestID(connection.id), request: input.request, obstacle: input.obstacle, patience: patience(told: envelope.labels[patienceLabel]) ?? dialect.patience,
                 reply: HookReplyChannel(connection: connection, wording: input.wording, sent: input.sent)

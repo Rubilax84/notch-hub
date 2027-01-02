@@ -10,7 +10,7 @@ import Transport
 final class RequestEngine {
     let broker: RequestBroker
     let gate: AnsweringGate
-    /// Turns that were stopped, here or on a server, as the hooks tell of them. They come through whether or not requests are answered here.
+    /// Turns that were stopped, here or on a server, as hooks and the files of sessions tell of them. They come through whether or not requests are answered here.
     let stops = TurnStops()
     /// What sessions of the Claude app have asked at the end of a turn. Only shown.
     let questions = TurnQuestions()
@@ -34,7 +34,7 @@ final class RequestEngine {
         let server = try SocketServer(in: folder)
         self.server = server
         following = Task { [broker, stops, questions, modes, asks] in
-            let requests = HookRequestSource(connections: server.events, dialects: [ClaudeDialect(modes: modes), CodexDialect()]) { message in
+            let requests = HookRequestSource(connections: server.events, dialects: [ClaudeDialect(modes: modes), CodexDialect(reviewsItself: TurnReviewer.isCodex)]) { message in
                 guard let notice = ClaudeNotice(message) else { return }
                 NextStep(claude: notice).map(questions.tell)
                 ModeSeen(claude: notice).map(modes.tell)

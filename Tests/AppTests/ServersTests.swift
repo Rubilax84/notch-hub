@@ -418,7 +418,10 @@ struct ServedServerTests {
     func whatIsOfOneAgentLeavesTheOtherAlone(isCodexOver: Bool) async throws {
         for need in [AnsweringGate.Need.wanted, .drawn, .shown] { engine.gate.set(need, true) }
         #expect(await eventually(tries: 20_000) { await engine.broker.isAccepting })
-        let ask = #"{"hook_event_name":"PermissionRequest","session_id":"c","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"pwd","sandbox_permissions":"require_escalated"}}"#
+        // A file of that name here says that Codex reviews it itself. It is none of there.
+        let record = folder.file("rollout-a.jsonl")
+        try Data((#"{"type":"turn_context","payload":{"turn_id":"t","approvals_reviewer":"auto_review"}}"# + "\n").utf8).write(to: record)
+        let ask = #"{"hook_event_name":"PermissionRequest","session_id":"c","turn_id":"t","transcript_path":"\#(record.path)","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"pwd","sandbox_permissions":"require_escalated"}}"#
         let codex = [held(#"{"id":"c","cwd":"/home/dev/site","source":"cli","since":"1970-01-01T00:00:00.000Z"}"#),
                      RemoteFrame(kind: .request, id: Data("fedcba9876543210".utf8), payload: Data("NOTCH_AGENT=codex\0\0\(ask)".utf8))]
         let running = start(try ssh(frames + codex))

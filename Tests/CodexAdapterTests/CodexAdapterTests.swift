@@ -106,6 +106,16 @@ struct RolloutTests {
         #expect(rollout.head?.isForTheUser == isForTheUser)
     }
 
+    @Test(arguments: [
+        (#"{"subagent":{"other":"guardian"}}"#, true), (#"{"subagent":{"other":"Guardian"}}"#, false), (#"{"subagent":{"other":"x"}}"#, false), (#"{"subagent":"review"}"#, false),
+        (#"{"other":"guardian"}"#, false), ("\"guardian\"", false), ("\"cli\"", false), ("null", false),
+    ])
+    func whetherItIsTheReviewersOwn(source: String, isReviewer: Bool) throws {
+        var rollout = Rollout(try home.write("rollout-b.jsonl", head(source: source)))
+        rollout.readOn()
+        #expect(rollout.head?.isReviewer == isReviewer)
+    }
+
     @Test(arguments: ["", "junk\n", #"{"type":"session_meta"}"# + "\n", #"{"type":"other","payload":{"id":"a","cwd":"/"}}"# + "\n", "{\"type\":\"session_meta\""])
     func anotherFormatHasNoHead(text: String) throws {
         var rollout = Rollout(try home.write("rollout-c.jsonl", text))
@@ -214,6 +224,16 @@ struct CodexLookTests {
         let old = try rollout("a", head() + line("task_started", at: 5)), new = try rollout("b", head() + line("task_complete", at: 9))
         programs.start("codex", terminal(7), holding: [old, new])
         #expect(look().report.sessions.map(\.activity) == [.idle])
+    }
+
+    /// "Approve for me": Codex holds a session of its own beside the one it reviews. Another one begun by a session stays in the background.
+    @Test func theReviewersOwnSessionIsNone() throws {
+        let review = try rollout("g", head("g", source: #"{"subagent":{"other":"guardian"}}"#) + line("task_started", at: 5))
+        let helper = try rollout("h", head("h", source: #"{"subagent":{"other":"x"}}"#))
+        programs.start("codex", terminal(7), holding: [review])
+        #expect(look().report == .nothing, "and no failure")
+        programs.start("codex", terminal(8), holding: [try rollout("a", head()), helper, review])
+        #expect(look().report.sessions.map(\.id.value) == ["h", "s1"] && look().report.sessions.map(\.isBackground) == [true, false])
     }
 
     @Test func anUnknownFormatIsAFailureOnlyWhenNothingCanBeRead() throws {

@@ -12,20 +12,32 @@ public struct CodexDialect: HookDialect {
     private let source: AgentSource
     private let home: URL
     private let links: Links
+    private let reviewsItself: @Sendable (_ record: String, _ turn: String) -> Bool
 
-    /// `home` is the home folder on the computer of `source`, and `links` are those there.
-    public init(source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser, links: Links = .ofThisMac()) {
+    /// `home` is the home folder on the computer of `source`, and `links` are those there. `reviewsItself` says of a turn that Codex's own reviewer answers
+    /// for the user: then nobody is asked here. It goes by a file on the computer that asks, so for another one nobody can say it.
+    public init(
+        source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser, links: Links = .ofThisMac(),
+        reviewsItself: @escaping @Sendable (_ record: String, _ turn: String) -> Bool = { _, _ in false }
+    ) {
         self.source = source
         self.home = home
         self.links = links
+        self.reviewsItself = reviewsItself
     }
 
-    public func read(_ envelope: Envelope) -> HookRequest { CodexHookInput(envelope.body, source: source, home: home, links: links.told(by: envelope.labels)).read }
+    public func read(_ envelope: Envelope) -> HookRequest? {
+        let input = CodexHookInput(envelope.body, source: source, home: home, links: links.told(by: envelope.labels))
+        return input.reviewable.map { reviewsItself($0.record, $0.turn) } == true ? nil : input.read
+    }
 }
 
 /// What Codex hands to a PermissionRequest hook, turned into a request to show. Only what it is known to tell in full can be answered.
 struct CodexHookInput {
     let read: HookRequest
+    /// The turn that asks, and the record of its session, where Codex's own reviewer may be the one to answer. A tool of a server can have a reviewer of its
+    /// own, of which the record says nothing.
+    private(set) var reviewable: (record: String, turn: String)?
 
     init(_ json: Data, source: AgentSource = .codex, home: URL = FileManager.default.homeDirectoryForCurrentUser, links: Links = .ofThisMac()) {
         let fields = JSONValue(parsing: json)?.object ?? [:]
@@ -39,6 +51,9 @@ struct CodexHookInput {
         read = HookRequest(PermissionRequest(
             source: source, sessionID: session, agentID: fields["agent_id"]?.string?.visibleInLine, folder: folder, tool: tool?.visibleInLine, parts: asked.parts
         ), obstacle: asked.obstacle)
+        if fields["hook_event_name"]?.string == "PermissionRequest", let tool, !tool.hasPrefix("mcp__"), let record = fields["transcript_path"]?.string, let turn = fields["turn_id"]?.string {
+            reviewable = (record, turn)
+        }
     }
 }
 

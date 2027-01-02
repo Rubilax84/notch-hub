@@ -31,7 +31,7 @@ private struct PhonePane: View {
                 if choices.isOn {
                     Section {
                         SwitchRow("When an Agent Needs You", "It asks for permission, has a question or a plan.", isOn: $choices.whenNeeded)
-                        SwitchRow("When an Agent Has Stopped", "An error or a limit. Codex does not tell of it.", isOn: $choices.whenStopped)
+                        SwitchRow("When an Agent Has Stopped", "An error or a limit.", isOn: $choices.whenStopped)
                         SwitchRow("When a Build Fails or a Review Is Asked For", "On GitHub and GitLab. At most one message an hour.", isOn: $choices.whenCode)
                         SwitchRow("When envai Stops a Start", "An agent cannot start until you have looked.", isOn: $choices.whenStart)
                     }

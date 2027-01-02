@@ -198,8 +198,9 @@ struct ClaudeRequestSourceTests {
     /// Another agent, which cannot wait for long.
     private struct Slow: HookDialect {
         let agent: String? = "slow", patience: Duration? = .seconds(3)
-        func read(_ envelope: Envelope) -> HookRequest {
-            HookRequest(PermissionRequest(source: AgentSource(name: "Slow"), sessionID: nil, folder: nil, tool: nil, parts: []), obstacle: nil)
+        func read(_ envelope: Envelope) -> HookRequest? {
+            if envelope.labels["ASKS"] == "nobody" { return nil }
+            return HookRequest(PermissionRequest(source: AgentSource(name: "Slow"), sessionID: nil, folder: nil, tool: nil, parts: []), obstacle: nil)
         }
     }
 
@@ -211,6 +212,13 @@ struct ClaudeRequestSourceTests {
         let requests = events.compactMap { if case .arrived(let request) = $0 { request } else { nil } }
         #expect(requests.map(\.request.source.name) == ["Claude", "Slow"] && requests.map(\.patience) == [nil, .seconds(3)])
         #expect(stranger.closed == 1)
+    }
+
+    /// The hook ends without a word, and the agent goes on as without the hub.
+    @Test func whereNobodyIsToBeAskedTheHookIsLetGo() async throws {
+        let silent = FakeConnection(), other = FakeConnection()
+        let events = await events([.received(silent, try message(["NOTCH_AGENT": "slow", "ASKS": "nobody"])), .received(other, try message(["NOTCH_AGENT": "slow"]))]) { _ in Issue.record("it is no notice") }
+        #expect(events.count == 1 && silent.closed == 1 && silent.written.isEmpty && other.closed == 0)
     }
 
     /// The hook says how long it waits; the hub is to be done a little sooner. What no hook of ours says counts as nothing said.

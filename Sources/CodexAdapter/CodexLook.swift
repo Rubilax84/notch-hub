@@ -12,9 +12,12 @@ struct CodexLook: SessionLooking {
     let asks: CodexAsks
     private var rollouts: [URL: Rollout] = [:]
     private var names = ThreadNames()
+    private var ends: TurnEnds
 
-    init(programs: any RunningPrograms, commands: any CommandFinding = SystemProcessInspector(), asks: CodexAsks = CodexAsks()) {
+    /// `stopped` hears of each turn that is seen to end by an error.
+    init(programs: any RunningPrograms, commands: any CommandFinding = SystemProcessInspector(), asks: CodexAsks = CodexAsks(), stopped: @escaping (TurnStop) -> Void = { _ in }) {
         (self.programs, self.commands, self.asks) = (programs, commands, asks)
+        ends = TurnEnds(stopped: stopped)
     }
 
     mutating func look() -> Look {
@@ -37,12 +40,18 @@ struct CodexLook: SessionLooking {
             )
         }
         let report = HeldRollouts(source: .codex, terminals: terminals).report(of: read)
+        ends.follow(report.sessions) { Self.latest(of: $0, in: rollouts)?.ending }
         return Look(report, processes: Set(running.map(\.id)), parents: waiting, files: Set(held.keys))
     }
 
     private func waitsSince(_ rollout: Rollout, in holder: RunningProgram) -> Date? {
         guard rollout.isWorking, let id = rollout.head?.id else { return nil }
         return asks.waiting(SessionID(source: .codex, value: id), signs: [rollout.since, rollout.lastResult, commands.latestCommand(of: holder.id, besides: Self.hooks)])
+    }
+
+    /// One session may be in two files: the later one tells how it is, as in `HeldRollouts`.
+    private static func latest(of session: SessionID, in rollouts: [URL: Rollout]) -> Rollout? {
+        rollouts.values.filter { $0.head?.id == session.value }.max { $0.since < $1.since }
     }
 
     private static func isRollout(_ file: URL) -> Bool {

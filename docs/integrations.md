@@ -59,20 +59,20 @@ No integrations at all; Claude absent, then installed, then removed while the hu
 
 ## Codex and Antigravity: their sessions
 
-Both are only read, from files of their own. Nothing is installed in them, nothing in their settings changes, and nobody is asked. Tried on 2026-12-28 with Codex 0.180.0 and Antigravity CLI 1.6.4, and on 2027-01-02 with Antigravity CLI 1.6.7; neither format is documented.
+Both are only read, from files of their own. Nothing is installed in them, nothing in their settings changes, and nobody is asked. Tried on 2026-12-28 with Codex 0.180.0 and Antigravity CLI 1.6.4, and on 2027-01-02 with the same Codex and Antigravity CLI 1.6.7; neither format is documented.
 
 | | Codex | Antigravity |
 | --- | --- | --- |
 | A session is alive | A running `codex` holds its `~/.codex/sessions/<day>/rollout-*.jsonl` open | A running `agy` holds `~/.gemini/antigravity-cli/presence/<id>.lock` open |
 | Works, rests | The last `task_started`, `task_complete` or `turn_aborted` in that file | `status` in `conversation_summaries.db`; a turn that is over with something still running counts as work. The CLI tidies the log of that database (`-wal`) away while it runs, and then SQLite opens it for a reader only as a file that does not change (`immutable`) |
 | Waits for the user | Not in the file. [Its hook tells](#answering-codex), where it is connected | `has_waiting_steps` |
-| Stopped by an error | Not told: such a turn is "Done" | The reason in the conversation's own file, [see below](#a-turn-of-antigravity-that-an-error-has-ended) |
+| Stopped by an error | The line `task_complete` has the kind of the error, [see below](#a-turn-of-codex-that-an-error-has-ended) | The reason in the conversation's own file, [see below](#a-turn-of-antigravity-that-an-error-has-ended) |
 | Name | The title in `session_index.jsonl`, or the folder | The title in the list, or the folder |
-| Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent | `agy -p`, and a conversation with a parent |
+| Background | Whatever was not begun in a terminal or an editor: `codex exec`, a subagent. Codex's own reviewer has a session too (`{"subagent":{"other":"guardian"}}`): it is left out altogether, also where the background is shown. On a server it is in the background still | `agy -p`, and a conversation with a parent |
 | A click | [Its tab in iTerm, Terminal, Ghostty or Warp](open-session.md), or the app the process runs in | The same |
 
 - **When it is looked at:** at a write into one of these files, when a process ends, when something changes in the folder; at most every 0.5 s, and never without a reason. macOS tells of a folder's file only when it is closed, and both apps keep theirs open, so the open ones are watched each by itself. A look takes 0.6 to 2.4 ms; a minute with a turn of each cost 0.08 s of processor.
-- **What is not read:** what was said. A rollout holds the conversation, so of each line only the first 256 bytes are looked at, for its kind and time. It is read piece by piece, so that a long session takes no more memory than a short one. Its kind is told by its bytes, and only of the time and kind of a line that matters a text is made: 200 MB take about 0.03 s of the processor. The list of Antigravity is asked for eight columns by the id of the conversation, never for the preview. Of a conversation's own file two rows are read when its turn ends, as told below.
+- **What is not read:** what was said. A rollout holds the conversation, so of each line only the first 256 bytes are looked at, for its kind and time. It is read piece by piece, so that a long session takes no more memory than a short one. Its kind is told by its bytes, and only of the time and kind of a line that matters a text is made: 200 MB take 0.02 to 0.09 s of the processor, more with many short lines. Of the line that ends a turn by an error the last 512 bytes are read as well, [see below](#a-turn-of-codex-that-an-error-has-ended). The list of Antigravity is asked for eight columns by the id of the conversation, never for the preview. Of a conversation's own file two rows are read when its turn ends, as told below.
 - **The list of Antigravity** is opened to read, asked and closed at once. Held open it would keep the CLI from tidying it up. When it is locked, what was known stays and it is tried again. A row that says "running" with nobody holding its lock was left by a crash and does not count. Nobody here tries the lock.
 - **Never a client of Codex's service** (`codex app-server`, in which its terminals run their sessions). It would tell of approvals too, but the first client to greet it gives it its own name, and the user's sessions then carry the name of the hub. A terminal started with settings of its own does not use the service anyway.
 - **What the service leaves behind:** it holds a session for some time after its terminal has been closed, and does not tell. With no Codex in any terminal, its resting sessions are left out. With another one open, such a session stays in the list until the service lets go of it.
@@ -84,6 +84,16 @@ Both are only read, from files of their own. Nothing is installed in them, nothi
 - With sessions of more than one app in the list, each row names its app beside the project.
 
 Not tried: the apps for the desktop and the editors of both, a profile of Codex in another folder (it is found when it runs, but its writes in new files are noticed late).
+
+### A turn of Codex that an error has ended
+
+It is "Stopped" in the list, with its reason, spoken and sent to the phone as one of Claude is. Nothing has to be connected for it. On this Mac only: the helper on a server does not tell of it, and there such a turn is "Done".
+
+- **Where it stands:** in the line that says that the turn is over (`task_complete`), as `codex_error_info`. A turn that came to its end has none, and one that the user has broken off has another line (`turn_aborted`). Seen on 2027-01-02 with Codex 0.180.0 and a stand-in model that answered with 429, 500 and 401.
+- **Why:** `usage_limit_exceeded`, `rate_limit_exceeded` or the number 429 is a limit, `unauthorized` or 401 a sign-in, 402 billing, anything else an error without a reason. The words of the error are never looked at.
+- **What is read of it:** its last 512 bytes, by the place that is known from reading the file. The last words of the agent and those of the error stand before the kind, as long as they may be. A part of them may fall within those bytes: nothing of it is kept, and it cannot be taken for the kind, since within a text every quotation mark has a backslash before it.
+- **When it is read:** once, when a turn that was seen to work or wait is over. When it cannot be read, the turn is "Done", as it was before.
+- **Not told:** a turn that was over before the hub looked, unless the hub had it in its marks already. The hub looks at the first write of a turn, and then at most every 0.5 s.
 
 ### A turn of Antigravity that an error has ended
 
@@ -111,6 +121,13 @@ Tried on 2026-12-28 with Codex 0.180.0 in a folder of its own, with a small prog
 | The user presses Esc | The hook is killed, and the card goes |
 | `codex exec` | The hook is asked too; without an answer Codex refuses by itself |
 
+- **No card where Codex reviews the request itself** ("Approve for me" in its `/permissions`; `approvals_reviewer = "auto_review"`). Codex runs the hook before its reviewer, and a card would only hold that up for 20 s, or answer in its place. So the hook is let go of at once, without a word, and the session is not "Waiting". This never allows or denies anything.
+  - **How it is known** (`TurnReviewer`): the hook is not told, but the record of the session, whose path the hook brings, has a line `turn_context` for each turn with the reviewer in it. Only when the last such line is of the turn that asks and says exactly `auto_review` is nobody asked. With any doubt there is a card: no such line, one of another turn or that cannot be read, another word, or more than 16 MB since. What is chosen in `/permissions` while a turn runs holds from the next turn on, for Codex and here.
+  - **What it costs:** 2.4 ms for each request, 9 ms where 16 MB are looked through.
+  - **A tool of an MCP server** has its card as before: an app may have a reviewer of its own, of which that line says nothing.
+  - **On a server** there is a card as before: the record is there, and the helper does not look into it.
+  - **Tried** on 2027-01-02 with Codex 0.180.0, the real hook and a stand-in model: Codex asked its reviewer at once, and with the user as the reviewer the card came and "Allow" ran the command. Not tried: the default with OpenAI's own models, where Codex reviews by itself unless it is told otherwise.
+  - Where a rule of an organization wants a person all the same, Codex asks in its own window, and the hub does not tell of it. Read in its source, not tried.
 - **The card stands 20 s**, not 60: until it is gone the terminal says nothing. So does a card that can only be answered in Codex. "Leave to Codex" ends it at once. Should the hub hang, Codex goes on after 30 s.
 - **Only what Codex tells in full can be answered.** A command can be asked for with more rights, such as the network or a folder to write to. Codex's own question names them; the hook is **not** told. Only `sandbox_permissions: require_escalated`, outside the sandbox altogether, is told. So a command without that is a notice: "Codex does not tell Notch Hub all that this would allow". So is every tool that is not a command, a change to files (`apply_patch`) or a tool of an MCP server.
 - **The folder** is the one the command runs in, also when that is not the session's. A shell that the model asks for is not told, by Codex's own question neither; one at a made-up path was not used.

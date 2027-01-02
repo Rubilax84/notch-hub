@@ -9,7 +9,8 @@ public protocol HookDialect: Sendable {
     /// How long the agent can be kept waiting where its hook has not told, `nil` for as long as the card of a permission stands.
     /// Short where its own dialog comes only afterwards.
     var patience: Duration? { get }
-    func read(_ envelope: Envelope) -> HookRequest
+    /// `nil` where nobody is to be asked here: the agent goes on as without the hub.
+    func read(_ envelope: Envelope) -> HookRequest?
 }
 
 /// A request as it is to be shown, why it cannot be answered here, if so, and how the answer is written.

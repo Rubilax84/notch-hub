@@ -117,9 +117,9 @@ struct RemoteDialectTests {
     @Test func readsARequestAsOneOfThatComputer() throws {
         let body = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/home/dev/shop","tool_name":"Bash","tool_input":{"command":"ls"}}"#
         let labels = ["CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CONFIG_DIR": "/home/dev/.claude-work"]
-        let there = ClaudeDialect(source: server, home: URL(filePath: "/home/dev", directoryHint: .isDirectory)).read(Envelope(body: Data(body.utf8), labels: labels))
+        let there = try #require(ClaudeDialect(source: server, home: URL(filePath: "/home/dev", directoryHint: .isDirectory)).read(Envelope(body: Data(body.utf8), labels: labels)))
         #expect(there.obstacle == nil && there.request.source == server && there.request.folder == "~/shop" && there.request.profile == "work")
-        let here = ClaudeDialect().read(Envelope(body: Data(body.utf8), labels: labels))
+        let here = try #require(ClaudeDialect().read(Envelope(body: Data(body.utf8), labels: labels)))
         #expect(here.request.source == .claude && here.request.folder == "/home/dev/shop" && here.request.profile == "/home/dev/.claude-work")
     }
 }

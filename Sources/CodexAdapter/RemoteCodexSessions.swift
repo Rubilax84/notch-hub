@@ -76,7 +76,7 @@ struct RemoteRolloutReader {
     /// By the clock of this Mac. A list with a greater lag than another was long on its way, and may have an older sign than it seems, or the clock
     /// there was set back, and the sign is as new as it seems: nobody can tell.
     private func waitsSince(_ fields: Fields, lag: Double) -> Date? {
-        let signs = [fields.changedAt, Rollout.time(fields.result), fields.commandBegan.map { $0 + Self.coarseness }]
+        let signs = [fields.changedAt, RolloutTurns.time(fields.result), fields.commandBegan.map { $0 + Self.coarseness }]
         func here(_ lag: Double) -> [Date?] { signs.map { $0.map { $0 + lag } } }
         return asks.waiting(SessionID(source: source, value: fields.id), signs: here(leastLag), doubtful: here(lag), seesAnswers: fields.command != nil)
     }
@@ -104,7 +104,7 @@ private struct Fields: Decodable {
         self = fields
     }
 
-    var changedAt: Date { Rollout.time(since) ?? .distantPast }
+    var changedAt: Date { RolloutTurns.time(since) ?? .distantPast }
     var commandBegan: Date? { command.flatMap { $0 == 0 ? nil : Date(told: Double($0) / 1000) } }
 }
 

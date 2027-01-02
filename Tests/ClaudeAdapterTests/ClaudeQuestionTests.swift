@@ -8,7 +8,7 @@ import Transport
 /// What a PermissionRequest hook of Claude Code 2.1.358 was given and what it was seen to take.
 private func read(_ tool: String, _ input: String, client: String? = "cli", extra: String = "", session: String = #""session_id":"s","#) -> HookRequest {
     let json = #"{\#(extra)"hook_event_name":"PermissionRequest",\#(session)"cwd":"/work","permission_mode":"default","tool_name":"\#(tool)","tool_input":\#(input)}"#
-    return ClaudeDialect().read(Envelope(body: Data(json.utf8), labels: client.map { ["CLAUDE_CODE_ENTRYPOINT": $0] } ?? [:]))
+    return ClaudeDialect().read(Envelope(body: Data(json.utf8), labels: client.map { ["CLAUDE_CODE_ENTRYPOINT": $0] } ?? [:]))! // Claude's is always shown
 }
 
 private func option(_ label: String, _ detail: String = "d") -> String { #"{"label":"\#(label)","description":"\#(detail)"}"# }

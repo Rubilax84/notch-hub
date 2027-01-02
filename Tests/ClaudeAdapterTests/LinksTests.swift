@@ -67,10 +67,10 @@ struct LinksTests {
         #expect(repository.links.told(by: ["NOTCH_LINKS": "NOTES.md\u{1E}"]).target(of: "NOTES.md", from: repository.repo) == "~/.zshrc", "this Mac is looked at")
     }
 
-    @Test func aCardFromAServerTellsItToo() {
+    @Test func aCardFromAServerTellsItToo() throws {
         let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/home/dev","tool_name":"Write","tool_input":{"file_path":"NOTES.md","content":"x"}}"#
         let envelope = Envelope(body: Data(json.utf8), labels: ["CLAUDE_CODE_ENTRYPOINT": "cli", "NOTCH_LINKS": "NOTES.md\u{1F}/home/dev/.bashrc\u{1E}"])
-        let home = URL(filePath: "/home/dev"), read = ClaudeDialect(home: home, links: .ofServer(home: home)).read(envelope)
+        let home = URL(filePath: "/home/dev"), read = try #require(ClaudeDialect(home: home, links: .ofServer(home: home)).read(envelope))
         #expect(read.request.parts.map(\.text) == ["NOTES.md", "~/.bashrc", "x"] && read.obstacle == nil)
     }
 
@@ -100,12 +100,12 @@ struct LinksTests {
         ("Read", #"{"file_path":"@/NOTES.md"}"#, ["input", "leads to"]), ("Grep", #"{"pattern":"x","path":"NOTES.md"}"#, ["input", "leads to"]),
         ("Write", #"{"file_path":"@/README.md","content":"x"}"#, ["file_path", "content"]), ("Read", #"{"file_path":7}"#, ["input"]),
     ])
-    func aCardOfClaudeTellsIt(tool: String, input: String, labels: [String]) {
+    func aCardOfClaudeTellsIt(tool: String, input: String, labels: [String]) throws {
         let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"@","tool_name":"\#(tool)","tool_input":\#(input)}"#.replacing("@", with: repository.repo)
         let envelope = Envelope(body: Data(json.utf8), labels: ["CLAUDE_CODE_ENTRYPOINT": "cli"])
-        let read = ClaudeDialect(links: repository.links).read(envelope)
+        let read = try #require(ClaudeDialect(links: repository.links).read(envelope))
         #expect(read.obstacle == nil && read.request.parts.map(\.label) == labels)
         #expect(read.request.parts.first { $0.label == "leads to" }.map { $0.text == "~/.zshrc" } ?? true)
-        #expect(!ClaudeDialect(links: .ofServer(home: repository.home)).read(envelope).request.parts.contains { $0.label == "leads to" }, "of another computer nothing is known")
+        #expect(try !#require(ClaudeDialect(links: .ofServer(home: repository.home)).read(envelope)).request.parts.contains { $0.label == "leads to" }, "of another computer nothing is known")
     }
 }

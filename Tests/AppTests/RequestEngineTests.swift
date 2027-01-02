@@ -57,6 +57,25 @@ struct RequestEngineTests {
         engine.stop()
     }
 
+    /// "Approve for me": the hook ends at once without a word, and Codex goes on to its reviewer. Nobody is waited for meanwhile.
+    @Test func whatCodexReviewsItselfMakesNoCard() async throws {
+        try await start()
+        defer { engine.stop() }
+        func ask(_ reviewer: String) throws -> HelperRun {
+            let record = scratch.file("rollout-\(reviewer).jsonl")
+            try Data((#"{"type":"turn_context","payload":{"turn_id":"t","approvals_reviewer":"\#(reviewer)"}}"# + "\n").utf8).write(to: record)
+            let helper = try HelperRun(["--agent", "codex"], in: scratch, requirement: ownRequirement())
+            helper.send(Data(#"{"hook_event_name":"PermissionRequest","session_id":"c","turn_id":"t","transcript_path":"\#(record.path)","cwd":"/tmp","tool_name":"Bash","tool_input":{"command":"make","sandbox_permissions":"require_escalated"}}"#.utf8))
+            return helper
+        }
+        let result = try await ask("auto_review").result()
+        #expect(result.printed.isEmpty && result.complained.isEmpty && result.status == 0)
+        #expect(await cards { _ in true }.isEmpty && engine.asks.waiting(SessionID(source: .codex, value: "c"), signs: []) == nil)
+        let asking = try ask("user"), card = try #require(await cards { !$0.isEmpty }.first)
+        #expect(await engine.broker.decide(card.id, .deny) == .sent)
+        #expect(await asking.result().printed.contains(Data("deny".utf8)))
+    }
+
     @Test(arguments: [
         (Answer.allow, #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#),
         (.deny, #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user denied this in Notch Hub."}}}"#),

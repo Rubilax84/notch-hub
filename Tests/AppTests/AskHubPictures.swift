@@ -62,7 +62,7 @@ struct AskHubPictures {
         try Data((kind == .planUnknown ? "" : #"{"type":"user","permissionMode":"auto"}"#).utf8).write(to: record)
         defer { try? FileManager.default.removeItem(at: record) }
         let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/work/shop","transcript_path":"\#(record.path(percentEncoded: false))","tool_name":"\#(kind.tool)","tool_input":\#(kind.input)}"#
-        let read = ClaudeDialect().read(Envelope(body: Data(json.utf8), labels: ["CLAUDE_CODE_ENTRYPOINT": "cli"]))
+        let read = ClaudeDialect().read(Envelope(body: Data(json.utf8), labels: ["CLAUDE_CODE_ENTRYPOINT": "cli"]))!
         #expect(read.obstacle == nil)
         await broker.admit(IncomingRequest(id: RequestID(), request: read.request, obstacle: read.obstacle, patience: kind.patience, reply: FakeReply()))
         #expect(await eventually { requests.front != nil })

@@ -264,7 +264,7 @@ private final class Cast {
         if kind == .codex || kind == .untold {
             let sandbox = kind == .codex ? #","sandbox_permissions":"require_escalated""# : ""
             let json = #"{"hook_event_name":"PermissionRequest","session_id":"x","cwd":"/work/shop","tool_name":"Bash","tool_input":{"command":"git push origin checkout-redesign","description":"May I publish the branch?"\#(sandbox)}}"#
-            let dialect = CodexDialect(), read = dialect.read(Envelope(body: Data(json.utf8), labels: [:]))
+            let dialect = CodexDialect(), read = dialect.read(Envelope(body: Data(json.utf8), labels: [:]))!
             await broker.admit(IncomingRequest(id: RequestID(), request: read.request, obstacle: read.obstacle, patience: dialect.patience, reply: FakeReply()))
         }
         guard kind == .card else { return }

@@ -35,6 +35,8 @@ struct HeldRollouts {
                 isSomeUnreadable = isSomeUnreadable || !rollout.isJustBegun
                 continue
             }
+            // Codex's own part in the session that is reviewed, and no work of its own.
+            if head.isReviewer { continue }
             guard let session = session(rollout, head) else { continue }
             // One session may be in two files: the later one tells how it is.
             if latest[head.id].map({ $0.since < rollout.since }) ?? true { latest[head.id] = (session, rollout.since) }

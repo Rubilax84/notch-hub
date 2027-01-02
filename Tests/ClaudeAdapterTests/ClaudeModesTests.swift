@@ -101,7 +101,7 @@ struct ClaudeModesTests {
         func before(_ source: AgentSource = .claude, _ links: Links = .ofThisMac()) -> WorkMode?? {
             let json = #"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/work","transcript_path":"\#(record.path)","tool_name":"ExitPlanMode","tool_input":{"plan":"a","planFilePath":"/p.md"}}"#
             let read = ClaudeDialect(source: source, links: links, modes: modes).read(Envelope(body: Data(json.utf8), labels: ["CLAUDE_CODE_ENTRYPOINT": "cli"]))
-            if case .plan(let plan) = read.request.ask { return plan.before } else { return nil }
+            if case .plan(let plan) = read?.request.ask { return plan.before } else { return nil }
         }
         let server = Links.ofServer(home: URL(filePath: "/home/dev"))
         modes.tell(ModeSeen(session: id("other"), mode: .manual))
