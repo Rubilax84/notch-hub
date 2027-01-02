@@ -29,7 +29,7 @@ Each thing has one sentence of our own, or two: what, where, and what is known o
 | Topic | Sentences |
 | --- | --- |
 | Needed | "Claude is asking to run npm install", "wants to edit a file", "has a question about checkout", "has three questions", "has a plan ready", "Codex needs you", each with ", in shop"; an agent that envai holds back; a program that waits |
-| Failed | "Claude has stopped, in shop. You need to sign in again.", a limit, billing, an error; "A build has failed, in shop."; a program |
+| Failed | "Claude has stopped, in shop. You need to sign in again.", a limit, billing, an error, "It was interrupted." where it was not the user who broke it off; "A build has failed, in shop."; a program |
 | Done | "Codex is done, in shop."; a program |
 | Load | What is wrong, and the app that uses the most, "most of it" only where that is more than half |
 | Limits | From 90 percent and when it is used up, with the day or the time at which it starts over |

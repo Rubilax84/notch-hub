@@ -475,6 +475,24 @@ struct ServedServerTests {
         }
     }
 
+    /// It works in the list that came first, and the next one has its end: between the two its hook has told.
+    @Test(arguments: [(#"user"#, nil), ("other", .stopped)] as [(String, SessionRow.Status?)]) func oneThatWasBrokenOffThereIsNeverDone(by: String, status: SessionRow.Status?) async throws {
+        let listening = Task { [engine, sessions] in await sessions.follow(engine.stops.stream()) }
+        func session(_ status: String, _ since: Int) -> RemoteFrame {
+            list(#"{"pid":7,"sessionId":"s","cwd":"/home/dev/shop","status":"\#(status)","statusUpdatedAt":\#(since),"procStart":"5000"}"#)
+        }
+        let running = start(try ssh([frames[0], session("busy", 1)]))
+        #expect(await eventually(tries: 20_000) { sessions.rows.map(\.status) == [.working] })
+        let word = RemoteFrame(kind: .notice, payload: Data(#"{"interrupted_in":"s","by":"\#(by)"}"#.utf8))
+        try (#require(word.bytes) + #require(session("idle", 2).bytes)).write(to: folder.file("more"), options: .atomic)
+        #expect(await eventually(tries: 20_000) { sessions.all.map(\.activity) == [.idle] })
+        #expect(sessions.rows.map(\.status) == [status].compactMap(\.self))
+        for task in [running, listening] {
+            task.cancel()
+            await task.value
+        }
+    }
+
     /// Codex has no such hook: its own file says it, and the helper tells it with the list.
     @Test func aTurnOfCodexThatWasStoppedThereIsShownSo() async throws {
         let listening = Task { [engine, sessions] in await sessions.follow(engine.stops.stream()) }

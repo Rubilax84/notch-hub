@@ -14,6 +14,15 @@ public enum SourceReport: Equatable, Sendable {
         case .sessions(let sessions), .failing(_, let sessions): sessions
         }
     }
+
+    /// The same of the source, with these in the place of its sessions.
+    func showing(_ sessions: [Session]) -> SourceReport {
+        switch self {
+        case .nothing: .nothing
+        case .sessions: .sessions(sessions)
+        case .failing(let reason, _): .failing(reason, showing: sessions)
+        }
+    }
 }
 
 public enum FailureReason: Equatable, Sendable {

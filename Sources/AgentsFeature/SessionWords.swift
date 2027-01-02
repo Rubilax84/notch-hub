@@ -59,6 +59,7 @@ private extension StopCause {
         case .tooManyRequests: "Limit reached"
         case .billing: "Billing"
         case .signIn: "Sign in again"
+        case .interrupted: "It was interrupted"
         case .other: nil
         }
     }

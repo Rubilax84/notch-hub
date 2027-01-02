@@ -91,6 +91,7 @@ struct SpokenPhrasesTests {
         line("stopped by a limit whose end is known", .failed, session(.idle, cause: .tooManyRequests, ends: now + 4 * 3600).stopped(at: now, timeZone: zone), "Claude has reached its limit, in shop. It starts over at 9 15 PM.", "Claude has reached its limit. It starts over at 9 15 PM."),
         line("the same, already over", .failed, session(.idle, cause: .tooManyRequests, ends: now - 5).stopped(at: now, timeZone: zone), "Claude has reached its limit, in shop.", "Claude has reached its limit."),
         line("stopped, billing", session(.idle, cause: .billing).spoken, "Claude has stopped, in shop. There is a problem with billing.", "Claude has stopped. There is a problem with billing."),
+        line("stopped, interrupted", session(.idle, cause: .interrupted).spoken, "Claude has stopped, in shop. It was interrupted.", "Claude has stopped. It was interrupted."),
         line("stopped, signed out", session(.idle, cause: .signIn).spoken, "Claude has stopped, in shop. You need to sign in again.", "Claude has stopped. You need to sign in again."),
         line("stopped, anything else", session(.idle, cause: .other).spoken, "Claude has stopped with an error, in shop.", "Claude has stopped with an error."),
         line("at work", session(.working).spoken, nil, nil), line("in background", session(.background).spoken, nil, nil), line("idle", session(.idle).spoken, nil, nil), line("unknown", session(.unknown).spoken, nil, nil),

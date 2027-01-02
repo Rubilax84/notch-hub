@@ -61,6 +61,13 @@ struct HookTimesTests {
         #expect(hooks.map(\.timeout) == [10, 10])
     }
 
+    /// Without a matcher: whoever has broken it off, the hub is told of it.
+    @Test func bothPluginsOfClaudeTellOfATurnThatWasBrokenOffInTheSameWay() throws {
+        let hooks = try Self.ofClaude.map { try hook($0, for: "Interrupt") }
+        #expect(hooks[0].args == ["--interrupted"] && hooks[0].command.hasSuffix("/helper/notch-hook") && hooks[1].command.hasSuffix(" hook --interrupted"))
+        #expect(try hooks.map(\.timeout) == [10, 10] && Self.ofClaude.allSatisfy { try group($0, for: "Interrupt").matcher == nil })
+    }
+
     /// At each word of the user and at the end of each turn. What they print the first of them would be told to Claude: they print nothing.
     @Test(arguments: ["UserPromptSubmit", "Stop"]) func bothPluginsOfClaudeTellHowASessionWorksInTheSameWay(event: String) throws {
         let hooks = try Self.ofClaude.map { try hook($0, for: event) }

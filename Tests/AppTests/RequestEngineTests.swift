@@ -1,3 +1,4 @@
+@testable import AgentsFeature
 import AppKit
 import ClaudeAdapter
 @testable import CodexAdapter
@@ -12,6 +13,12 @@ import Transport
 private final class OwnCentre: NotificationCenter, @unchecked Sendable {
     private let whole = DistributedNotificationCenter.default()
     override func forwardingTarget(for selector: Selector!) -> Any? { whole }
+}
+
+private struct StreamedSource: SessionSource {
+    let source: AgentSource
+    let stream: AsyncStream<SourceReport>
+    func reports() -> AsyncStream<SourceReport> { stream }
 }
 
 /// The whole way: Claude's JSON into the built helper, through the socket to the broker, and the decision back out.
@@ -132,6 +139,33 @@ struct RequestEngineTests {
         let stop = await stops.next(), result = await helper.result()
         #expect(stop?.session == SessionID(source: .claude, value: "s") && stop?.cause == .signIn && abs(stop?.moment.timeIntervalSinceNow ?? 99) < 30)
         #expect(result.printed.isEmpty && result.complained.isEmpty && result.status == 0)
+        #expect(await cards { _ in true }.isEmpty)
+    }
+
+    /// Esc, from the hook to the list. Claude starts the hook after its file has said that the turn is over, and even so it is never "Done".
+    @Test(arguments: [("user", nil), ("system", .stopped)] as [(String, SessionRow.Status?)]) func aTurnThatWasBrokenOffIsNeverDone(source: String, status: SessionRow.Status?) async throws {
+        try engine.start(in: SocketFolder(scratch.url))
+        defer { engine.stop() }
+        var seen: [SessionRow.Status] = []
+        weak var shown: AgentsStore?
+        let store = AgentsStore { seen += shown?.rows.map(\.status) ?? [] }
+        shown = store
+        let (reports, tell) = AsyncStream.makeStream(of: SourceReport.self)
+        func session(_ activity: Session.Activity) -> Session {
+            Session(id: SessionID(source: .claude, value: "s"), name: "s", folder: scratch.url, activity: activity, since: .now, processID: 1)
+        }
+        let following = Task { [engine] in await store.follow(engine.watching(StreamedSource(source: .claude, stream: reports))) }
+        let hearing = Task { [engine] in await store.follow(engine.stops.stream()) }
+        defer { [following, hearing].forEach { $0.cancel() } }
+        tell.yield(.sessions([session(.working)]))
+        #expect(await eventually { seen == [.working] })
+        let helper = try HelperRun(of: "notch-hook-claude", ["--interrupted"], in: scratch, requirement: ownRequirement())
+        tell.yield(.sessions([session(.idle)]))
+        helper.send(Data(#"{"hook_event_name":"Interrupt","session_id":"s","source":"\#(source)","reason":"stop"}"#.utf8))
+        let result = await helper.result()
+        #expect(result.printed.isEmpty && result.complained.isEmpty && result.status == 0)
+        #expect(await eventually { store.all.map(\.activity) == [.idle] })
+        #expect(store.rows.map(\.status) == [status].compactMap(\.self) && !seen.contains(.finished))
         #expect(await cards { _ in true }.isEmpty)
     }
 

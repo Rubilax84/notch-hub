@@ -8,7 +8,7 @@ import Transport
 for stop in [SIGTERM, SIGINT, SIGHUP] { signal(stop) { _ in _exit(0) } }
 signal(SIGPIPE, SIG_IGN)
 
-// `--stopped`, `--asked` or `--mode`, or how long to wait, then a folder. All of it can only be said on the command line, which a project's settings cannot reach.
+// `--stopped`, `--interrupted`, `--asked` or `--mode`, or how long to wait, then a folder. All of it can only be said on the command line, which a project's settings cannot reach.
 var words = CommandLine.arguments.dropFirst()
 let notice = Notice(from: &words)
 let patience = Patience(from: &words)

@@ -11,6 +11,7 @@ pub mod frame;
 mod from_end;
 pub mod hook;
 mod ids;
+pub mod interrupt;
 mod json;
 mod lines;
 mod links;

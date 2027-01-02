@@ -60,6 +60,7 @@ struct PhoneFactsTests {
         #expect(row(.idle, isFinished: true, asks: true).phone == PhoneFact(.claude, .waits(.question), in: Self.folder, titled: "Checkout tests", asking: "Secret?"))
         let causes: [(StopCause, PhoneFact.Why?)] = [(.tooManyRequests, .limit), (.billing, .billing), (.signIn, .signIn), (.other, nil)]
         for (cause, why) in causes { #expect(row(.idle, cause: cause).phone == fact(.failed(why)), "\(cause)") }
+        #expect(row(.idle, cause: .interrupted).phone == nil && causes.count + 1 == StopCause.allCases.count, "the relay would say that there was an error")
         for quiet in [row(.working), row(.background), row(.idle), row(.unknown), row(.idle, isFinished: true)] { #expect(quiet.phone == nil) }
     }
 

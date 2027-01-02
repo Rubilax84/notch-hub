@@ -39,7 +39,7 @@ fn a_hook_gives_up_before_its_agent_does() {
         rest[..rest.find(|sign: char| !sign.is_ascii_digit())?].parse().ok()
     };
     for (hooks, usual, version, limit) in [
-        (include_str!("../plugin/claude/hooks.json"), CLAUDE, "1.2.0", 690),
+        (include_str!("../plugin/claude/hooks.json"), CLAUDE, "1.3.0", 690),
         (include_str!("../plugin/codex/hooks.json"), CODEX, "1.0.0", 30),
     ] {
         let waits = number(hooks, "--patience ").unwrap_or(usual.patience.as_secs());
@@ -79,8 +79,9 @@ fn the_hook_is_silent_without_the_helper_and_starts_it_where_it_is() {
     for (agent, place, words) in [
         ("claude", 0, "hook --patience 670"),
         ("claude", 1, "hook --stopped"),
-        ("claude", 2, "hook --mode"),
+        ("claude", 2, "hook --interrupted"),
         ("claude", 3, "hook --mode"),
+        ("claude", 4, "hook --mode"),
         ("codex", 0, "hook codex"),
     ] {
         let hooks = fs::read_to_string(server.home().join(format!(".notch-hub/{agent}/plugin/hooks/hooks.json"))).unwrap();

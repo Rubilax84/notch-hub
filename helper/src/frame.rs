@@ -29,7 +29,7 @@ pub enum Kind {
     Sessions = b'S',
     /// Those of an agent that has them in files its processes hold open. Only for a hub that speaks version 2.
     HeldSessions = b'X',
-    /// A hook of Claude tells that a turn has ended by an error, or how a session works. It is about no request, and nobody waits. Only for a hub that speaks version 3.
+    /// A hook of Claude tells that a turn has ended by an error or was broken off, or how a session works. It is about no request, and nobody waits. Only for a hub that speaks version 3.
     Notice = b'E',
     /// Another helper has taken the place of this one.
     TakenOver = b'T',

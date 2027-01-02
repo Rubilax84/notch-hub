@@ -181,7 +181,7 @@ struct StoppedTurnTests {
     @Test func theWordsAreBoundedInNumber() {
         var notes = StopNotes()
         for number in 0...64 { notes.add(stop(at: Double(number), .billing, id("s\(number)"))) }
-        #expect(notes.cause(of: id("s0"), ended: at(0)) == nil && notes.cause(of: id("s1"), ended: at(1)) == .billing && notes.cause(of: id("s64"), ended: at(64)) == .billing)
+        #expect(notes.stop(of: id("s0"), ended: at(0)) == nil && notes.stop(of: id("s1"), ended: at(1))?.cause == .billing && notes.stop(of: id("s64"), ended: at(64))?.cause == .billing)
     }
 
     // MARK: The way to whoever has the sessions

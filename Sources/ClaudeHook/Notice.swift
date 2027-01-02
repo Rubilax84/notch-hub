@@ -9,6 +9,7 @@ struct Notice {
     /// By the word of the plugin's line, what is left of the input. `nil` for a line that brings a request.
     private static let kinds: [String: @Sendable (Data) -> Data?] = [
         "--stopped": { StopWord($0)?.message },
+        "--interrupted": { InterruptWord($0)?.message },
         "--asked": { NextStepWord($0)?.message },
         "--mode": { ModeWord($0)?.message },
     ]

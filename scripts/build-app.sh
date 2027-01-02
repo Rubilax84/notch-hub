@@ -208,6 +208,13 @@ cat > "$plugin/hooks/hooks.json" <<'P'
         ]
       }
     ],
+    "Interrupt": [
+      {
+        "hooks": [
+          { "type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/helper/notch-hook", "args": ["--interrupted"], "timeout": 10 }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [

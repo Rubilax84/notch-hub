@@ -13,7 +13,7 @@ struct ClaudeNoticeTests {
 
     @Test(arguments: ["", "a b", "a/b", "é", "a\u{0301}", String(repeating: "a", count: 101)]) func noOtherIs(id: String) {
         let notice = ClaudeNotice(Data(#"{"session_id":"\#(id)","asked_in":"\#(id)","worked_in":"\#(id)","question":"Which?","mode":"auto"}"#.utf8))
-        #expect(!id.isSessionID && notice?.text("session_id") == id)
+        #expect(!id.isSessionID && notice?.text("session_id") == id && ClaudeNotice(Data(#"{"interrupted_in":"\#(id)","by":"user"}"#.utf8)).flatMap { TurnStop(claude: $0) } == nil)
         #expect(notice.flatMap { TurnStop(claude: $0) } == nil && notice.flatMap { NextStep(claude: $0) } == nil && notice.flatMap { ModeSeen(claude: $0) } == nil)
     }
 

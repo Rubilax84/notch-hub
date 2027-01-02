@@ -3,10 +3,14 @@ import Foundation
 
 extension TurnStop {
     /// What the hook for Claude's `StopFailure` has left of it, here (`Sources/ClaudeHook/StopWord.swift`) and on a server (`helper/src/stop.rs`):
-    /// whose turn it was, and Claude's word for the error. Only a word of our own list is ever shown. `nil` for anything else.
+    /// whose turn it was, and Claude's word for the error. Only a word of our own list is ever shown.
+    /// Or that for `Interrupt` (`InterruptWord.swift`, `helper/src/interrupt.rs`): whose it was, and whether the user has broken it off. `nil` for anything else.
     public init?(claude notice: ClaudeNotice, of source: AgentSource = .claude, at moment: Date = .now) {
-        guard let session = notice.session("session_id") else { return nil }
-        self.init(session: SessionID(source: source, value: session), moment: moment, cause: StopCause(claude: notice.text("error")))
+        if let session = notice.session("session_id") {
+            self.init(session: SessionID(source: source, value: session), moment: moment, cause: StopCause(claude: notice.text("error")))
+        } else if let session = notice.session("interrupted_in") {
+            self.init(session: SessionID(source: source, value: session), moment: moment, cause: .interrupted, isByUser: notice.text("by") == "user")
+        } else { return nil }
     }
 }
 

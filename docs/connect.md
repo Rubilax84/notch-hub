@@ -41,9 +41,21 @@ Claude's plugin has a second hook, `StopFailure`: Claude runs it when a turn has
 - **An app of before** (0.6.0 or earlier) refuses it without a word: a request comes in an `Envelope`, and this does not. So it cannot become a card.
 - **A plugin of before** has no such hook: a stopped turn is "Done", as it was. In a session that began before the update too, since Claude reads the hooks once for a session. The version of the plugin is a digest of its files, this line among them, so the connection counts as outdated by itself.
 
+## A turn that was broken off
+
+Claude's file says "idle" after Esc as after a turn that came to its end. Another hook in the plugin, `Interrupt`, tells them apart: the same program with `--interrupted`, on a server `notch-remote hook --interrupted`, from helper 9 on.
+
+- **What is sent:** the id of the session, and whether the user did it: `{"interrupted_in":"…","by":"user"}` or `"by":"other"`. Only Claude's very word "user" counts as the user; "session" (another session), "system" (a hook, a plugin, a check of permissions) and any word we do not know are "other". The reason, and where it came from, stay in the hook program. Of a helper of the session (`agent_id`) nothing is sent.
+- **Broken off by the user** it leaves nothing: no "Done", no light, no voice, and a question it had asked goes with it. The session only rests, also after a new start of the app.
+- **Broken off by anything else** it is "Stopped", with "It was interrupted", in the list, by the light and by the voice. The phone is told nothing: the relay has no word for it and would say that there was an error.
+- **As with a turn that was stopped** it holds nothing up, prints nothing, and is over at once where nobody listens. The id has another name than there, so an app or a hub of before takes it for nothing (tried with 0.12.1). With a plugin of before, and in a session that began before the update, such a turn is "Done", as it was.
+- **A Claude that does not know the event** leaves it out and runs the other hooks. Tried with 2.1.358 and an invented event; 2.1.336 to 2.1.355 have the same words in them, older ones were not looked at.
+
+Seen with Claude Code 2.1.358 on 2027-01-02, in a terminal and started as an app starts it: Esc and Ctrl+C while it answers or a tool runs, Esc and "No" at a permission, and the stop of an app each bring `Interrupt` alone, 0.02 to 0.1 s after the file says that the turn is over. No `Stop` and no `StopFailure` comes with it. Two cases bring none, as documented: "send now" for a message that waits, where the next turn begins at once, and a Claude that ends. Print mode brings none either. That another session breaks a turn off is known from Claude's own text alone.
+
 ## A question at the end of a turn
 
-The Claude app has a tool of its own, `mcp__ccd_turn__wrap_up`, by which Claude ends a turn with a recap and often a question with buttons ("What next?"). For Claude the turn is over then, so its files say no more than "idle". A third hook in the plugin on this Mac, `PostToolUse` for this one tool, is the same program with `--asked`.
+The Claude app has a tool of its own, `mcp__ccd_turn__wrap_up`, by which Claude ends a turn with a recap and often a question with buttons ("What next?"). For Claude the turn is over then, so its files say no more than "idle". A further hook in the plugin on this Mac, `PostToolUse` for this one tool, is the same program with `--asked`.
 
 - **What is sent:** the id of the session and the question, 300 characters at most. The recap, the answers it offers and what the tool said stay in the hook program. A turn that ends without a question sends nothing.
 - **It is not answered from here:** the app has no known way to be told an answer. So the hub shows the question and leads to the session, and does not show the answers: what cannot be chosen is only in the way.
@@ -58,14 +70,14 @@ Two more hooks, `UserPromptSubmit` and `Stop`, run at each word of the user and 
 - **What is sent:** the id of the session and Claude's one word for the mode, letters only, 40 at most. The prompt and the last answer, which Claude hands to these hooks as well, stay in the hook program. Of planning itself and of a helper of the session nothing is sent.
 - **It prints nothing:** what `UserPromptSubmit` prints would be told to Claude.
 - **Claude waits for `UserPromptSubmit`.** It takes some hundredths of a second, 0.3 s at most where the app hangs, and nothing where nobody listens.
-- **The hub reads a word of its hooks once,** and only one of at most 8 KiB with the id of a session as a hook passes it on: letters, digits, `_` and `-`, 100 at most. Claude has UUIDs. That goes for turns that were stopped and questions at their end too. A request with another id is shown all the same.
+- **The hub reads a word of its hooks once,** and only one of at most 8 KiB with the id of a session as a hook passes it on: letters, digits, `_` and `-`, 100 at most. Claude has UUIDs. That goes for turns that were stopped or broken off and questions at their end too. A request with another id is shown all the same.
 - **An app of before** refuses it without a word, as it does a turn that was stopped. A hub of before that is told of it by a newer helper takes it for nothing.
 - **On a server** it comes in the same message `E`; what is known of the sessions there is forgotten when the connection ends, for they may be changed meanwhile.
 
 ## Cost and safety
 
 - One look for each login at the start of the app and whenever the settings window is turned to: about 0.3 s of a program each, one after another, nothing over the network. Connecting takes about a second. No timer.
-- Nothing is changed without a click. The plugin only brings requests to the notch, that a turn was stopped, how a session works, and what it has asked at its end; what may be answered there is the matter of [architecture.md](architecture.md).
+- Nothing is changed without a click. The plugin only brings requests to the notch, that a turn was stopped or broken off, how a session works, and what it has asked at its end; what may be answered there is the matter of [architecture.md](architecture.md).
 - The plugin is run by Claude from the app's folder. Whoever may write there could change it; that is anybody with the rights of the user, who may change Claude's settings as well. In the app that others get it lies inside, under the signature of the app.
 
 ## Known gaps

@@ -27,6 +27,13 @@ struct ClaudeStopTests {
         for text in [#"{"session_id":"s"}"#, #"{"session_id":"s","error":7}"#] { #expect(stop(text)?.cause == .other) }
     }
 
-    @Test(arguments: ["", "junk", "{}", "[]", #"{"session_id":7}"#, #"{"session_id":"a","session_id":"b"}"#, #"{"session_id":"s","x":"# + String(repeating: "[", count: 500) + String(repeating: "]", count: 500) + "}"])
+    /// The same bytes stand in `Tests/HookTests/InterruptWordTests.swift` and `helper/src/interrupt.rs`.
+    @Test(arguments: [(#","by":"user""#, true), (#","by":"other""#, false), (#","by":"a_new_1""#, false), (#","by":7"#, false), ("", false)])
+    func oneThatWasBrokenOffSaysWhetherTheUserDidIt(by: String, isByUser: Bool) {
+        let server = AgentSource(name: "Claude", computer: "dev-vm"), id = SessionID(source: server, value: "0b5e-a_1")
+        #expect(stop(#"{"interrupted_in":"0b5e-a_1"\#(by)}"#, of: server, at: moment) == TurnStop(session: id, moment: moment, cause: .interrupted, isByUser: isByUser))
+    }
+
+    @Test(arguments: ["", "junk", "{}", "[]", #"{"session_id":7}"#, #"{"interrupted_in":7,"by":"user"}"#, #"{"by":"user"}"#, #"{"session_id":"a","session_id":"b"}"#, #"{"session_id":"s","x":"# + String(repeating: "[", count: 500) + String(repeating: "]", count: 500) + "}"])
     func whateverElseIsNothing(text: String) { #expect(stop(text) == nil) }
 }

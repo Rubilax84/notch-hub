@@ -72,6 +72,12 @@ struct NextSteps {
 
     mutating func bringBack() { putAway = [] }
 
+    /// Its turn was broken off: nobody is asked any more.
+    mutating func forget(_ session: Session.ID) {
+        questions[session] = nil
+        putAway.remove(session)
+    }
+
     private mutating func dropPutAway() { putAway = putAway.filter { questions[$0] != nil } }
 }
 

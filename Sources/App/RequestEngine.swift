@@ -10,7 +10,7 @@ import Transport
 final class RequestEngine {
     let broker: RequestBroker
     let gate: AnsweringGate
-    /// Turns that were stopped, here or on a server, as hooks and the files of sessions tell of them. They come through whether or not requests are answered here.
+    /// Turns that were stopped or broken off, here or on a server, as hooks and the files of sessions tell of them. They come through whether or not requests are answered here.
     let stops = TurnStops()
     /// What sessions of the Claude app have asked at the end of a turn. Only shown.
     let questions = TurnQuestions()
@@ -59,9 +59,9 @@ final class RequestEngine {
         server?.stop()
     }
 
-    /// The same sessions, with the broker looking on.
+    /// The same sessions, with the broker looking on. It hears of the end of a turn at once, and the list a moment later, when `stops` has told how it ended.
     func watching(_ source: some SessionSource) -> some SessionSource {
-        ObservedSessionSource(source) { [broker] in await broker.update($0, of: $1) }
+        SettledEnds(ObservedSessionSource(source) { [broker] in await broker.update($0, of: $1) })
     }
 
     private func tell(_ need: AnsweringGate.Need, _ isMet: Bool, at name: Notification.Name, from center: NotificationCenter) -> Task<Void, Never> {

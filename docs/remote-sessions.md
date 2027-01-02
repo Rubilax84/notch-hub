@@ -20,6 +20,7 @@ Removing takes all of it away and then the server from the list. Where that fail
 - Such a session cannot be opened from here, so its row is no button and its card offers nothing to open.
 - "Answer Requests from the Notch" and the switch of Sessions count for servers too. With Sessions off, nothing is connected or set up, the line says "Off, as Sessions is.", and the menu can still remove a server.
 - A card of Codex stands 20 s, and for Codex on a server counts what counts for it here: what can be answered and what is a notice only. While it waits the list says so, from helper 7 on also in the terminal ([integrations.md](integrations.md)). From helper 8 on there is none for what Codex reviews itself, and a turn of Codex that an error has ended is "Stopped", as on this Mac.
+- A turn of Claude that was broken off is not "Done", from helper 9 on and in sessions begun after "Update Helper": [connect.md](connect.md#a-turn-that-was-broken-off).
 - Claude's questions and plans come from a server too: [questions.md](questions.md). An earlier helper passes them on as well, but its hook waits only 70 s: such a card stands 60 s, and with "Update Helper" ten minutes, in sessions begun afterwards.
 - Servers do not need the plugin on this Mac.
 
@@ -105,7 +106,7 @@ Length of the rest (4 bytes, the highest first), kind (1 byte), id (16 bytes), p
 | `G` | there is nobody with that id | | |
 | `S` | the time there (8 bytes, milliseconds since 1970) and all sessions, when something changed | | |
 | `X` | from version 2 on: the time there, and all sessions of Codex with its processes, when something changed | | |
-| `E` | from version 3 on: what a hook of Claude only tells, with its session and one word as JSON: a turn was stopped, or, from helper 6 on, how a session works, 1 KiB at most; the id is all zeros | | |
+| `E` | from version 3 on: what a hook of Claude only tells, with its session and one word as JSON: a turn was stopped, from helper 6 on how a session works, or from helper 9 on that a turn was broken off, by the user or not, 1 KiB at most; the id is all zeros | | |
 | `T` | another helper has taken over | | |
 | `P` | sign of life, every 5 s | | |
 
@@ -146,7 +147,7 @@ Connecting, connected, connected to an earlier helper, unreachable, needs settin
 - **`ssh` is told** the user's `HOME`, `USER`, `PATH`, `TMPDIR` and where the agent with the keys is, and nothing else of our environment. No forwarding, of keys and tickets neither, no local command, and nothing is written to the list of known servers. It uses a connection the user has open already, and never becomes one that others use: those would end with ours. Of what it complains of the last 4 KiB are looked at once it has given up, to choose one of our own sentences (`Obstacle`); the words themselves are neither shown nor kept.
 - **A server in the local network** needs the consent that macOS asks for at the first try. `ssh` counts as a part of the app there, so the same name may work in a terminal and not here. Until the user has said yes the try fails with "No route to host", as with a server that is off; the line of the server names both. After the yes "Set Up Again" goes on. On 2026-12-29 a first try failed in this way while the server answered in a terminal; the very words of `ssh` were not kept, "No route to host" is what is expected of it.
 - **The folder on the server** has to be a real one, ours, with mode 0700, or neither the hook nor the helper uses it. The socket has 0600.
-- **What was said when a turn was stopped stays on the server:** the hook leaves only the session and [one word](connect.md#a-turn-that-was-stopped). Whose session it was is told by the connection, so a server can say that of its own alone.
+- **What was said when a turn was stopped or broken off stays on the server:** the hook leaves only the session and [one word](connect.md#a-turn-that-was-stopped). Whose session it was is told by the connection, so a server can say that of its own alone.
 - **What was said to Codex stays on the server.** Of a rollout only the fields named above go to the Mac. Of an error neither its words nor those of Codex for its kind do, only one of four words of ours.
 - **The hook of Codex opens one file by a path it is given,** to see who reviews the turn: an ordinary one of this user, no link, whose name ends in `.jsonl`. Nothing of it goes out, and whatever stands in it allows or denies nothing: a forged one only keeps its own request from the notch.
 - Whoever runs as the same user on the server can ask in the name of an agent, as on the Mac.
@@ -158,7 +159,7 @@ Connecting, connected, connected to an earlier helper, unreachable, needs settin
 
 ## Performance
 
-One `ssh` for each server, one short process for each request and for each turn that was stopped, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, those of Claude four times a second while somebody waits for an answer, and at its socket every second; a list is sent only when it differs from the last. For Codex it goes through the names of all processes, and of a rollout reads only what is new; the first time it reads the whole of each that is open, in pieces of 256 KB: 200 MB in 0.02 to 0.05 s of the processor. Each request of Codex takes the hook 2 ms, and 12 ms where it has to look through 16 MB. The program has about 0.5 MB, that for Macs 0.8, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
+One `ssh` for each server, one short process for each request, for each word to Claude and for each end of a turn, a sign of life every 5 s each way (21 bytes). On the server the helper looks at the files of the sessions every 2 s, those of Claude four times a second while somebody waits for an answer, and at its socket every second; a list is sent only when it differs from the last. For Codex it goes through the names of all processes, and of a rollout reads only what is new; the first time it reads the whole of each that is open, in pieces of 256 KB: 200 MB in 0.02 to 0.05 s of the processor. Each request of Codex takes the hook 2 ms, and 12 ms where it has to look through 16 MB. The program has about 0.5 MB, that for Macs 0.8, and goes over once. Without a server nothing of this runs. Not even `ssh` is started. A server that is off, or taken over, costs nothing either.
 
 ## What was proved
 
@@ -229,10 +230,13 @@ On Debian 12 (arm64) in a container, with the published Codex 0.180.0 and a smal
 
 The helper for Linux, in a container with Debian, said the same of the files that Codex had written in 24 earlier trials, and its tests passed there.
 
+The same day, helper 9 and Claude Code 2.1.358 on this Mac, with the plugin as the helper lays it out, a stand-in for the model and a small program in the place of the hub: a stop was told as broken off by the user, a good turn with its mode alone, a 401 as `authentication_failed`. On Linux this was not tried.
+
 **Not tried with Codex:** helper 8 beside a Codex that runs on Linux, its background service on a server (it ran with `--no-daemon`, which one that was only unpacked asks for), a real Codex on a Mac server, and a server with x86_64.
 
 ## Known gaps
 
+- A session of an app on a server, not of a terminal, is "Done" while a command of Claude still runs there: [architecture.md](architecture.md#how-sessions-are-read).
 - A server that asks for a password or a code at each login needs a connection the user has opened already.
 - Where the shell on the server exports `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the plugin still goes to the usual login.
 - An agent that is installed on a server later gets the plugin by "Set Up Again" in the menu of the server; the hub does not notice it by itself.

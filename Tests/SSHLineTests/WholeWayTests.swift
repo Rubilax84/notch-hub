@@ -231,6 +231,7 @@ struct WholeWayTests {
     /// The real hook and helper, with all that Claude says in it. An earlier hub would hang up on it, so it is not told: `helper/tests/answers.rs`.
     @Test(arguments: [
         ("--stopped", #""hook_event_name":"StopFailure","error":"rate_limit","error_details":"secret""#, #"{"session_id":"s","error":"rate_limit"}"#),
+        ("--interrupted", #""hook_event_name":"Interrupt","source":"system","reason":"secret""#, #"{"interrupted_in":"s","by":"other"}"#),
         ("--mode", #""hook_event_name":"UserPromptSubmit","permission_mode":"auto","prompt":"secret""#, #"{"worked_in":"s","mode":"auto"}"#),
     ])
     func whatAHookOnlyTellsComesWithoutWhatWasSaid(word: String, says: String, left: String) async throws {
@@ -249,7 +250,7 @@ struct WholeWayTests {
         #expect(await waits { !told.withLock { $0.isEmpty } })
         #expect(told.withLock { $0.map { String(decoding: $0, as: UTF8.self) } } == [left])
         let message = try #require(told.withLock { $0.first }.flatMap(ClaudeNotice.init))
-        #expect(TurnStop(claude: message, of: source)?.cause == (word == "--stopped" ? .tooManyRequests : nil) && ModeSeen(claude: message, of: source)?.mode == (word == "--mode" ? .auto : nil))
+        #expect(TurnStop(claude: message, of: source)?.cause == ["--stopped": .tooManyRequests, "--interrupted": .interrupted][word] && ModeSeen(claude: message, of: source)?.mode == (word == "--mode" ? .auto : nil))
         running.cancel()
         await running.value
     }

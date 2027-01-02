@@ -389,6 +389,15 @@ fn a_turn_that_was_stopped_is_told_and_nobody_waits() {
     assert_eq!(printed(hook), "yes");
 }
 
+#[test]
+fn a_turn_that_was_broken_off_is_told_and_nobody_waits() {
+    let server = Server::new();
+    let bridge = Bridge::of(&server, server.helper(&["bridge", "3"]));
+    let said = br#"{"session_id":"s","hook_event_name":"Interrupt","source":"user","reason":"stop","via":"terminal"}"#;
+    assert_eq!(printed(tell(&server, "--interrupted", said)), "");
+    assert_eq!(bridge.hub.expect(Kind::Notice), (NOBODY, br#"{"interrupted_in":"s","by":"user"}"#.to_vec()));
+}
+
 /// A hub from version 3 on takes it in, and one that does not know what it says leaves it at that.
 #[test]
 fn how_a_session_works_is_told_and_nobody_waits() {

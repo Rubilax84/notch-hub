@@ -33,7 +33,7 @@ struct StoppedTests {
     // MARK: Words
 
     @Test func eachCauseHasOurOwnWordsOrNone() {
-        #expect(StopCause.allCases.map { row("a", $0).reason } == ["Limit reached", "Billing", "Sign in again", nil])
+        #expect(StopCause.allCases.map { row("a", $0).reason } == ["Limit reached", "Billing", "Sign in again", "It was interrupted", nil])
         #expect(SessionRow(session: session("a", .idle), isFinished: true).reason == nil && SessionRow(session: session("a", .working), stoppedBy: .billing).reason == nil)
         let stopped = row("a", .billing), locale = Locale(identifier: "en_US")
         #expect(stopped.status == .stopped && stopped.state(at: Self.began + 310, locale: locale) == "Stopped" && stopped.time(at: Self.began + 310, locale: locale) == "5 min. ago")
@@ -97,6 +97,25 @@ struct StoppedTests {
         _ = stops.stream()
         await store.follow(stream)
         #expect(changes == 1)
+    }
+
+    /// The user has broken it off: no news, nothing in the notch, and no row while those at rest are not shown.
+    @Test func whatTheUserBrokeOffOnlyRests() async {
+        let stops = TurnStops(), stream = stops.stream(), ended = session("Checkout", .idle)
+        await store.follow(ListSource(lists: [[session("Checkout", .working, ago: 1000)], [ended]]))
+        let module = stage.desk.module()
+        #expect(module.happenings().count == 1, "as far as anybody knows")
+        stops.tell(TurnStop(session: ended.id, moment: ended.since, cause: .interrupted, isByUser: true))
+        _ = stops.stream() // ends the first
+        await store.follow(stream)
+        #expect(module.happenings().isEmpty && module.glance() == nil && store.rows.isEmpty && store.resting.map(\.status) == [.idle])
+    }
+
+    @Test func whatSomethingElseBrokeOffLooksLikeEachThatWasStopped() async {
+        await play(stopped: [("Checkout", .interrupted)])
+        let happening = stage.desk.module().happenings().first
+        #expect(happening?.weight == .failure && happening?.color == Palette.red && happening?.spoken != nil && happening?.phone == nil)
+        #expect(store.rows.first?.status == .stopped && stage.desk.module().glance()?.words == "1 stopped")
     }
 
     // MARK: In the hub

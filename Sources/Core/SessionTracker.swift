@@ -62,7 +62,7 @@ public struct SessionTracker {
         unheard = Dictionary(uniqueKeysWithValues: latest.map { ($0.id, $0) })
     }
 
-    /// A turn was stopped. Its end may be known already, or a list still has to tell of it.
+    /// A turn was stopped or broken off. Its end may be known already, or a list still has to tell of it.
     public mutating func stop(_ stop: TurnStop, at now: Date = .now) {
         stops.add(stop)
         guard let session = Self.speakers(of: sessions)[stop.session], session.activity == .idle else { return }
@@ -98,15 +98,23 @@ public struct SessionTracker {
     }
 
     private mutating func settle(_ session: Session, after last: Session?, at now: Date) {
-        let turn = turn(of: session, after: last)
+        // One that left a command running was over when only that still ran.
+        let end = last.flatMap { $0.activity == .background ? $0.since : nil } ?? session.since, stop = stops.stop(of: session.id, ended: end)
+        if stop?.isByUser == true { return leaveNothing(of: session, at: now) }
+        let turn = turn(of: session, after: last, stoppedBy: stop?.cause)
         finished[session.id] = turn
         if let turn { marks.note(session, ended: turn.ended, isCleared: false, cause: turn.cause, at: now) }
     }
 
-    private func turn(of session: Session, after last: Session?) -> FinishedTurn? {
+    /// The user has broken its turn off. That is as good as put away, also when the same turn is told of again.
+    private mutating func leaveNothing(of session: Session, at now: Date) {
+        finished[session.id] = nil
+        questions.forget(session.id)
+        marks.note(session, ended: session.since, isCleared: true, at: now)
+    }
+
+    private func turn(of session: Session, after last: Session?, stoppedBy cause: StopCause?) -> FinishedTurn? {
         func turn(isNews: Bool, _ cause: StopCause?) -> FinishedTurn { FinishedTurn(ended: session.since, isNews: isNews, cause: cause) }
-        // One that left a command running was over when only that still ran.
-        let end = last.flatMap { $0.activity == .background ? $0.since : nil } ?? session.since, cause = stops.cause(of: session.id, ended: end)
         if let last, last.activity.isWork {
             return marks.isCleared(session, workingSince: last.since) ? nil : turn(isNews: true, cause)
         }
@@ -124,9 +132,11 @@ public struct SessionTracker {
     }
 }
 
-private extension Session.Activity {
+extension Session.Activity {
     var isWork: Bool { self == .working || self == .background }
+}
 
+private extension Session.Activity {
     var weight: Int {
         switch self {
         case .working, .background: 2

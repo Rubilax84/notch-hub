@@ -55,6 +55,8 @@ extension SessionRow {
         case .waiting: fact(.waits(nil))
         // It asks something of its own, which no card tells.
         case .asking: fact(.waits(.question), asking: question?.step.question)
+        // The relay has no word for it, and would say that there was an error.
+        case .stopped where finished?.cause == .interrupted: nil
         case .stopped: fact(.failed(finished?.cause?.phone))
         case .finished, .working, .background, .idle, .unknown: nil
         }
@@ -71,7 +73,7 @@ private extension StopCause {
         case .tooManyRequests: .limit
         case .billing: .billing
         case .signIn: .signIn
-        case .other: nil
+        case .interrupted, .other: nil
         }
     }
 }

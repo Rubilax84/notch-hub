@@ -48,6 +48,7 @@ extension SessionRow {
         case .tooManyRequests: phrase("has stopped", then: "It has reached a limit.")
         case .billing: phrase("has stopped", then: "There is a problem with billing.")
         case .signIn: phrase("has stopped", then: "You need to sign in again.")
+        case .interrupted: phrase("has stopped", then: "It was interrupted.")
         case .other, nil: phrase("has stopped with an error")
         }
     }
